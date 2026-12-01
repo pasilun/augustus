@@ -84,13 +84,20 @@ Starts the scenario, runs three game months, saves, starts the scenario again (w
 state), loads the save and checks the META section, then repeats with a second save. Exits 0 on
 success. It opens the game window briefly and needs the real game files, so it is not part of ctest.
 
+## Verified
+
+- In-game save round trip, automated (`FORK_SELFTEST=1`) and by hand through the game's menus on
+  Linux: saves carry the `CEFK` trailer with a `META` section, and load without fork errors.
+- Linux CI (`ubuntu-24.04`) passes the fork tests.
+
 ## Not yet verified
 
-- A manual save and load through the game's own menus.
-- The self-test logs `Formula ID mismatch during loading` (scenario event formulas) on load. It comes
-  from upstream's own save pieces, not the fork trailer, but this has not been checked against a
-  pristine upstream build.
-- The full macOS and Linux CI runs, once the fork is on GitHub.
+- The macOS CI job: its last run was cancelled before any step started (runner never picked it up).
+- `Text ID mismatch` / `Formula ID mismatch during loading` is logged when loading saves. It comes
+  from upstream's scenario event code, not the fork trailer, but this has not been checked against
+  a pristine upstream build.
+- The upstream `Build Augustus` workflow fails on Windows MSVC (dav1d `__has_include_next`). The fork
+  does not support Windows, so this is not a fork problem.
 
 ## Platforms
 
