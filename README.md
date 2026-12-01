@@ -1,5 +1,11 @@
 # Augustus ![](res/julius_48.png)
 
+> **Empire fork (work in progress).** This fork of Augustus adds an empire layer to Caesar III:
+> several cities, rival governors and an Emperor driven by AI characters. It targets macOS and
+> Linux only. You need your own copy of the original Caesar III game files, for example from
+> [GOG](https://www.gog.com/game/caesar_3) or Steam. AI features will need your own API key.
+> Developer notes are in [FORK.md](FORK.md). Everything below is the upstream Augustus README.
+
 [![Github Actions](https://github.com/Keriew/augustus/workflows/Build%20Augustus/badge.svg)](https://github.com/Keriew/Augustus/actions)
 
  **💬 Join the Augustus Community - players, mapmakers, and developers**  
