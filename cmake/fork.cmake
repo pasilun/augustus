@@ -5,6 +5,7 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/fork.c
     ${PROJECT_SOURCE_DIR}/src/fork/meta.c
     ${PROJECT_SOURCE_DIR}/src/fork/save_ext.c
+    ${PROJECT_SOURCE_DIR}/src/fork/selftest.c
     ${PROJECT_SOURCE_DIR}/src/ai/log.c
     ${PROJECT_SOURCE_DIR}/src/ai/provider_mock.c
     ${PROJECT_SOURCE_DIR}/src/ai/provider_replay.c

@@ -6,6 +6,7 @@
 #include "core/lang.h"
 #include "core/log.h"
 #include "core/time.h"
+#include "fork/selftest.h"
 #include "game/game.h"
 #include "game/settings.h"
 #include "game/system.h"
@@ -688,6 +689,10 @@ static void setup(const augustus_args *args)
     if (!result) {
         SDL_Log("Exiting: game init failed");
         exit_with_status(2);
+    }
+
+    if (fork_selftest_requested()) {
+        exit_with_status(fork_selftest_run());
     }
 
     data.quit = 0;

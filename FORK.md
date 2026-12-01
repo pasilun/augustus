@@ -20,6 +20,7 @@ The fork tests need no Caesar III assets. CI runs them on Linux and macOS
 | --- | --- |
 | `src/fork/fork.c` | Entry points called from Augustus: `fork_init()` at startup, `fork_new_game()` on a new scenario |
 | `src/fork/save_ext.c` | Fork save data as tagged, versioned sections in a trailer after the standard save |
+| `src/fork/selftest.c` | In-game save round trip self-test (needs game assets, see below) |
 | `src/fork/meta.c` | First section, `META`: fork version that created the game, save count |
 | `src/ai/request.c` | AI request and response types, request hashing |
 | `src/ai/provider_mock.c` | Mock provider: fixed or hash-based answers, no network |
@@ -38,6 +39,7 @@ Keep this list short; every line here is a potential merge conflict.
 | `CMakeLists.txt` | `include(cmake/fork.cmake)`, `${FORK_FILES}` in `SOURCE_FILES`, `fork_add_tests()` at the end |
 | `src/game/game.c` | `fork_init()` in `game_pre_init()` |
 | `src/game/file.c` | `fork_new_game()` in `clear_scenario_data()` |
+| `src/platform/SDL2/augustus.c` | after `game_init()`: run `fork_selftest_run()` if `FORK_SELFTEST` is set |
 | `src/game/file_io.c` | write the trailer after the standard save; read it after loading from file or buffer |
 
 ## Save format
@@ -72,9 +74,22 @@ The AI never changes game state.
 Real providers (Anthropic, OpenRouter, Jev), the worker thread, `roles.json` and the budget
 governor come in M1.
 
+## In-game self-test
+
+```sh
+FORK_SELFTEST=1 build/augustus /path/to/caesar3     # optional: FORK_SELFTEST_SCENARIO=Valentia
+```
+
+Starts the scenario, runs three game months, saves, starts the scenario again (which resets fork
+state), loads the save and checks the META section, then repeats with a second save. Exits 0 on
+success. It opens the game window briefly and needs the real game files, so it is not part of ctest.
+
 ## Not yet verified
 
-- An actual save/load round trip inside the running game (needs Caesar III assets).
+- A manual save and load through the game's own menus.
+- The self-test logs `Formula ID mismatch during loading` (scenario event formulas) on load. It comes
+  from upstream's own save pieces, not the fork trailer, but this has not been checked against a
+  pristine upstream build.
 - The full macOS and Linux CI runs, once the fork is on GitHub.
 
 ## Platforms
