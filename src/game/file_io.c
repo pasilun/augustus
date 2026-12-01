@@ -18,6 +18,7 @@
 #include "core/memory_block.h"
 #include "core/random.h"
 #include "core/string.h"
+#include "fork/save_ext.h"
 #include "core/zip.h"
 #include "core/zlib_helper.h"
 #include "empire/city.h"
@@ -1718,6 +1719,9 @@ int game_file_io_read_save_game_from_buffer(buffer *buf)
         resource_set_mapping(resource_version);
         init_savegame_data(save_version);
         result = savegame_read_from_buffer(buf, save_version);
+        if (result && fork_save_ext_read_buffer(buf) < 0) {
+            log_error("Fork save data is corrupt; fork state was reset", 0, 0);
+        }
     }
     if (!result) {
         log_error("Unable to load game, incompatible savefile.", 0, 0);
@@ -1752,6 +1756,9 @@ int game_file_io_read_saved_game(const char *filename, int offset)
         resource_set_mapping(resource_version);
         init_savegame_data(save_version);
         result = savegame_read_from_file(fp, save_version);
+        if (result && fork_save_ext_read(fp) < 0) {
+            log_error("Fork save data is corrupt; fork state was reset", filename, 0);
+        }
     }
     file_close(fp);
     if (!result) {
@@ -1980,7 +1987,12 @@ int game_file_io_write_saved_game(const char *filename)
     savegame_write_to_file(fp, &compress_buffer);
     core_memory_block_free(&compress_buffer);
     clear_savegame_pieces();
+    int fork_ok = fork_save_ext_write(fp);
     file_close(fp);
+    if (!fork_ok) {
+        log_error("Unable to write fork save data", filename, 0);
+        return 0;
+    }
     return 1;
 }
 

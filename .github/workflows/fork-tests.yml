@@ -1,0 +1,30 @@
+name: Empire fork tests
+on:
+  push:
+    paths-ignore:
+      - '**.md'
+  pull_request:
+    paths-ignore:
+      - '**.md'
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install SDL2 (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-mixer-dev
+      - name: Install SDL2 (macOS)
+        if: runner.os == 'macOS'
+        run: brew install sdl2 sdl2_mixer
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Debug -DFORK_BUILD_TESTS=ON
+      - name: Build game and tests
+        run: cmake --build build -j 4
+      - name: Run fork tests
+        run: ctest --test-dir build --output-on-failure

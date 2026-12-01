@@ -824,8 +824,11 @@ if(${TARGET_PLATFORM} STREQUAL "emscripten")
     set(EMSCRIPTEN_FILES ${PROJECT_SOURCE_DIR}/res/shell.html)
 endif()
 
+include(${PROJECT_SOURCE_DIR}/cmake/fork.cmake)
+
 set(SOURCE_FILES
     ${PLATFORM_FILES}
+    ${FORK_FILES}
     ${CORE_FILES}
     ${BUILDING_FILES}
     ${CITY_FILES}
@@ -1173,3 +1176,5 @@ else()
     endif()
 
 endif()
+
+fork_add_tests()

@@ -10,6 +10,7 @@
 #include "city/data.h"
 #include "city/emperor.h"
 #include "city/finance.h"
+#include "fork/fork.h"
 #include "city/map.h"
 #include "city/message.h"
 #include "city/military.h"
@@ -123,6 +124,7 @@ static void clear_scenario_data(void)
     formations_clear();
     building_monument_initialize_deliveries();
     figure_route_clear_all();
+    fork_new_game();
     figure_visited_buildings_init();
     scenario_events_clear();
     custom_messages_clear_all();
