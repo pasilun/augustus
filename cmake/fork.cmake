@@ -8,6 +8,7 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/fork.c
     ${PROJECT_SOURCE_DIR}/src/fork/letter.c
     ${PROJECT_SOURCE_DIR}/src/fork/meta.c
+    ${PROJECT_SOURCE_DIR}/src/fork/reply.c
     ${PROJECT_SOURCE_DIR}/src/fork/save_ext.c
     ${PROJECT_SOURCE_DIR}/src/fork/selftest.c
     ${PROJECT_SOURCE_DIR}/src/fork/text.c

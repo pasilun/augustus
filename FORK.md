@@ -45,7 +45,8 @@ Caesar III assets and no network. CI runs them on Linux and macOS
 | `src/fork/ai.c` | Game-side runtime: keys, roles, worker, request log, budget, responses back on the game thread |
 | `src/fork/emperor.c` | The Emperor: events into the chronicle, state summary, review schedule, letters; `EMPR` section |
 | `src/fork/chronicle.c` | `CHRN` section: his memory of the governor, the cached part of his prompt |
-| `src/fork/letter.c`, `text.c` | Parse his JSON reply (favour change capped to +-3), clean text to the game's character set |
+| `src/fork/letter.c`, `text.c` | Parse his JSON reply (favour change capped to +-3, guided replies), clean text to the game's character set |
+| `src/fork/reply.c` | Reply button on his latest letter and the reply window: guided replies, own words, messenger fee |
 
 ### Configuration
 
@@ -71,7 +72,13 @@ He writes a first letter a month into a new game, then every `interval_months` (
 doubled by the budget governor at 70%). These go into the chronicle and bring a letter early:
 sharp favour changes (5 or more in a month), his requests being sent, missed or ignored, gifts,
 promotions and demotions, a salary above the governor's rank, and an emperor change. Each emperor
-change brings the next persona (Tiberius, Trajan, Nero, Vespasian), who inherits the chronicle. Letters
+change brings the next persona (Tiberius, Trajan, Nero, Vespasian), who inherits the chronicle.
+
+The governor can answer his latest letter once: its window shows a Reply button that opens three
+guided replies he offered with the letter, or "Write your own" (up to 99 characters), for a
+25-denarii messenger fee from the treasury. The reply goes into the chronicle and he answers at
+once. The player's words reach him between `<governor_letter>` tags, stripped of `< > { }` and
+backticks; if he judges a reply manipulative it costs one more favour, inside the +-3 cap. Letters
 are custom messages that open as pop-ups. His only game action is a favour change of at most 3.
 While he is active, open play keeps favour instead of resetting it to 50 every month.
 
@@ -87,6 +94,8 @@ Keep this list short; every line here is a potential merge conflict.
 | `src/city/ratings.c` | `&& !fork_keeps_favour()` on the open-play monthly favour reset |
 | `src/city/emperor.c` | `fork_on_gift_sent()` in `city_emperor_send_gift()` |
 | `src/scenario/emperor_change.c` | `fork_on_emperor_change()` when the scenario's emperor change happens |
+| `src/window/message_dialog.c` | `fork_reply_draw_button()` in `draw_foreground_normal()`, `fork_reply_handle_button()` first in `handle_input_normal()` |
+| `src/graphics/window.h` | `WINDOW_FORK_EMPEROR_REPLY` at the end of `window_id` |
 | `src/game/file.c` | `fork_new_game()` in `clear_scenario_data()` |
 | `src/platform/SDL2/augustus.c` | after `game_init()`: run `fork_selftest_run()` if `FORK_SELFTEST` is set |
 | `src/game/file_io.c` | write the trailer after the standard save; read it after loading from file or buffer |
@@ -151,7 +160,8 @@ the game window briefly and needs the real game files, so it is not part of ctes
 - Prompt caching in play: the chronicle is below the minimum cacheable size early in a game.
 - Open play keeping favour, and letters about requests, rank and salary, in a real game. Gifts and
   the emperor change are covered by the self-test, which also got real letters for both.
-- Players can't reply yet, although his letters sometimes ask for a report.
+- The Reply button and reply window, clicked by hand (the self-test sends replies through the same
+  code without the window).
 
 - The macOS CI job: its last run was cancelled before any step started (runner never picked it up).
 - `Text ID mismatch` / `Formula ID mismatch during loading` is logged when loading saves. It comes

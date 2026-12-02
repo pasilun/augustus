@@ -96,7 +96,8 @@ char *fork_chronicle_to_text(void)
     for (int i = 0; i < data.count; i++) {
         const fork_chronicle_entry *entry = &data.entries[i];
         used += snprintf(text + used, length - used, "Year %d, month %d, %s: %s\n", entry->year, entry->month + 1,
-            entry->kind == FORK_CHRONICLE_LETTER ? "you wrote" : "event", entry->text);
+            entry->kind == FORK_CHRONICLE_LETTER ? "you wrote" :
+            entry->kind == FORK_CHRONICLE_REPLY ? "the governor wrote" : "event", entry->text);
     }
     return text;
 }

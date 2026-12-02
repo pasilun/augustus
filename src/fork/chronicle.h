@@ -15,7 +15,8 @@
 
 typedef enum {
     FORK_CHRONICLE_EVENT = 0,   /**< Something the game recorded, e.g. favour dropped */
-    FORK_CHRONICLE_LETTER = 1   /**< A summary of a letter the Emperor sent */
+    FORK_CHRONICLE_LETTER = 1,  /**< A summary of a letter the Emperor sent */
+    FORK_CHRONICLE_REPLY = 2    /**< The governor's reply, in his own words */
 } fork_chronicle_kind;
 
 typedef struct {

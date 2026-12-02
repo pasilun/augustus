@@ -49,11 +49,30 @@ int fork_letter_parse(const char *reply, fork_letter *out)
         if (cJSON_IsString(summary)) {
             copy_clean(out->summary, sizeof(out->summary), summary->valuestring);
         }
+        int value = 0;
         const cJSON *delta = cJSON_GetObjectItemCaseSensitive(root, "favour_delta");
         if (cJSON_IsNumber(delta)) {
-            int value = delta->valueint;
-            out->favour_delta = value > FORK_LETTER_MAX_FAVOUR ? FORK_LETTER_MAX_FAVOUR :
-                value < -FORK_LETTER_MAX_FAVOUR ? -FORK_LETTER_MAX_FAVOUR : value;
+            value = delta->valueint;
+        }
+        out->manipulative = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root, "manipulative"));
+        if (out->manipulative) {
+            value--;
+        }
+        out->favour_delta = value > FORK_LETTER_MAX_FAVOUR ? FORK_LETTER_MAX_FAVOUR :
+            value < -FORK_LETTER_MAX_FAVOUR ? -FORK_LETTER_MAX_FAVOUR : value;
+        const cJSON *reply_option;
+        cJSON_ArrayForEach(reply_option, cJSON_GetObjectItemCaseSensitive(root, "replies")) {
+            if (out->num_replies >= FORK_LETTER_MAX_REPLIES) {
+                break;
+            }
+            if (!cJSON_IsString(reply_option)) {
+                continue;
+            }
+            char *option = out->replies[out->num_replies];
+            snprintf(option, FORK_LETTER_REPLY_LENGTH, "%s", reply_option->valuestring);
+            if (fork_letter_sanitize_reply(option)) {
+                out->num_replies++;
+            }
         }
     } else {
         copy_clean(out->letter, sizeof(out->letter), reply);
@@ -66,4 +85,29 @@ int fork_letter_parse(const char *reply, fork_letter *out)
         snprintf(out->summary, sizeof(out->summary), "%.150s", out->letter);
     }
     return out->letter[0] != 0;
+}
+
+int fork_letter_sanitize_reply(char *text)
+{
+    fork_text_clean(text);
+    char *out = text;
+    for (const char *in = text; *in; in++) {
+        char c = *in;
+        if (strchr("<>{}`", c)) {
+            continue;
+        }
+        if (c == '\n') {
+            c = ' ';
+        }
+        if (c == ' ' && (out == text || out[-1] == ' ')) {
+            continue; // no leading or doubled spaces
+        }
+        *out++ = c;
+    }
+    *out = 0;
+    if (strlen(text) > FORK_LETTER_OWN_REPLY_LENGTH - 1) {
+        text[FORK_LETTER_OWN_REPLY_LENGTH - 1] = 0;
+    }
+    trim(text);
+    return text[0] != 0;
 }
