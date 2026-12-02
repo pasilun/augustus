@@ -82,7 +82,7 @@ static void test_roles(void)
     emperor = ai_roles_find(&roles, "emperor");
     CHECK(strcmp(emperor->provider, "openrouter") == 0);
     CHECK(strcmp(emperor->model, "anthropic/claude-opus-5.5") == 0);
-    CHECK(emperor->max_tokens == 600);           // default kept
+    CHECK(emperor->max_tokens == 400);           // default kept
     CHECK(emperor->price.output == 25.0);        // default kept
     const ai_role *governor = ai_roles_find(&roles, "governor");
     CHECK(governor && governor->price.input == 0.1 && governor->interval_months == 1);

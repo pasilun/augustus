@@ -25,6 +25,7 @@
 #define FAVOUR_EVENT_THRESHOLD 5
 #define SUMMARY_LENGTH 2048
 #define REPLY_FEE 25
+#define QUIET_LETTER_MONTHS 12
 
 typedef struct {
     const char *name;
@@ -56,7 +57,13 @@ static const char RULES[] =
     "- The game also sends the governor your formal notices: tribute requests with their deadlines, salary "
     "and rank decrees, warnings when favour is low. Your letters are personal and come on top of those: "
     "refer to them as your own, but never invent new demands, amounts or deadlines.\n"
-    "- Keep letters short: at most 120 words, plain prose, no lists, no Markdown. Sign with your name.\n"
+    "- Be brief: 2 to 4 sentences, at most 60 words, plain prose, no lists, no Markdown. Sign with your name.\n"
+    "- Every letter is about one concrete fact from the events or the city state (a delivery, a gift, a "
+    "missed request, a number that changed) and what it means for the governor: your judgement, and what "
+    "you will watch for next. If you cannot name such a fact, write a single sentence.\n"
+    "- You are his Emperor, not his advisor: never tell him how to run the city (houses, water, roads, "
+    "food, spending wisely). He has advisors for that.\n"
+    "- Never repeat a point from your earlier letters in the chronicle.\n"
     "- In the first two years be welcoming and ask only for small, symbolic things.\n"
     "- Never ask for the governor's personal savings; gifts from them are his free choice.\n"
     "- favour_delta is your judgement of this period, from -3 to 3; use 0 when nothing notable happened.\n"
@@ -484,6 +491,20 @@ int fork_emperor_send_reply(const char *text)
     return 1;
 }
 
+/** Events recorded since his last letter: a regular review has something to be about */
+static int events_since_last_letter(void)
+{
+    int events = 0;
+    for (int i = fork_chronicle_count() - 1; i >= 0; i--) {
+        const fork_chronicle_entry *entry = fork_chronicle_get(i);
+        if (entry->kind == FORK_CHRONICLE_LETTER) {
+            break;
+        }
+        events++;
+    }
+    return events;
+}
+
 int fork_emperor_ai_enabled(void)
 {
     return fork_ai_role_enabled(ROLE);
@@ -516,8 +537,10 @@ void fork_emperor_month_end(void)
         }
     } else if (data.key_event && now - data.last_review_month >= 1) {
         occasion = data.occasion;
-    } else if (now - data.last_review_month >= interval * multiplier) {
-        occasion = "It is time for your regular review of this governor.";
+    } else if (now - data.last_review_month >= interval * multiplier && events_since_last_letter()) {
+        occasion = "It is time for your regular review. Judge what has happened since your last letter.";
+    } else if (now - data.last_review_month >= QUIET_LETTER_MONTHS * multiplier) {
+        occasion = "A year has passed with nothing notable. Write one sentence on how the city stands now.";
     }
     if (occasion && request_letter(occasion)) {
         data.last_review_month = now;

@@ -21,7 +21,7 @@ void ai_roles_defaults(ai_roles *roles)
     copy_field(emperor->provider, sizeof(emperor->provider), "anthropic");
     copy_field(emperor->model, sizeof(emperor->model), "claude-opus-5-5");
     copy_field(emperor->cheap_model, sizeof(emperor->cheap_model), "claude-sonnet-5-5");
-    emperor->max_tokens = 600;
+    emperor->max_tokens = 400;
     emperor->interval_months = 3;
     // Placeholder prices; edit roles.json to match the provider's price list
     emperor->price.input = 5.0;

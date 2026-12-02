@@ -68,8 +68,13 @@ stay as they are (tribute requests and their Dispatch dialog, salary and rank, g
 warnings, the emperor change), and he writes about them as his own. The prompt forbids him to
 invent demands, amounts or deadlines; those stay with the game.
 
-He writes a first letter a month into a new game, then every `interval_months` (3 by default,
-doubled by the budget governor at 70%). These go into the chronicle and bring a letter early:
+His letters are short (2 to 4 sentences, at most 60 words), each about one concrete fact and what
+it means for the governor. He is not an advisor: the prompt forbids city-building advice and
+repeating earlier points.
+
+He writes a first letter a month into a new game. After that a review comes every `interval_months`
+(3 by default, doubled by the budget governor at 70%) only if something was recorded since his last
+letter; a quiet stretch gets a one-sentence note after 12 months. These go into the chronicle and bring a letter early:
 sharp favour changes (5 or more in a month), his requests being sent, missed or ignored, gifts,
 promotions and demotions, a salary above the governor's rank, and an emperor change. Each emperor
 change brings the next persona (Tiberius, Trajan, Nero, Vespasian), who inherits the chronicle.
