@@ -7,7 +7,9 @@
  * @file
  * Parses the Emperor's reply: {"letter": "...", "summary": "...", "favour_delta": n}, possibly
  * inside a Markdown code fence. The favour change is capped to +-FORK_LETTER_MAX_FAVOUR.
- * If the reply is not that JSON, the whole text is the letter and favour does not change.
+ * If the reply is not JSON at all, the whole text is the letter and favour does not change.
+ * If it is JSON cut off by the token limit, only a complete "letter" string is kept (structured
+ * stays 0, favour does not change); with no complete letter the parse fails.
  * Both strings are cleaned to the game's character set.
  */
 

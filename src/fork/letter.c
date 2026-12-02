@@ -23,6 +23,38 @@ static void trim(char *text)
     }
 }
 
+/**
+ * A reply cut off by the token limit is broken JSON. If its "letter" string is complete,
+ * returns it as a JSON document {"letter": "..."} (caller frees), else 0.
+ */
+static char *salvage_letter(const char *reply)
+{
+    const char *key = strstr(reply, "\"letter\"");
+    if (!key) {
+        return 0;
+    }
+    const char *start = strchr(key + 8, '"');
+    if (!start) {
+        return 0;
+    }
+    const char *end = start + 1;
+    while (*end && *end != '"') {
+        if (*end == '\\' && end[1]) {
+            end++;
+        }
+        end++;
+    }
+    if (*end != '"') {
+        return 0; // the letter itself was cut off
+    }
+    size_t length = (size_t) (end - start) + 1;
+    char *json = malloc(length + 16);
+    if (json) {
+        snprintf(json, length + 16, "{\"letter\": %.*s}", (int) length, start);
+    }
+    return json;
+}
+
 int fork_letter_parse(const char *reply, fork_letter *out)
 {
     memset(out, 0, sizeof(fork_letter));
@@ -41,9 +73,20 @@ int fork_letter_parse(const char *reply, fork_letter *out)
             free(json);
         }
     }
+    int salvaged = 0;
+    if (!root && strstr(reply, "\"letter\"")) {
+        // Meant as JSON but broken: never show the raw JSON to the player
+        char *json = salvage_letter(reply);
+        root = json ? cJSON_Parse(json) : 0;
+        free(json);
+        if (!root) {
+            return 0;
+        }
+        salvaged = 1;
+    }
     const cJSON *letter = cJSON_GetObjectItemCaseSensitive(root, "letter");
     if (cJSON_IsString(letter) && letter->valuestring[0]) {
-        out->structured = 1;
+        out->structured = !salvaged;
         copy_clean(out->letter, sizeof(out->letter), letter->valuestring);
         const cJSON *summary = cJSON_GetObjectItemCaseSensitive(root, "summary");
         if (cJSON_IsString(summary)) {

@@ -27,6 +27,27 @@
 #define TICKS_PER_MONTH (50 * 16)
 
 static int failures;
+static void (*pump_events)(void);
+
+/** Lets the window answer the desktop, so it is not flagged as hung while the test runs */
+static void pump(void)
+{
+    if (pump_events) {
+        pump_events();
+    }
+}
+
+/** Waits for the AI worker in short steps, pumping window events in between */
+static int wait_for_ai(void)
+{
+    for (int waited = 0; waited < 120000; waited += 100) {
+        if (fork_ai_flush(100)) {
+            return 1;
+        }
+        pump();
+    }
+    return 0;
+}
 
 static void check(int ok, const char *what)
 {
@@ -73,6 +94,9 @@ static void run_months(int count)
     int target = game_time_total_months() + count;
     for (int ticks = 0; game_time_total_months() < target && ticks < TICKS_PER_MONTH * (count + 1); ticks++) {
         game_tick_run();
+        if (ticks % 50 == 0) {
+            pump();
+        }
     }
 }
 
@@ -89,8 +113,10 @@ static int chronicle_mentions(const char *text)
 static void print_last_letter(void)
 {
     for (int i = fork_chronicle_count() - 1; i >= 0; i--) {
+        const char *summary = fork_chronicle_get(i)->text;
         if (fork_chronicle_get(i)->kind == FORK_CHRONICLE_LETTER) {
-            printf("[fork selftest] letter summary: %s\n", fork_chronicle_get(i)->text);
+            printf("[fork selftest] letter summary: %s\n", summary);
+            check(summary[0] != '{' && !strstr(summary, "\"letter\""), "letter is not raw JSON");
             return;
         }
     }
@@ -102,8 +128,9 @@ int fork_selftest_requested(void)
     return value && *value && strcmp(value, "0") != 0;
 }
 
-int fork_selftest_run(void)
+int fork_selftest_run(void (*pump_window_events)(void))
 {
+    pump_events = pump_window_events;
     const char *scenario = getenv("FORK_SELFTEST_SCENARIO");
     if (!scenario || !*scenario) {
         scenario = "Valentia";
@@ -124,7 +151,7 @@ int fork_selftest_run(void)
     int emperor = fork_emperor_ai_enabled();
     int letters = 0, chronicle = 0;
     if (emperor) {
-        check(fork_ai_flush(120000), "AI worker finished");
+        check(wait_for_ai(), "AI worker finished");
         letters = fork_emperor_letters_sent();
         chronicle = fork_chronicle_count();
         check(letters >= 1, "the Emperor wrote a letter");
@@ -140,7 +167,7 @@ int fork_selftest_run(void)
         city_emperor_send_gift();
         check(chronicle_mentions("modest gift"), "gift is in the chronicle");
         run_months(1);
-        check(fork_ai_flush(120000), "AI worker finished after the gift");
+        check(wait_for_ai(), "AI worker finished after the gift");
         check(fork_emperor_letters_sent() == letters + 1, "the Emperor answered the gift");
         print_last_letter();
 
@@ -148,7 +175,7 @@ int fork_selftest_run(void)
         fork_on_emperor_change();
         check(chronicle_mentions("Trajan now rules"), "emperor change is in the chronicle");
         run_months(1);
-        check(fork_ai_flush(120000), "AI worker finished after the emperor change");
+        check(wait_for_ai(), "AI worker finished after the emperor change");
         check(fork_emperor_letters_sent() == letters + 2, "the new Emperor wrote");
         print_last_letter();
 
@@ -166,7 +193,7 @@ int fork_selftest_run(void)
             "reply is in the chronicle");
         check(!chronicle_mentions("</governor_letter>"), "reply cannot close the delimiter");
         int favour = city_rating_favor();
-        check(fork_ai_flush(120000), "AI worker finished after the reply");
+        check(wait_for_ai(), "AI worker finished after the reply");
         check(fork_emperor_letters_sent() == letters + 3, "the Emperor answered the reply");
         check(city_rating_favor() <= favour + 3, "the reply moved favour by at most 3");
         check(fork_emperor_can_reply(fork_emperor_latest_letter()), "his answer can be answered again");

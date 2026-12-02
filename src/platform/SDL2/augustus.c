@@ -692,7 +692,7 @@ static void setup(const augustus_args *args)
     }
 
     if (fork_selftest_requested()) {
-        exit_with_status(fork_selftest_run());
+        exit_with_status(fork_selftest_run(SDL_PumpEvents));
     }
 
     data.quit = 0;

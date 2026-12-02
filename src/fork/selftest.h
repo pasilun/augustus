@@ -14,7 +14,11 @@
 /** Returns 1 if the FORK_SELFTEST environment variable asks for the self-test */
 int fork_selftest_requested(void);
 
-/** Runs the self-test after game_init(). Returns 0 on success, non-zero on failure. */
-int fork_selftest_run(void);
+/**
+ * Runs the self-test after game_init(). pump_window_events (may be 0) is called regularly so the
+ * window keeps answering the desktop while the test runs and waits for the AI.
+ * Returns 0 on success, non-zero on failure.
+ */
+int fork_selftest_run(void (*pump_window_events)(void));
 
 #endif // FORK_SELFTEST_H

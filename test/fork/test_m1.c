@@ -82,7 +82,7 @@ static void test_roles(void)
     emperor = ai_roles_find(&roles, "emperor");
     CHECK(strcmp(emperor->provider, "openrouter") == 0);
     CHECK(strcmp(emperor->model, "anthropic/claude-opus-5.5") == 0);
-    CHECK(emperor->max_tokens == 400);           // default kept
+    CHECK(emperor->max_tokens == 1500);          // default kept
     CHECK(emperor->price.output == 25.0);        // default kept
     const ai_role *governor = ai_roles_find(&roles, "governor");
     CHECK(governor && governor->price.input == 0.1 && governor->interval_months == 1);
@@ -384,6 +384,13 @@ static void test_letter_parse(void)
     CHECK(!letter.structured);
     CHECK(!fork_letter_parse("", &letter));
     CHECK(!fork_letter_parse(0, &letter));
+
+    // Cut off by the token limit after the letter: the letter survives, nothing else does
+    CHECK(fork_letter_parse("{\"letter\": \"Ave, \\\"Governor\\\".\", \"summary\": \"Gree", &letter));
+    CHECK(!letter.structured && letter.favour_delta == 0 && letter.num_replies == 0);
+    CHECK(strcmp(letter.letter, "Ave, \"Governor\".") == 0);
+    // Cut off inside the letter: no letter, and never the raw JSON
+    CHECK(!fork_letter_parse("{\"letter\": \"Governor, Tiberius is gone and I", &letter));
 }
 
 static void test_letter_replies(void)

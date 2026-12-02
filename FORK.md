@@ -56,7 +56,10 @@ All optional; files go in the config directory (where Augustus keeps `augustus.i
   `{"anthropic": "sk-ant-...", "openrouter": "sk-or-..."}`. Never commit keys. Without an
   Anthropic key the Emperor goes through OpenRouter (`claude-opus-5-5` becomes
   `anthropic/claude-opus-5.5`). Without any key he stays silent and the game plays as upstream.
-- **`roles.json`:** overrides the built-in roles; see `src/ai/roles.h` for the format. The built-in
+- **`roles.json`:** overrides the built-in roles; see `src/ai/roles.h` for the format. Keep the
+  Emperor's `max_tokens` generous (1500 by default): Opus reasons before longer answers and that
+  reasoning counts as output, so a low cap cuts letters off. A cut-off reply never reaches the
+  player as raw JSON; only a complete letter text is kept. The built-in
   Anthropic prices are placeholders, used only when the API reports no cost (OpenRouter does).
 - **`FORK_AI=0`** turns AI off; **`FORK_AI_PROVIDER=mock`** answers every role offline.
 - Every request and response is appended to `ai_requests.jsonl` in the savegame directory.
@@ -146,7 +149,9 @@ FORK_SELFTEST=1 build/augustus /path/to/caesar3     # optional: FORK_SELFTEST_SC
 Starts the scenario, runs three game months, saves, starts the scenario again (which resets fork
 state), loads the save and checks the META section, then repeats with a second save. With the
 Emperor active it also checks that he wrote a letter and that the chronicle and his state survive
-the round trip; add `FORK_AI_PROVIDER=mock` to run that part offline. Exits 0 on success. It opens
+the round trip; add `FORK_AI_PROVIDER=mock` to run that part offline. The test pumps window events
+while it runs, so the desktop does not flag the window as hung; don't run it while you are playing,
+since it opens a second full-screen window. Exits 0 on success. It opens
 the game window briefly and needs the real game files, so it is not part of ctest.
 
 ## Verified
