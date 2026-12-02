@@ -1,5 +1,6 @@
 #include "fork/selftest.h"
 
+#include "city/emperor.h"
 #include "core/dir.h"
 #include "core/file.h"
 #include "core/log.h"
@@ -7,6 +8,7 @@
 #include "fork/ai.h"
 #include "fork/chronicle.h"
 #include "fork/emperor.h"
+#include "fork/fork.h"
 #include "fork/meta.h"
 #include "fork/version.h"
 #include "game/file.h"
@@ -64,6 +66,34 @@ static int file_has_trailer(const char *filename)
     return found;
 }
 
+static void run_months(int count)
+{
+    int target = game_time_total_months() + count;
+    for (int ticks = 0; game_time_total_months() < target && ticks < TICKS_PER_MONTH * (count + 1); ticks++) {
+        game_tick_run();
+    }
+}
+
+static int chronicle_mentions(const char *text)
+{
+    for (int i = 0; i < fork_chronicle_count(); i++) {
+        if (strstr(fork_chronicle_get(i)->text, text)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void print_last_letter(void)
+{
+    for (int i = fork_chronicle_count() - 1; i >= 0; i--) {
+        if (fork_chronicle_get(i)->kind == FORK_CHRONICLE_LETTER) {
+            printf("[fork selftest] letter summary: %s\n", fork_chronicle_get(i)->text);
+            return;
+        }
+    }
+}
+
 int fork_selftest_requested(void)
 {
     const char *value = getenv("FORK_SELFTEST");
@@ -85,11 +115,7 @@ int fork_selftest_run(void)
     check(strcmp(fork_meta_created_with(), FORK_VERSION) == 0, "new game created_with is the fork version");
 
     int start_months = game_time_total_months();
-    int ticks = 0;
-    while (game_time_total_months() < start_months + SELFTEST_MONTHS && ticks < TICKS_PER_MONTH * (SELFTEST_MONTHS + 1)) {
-        game_tick_run();
-        ticks++;
-    }
+    run_months(SELFTEST_MONTHS);
     int months = game_time_total_months();
     check(months >= start_months + SELFTEST_MONTHS, "ran game months");
 
@@ -103,10 +129,30 @@ int fork_selftest_run(void)
         check(custom_messages_count() >= letters, "letter is a custom message");
         check(chronicle >= 1 && fork_chronicle_get(chronicle - 1)->kind == FORK_CHRONICLE_LETTER,
             "letter is in the chronicle");
-        if (letters) {
-            const fork_chronicle_entry *entry = fork_chronicle_get(chronicle - 1);
-            printf("[fork selftest] letter summary: %s\n", entry->text);
-        }
+        print_last_letter();
+
+        // A gift from the governor's savings brings a letter of its own the next month
+        city_emperor_add_personal_savings(5000);
+        city_emperor_calculate_gift_costs();
+        city_emperor_set_gift_size(GIFT_MODEST);
+        city_emperor_send_gift();
+        check(chronicle_mentions("modest gift"), "gift is in the chronicle");
+        run_months(1);
+        check(fork_ai_flush(120000), "AI worker finished after the gift");
+        check(fork_emperor_letters_sent() == letters + 1, "the Emperor answered the gift");
+        print_last_letter();
+
+        // So does a new emperor, who introduces himself
+        fork_on_emperor_change();
+        check(chronicle_mentions("Trajan now rules"), "emperor change is in the chronicle");
+        run_months(1);
+        check(fork_ai_flush(120000), "AI worker finished after the emperor change");
+        check(fork_emperor_letters_sent() == letters + 2, "the new Emperor wrote");
+        print_last_letter();
+
+        months = game_time_total_months();
+        letters = fork_emperor_letters_sent();
+        chronicle = fork_chronicle_count();
     } else {
         printf("[fork selftest] Emperor AI off (no key or FORK_AI_PROVIDER), skipping letter checks\n");
     }

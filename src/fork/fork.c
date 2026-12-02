@@ -41,6 +41,16 @@ void fork_on_frame(void)
     }
 }
 
+void fork_on_gift_sent(int size, int cost)
+{
+    fork_emperor_on_gift(size, cost);
+}
+
+void fork_on_emperor_change(void)
+{
+    fork_emperor_on_emperor_change();
+}
+
 int fork_keeps_favour(void)
 {
     return fork_emperor_ai_enabled();

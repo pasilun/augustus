@@ -19,6 +19,12 @@ void fork_on_month_end(void);
 /** Called every frame after the game ticks: hands finished AI responses to the game */
 void fork_on_frame(void);
 
+/** The governor sent the Emperor a gift of the given size (GIFT_MODEST..GIFT_LAVISH) */
+void fork_on_gift_sent(int size, int cost);
+
+/** The scenario's emperor change just happened */
+void fork_on_emperor_change(void);
+
 /** 1 if open play should keep favour instead of resetting it every month */
 int fork_keeps_favour(void);
 

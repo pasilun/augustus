@@ -62,9 +62,16 @@ All optional; files go in the config directory (where Augustus keeps `augustus.i
 
 ### How the Emperor behaves
 
+He is the game's own Emperor given a voice, not a second one. The game's mechanics and notices
+stay as they are (tribute requests and their Dispatch dialog, salary and rank, gifts, favour
+warnings, the emperor change), and he writes about them as his own. The prompt forbids him to
+invent demands, amounts or deadlines; those stay with the game.
+
 He writes a first letter a month into a new game, then every `interval_months` (3 by default,
-doubled by the budget governor at 70%). Sharp favour changes (5 or more in a month) and his
-requests being sent, missed or ignored go into the chronicle and bring a letter early. Letters
+doubled by the budget governor at 70%). These go into the chronicle and bring a letter early:
+sharp favour changes (5 or more in a month), his requests being sent, missed or ignored, gifts,
+promotions and demotions, a salary above the governor's rank, and an emperor change. Each emperor
+change brings the next persona (Tiberius, Trajan, Nero, Vespasian), who inherits the chronicle. Letters
 are custom messages that open as pop-ups. His only game action is a favour change of at most 3.
 While he is active, open play keeps favour instead of resetting it to 50 every month.
 
@@ -78,6 +85,8 @@ Keep this list short; every line here is a potential merge conflict.
 | `src/game/game.c` | `fork_init()` in `game_pre_init()`; `fork_on_frame()` at the end of `game_run()`; `fork_shutdown()` in `game_exit()` |
 | `src/game/tick.c` | `fork_on_month_end()` in `advance_month()`, after ratings and before the monthly autosave |
 | `src/city/ratings.c` | `&& !fork_keeps_favour()` on the open-play monthly favour reset |
+| `src/city/emperor.c` | `fork_on_gift_sent()` in `city_emperor_send_gift()` |
+| `src/scenario/emperor_change.c` | `fork_on_emperor_change()` when the scenario's emperor change happens |
 | `src/game/file.c` | `fork_new_game()` in `clear_scenario_data()` |
 | `src/platform/SDL2/augustus.c` | after `game_init()`: run `fork_selftest_run()` if `FORK_SELFTEST` is set |
 | `src/game/file_io.c` | write the trailer after the standard save; read it after loading from file or buffer |
@@ -140,7 +149,9 @@ the game window briefly and needs the real game files, so it is not part of ctes
 - The Anthropic provider against the real Anthropic API (only tested with a fake transport), including
   the `"ttl": "1h"` cache setting.
 - Prompt caching in play: the chronicle is below the minimum cacheable size early in a game.
-- Open play keeping favour, and letters about requests, in a real game.
+- Open play keeping favour, and letters about requests, rank and salary, in a real game. Gifts and
+  the emperor change are covered by the self-test, which also got real letters for both.
+- Players can't reply yet, although his letters sometimes ask for a report.
 
 - The macOS CI job: its last run was cancelled before any step started (runner never picked it up).
 - `Text ID mismatch` / `Formula ID mismatch during loading` is logged when loading saves. It comes

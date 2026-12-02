@@ -4,6 +4,7 @@
 #include "city/ratings.h"
 #include "core/config.h"
 #include "core/random.h"
+#include "fork/fork.h"
 #include "game/time.h"
 #include "scenario/data.h"
 
@@ -30,6 +31,7 @@ void scenario_emperor_change_process(void)
             data.state = 1; // done
             city_ratings_reset_favor_emperor_change();            
             city_message_post(1, MESSAGE_EMPEROR_CHANGE, 0, 0);
+            fork_on_emperor_change();
         }
     }
 }

@@ -6,6 +6,7 @@
 #include "city/ratings.h"
 #include "core/calc.h"
 #include "figure/formation.h"
+#include "fork/fork.h"
 #include "game/campaign.h"
 #include "game/difficulty.h"
 #include "game/time.h"
@@ -232,6 +233,7 @@ void city_emperor_send_gift(void)
     if (cost > city_data.emperor.personal_savings) {
         return;
     }
+    fork_on_gift_sent(size, cost);
 
     if (city_data.emperor.gift_overdose_penalty <= 0) {
         city_data.emperor.gift_overdose_penalty = 1;
