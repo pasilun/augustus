@@ -7,6 +7,7 @@ int main(void)
 {
     test_save_ext();
     test_ai();
+    test_m1();
     printf("%d checks, %d failures\n", test_checks, test_failures);
     return test_failures ? 1 : 0;
 }

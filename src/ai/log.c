@@ -35,6 +35,9 @@ char *ai_log_entry_to_json(const ai_request *req, const ai_response *resp, const
     cJSON_AddStringToObject(root, "provider", provider_name ? provider_name : "");
     cJSON_AddStringToObject(root, "kind", req->kind == AI_REQUEST_DECIDE ? "decide" : "generate");
     cJSON_AddStringToObject(root, "role", req->role);
+    if (req->system) {
+        cJSON_AddStringToObject(root, "system", req->system);
+    }
     cJSON_AddStringToObject(root, "state", req->state ? req->state : "");
     cJSON_AddStringToObject(root, "question", req->question ? req->question : "");
     cJSON *options = cJSON_AddArrayToObject(root, "options");
@@ -56,6 +59,7 @@ char *ai_log_entry_to_json(const ai_request *req, const ai_response *resp, const
     }
     cJSON_AddNumberToObject(response, "input_tokens", resp->input_tokens);
     cJSON_AddNumberToObject(response, "output_tokens", resp->output_tokens);
+    cJSON_AddNumberToObject(response, "cache_read_tokens", resp->cache_read_tokens);
     cJSON_AddNumberToObject(response, "cost_usd", resp->cost_usd);
     if (!resp->ok) {
         cJSON_AddStringToObject(response, "error", resp->error);

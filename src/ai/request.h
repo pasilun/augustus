@@ -25,11 +25,13 @@ typedef enum {
 typedef struct {
     ai_request_kind kind;
     char role[AI_ROLE_LENGTH];   /**< Role from roles.json, e.g. "emperor", "governor", "citizen" */
+    char *system;                /**< Optional stable prefix (persona, chronicle); providers may cache it */
     char *state;                 /**< Short text summary of the relevant game state */
     char *question;              /**< What to decide, or what to write */
     int num_options;             /**< DECIDE only */
     char *options[AI_MAX_OPTIONS];
-    int max_tokens;              /**< GENERATE only; 0 = provider default */
+    int max_tokens;              /**< 0 = the role's default */
+    int use_cheap_model;         /**< Set by the budget governor; not part of the hash */
 } ai_request;
 
 typedef struct {
@@ -39,16 +41,20 @@ typedef struct {
     char *text;                                /**< GENERATE: the written text */
     int input_tokens;
     int output_tokens;
+    int cache_read_tokens;                     /**< Part of input_tokens read from the prompt cache */
     double cost_usd;
     char error[AI_ERROR_LENGTH];
 } ai_response;
 
 /** Initializes an empty request. Strings passed to the setters are copied. */
 void ai_request_init(ai_request *req, ai_request_kind kind, const char *role);
+void ai_request_set_system(ai_request *req, const char *system);
 void ai_request_set_state(ai_request *req, const char *state);
 void ai_request_set_question(ai_request *req, const char *question);
 /** Returns 0 if the option list is full */
 int ai_request_add_option(ai_request *req, const char *option);
+/** Deep copy, so a request can be handed to the worker thread. Returns 0 if out of memory. */
+int ai_request_copy(ai_request *dest, const ai_request *src);
 void ai_request_free(ai_request *req);
 
 void ai_response_init(ai_response *resp);

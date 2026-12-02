@@ -27,6 +27,12 @@ void ai_request_init(ai_request *req, ai_request_kind kind, const char *role)
     }
 }
 
+void ai_request_set_system(ai_request *req, const char *system)
+{
+    free(req->system);
+    req->system = copy_string(system);
+}
+
 void ai_request_set_state(ai_request *req, const char *state)
 {
     free(req->state);
@@ -48,8 +54,27 @@ int ai_request_add_option(ai_request *req, const char *option)
     return 1;
 }
 
+int ai_request_copy(ai_request *dest, const ai_request *src)
+{
+    ai_request_init(dest, src->kind, src->role);
+    dest->max_tokens = src->max_tokens;
+    dest->use_cheap_model = src->use_cheap_model;
+    dest->system = copy_string(src->system);
+    dest->state = copy_string(src->state);
+    dest->question = copy_string(src->question);
+    int ok = (!src->system || dest->system) && (!src->state || dest->state) && (!src->question || dest->question);
+    for (int i = 0; i < src->num_options && ok; i++) {
+        ok = ai_request_add_option(dest, src->options[i]) && dest->options[i];
+    }
+    if (!ok) {
+        ai_request_free(dest);
+    }
+    return ok;
+}
+
 void ai_request_free(ai_request *req)
 {
+    free(req->system);
     free(req->state);
     free(req->question);
     for (int i = 0; i < req->num_options; i++) {
@@ -109,6 +134,9 @@ void ai_request_hash(const ai_request *req, char out[AI_HASH_LENGTH])
     uint8_t kind = (uint8_t) req->kind;
     hash = fnv_update(hash, &kind, 1);
     hash = fnv_string(hash, req->role);
+    if (req->system) { // only when present, so hashes of requests without one stay as recorded
+        hash = fnv_string(hash, req->system);
+    }
     hash = fnv_string(hash, req->state);
     hash = fnv_string(hash, req->question);
     for (int i = 0; i < req->num_options; i++) {

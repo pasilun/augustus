@@ -1177,4 +1177,4 @@ else()
 
 endif()
 
-fork_add_tests()
+fork_setup_targets()
