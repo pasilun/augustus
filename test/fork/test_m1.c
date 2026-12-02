@@ -6,6 +6,7 @@
 #include "ai/roles.h"
 #include "ai/worker.h"
 #include "fork/chronicle.h"
+#include "fork/letter.h"
 #include "fork/save_ext.h"
 #include "fork/text.h"
 
@@ -356,8 +357,34 @@ static void test_text_clean(void)
     CHECK(strcmp(text, "broken  tail  x") == 0);
 }
 
+static void test_letter_parse(void)
+{
+    fork_letter letter;
+    const char *reply = "```json\n{\"letter\": \"Governor \u2014 the wine came early.\", "
+        "\"summary\": \"Praised early wine.\", \"favour_delta\": 9}\n```";
+    CHECK(fork_letter_parse(reply, &letter));
+    CHECK(letter.structured);
+    CHECK(strcmp(letter.letter, "Governor - the wine came early.") == 0);
+    CHECK(strcmp(letter.summary, "Praised early wine.") == 0);
+    CHECK(letter.favour_delta == FORK_LETTER_MAX_FAVOUR); // capped
+
+    CHECK(fork_letter_parse("{\"letter\": \"Ave.\", \"favour_delta\": -10}", &letter));
+    CHECK(letter.favour_delta == -FORK_LETTER_MAX_FAVOUR);
+    CHECK(strcmp(letter.summary, "Ave.") == 0); // falls back to the letter
+
+    CHECK(fork_letter_parse("  Plain text from the Emperor.\n", &letter));
+    CHECK(!letter.structured && letter.favour_delta == 0);
+    CHECK(strcmp(letter.letter, "Plain text from the Emperor.") == 0);
+
+    CHECK(fork_letter_parse("{\"letter\": {\"nested\": 1}} and {broken", &letter)); // not our JSON: raw text
+    CHECK(!letter.structured);
+    CHECK(!fork_letter_parse("", &letter));
+    CHECK(!fork_letter_parse(0, &letter));
+}
+
 void test_m1(void)
 {
+    test_letter_parse();
     test_request_system_and_copy();
     test_budget();
     test_roles();

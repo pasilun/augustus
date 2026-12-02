@@ -1,6 +1,7 @@
 # Empire fork: developer notes
 
-This branch adds the groundwork (milestone M0) for the empire fork of Augustus.
+This branch holds the empire fork of Augustus: the groundwork (M0) and the first AI character,
+the Emperor (M1, in progress).
 Everything the fork adds lives in its own files; upstream files only get one-line hooks.
 
 ## Build and test
@@ -11,7 +12,9 @@ cmake --build build -j
 ctest --test-dir build --output-on-failure
 ```
 
-The fork tests need no Caesar III assets. CI runs them on Linux and macOS
+The game needs libcurl for the AI providers (`brew install curl`, or `libcurl4-openssl-dev` on
+Debian and Ubuntu); without it the build still works and the AI stays off. The fork tests need no
+Caesar III assets and no network. CI runs them on Linux and macOS
 (`.github/workflows/fork-tests.yml`).
 
 ## What M0 adds
@@ -30,14 +33,51 @@ The fork tests need no Caesar III assets. CI runs them on Linux and macOS
 | `cmake/fork.cmake` | Fork source list and tests |
 | `test/fork/` | Unit tests |
 
+## What M1 adds so far
+
+| Path | Purpose |
+| --- | --- |
+| `src/ai/worker.c` | One background thread with a queue; the game submits request copies and polls responses |
+| `src/ai/provider_llm.c` | Anthropic Messages API and OpenAI-compatible chat (OpenRouter), caching the system text for an hour |
+| `src/ai/http_curl.c` | libcurl transport (`http_none.c` when libcurl is missing) |
+| `src/ai/roles.c` | `roles.json`: provider, model, cheap model, token limit, interval and prices per role |
+| `src/ai/budget.c` | Budget governor: rolling-hour spend; 70% stretches intervals, 90% uses the cheap model, 100% stops calls |
+| `src/fork/ai.c` | Game-side runtime: keys, roles, worker, request log, budget, responses back on the game thread |
+| `src/fork/emperor.c` | The Emperor: events into the chronicle, state summary, review schedule, letters; `EMPR` section |
+| `src/fork/chronicle.c` | `CHRN` section: his memory of the governor, the cached part of his prompt |
+| `src/fork/letter.c`, `text.c` | Parse his JSON reply (favour change capped to +-3), clean text to the game's character set |
+
+### Configuration
+
+All optional; files go in the config directory (where Augustus keeps `augustus.ini`).
+
+- **Keys:** `ANTHROPIC_API_KEY` and `OPENROUTER_API_KEY`, or `keys.json`:
+  `{"anthropic": "sk-ant-...", "openrouter": "sk-or-..."}`. Never commit keys. Without an
+  Anthropic key the Emperor goes through OpenRouter (`claude-opus-5-5` becomes
+  `anthropic/claude-opus-5.5`). Without any key he stays silent and the game plays as upstream.
+- **`roles.json`:** overrides the built-in roles; see `src/ai/roles.h` for the format. The built-in
+  Anthropic prices are placeholders, used only when the API reports no cost (OpenRouter does).
+- **`FORK_AI=0`** turns AI off; **`FORK_AI_PROVIDER=mock`** answers every role offline.
+- Every request and response is appended to `ai_requests.jsonl` in the savegame directory.
+
+### How the Emperor behaves
+
+He writes a first letter a month into a new game, then every `interval_months` (3 by default,
+doubled by the budget governor at 70%). Sharp favour changes (5 or more in a month) and his
+requests being sent, missed or ignored go into the chronicle and bring a letter early. Letters
+are custom messages that open as pop-ups. His only game action is a favour change of at most 3.
+While he is active, open play keeps favour instead of resetting it to 50 every month.
+
 ## Hooks into upstream files
 
 Keep this list short; every line here is a potential merge conflict.
 
 | File | Hook |
 | --- | --- |
-| `CMakeLists.txt` | `include(cmake/fork.cmake)`, `${FORK_FILES}` in `SOURCE_FILES`, `fork_add_tests()` at the end |
-| `src/game/game.c` | `fork_init()` in `game_pre_init()` |
+| `CMakeLists.txt` | `include(cmake/fork.cmake)`, `${FORK_FILES}` in `SOURCE_FILES`, `fork_setup_targets()` at the end |
+| `src/game/game.c` | `fork_init()` in `game_pre_init()`; `fork_on_frame()` at the end of `game_run()`; `fork_shutdown()` in `game_exit()` |
+| `src/game/tick.c` | `fork_on_month_end()` in `advance_month()`, after ratings and before the monthly autosave |
+| `src/city/ratings.c` | `&& !fork_keeps_favour()` on the open-play monthly favour reset |
 | `src/game/file.c` | `fork_new_game()` in `clear_scenario_data()` |
 | `src/platform/SDL2/augustus.c` | after `game_init()`: run `fork_selftest_run()` if `FORK_SELFTEST` is set |
 | `src/game/file_io.c` | write the trailer after the standard save; read it after loading from file or buffer |
@@ -71,8 +111,8 @@ The AI never changes game state.
 - **Replay:** reads a log written by `ai_log` and answers each request with the recorded
   response for the same request hash. Reproduces any bug report that includes its log.
 
-Real providers (Anthropic, OpenRouter, Jev), the worker thread, `roles.json` and the budget
-governor come in M1.
+Network providers, the worker thread, `roles.json` and the budget governor are described under M1.
+The Jev decisions provider is not built yet.
 
 ## In-game self-test
 
@@ -81,16 +121,26 @@ FORK_SELFTEST=1 build/augustus /path/to/caesar3     # optional: FORK_SELFTEST_SC
 ```
 
 Starts the scenario, runs three game months, saves, starts the scenario again (which resets fork
-state), loads the save and checks the META section, then repeats with a second save. Exits 0 on
-success. It opens the game window briefly and needs the real game files, so it is not part of ctest.
+state), loads the save and checks the META section, then repeats with a second save. With the
+Emperor active it also checks that he wrote a letter and that the chronicle and his state survive
+the round trip; add `FORK_AI_PROVIDER=mock` to run that part offline. Exits 0 on success. It opens
+the game window briefly and needs the real game files, so it is not part of ctest.
 
 ## Verified
 
 - In-game save round trip, automated (`FORK_SELFTEST=1`) and by hand through the game's menus on
   Linux: saves carry the `CEFK` trailer with a `META` section, and load without fork errors.
 - Linux CI (`ubuntu-24.04`) passes the fork tests.
+- M1 unit tests (188 checks) pass, also under AddressSanitizer, UBSan and ThreadSanitizer.
+- The Emperor through OpenRouter (`anthropic/claude-opus-5.5`): the self-test got a real letter in
+  the expected JSON, about $0.01 per letter at the start of a game.
 
 ## Not yet verified
+
+- The Anthropic provider against the real Anthropic API (only tested with a fake transport), including
+  the `"ttl": "1h"` cache setting.
+- Prompt caching in play: the chronicle is below the minimum cacheable size early in a game.
+- Open play keeping favour, and letters about requests, in a real game.
 
 - The macOS CI job: its last run was cancelled before any step started (runner never picked it up).
 - `Text ID mismatch` / `Formula ID mismatch during loading` is logged when loading saves. It comes

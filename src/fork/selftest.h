@@ -7,6 +7,8 @@
  *
  * Run with FORK_SELFTEST=1 (optionally FORK_SELFTEST_SCENARIO=<name>, default "Valentia"):
  * starts the scenario, runs a few game months, saves, reloads and checks the META section.
+ * If the Emperor AI is on (FORK_AI_PROVIDER=mock needs no key), it also checks that he wrote a
+ * letter and that the chronicle and his state survive the round trip.
  */
 
 /** Returns 1 if the FORK_SELFTEST environment variable asks for the self-test */

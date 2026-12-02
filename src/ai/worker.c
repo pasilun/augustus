@@ -2,6 +2,19 @@
 
 #include "ai/roles.h"
 
+#ifdef _MSC_VER
+
+// No pthreads on MSVC; the fork does not support Windows, so the AI simply stays off there
+ai_worker *ai_worker_create(ai_log *log) { (void) log; return 0; }
+void ai_worker_set_provider(ai_worker *worker, const char *role, ai_provider *provider) { (void) worker; (void) role; (void) provider; }
+unsigned int ai_worker_submit(ai_worker *worker, const ai_request *req) { (void) worker; (void) req; return 0; }
+int ai_worker_poll(ai_worker *worker, unsigned int *ticket, ai_response *resp) { (void) worker; (void) ticket; (void) resp; return 0; }
+int ai_worker_busy(ai_worker *worker) { (void) worker; return 0; }
+int ai_worker_wait_idle(ai_worker *worker, int timeout_ms) { (void) worker; (void) timeout_ms; return 1; }
+void ai_worker_destroy(ai_worker *worker) { (void) worker; }
+
+#else
+
 #include <errno.h>
 #include <pthread.h>
 #include <stdlib.h>
@@ -249,3 +262,5 @@ void ai_worker_destroy(ai_worker *worker)
     pthread_mutex_destroy(&worker->lock);
     free(worker);
 }
+
+#endif // _MSC_VER

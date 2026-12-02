@@ -13,4 +13,16 @@ void fork_init(void);
 /** Called when a new scenario starts (not when a save is loaded) */
 void fork_new_game(void);
 
+/** Called at the end of each game month, after ratings and before the monthly autosave */
+void fork_on_month_end(void);
+
+/** Called every frame after the game ticks: hands finished AI responses to the game */
+void fork_on_frame(void);
+
+/** 1 if open play should keep favour instead of resetting it every month */
+int fork_keeps_favour(void);
+
+/** Called once when the game exits */
+void fork_shutdown(void);
+
 #endif // FORK_FORK_H

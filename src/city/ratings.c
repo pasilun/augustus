@@ -9,6 +9,7 @@
 #include "city/victory.h"
 #include "core/calc.h"
 #include "core/config.h"
+#include "fork/fork.h"
 #include "game/difficulty.h"
 #include "game/time.h"
 #include "scenario/criteria.h"
@@ -550,7 +551,7 @@ static void update_peace_rating(void)
 
 static void update_favor_rating(int is_yearly_update, int is_monthly_update)
 {
-    if (scenario_is_open_play() && scenario_reset_favor_monthly()) {
+    if (scenario_is_open_play() && scenario_reset_favor_monthly() && !fork_keeps_favour()) {
         city_data.ratings.favor = 50;
         return;
     }

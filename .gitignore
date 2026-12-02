@@ -58,3 +58,6 @@ ext/SDL2/*.zip
 ext/SDL2/*.tar.gz
 
 res/augustus.icns
+
+# Empire fork: AI keys must never be committed
+keys.json

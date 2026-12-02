@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install SDL2 (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-mixer-dev
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-mixer-dev libcurl4-openssl-dev
       - name: Install SDL2 (macOS)
         if: runner.os == 'macOS'
         run: brew install sdl2 sdl2_mixer

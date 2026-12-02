@@ -238,6 +238,7 @@ void game_run(void)
             break;
         }
     }
+    fork_on_frame();
 }
 
 void game_draw(void)
@@ -259,6 +260,7 @@ void game_display_fps(int fps)
 
 void game_exit(void)
 {
+    fork_shutdown();
     video_shutdown();
     settings_save();
     config_save();

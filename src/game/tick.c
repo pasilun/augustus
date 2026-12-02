@@ -38,6 +38,7 @@
 #include "empire/city.h"
 #include "figure/formation.h"
 #include "figuretype/crime.h"
+#include "fork/fork.h"
 #include "game/file.h"
 #include "game/settings.h"
 #include "game/time.h"
@@ -119,6 +120,7 @@ static void advance_month(void)
     city_games_decrement_month_counts();
     city_gods_update_blessings();
     tutorial_on_month_tick();
+    fork_on_month_end();
     if (setting_monthly_autosave()) {
         game_file_write_saved_game(dir_append_location("autosave.svx", PATH_LOCATION_SAVEGAME));
     }

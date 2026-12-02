@@ -2,14 +2,16 @@
 # one include() and one ${FORK_FILES} line. Keeps upstream merges small.
 
 set(FORK_FILES
+    ${PROJECT_SOURCE_DIR}/src/fork/ai.c
     ${PROJECT_SOURCE_DIR}/src/fork/chronicle.c
+    ${PROJECT_SOURCE_DIR}/src/fork/emperor.c
     ${PROJECT_SOURCE_DIR}/src/fork/fork.c
+    ${PROJECT_SOURCE_DIR}/src/fork/letter.c
     ${PROJECT_SOURCE_DIR}/src/fork/meta.c
     ${PROJECT_SOURCE_DIR}/src/fork/save_ext.c
     ${PROJECT_SOURCE_DIR}/src/fork/selftest.c
     ${PROJECT_SOURCE_DIR}/src/fork/text.c
     ${PROJECT_SOURCE_DIR}/src/ai/budget.c
-    ${PROJECT_SOURCE_DIR}/src/ai/http_curl.c
     ${PROJECT_SOURCE_DIR}/src/ai/log.c
     ${PROJECT_SOURCE_DIR}/src/ai/provider_llm.c
     ${PROJECT_SOURCE_DIR}/src/ai/provider_mock.c
@@ -20,9 +22,16 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/ext/cJSON/cJSON.c
 )
 
-# libcurl for the network AI providers (macOS and Linux only, see FORK.md)
-find_package(CURL REQUIRED)
-find_package(Threads REQUIRED)
+# libcurl for the network AI providers. Optional so upstream's other platforms keep building;
+# without it the AI roles have no network provider and stay silent.
+find_package(CURL)
+find_package(Threads)
+if(CURL_FOUND)
+  list(APPEND FORK_FILES ${PROJECT_SOURCE_DIR}/src/ai/http_curl.c)
+else()
+  list(APPEND FORK_FILES ${PROJECT_SOURCE_DIR}/src/ai/http_none.c)
+  message(STATUS "libcurl not found: the fork's AI providers are disabled")
+endif()
 
 option(FORK_BUILD_TESTS "Build the empire fork's unit tests (no game assets needed)" OFF)
 
@@ -30,7 +39,12 @@ option(FORK_BUILD_TESTS "Build the empire fork's unit tests (no game assets need
 # libraries into the game and adds the tests.
 # A macro, not a function: enable_testing() must run in the top-level scope
 macro(fork_setup_targets)
-  target_link_libraries(${SHORT_NAME} CURL::libcurl Threads::Threads)
+  if(CURL_FOUND)
+    target_link_libraries(${SHORT_NAME} CURL::libcurl)
+  endif()
+  if(Threads_FOUND)
+    target_link_libraries(${SHORT_NAME} Threads::Threads)
+  endif()
   if(FORK_BUILD_TESTS)
     enable_testing()
     add_executable(fork_tests
@@ -39,6 +53,7 @@ macro(fork_setup_targets)
         ${PROJECT_SOURCE_DIR}/test/fork/test_ai.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_m1.c
         ${PROJECT_SOURCE_DIR}/src/fork/chronicle.c
+        ${PROJECT_SOURCE_DIR}/src/fork/letter.c
         ${PROJECT_SOURCE_DIR}/src/fork/save_ext.c
         ${PROJECT_SOURCE_DIR}/src/fork/text.c
         ${PROJECT_SOURCE_DIR}/src/ai/budget.c
