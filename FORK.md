@@ -49,6 +49,11 @@ Caesar III assets and no network. CI runs them on Linux and macOS
 | `src/fork/chronicle.c` | `CHRN` section: his memory of the governor, the cached part of his prompt |
 | `src/fork/letter.c`, `text.c` | Parse his JSON reply (favour change capped to +-3, guided replies), clean text to the game's character set |
 | `src/fork/reply.c` | Reply button on any letter he wrote in the last 12 months, and the reply window: guided replies, own words, messenger fee |
+| `src/ai/provider_decisions.c` | Provider `jev`: OpenRouter's Decisions API (`/api/alpha/decisions`), DECIDE only, fails closed |
+| `src/fork/citizens.c` | Notable citizens: who they are, their monthly deed from Jev, its capped effect; `CTZN` section |
+| `src/fork/citizens_rules.c`, `citizens_record.c` | Their rules as pure functions (grievances, mood, legal deeds, caps) and their save records |
+| `src/fork/walker_voice.c`, `walker_cache.c` | Walker voices from a small model, cached per walker type and situation |
+| `src/fork/spend_meter.c` | The spend meter in the city view |
 
 ### Configuration
 
@@ -63,7 +68,10 @@ All optional; files go in the config directory (where Augustus keeps `augustus.i
   reasoning counts as output, so a low cap cuts letters off. A cut-off reply never reaches the
   player as raw JSON; only a complete letter text is kept. The built-in
   Anthropic prices are placeholders, used only when the API reports no cost (OpenRouter does).
+- **Roles built in:** `emperor` (Opus 5.5), `citizen` (Jev, `typesafe/jev-1.14`, needs the
+  OpenRouter key) and `walker` (`anthropic/claude-haiku-5.5` through OpenRouter).
 - **`FORK_AI=0`** turns AI off; **`FORK_AI_PROVIDER=mock`** answers every role offline.
+- **`FORK_SPEND_METER=0`** hides the spend meter.
 - Every request and response is appended to `ai_requests.jsonl` in the savegame directory.
 
 ### How the Emperor behaves
@@ -112,6 +120,50 @@ or unusable answer is retried once; if it still fails, "Your messenger returned"
 is refunded. The player's words reach him between `<governor_letter>` tags, stripped of `< > { }`
 and backticks. While he is active, open play keeps favour instead of resetting it to 50 every month.
 
+### Notable citizens
+
+Five to eight named people (five, plus one per 3,000 population) appear from the city's own
+buildings, one kind at a time so the kinds stay mixed: a trader at a market or warehouse, a priest
+of a temple's god (large temples first), the head of a workshop's guild, a villa owner. Names and
+traits (greedy, pious, proud, generous, timid, ambitious, loyal, quarrelsome) come from a hash, never
+from the game's random generator. Each has a mood, a purse of their own (5 to 20 denarii a month) and
+at most one grievance read from real city state: taxes of 10% or more, food under a month (once the
+city stores food), unemployment of 15% or more, no festival for 24 months, or, for priests, their
+god's happiness under 40. Mood moves a third of the way toward city happiness each month, 20 lower
+with a grievance.
+
+Each month the game builds a legal menu per citizen and Jev picks one; the game applies it:
+
+| Deed | Effect, capped | Legal when |
+| --- | --- | --- |
+| nothing | | always |
+| hoard / sell | their good's price +-5% of base (1 to 10 denarii) | trader or guild; net 3 steps each way at most |
+| petition | a message asking for the fix; fixing it within 12 months brings thanks and +15 mood | a grievance, every 6 months |
+| praise / decry | house happiness +-2 within 10 tiles of their building | praise: no grievance, mood 60+; decry: grievance, mood under 40 |
+| strike | their workshop stops for 16 days | guild, grievance, mood under 30, once a year |
+| donate | 100 denarii from their purse to the treasury | purse 100+, mood 50+ |
+| leave | they go; someone new appears after 6 months | mood under 15 for 3 months |
+
+The deed is checked again when the answer arrives. A failed or refused decision means nothing that
+month; Jev's confidence is not used. Arrivals, petitions, strikes, gifts and departures are messages
+(never pop-ups); price and talk deeds go into a monthly "Talk of the forum" digest. The latest deeds
+reach the Emperor's state summary as "Talk from the city". A citizen whose building is gone leaves.
+
+### Walker voices
+
+Clicking a walker asks the `walker` role for one or two first-person lines, grounded in the walker's
+job, the vanilla phrase they would say, the city's numbers and the latest deeds. The line replaces
+the vanilla phrase once it arrives; it is cached per walker type, phrase and city mood (in steps of
+20) for a game year, 64 lines at most, not saved. Answers for this role are delivered while the info
+window is open; the Emperor's answers wait for the city view. No model, no budget or no answer: the
+vanilla text shows.
+
+### Spend meter
+
+The city view's bottom-left corner shows "AI $0.42 of $5.00 this hour" whenever any role has a
+provider, in grey, then yellow ("slowing down", 70%), orange ("cheaper models", 90%) and red
+("paused until spend falls", 100%).
+
 ## Hooks into upstream files
 
 Keep this list short; every line here is a potential merge conflict.
@@ -130,6 +182,9 @@ Keep this list short; every line here is a potential merge conflict.
 | `src/game/file.c` | `fork_new_game()` in `clear_scenario_data()` |
 | `src/platform/SDL2/augustus.c` | after `game_init()`: run `fork_selftest_run()` if `FORK_SELFTEST` is set |
 | `src/game/file_io.c` | write the trailer after the standard save; read it after loading from file or buffer |
+| `src/window/city.c` | `fork_draw_city_overlay()` in `draw_foreground()` (the spend meter) |
+| `src/window/building/figures.c` | `fork_on_figure_phrase()` in `window_building_play_figure_phrase()` |
+| `src/graphics/lang_text.c` | `fork_text_override()` around `lang_get_string()` in `lang_text_draw_multiline()` (walker voices) |
 
 ## Save format
 
@@ -161,7 +216,9 @@ The AI never changes game state.
   response for the same request hash. Reproduces any bug report that includes its log.
 
 Network providers, the worker thread, `roles.json` and the budget governor are described under M1.
-The Jev decisions provider is not built yet.
+The Jev provider sends a DECIDE request as one `choice` question keyed `d`, options keyed `o1`, `o2`,
+..., and the request's system text and state joined as `state`. `ai_response_margin()` gives the gap
+between the top two probabilities, for the escalation rule still to be decided before M3.
 
 ## In-game self-test
 
@@ -172,7 +229,11 @@ FORK_SELFTEST=1 build/augustus /path/to/caesar3     # optional: FORK_SELFTEST_SC
 Starts the scenario, runs three game months, saves, starts the scenario again (which resets fork
 state), loads the save and checks the META section, then repeats with a second save. With the
 Emperor active it also checks that he wrote a letter and that the chronicle and his state survive
-the round trip; add `FORK_AI_PROVIDER=mock` to run that part offline. The test pumps window events
+the round trip; add `FORK_AI_PROVIDER=mock` to run that part offline. It then runs a year of
+citizen decisions and checks every effect stayed within its cap and that citizens survive the save
+round trip; a new scenario has no buildings, so set `FORK_SELFTEST_CITY=<save file name>` to run that
+year in a grown city from the savegame directory. Finally it clicks a walker and checks a voice line
+replaces the vanilla phrase and that a second click is served from the cache. The test pumps window events
 while it runs, so the desktop does not flag the window as hung; don't run it while you are playing,
 since it opens a second full-screen window. Exits 0 on success. It opens
 the game window briefly and needs the real game files, so it is not part of ctest.
@@ -182,7 +243,14 @@ the game window briefly and needs the real game files, so it is not part of ctes
 - In-game save round trip, automated (`FORK_SELFTEST=1`) and by hand through the game's menus on
   Linux: saves carry the `CEFK` trailer with a `META` section, and load without fork errors.
 - Linux CI (`ubuntu-24.04`) passes the fork tests.
-- Fork unit tests (538 checks) pass, also under AddressSanitizer and UBSan.
+- Fork unit tests (663 checks) pass, also under AddressSanitizer and UBSan (Linux, 3 December).
+- The `one-voice` build and the citizens, walker voice and spend meter build compile and start
+  headless on Linux; without game files the game exits at pre-init as expected.
+- Jev through OpenRouter: a real citizen decision matched the provider's parser exactly (it is a
+  test fixture now); it picked "complain" over "petition" for an angry, proud guild leader, at
+  $0.000022 a decision.
+- Walker voice prompt on `anthropic/claude-haiku-5.5`: a good two-sentence line, 34 output tokens and
+  no reasoning tokens, about $0.00008 a line.
 - The Emperor through OpenRouter (`anthropic/claude-opus-5.5`): the self-test got a real letter in
   the expected JSON, about $0.01 per letter at the start of a game.
 
@@ -198,6 +266,11 @@ the game window briefly and needs the real game files, so it is not part of ctes
   in an open pop-up.
 - Demands, praise, warnings, extensions and forgiveness in a real open-play game, and whether the
   numbers feel fair.
+- Citizens, walker voices and the spend meter in the game: none has run with the Caesar III files.
+  Unchecked: that citizens appear and act in a grown city, that a strike stops production, the
+  digest's noise level, the voice line replacing the phrase in the info window (and the window
+  redrawing when it arrives), the meter's position against other bottom-left UI, and the CTZN
+  round trip in a real save.
 
 - The macOS CI job: its last run was cancelled before any step started (runner never picked it up).
 - `Text ID mismatch` / `Formula ID mismatch during loading` is logged when loading saves. It comes
