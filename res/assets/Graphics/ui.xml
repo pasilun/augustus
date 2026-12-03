@@ -672,19 +672,19 @@
 	<image id="Unmothball_2" src="Unmothball_2"/>
 	<image id="Unmothball_3" src="Unmothball_3"/>
 	<image id="Unmothball_4" src="Unmothball_4"/>
-	<image id="Mothball_1" src="Mothball_1">
+	<image id="Mothball_1">
 		<layer group="this" image="Unmothball_1"/>
 		<layer src="Risk_Widget_Cross" x="1" y="2"/>
 	</image>
-	<image id="Mothball_2" src="Mothball_2">
+	<image id="Mothball_2">
 		<layer group="this" image="Unmothball_2"/>
 		<layer src="Risk_Widget_Cross" x="1" y="2"/>
 	</image>
-	<image id="Mothball_3" src="Mothball_3">
+	<image id="Mothball_3">
 		<layer group="this" image="Unmothball_3"/>
 		<layer src="Risk_Widget_Cross" x="1" y="2"/>
 	</image>
-	<image id="Mothball_4" src="Mothball_4">
+	<image id="Mothball_4">
 		<layer group="this" image="Unmothball_4"/>
 		<layer src="Risk_Widget_Cross" x="1" y="2"/>
 	</image>
@@ -1844,10 +1844,10 @@
 		<layer src="Trade_Ledger_H_sml" x="0" y="0" width="24" height="24"/>
 	</image>
 	<image id="Diagonal_Lines_L" width="8" height="8">
-		<layer src="Double_slash_l"/>
+		<layer src="Double_Slash_l"/>
 	</image>
 	<image id="Diagonal_Lines_R" width="8" height="8">
-		<layer src="Double_slash_r"/>
+		<layer src="Double_Slash_r"/>
 	</image>
 	<image id="Font_Brown_Up_Arrow" src = "Font_Brown_Up_Arrow"/>
 	<image id="Font_Brown_Down_Arrow" src = "Font_Brown_Down_Arrow"/>

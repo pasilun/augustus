@@ -2423,17 +2423,14 @@
 	<image id="caravanserai_walker_death_06">
 		<layer src="slave_death_06"/>
 		<layer src="mess_walker_death_06" x="0" y="16"/>
-		<layer src="caravanserai_walker_death_06" x="0" y="16"/>
 	</image>
 	<image id="caravanserai_walker_death_07">
 		<layer src="slave_death_07"/>
 		<layer src="mess_walker_death_07" x="0" y="16"/>
-		<layer src="caravanserai_walker_death_07" x="0" y="16"/>
 	</image>
 	<image id="caravanserai_walker_death_08">
 		<layer src="slave_death_08"/>
 		<layer src="mess_walker_death_08" x="0" y="16"/>
-		<layer src="caravanserai_walker_death_08" x="0" y="16"/>
 	</image>
 	<!-- Note: Caravanserai walker walking animation frames NORTH-EAST DIRECTION 01-12 -->
 	<image id="caravanserai_walker_ne_01">
@@ -2947,7 +2944,6 @@
 	</image>
 	<image id="overseer_death_05">
 		<layer group="229" image="100"/>
-		<layer src="overseer_death_05"/>
 	</image>
 	<image id="overseer_death_06">
 		<layer group="229" image="101"/>
@@ -3801,7 +3797,6 @@
 	</image>
 	<image id="caravanserai_overseer_death_05">
 		<layer group="229" image="100"/>
-		<layer src="caravanserai_overseer_death_05"/>
 	</image>
 	<image id="caravanserai_overseer_death_06">
 		<layer group="229" image="101"/>

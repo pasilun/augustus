@@ -462,15 +462,15 @@
 	</image>
 	<image id="Caravanserai_S_On_01" width="238" height="155">
 		<layer src="Caravanserai_ON_Base" x="47" y="55"/>
-		<layer src="Caravanserai_S_ON_01" x="79" y="37"/>
+		<layer src="Caravanserai_s_ON_01" x="79" y="37"/>
 	</image>
 	<image id="Caravanserai_S_On_02" width="238" height="155">
 		<layer src="Caravanserai_ON_Base" x="47" y="55"/>
-		<layer src="Caravanserai_S_On_02" x="79" y="37"/>
+		<layer src="Caravanserai_s_ON_02" x="79" y="37"/>
 	</image>
 	<image id="Caravanserai_S_On_03" width="238" height="155">
 		<layer src="Caravanserai_ON_Base" x="47" y="55"/>
-		<layer src="Caravanserai_S_On_03" x="79" y="37"/>
+		<layer src="Caravanserai_S_ON_03" x="79" y="37"/>
 	</image>
 	<!-- Note: Caravanserai OFF Variant for Central, Northern and Southern Climates Respectively -->
 	<image id="Caravanserai_C_OFF" width="238" height="155" isometric="true">
