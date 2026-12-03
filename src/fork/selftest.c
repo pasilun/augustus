@@ -14,6 +14,8 @@
 #include "fork/citizens_rules.h"
 #include "fork/walker_voice.h"
 #include "figure/figure.h"
+#include "building/building.h"
+#include "city/population.h"
 #include "fork/emperor.h"
 #include "fork/emperor_rules.h"
 #include "fork/fork.h"
@@ -25,6 +27,7 @@
 #include "core/lang.h"
 #include "game/resource.h"
 #include "scenario/custom_messages.h"
+#include "scenario/event/controller.h"
 #include "scenario/request.h"
 
 #include <stdio.h>
@@ -135,6 +138,33 @@ static void print_last_letter(void)
  * A year of citizen decisions. A new scenario has no buildings, so citizens only appear in a grown
  * city: set FORK_SELFTEST_CITY to a saved game's file name to run the year there.
  */
+static int count_buildings(building_type from, building_type to)
+{
+    int count = 0;
+    for (building_type type = from; type <= to; type++) {
+        for (building *b = building_first_of_type(type); b; b = b->next_of_type) {
+            count += b->state == BUILDING_STATE_IN_USE;
+        }
+    }
+    return count;
+}
+
+static void print_city(void)
+{
+    int workshops = 0;
+    for (int r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        building_type type = resource_get_data(r)->industry;
+        if (type != BUILDING_NONE) {
+            workshops += count_buildings(type, type);
+        }
+    }
+    printf("[fork selftest] city: population %d, markets %d, warehouses %d, temples %d, industries %d, villas %d\n",
+        city_population(), count_buildings(BUILDING_MARKET, BUILDING_MARKET),
+        count_buildings(BUILDING_WAREHOUSE, BUILDING_WAREHOUSE),
+        count_buildings(BUILDING_SMALL_TEMPLE_CERES, BUILDING_LARGE_TEMPLE_VENUS), workshops,
+        count_buildings(BUILDING_HOUSE_SMALL_VILLA, BUILDING_HOUSE_LUXURY_PALACE));
+}
+
 static void run_citizens_year(void)
 {
     if (!fork_ai_role_enabled("citizen")) {
@@ -145,6 +175,7 @@ static void run_citizens_year(void)
     if (city && *city) {
         check(game_file_load_saved_game(dir_get_file_at_location(city, PATH_LOCATION_SAVEGAME)) == FILE_LOAD_SUCCESS,
             "load the citizens' city");
+        print_city();
     }
     for (int month = 0; month < 12; month++) {
         run_months(1);
@@ -330,9 +361,15 @@ int fork_selftest_run(void (*pump_window_events)(void))
     int citizens = fork_citizens_count();
     int deeds = fork_citizens_deed_count();
 
+    // Scenario texts and formulas must survive the round trip without gaining an empty slot
+    unsigned int text_id = scenario_text_get_new(string_from_ascii("fork selftest text"));
+    unsigned int formula_id = scenario_formula_add(string_from_ascii("7"), 0, 10);
+
+    // A loaded city brings its own save count, so count from there
+    int saves = fork_meta_save_count();
     const char *filename = dir_append_location(SELFTEST_FILE, PATH_LOCATION_SAVEGAME);
     check(game_file_write_saved_game(filename), "first save");
-    check(fork_meta_save_count() == 1, "save count is 1 after first save");
+    check(fork_meta_save_count() == saves + 1, "save count goes up by one with the first save");
     check(file_has_trailer(filename), "save file contains CEFK trailer with META");
 
     // A fresh scenario resets fork state, so a passing check below proves it came from the file
@@ -342,17 +379,23 @@ int fork_selftest_run(void (*pump_window_events)(void))
 
     check(game_file_load_saved_game(filename) == FILE_LOAD_SUCCESS, "load saved game");
     check(game_time_total_months() == months, "game time restored");
-    check(fork_meta_save_count() == 1, "META save count restored from file");
+    check(fork_meta_save_count() == saves + 1, "META save count restored from file");
     check(strcmp(fork_meta_created_with(), FORK_VERSION) == 0, "META created_with restored from file");
     check(fork_chronicle_count() == chronicle, "chronicle restored from file");
     check(fork_emperor_letters_sent() == letters, "Emperor state restored from file");
     check(fork_citizens_count() == citizens, "citizens restored from file (CTZN)");
     check(fork_citizens_deed_count() == deeds, "citizens' deeds restored from file");
+    const uint8_t *text = scenario_text_get_text(text_id);
+    check(text && strcmp((const char *) text, "fork selftest text") == 0, "scenario text restored from file");
+    const uint8_t *formula = scenario_formula_get_string(formula_id);
+    check(formula && strcmp((const char *) formula, "7") == 0, "scenario formula restored from file");
+    check(scenario_text_get_new(string_from_ascii("next")) == text_id + 1, "loading adds no empty scenario text");
+    check(scenario_formula_add(string_from_ascii("1"), 0, 10) == formula_id + 1, "loading adds no empty formula");
 
     check(game_file_write_saved_game(filename), "second save");
-    check(fork_meta_save_count() == 2, "save count is 2 after second save");
+    check(fork_meta_save_count() == saves + 2, "save count goes up by one with the second save");
     check(game_file_load_saved_game(filename) == FILE_LOAD_SUCCESS, "load second save");
-    check(fork_meta_save_count() == 2, "META save count 2 restored from file");
+    check(fork_meta_save_count() == saves + 2, "META save count after the second save restored from file");
 
     remove(filename);
     printf("[fork selftest] %s\n", failures ? "FAILED" : "PASSED");

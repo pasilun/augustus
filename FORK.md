@@ -171,7 +171,7 @@ Keep this list short; every line here is a potential merge conflict.
 | File | Hook |
 | --- | --- |
 | `CMakeLists.txt` | `include(cmake/fork.cmake)`, `${FORK_FILES}` in `SOURCE_FILES`, `fork_setup_targets()` at the end |
-| `src/game/game.c` | `fork_init()` in `game_pre_init()`; `fork_on_frame()` at the end of `game_run()`; `fork_shutdown()` in `game_exit()` |
+| `src/game/game.c` | `fork_init()` at the end of `game_pre_init()`, once the game files have loaded (opened from Finder, Augustus tries several folders first, and the fork must read `keys.json` from the right one); `fork_on_frame()` at the end of `game_run()`; `fork_shutdown()` in `game_exit()` |
 | `src/game/tick.c` | `fork_on_month_end()` in `advance_month()`, after ratings and before the monthly autosave |
 | `src/city/ratings.c` | `&& !fork_keeps_favour()` on the open-play monthly favour reset |
 | `src/city/emperor.c` | `fork_on_gift_sent()` in `city_emperor_send_gift()` |
@@ -185,6 +185,20 @@ Keep this list short; every line here is a potential merge conflict.
 | `src/window/city.c` | `fork_draw_city_overlay()` in `draw_foreground()` (the spend meter) |
 | `src/window/building/figures.c` | `fork_on_figure_phrase()` in `window_building_play_figure_phrase()` |
 | `src/graphics/lang_text.c` | `fork_text_override()` around `lang_get_string()` in `lang_text_draw_multiline()` (walker voices) |
+
+## Fixes to upstream code
+
+Bugs found while testing the fork, fixed here because they get in the way; each is small and worth
+sending upstream (Keriew/augustus still had them on 2 December 2026).
+
+| File | Fix |
+| --- | --- |
+| `src/scenario/event/controller.c` | Saving scenario texts and formulas counted the reserved index 0 but did not write it, so every load logged `Text ID mismatch` / `Formula ID mismatch during loading`, read uninitialised bytes and added an empty slot. Saves now count what they write; older saves load quietly. The self-test checks it. |
+| `res/assets/Graphics/walkers.xml` | Dropped the layers `caravanserai_walker_death_06`-`08`, `caravanserai_overseer_death_05` and `overseer_death_05`, whose PNGs do not exist (the same frames' base layers stay). |
+| `res/assets/Graphics/ui.xml` | `Mothball_1`-`4` named a PNG of their own that does not exist; they are built from their layers alone now. `Double_slash_l`/`_r` match the files' case (`Double_Slash_*`). |
+| `res/assets/Graphics/monuments.xml` | `Caravanserai_S_ON_01`-`03` match the files' case. They only loaded on case-insensitive file systems (macOS), not on Linux. |
+
+Still dangling, left alone because nothing loads them: the `ibex_*` walker images and `Reeds_Cart_*`.
 
 ## Save format
 
@@ -253,15 +267,20 @@ the game window briefly and needs the real game files, so it is not part of ctes
   no reasoning tokens, about $0.00008 a line.
 - The Emperor through OpenRouter (`anthropic/claude-opus-5.5`): the self-test got a real letter in
   the expected JSON, about $0.01 per letter at the start of a game.
+- macOS 13 (Intel), 3 December: the game builds; the fork unit tests (663 checks) pass, also under
+  ASan/UBSan; `FORK_SELFTEST=1 FORK_AI_PROVIDER=mock` passes with the real Caesar III files (GOG
+  edition), including the one-voice checks (his words in the request window, the title kept,
+  replies to older letters, the injection cap, gift and new emperor letters), the walker voice and
+  its cache, and the CTZN round trip on Valentia (no citizens there: it has no buildings).
+- Opened from Finder (`/Applications`), the game finds the data folder from its saved preference,
+  reads `keys.json` there and starts all three roles on OpenRouter.
 
 ## Not yet verified
 
 - The Anthropic provider against the real Anthropic API (only tested with a fake transport), including
   the `"ttl": "1h"` cache setting.
 - Prompt caching in play: the chronicle is below the minimum cacheable size early in a game.
-- The one-voice build (branch `one-voice`) has not run in the game yet: it was written in a
-  workspace without the Caesar III files, so `FORK_SELFTEST` (updated for one voice, replies to
-  older letters and the gift and trust checks) and live letters still need a first run.
+- The live self-test (real providers) on this branch: so far only the mock run above.
 - The Reply button's position next to the Dispatch button, and his words replacing the canned text
   in an open pop-up.
 - Demands, praise, warnings, extensions and forgiveness in a real open-play game, and whether the
@@ -273,11 +292,12 @@ the game window briefly and needs the real game files, so it is not part of ctes
   round trip in a real save.
 
 - The macOS CI job: its last run was cancelled before any step started (runner never picked it up).
-- `Text ID mismatch` / `Formula ID mismatch during loading` is logged when loading saves. It comes
-  from upstream's scenario event code, not the fork trailer, but this has not been checked against
-  a pristine upstream build.
 - The upstream `Build Augustus` workflow fails on Windows MSVC (dav1d `__has_include_next`). The fork
   does not support Windows, so this is not a fork problem.
+
+- On macOS 13 the Mac's own audio driver can hang (`AppleHDAHALPlugIn` stuck in `IOServiceOpen`),
+  and with it every app that opens audio, the game included. Not a game problem: `sudo killall
+  coreaudiod` or a restart fixes it, and `SDL_AUDIODRIVER=dummy` runs the game without sound.
 
 ## Platforms
 
