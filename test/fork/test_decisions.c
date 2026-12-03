@@ -91,6 +91,24 @@ static void test_parse(void)
     CHECK(margin > 0.49f && margin < 0.51f);
     ai_response_free(&resp);
 
+    // A real answer from typesafe/jev-1.14 (3 December 2026), six options
+    ai_request six;
+    ai_request_init(&six, AI_REQUEST_DECIDE, "citizen");
+    for (int i = 0; i < 6; i++) {
+        ai_request_add_option(&six, "x");
+    }
+    CHECK(ai_decisions_parse_response(&six,
+        "{\"id\":\"gen-dec-1796318297-prNmPF5ClZFZZXtnfT3R\",\"model\":\"typesafe/jev-1.14-20261014\","
+        "\"provider\":\"TypeSafe\",\"answers\":{\"d\":{\"type\":\"choice\",\"choice\":\"o5\","
+        "\"probabilities\":{\"o1\":0,\"o2\":0.02,\"o3\":0.01,\"o4\":0.36,\"o5\":0.56,\"o6\":0.05},"
+        "\"confidence\":0.47}},\"usage\":{\"input_tokens\":523,\"output_tokens\":66,\"cost\":0.000021966,"
+        "\"is_byok\":false,\"cost_details\":{\"upstream_inference_cost\":0.000021966}}}", 0, &resp));
+    CHECK(resp.choice == 4 && resp.input_tokens == 523 && resp.cost_usd > 0.0000219 && resp.cost_usd < 0.000022);
+    margin = ai_response_margin(&resp, 6);
+    CHECK(margin > 0.19f && margin < 0.21f);
+    ai_response_free(&resp);
+    ai_request_free(&six);
+
     // Close call: the margin says so
     CHECK(ai_decisions_parse_response(&req,
         "{\"answers\":{\"d\":{\"type\":\"choice\",\"choice\":\"o3\","
