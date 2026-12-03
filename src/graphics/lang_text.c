@@ -3,6 +3,7 @@
 #include "core/lang.h"
 #include "core/locale.h"
 #include "core/string.h"
+#include "fork/fork.h"
 #include "graphics/text.h"
 
 int lang_text_get_width(int group, int number, font_t font)
@@ -169,6 +170,6 @@ void lang_text_draw_month_year_max_width(
 
 int lang_text_draw_multiline(int group, int number, int x_offset, int y_offset, int box_width, font_t font)
 {
-    const uint8_t *str = lang_get_string(group, number);
+    const uint8_t *str = fork_text_override(group, number, lang_get_string(group, number));
     return text_draw_multiline(str, x_offset, y_offset, box_width, 0, font, 0);
 }

@@ -17,6 +17,7 @@
 #include "figure/trader.h"
 #include "figuretype/depot.h"
 #include "figuretype/trader.h"
+#include "fork/fork.h"
 #include "graphics/button.h"
 #include "graphics/generic_button.h"
 #include "graphics/graphics.h"
@@ -867,6 +868,7 @@ void window_building_play_figure_phrase(building_info_context *c)
     figure *f = figure_get(figure_id);
     c->figure.sound_id = figure_phrase_play(f);
     c->figure.phrase_id = f->phrase_id;
+    fork_on_figure_phrase(figure_id, c->figure.sound_id, c->figure.phrase_id);
 }
 
 static void depot_recall(const generic_button *button)

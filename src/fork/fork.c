@@ -10,6 +10,8 @@
 #include "fork/spend_meter.h"
 #include "fork/version.h"
 #include "fork/voice.h"
+#include "fork/walker_cache.h"
+#include "fork/walker_voice.h"
 #include "graphics/window.h"
 
 void fork_init(void)
@@ -31,6 +33,7 @@ void fork_init(void)
 void fork_new_game(void)
 {
     fork_save_ext_reset_all();
+    fork_walker_cache_clear();
 }
 
 void fork_on_month_end(void)
@@ -44,7 +47,24 @@ void fork_on_frame(void)
     // Letters open as pop-ups, so only deliver them while the player is looking at the city
     if (window_is(WINDOW_CITY) || window_is(WINDOW_CITY_MILITARY)) {
         fork_ai_poll();
+    } else if (window_is(WINDOW_BUILDING_INFO)) {
+        fork_ai_poll_role("walker");
     }
+}
+
+void fork_on_figure_phrase(int figure_id, int sound_id, int phrase_id)
+{
+    if (sound_id >= 1 && phrase_id >= 0) {
+        fork_walker_voice_on_click(figure_id, 21 * (sound_id - 1) + phrase_id + 1);
+    } else {
+        fork_walker_voice_on_click(figure_id, 0);
+    }
+}
+
+const uint8_t *fork_text_override(int group, int number, const uint8_t *str)
+{
+    const uint8_t *voice = group == 130 ? fork_walker_voice_text(number) : 0;
+    return voice ? voice : str;
 }
 
 void fork_on_city_message(int message_type, int param1, int param2)

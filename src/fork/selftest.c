@@ -12,6 +12,8 @@
 #include "fork/chronicle.h"
 #include "fork/citizens.h"
 #include "fork/citizens_rules.h"
+#include "fork/walker_voice.h"
+#include "figure/figure.h"
 #include "fork/emperor.h"
 #include "fork/emperor_rules.h"
 #include "fork/fork.h"
@@ -171,6 +173,38 @@ static void run_citizens_year(void)
     }
 }
 
+/** A walker's voice: a line arrives for a clicked walker and replaces the vanilla phrase */
+static void check_walker_voice(void)
+{
+    if (!fork_ai_role_enabled("walker")) {
+        printf("[fork selftest] walker AI off, skipping the walker voice check\n");
+        return;
+    }
+    unsigned int found = 0;
+    for (unsigned int id = 1; id < figure_count() && !found; id++) {
+        figure *f = figure_get(id);
+        if (f && f->id == id && f->state == FIGURE_STATE_ALIVE) {
+            found = id;
+        }
+    }
+    if (!found) {
+        printf("[fork selftest] no walker in the city, skipping the walker voice check\n");
+        return;
+    }
+    int requests = fork_walker_voice_requests();
+    fork_walker_voice_on_click((int) found, 1);
+    check(fork_walker_voice_requests() == requests + 1, "clicking a walker asks for a voice");
+    check(wait_for_ai(), "AI worker finished the walker's line");
+    const uint8_t *line = fork_walker_voice_text(1);
+    check(line != 0, "the walker's line replaces the vanilla phrase");
+    if (line) {
+        printf("[fork selftest] walker says: %s\n", (const char *) line);
+    }
+    check(fork_walker_voice_text(2) == 0, "other phrases stay vanilla");
+    fork_walker_voice_on_click((int) found, 1);
+    check(fork_walker_voice_requests() == requests + 1, "a second click is answered from the cache");
+}
+
 int fork_selftest_requested(void)
 {
     const char *value = getenv("FORK_SELFTEST");
@@ -289,6 +323,7 @@ int fork_selftest_run(void (*pump_window_events)(void))
     }
 
     run_citizens_year();
+    check_walker_voice();
     months = game_time_total_months();
     letters = fork_emperor_letters_sent();
     chronicle = fork_chronicle_count();

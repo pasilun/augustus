@@ -23,6 +23,8 @@ typedef struct {
     unsigned int session;
     fork_ai_callback callback;
     ai_request req;
+    int ready;          /**< Answered, held back by fork_ai_poll_role() for the next full poll */
+    ai_response resp;
 } pending_request;
 
 static struct {
@@ -165,7 +167,11 @@ void fork_ai_shutdown(void)
     for (int i = 0; i < MAX_PENDING; i++) {
         if (data.pending[i].ticket) {
             ai_request_free(&data.pending[i].req);
+            if (data.pending[i].ready) {
+                ai_response_free(&data.pending[i].resp);
+            }
             data.pending[i].ticket = 0;
+            data.pending[i].ready = 0;
         }
     }
     ai_log_close(data.log);
@@ -229,6 +235,7 @@ int fork_ai_submit(const ai_request *req, fork_ai_callback callback)
         return 0;
     }
     slot->req.use_cheap_model = level >= AI_BUDGET_CHEAP;
+    slot->ready = 0;
     slot->ticket = ai_worker_submit(data.worker, &slot->req);
     if (!slot->ticket) {
         ai_request_free(&slot->req);
@@ -248,33 +255,62 @@ int fork_ai_pending(void)
     return count;
 }
 
-void fork_ai_poll(void)
+static void deliver(pending_request *p, ai_response *resp)
+{
+    if (!resp->ok) {
+        log_error("AI: request failed:", resp->error, 0);
+    }
+    // Failures go to the callback too, so callers can retry or tell the player
+    if (p->session == data.session && p->callback) {
+        p->callback(&p->req, resp);
+    }
+    ai_request_free(&p->req);
+    ai_response_free(resp);
+    p->ticket = 0;
+    p->ready = 0;
+}
+
+static void poll(const char *only_role)
 {
     if (!data.worker) {
         return;
+    }
+    if (!only_role) {
+        for (int i = 0; i < MAX_PENDING; i++) {
+            if (data.pending[i].ticket && data.pending[i].ready) {
+                deliver(&data.pending[i], &data.pending[i].resp);
+            }
+        }
     }
     unsigned int ticket;
     ai_response resp;
     while (ai_worker_poll(data.worker, &ticket, &resp)) {
         ai_budget_record(time_get_millis(), resp.cost_usd);
-        for (int i = 0; i < MAX_PENDING; i++) {
-            pending_request *p = &data.pending[i];
-            if (p->ticket != ticket) {
-                continue;
+        pending_request *p = 0;
+        for (int i = 0; i < MAX_PENDING && !p; i++) {
+            if (data.pending[i].ticket == ticket) {
+                p = &data.pending[i];
             }
-            if (!resp.ok) {
-                log_error("AI: request failed:", resp.error, 0);
-            }
-            // Failures go to the callback too, so callers can retry or tell the player
-            if (p->session == data.session && p->callback) {
-                p->callback(&p->req, &resp);
-            }
-            ai_request_free(&p->req);
-            p->ticket = 0;
-            break;
         }
-        ai_response_free(&resp);
+        if (!p) {
+            ai_response_free(&resp);
+        } else if (only_role && strcmp(p->req.role, only_role) != 0) {
+            p->resp = resp; // ownership moves to the slot
+            p->ready = 1;
+        } else {
+            deliver(p, &resp);
+        }
     }
+}
+
+void fork_ai_poll(void)
+{
+    poll(0);
+}
+
+void fork_ai_poll_role(const char *role)
+{
+    poll(role);
 }
 
 int fork_ai_flush(int timeout_ms)

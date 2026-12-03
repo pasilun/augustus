@@ -18,6 +18,8 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/spend_meter.c
     ${PROJECT_SOURCE_DIR}/src/fork/text.c
     ${PROJECT_SOURCE_DIR}/src/fork/voice.c
+    ${PROJECT_SOURCE_DIR}/src/fork/walker_cache.c
+    ${PROJECT_SOURCE_DIR}/src/fork/walker_voice.c
     ${PROJECT_SOURCE_DIR}/src/ai/budget.c
     ${PROJECT_SOURCE_DIR}/src/ai/log.c
     ${PROJECT_SOURCE_DIR}/src/ai/provider_llm.c
@@ -63,10 +65,12 @@ macro(fork_setup_targets)
         ${PROJECT_SOURCE_DIR}/test/fork/test_voice.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_decisions.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_citizens.c
+        ${PROJECT_SOURCE_DIR}/test/fork/test_walker.c
         ${PROJECT_SOURCE_DIR}/src/fork/chronicle.c
         ${PROJECT_SOURCE_DIR}/src/fork/emperor_rules.c
         ${PROJECT_SOURCE_DIR}/src/fork/citizens_rules.c
         ${PROJECT_SOURCE_DIR}/src/fork/citizens_record.c
+        ${PROJECT_SOURCE_DIR}/src/fork/walker_cache.c
         ${PROJECT_SOURCE_DIR}/src/fork/voice.c
         ${PROJECT_SOURCE_DIR}/src/fork/letter.c
         ${PROJECT_SOURCE_DIR}/src/fork/save_ext.c
