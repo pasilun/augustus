@@ -49,6 +49,7 @@ void fork_on_frame(void)
         fork_ai_poll();
     } else if (window_is(WINDOW_BUILDING_INFO)) {
         fork_ai_poll_role("walker");
+        fork_walker_voice_on_frame();
     }
 }
 

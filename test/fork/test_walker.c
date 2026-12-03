@@ -65,8 +65,22 @@ static void test_clean(void)
     CHECK(longer[strlen(longer) - 1] != ' ');
 }
 
+static void test_hold(void)
+{
+    // Nothing on its way: the vanilla phrase shows
+    CHECK(!fork_walker_hold_phrase(0, 1000, 1000));
+    // On its way: empty until the wait runs out, then the vanilla phrase
+    CHECK(fork_walker_hold_phrase(1, 1000, 1000));
+    CHECK(fork_walker_hold_phrase(1, 1000, 1000 + FORK_WALKER_WAIT_MS - 1));
+    CHECK(!fork_walker_hold_phrase(1, 1000, 1000 + FORK_WALKER_WAIT_MS));
+    CHECK(!fork_walker_hold_phrase(1, 1000, 1000000));
+    // A clock that went backwards never holds the phrase forever
+    CHECK(!fork_walker_hold_phrase(1, 5000, 1000));
+}
+
 void test_walker(void)
 {
     test_cache();
     test_clean();
+    test_hold();
 }

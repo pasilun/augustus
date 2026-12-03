@@ -18,6 +18,9 @@ void fork_walker_voice_on_click(int figure_id, int phrase);
 /** The voice line to draw in place of vanilla phrase number in group 130, or 0 for vanilla */
 const uint8_t *fork_walker_voice_text(int phrase);
 
+/** Each frame while the info window is open: redraws it once when the wait for a line runs out */
+void fork_walker_voice_on_frame(void);
+
 /** Requests sent, for the self-test */
 int fork_walker_voice_requests(void);
 

@@ -137,3 +137,8 @@ int fork_walker_clean_line(char *line)
     line[0] = 0;
     return 0;
 }
+
+int fork_walker_hold_phrase(int waiting, uint64_t asked_ms, uint64_t now_ms)
+{
+    return waiting && now_ms >= asked_ms && now_ms - asked_ms < FORK_WALKER_WAIT_MS;
+}

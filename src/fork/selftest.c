@@ -225,6 +225,8 @@ static void check_walker_voice(void)
     int requests = fork_walker_voice_requests();
     fork_walker_voice_on_click((int) found, 1);
     check(fork_walker_voice_requests() == requests + 1, "clicking a walker asks for a voice");
+    const uint8_t *pending = fork_walker_voice_text(1);
+    check(pending && pending[0] == 0, "the phrase shows nothing while the line is on its way");
     check(wait_for_ai(), "AI worker finished the walker's line");
     const uint8_t *line = fork_walker_voice_text(1);
     check(line != 0, "the walker's line replaces the vanilla phrase");

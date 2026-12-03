@@ -7,6 +7,7 @@
 #include "city/sentiment.h"
 #include "core/lang.h"
 #include "core/string.h"
+#include "core/time.h"
 #include "figure/figure.h"
 #include "figure/type.h"
 #include "fork/ai.h"
@@ -34,7 +35,9 @@ static struct {
     fork_walker_key current;
     int has_current;
     fork_walker_key waiting[MAX_WAITING];
+    time_millis asked_ms[MAX_WAITING];
     int num_waiting;
+    int wait_over_drawn;
     int requests;
     uint8_t shown[FORK_WALKER_LINE_LENGTH];
 } data;
@@ -50,21 +53,36 @@ static int same(const fork_walker_key *a, const fork_walker_key *b)
     return a->figure_type == b->figure_type && a->phrase == b->phrase && a->mood_step == b->mood_step;
 }
 
-static int is_waiting(const fork_walker_key *key)
+/** The index of key among the lines on their way, or -1 */
+static int waiting_index(const fork_walker_key *key)
 {
     for (int i = 0; i < data.num_waiting; i++) {
         if (same(&data.waiting[i], key)) {
-            return 1;
+            return i;
         }
     }
-    return 0;
+    return -1;
+}
+
+static int is_waiting(const fork_walker_key *key)
+{
+    return waiting_index(key) >= 0;
+}
+
+/** Whether the current phrase is held back (shown empty) while its line is on its way */
+static int holding_current(void)
+{
+    int i = data.has_current ? waiting_index(&data.current) : -1;
+    return fork_walker_hold_phrase(i >= 0, i >= 0 ? data.asked_ms[i] : 0, time_get_millis());
 }
 
 static void stop_waiting(const fork_walker_key *key)
 {
     for (int i = 0; i < data.num_waiting; i++) {
         if (same(&data.waiting[i], key)) {
-            data.waiting[i] = data.waiting[--data.num_waiting];
+            data.num_waiting--;
+            data.waiting[i] = data.waiting[data.num_waiting];
+            data.asked_ms[i] = data.asked_ms[data.num_waiting];
             return;
         }
     }
@@ -90,14 +108,15 @@ static void on_line(const ai_request *req, const ai_response *resp)
     }
     stop_waiting(&key);
     if (!resp->ok || !resp->text) {
-        return; // the vanilla line stays
+        window_invalidate(); // the vanilla line shows again
+        return;
     }
     char line[FORK_WALKER_LINE_LENGTH * 2];
     snprintf(line, sizeof(line), "%s", resp->text);
     if (fork_walker_clean_line(line)) {
         fork_walker_cache_put(&key, line, game_time_total_months());
-        window_invalidate();
     }
+    window_invalidate();
 }
 
 static void ask(const figure *f, const fork_walker_key *key)
@@ -128,7 +147,8 @@ static void ask(const figure *f, const fork_walker_key *key)
     ai_request_set_state(&req, state);
     ai_request_set_question(&req, "What do they say to the governor?");
     if (fork_ai_submit(&req, on_line)) {
-        data.waiting[data.num_waiting++] = *key;
+        data.waiting[data.num_waiting] = *key;
+        data.asked_ms[data.num_waiting++] = time_get_millis();
         data.requests++;
     }
     ai_request_free(&req);
@@ -137,6 +157,7 @@ static void ask(const figure *f, const fork_walker_key *key)
 void fork_walker_voice_on_click(int figure_id, int phrase)
 {
     data.has_current = 0;
+    data.wait_over_drawn = 0;
     figure *f = figure_get(figure_id);
     if (!f || f->id <= 0 || phrase < 1) {
         return;
@@ -158,10 +179,22 @@ const uint8_t *fork_walker_voice_text(int phrase)
     }
     const char *line = fork_walker_cache_get(&data.current, game_time_total_months());
     if (!line) {
+        if (holding_current()) {
+            data.shown[0] = 0; // nothing until the line arrives
+            return data.shown;
+        }
         return 0;
     }
     string_copy(string_from_ascii(line), data.shown, sizeof(data.shown));
     return data.shown;
+}
+
+void fork_walker_voice_on_frame(void)
+{
+    if (data.has_current && !data.wait_over_drawn && is_waiting(&data.current) && !holding_current()) {
+        data.wait_over_drawn = 1;
+        window_invalidate(); // waited long enough: the vanilla phrase shows
+    }
 }
 
 int fork_walker_voice_requests(void)

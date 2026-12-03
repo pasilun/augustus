@@ -2,6 +2,7 @@
 #define FORK_WALKER_CACHE_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 /**
  * @file
@@ -14,6 +15,7 @@
 #define FORK_WALKER_CACHE_SIZE 64
 #define FORK_WALKER_LINE_LENGTH 200
 #define FORK_WALKER_LINE_MONTHS 12
+#define FORK_WALKER_WAIT_MS 8000   /**< How long the phrase stays empty while a line is on its way */
 
 typedef struct {
     int figure_type;
@@ -36,5 +38,12 @@ int fork_walker_cache_count(void);
  * Works in place. Returns 0 if nothing usable is left.
  */
 int fork_walker_clean_line(char *line);
+
+/**
+ * Whether to show nothing in place of the vanilla phrase: a line for it is on its way (waiting) and
+ * was asked for less than FORK_WALKER_WAIT_MS ago. Past that, or with nothing on its way, the vanilla
+ * phrase shows, so a slow or lost answer never leaves the window empty.
+ */
+int fork_walker_hold_phrase(int waiting, uint64_t asked_ms, uint64_t now_ms);
 
 #endif // FORK_WALKER_CACHE_H

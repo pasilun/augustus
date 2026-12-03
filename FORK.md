@@ -153,8 +153,9 @@ reach the Emperor's state summary as "Talk from the city". A citizen whose build
 ### Walker voices
 
 Clicking a walker asks the `walker` role for one or two first-person lines, grounded in the walker's
-job, the vanilla phrase they would say, the city's numbers and the latest deeds. The line replaces
-the vanilla phrase once it arrives; it is cached per walker type, phrase and city mood (in steps of
+job, the vanilla phrase they would say, the city's numbers and the latest deeds. While the line is
+on its way the phrase shows nothing, for at most 8 seconds; then the line replaces it, or the
+vanilla phrase shows if no line came (a failed answer shows it at once). The line is cached per walker type, phrase and city mood (in steps of
 20) for a game year, 64 lines at most, not saved. Answers for this role are delivered while the info
 window is open; the Emperor's answers wait for the city view. No model, no budget or no answer: the
 vanilla text shows.
