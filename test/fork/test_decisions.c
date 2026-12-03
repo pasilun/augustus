@@ -163,7 +163,17 @@ static void test_provider(void)
     ai_roles_defaults(&roles);
     const ai_role *role = ai_roles_find(&roles, "citizen");
     CHECK(role && strcmp(role->provider, "jev") == 0 && strcmp(role->model, "typesafe/jev-1.14") == 0);
-    CHECK(ai_roles_find(&roles, "walker") != 0);
+    const ai_role *walker = ai_roles_find(&roles, "walker");
+    CHECK(walker && strcmp(walker->reasoning, "none") == 0);
+    CHECK(ai_roles_find(&roles, "emperor") && ai_roles_find(&roles, "emperor")->reasoning[0] == 0);
+    char error[100];
+    CHECK(ai_roles_parse(&roles, "{\"roles\":{\"walker\":{\"reasoning\":\"low\"},"
+        "\"emperor\":{\"max_tokens\":1200}}}", error, sizeof(error)));
+    CHECK(strcmp(ai_roles_find(&roles, "walker")->reasoning, "low") == 0);
+    CHECK(strcmp(ai_roles_find(&roles, "walker")->model, "anthropic/claude-haiku-5.5") == 0);
+    CHECK(ai_roles_find(&roles, "emperor")->reasoning[0] == 0);
+    ai_roles_defaults(&roles);
+    role = ai_roles_find(&roles, "citizen");
     CHECK(ai_provider_decisions_create(role, "", 0, fake_post) == 0);
 
     ai_provider *provider = ai_provider_decisions_create(role, "sk-or-test", 0, fake_post);

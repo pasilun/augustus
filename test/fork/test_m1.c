@@ -158,10 +158,14 @@ static void test_openrouter_wire(void)
 {
     ai_request req;
     make_letter_request(&req);
-    char *body = ai_openrouter_build_body(&req, "anthropic/claude-opus-5.5", 400);
+    char *body = ai_openrouter_build_body(&req, "anthropic/claude-opus-5.5", 400, "");
     CHECK(strstr(body, "\"usage\":{\"include\":true}"));
+    CHECK(!strstr(body, "\"reasoning\""));
     CHECK(strstr(body, "{\"role\":\"system\",\"content\":[{\"type\":\"text\""));
     CHECK(strstr(body, "\"ttl\":\"1h\""));
+    free(body);
+    body = ai_openrouter_build_body(&req, "anthropic/claude-haiku-5.5", 150, "none");
+    CHECK(strstr(body, "\"reasoning\":{\"effort\":\"none\"}"));
     free(body);
 
     ai_response resp;

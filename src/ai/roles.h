@@ -12,10 +12,14 @@
  *   "roles": {
  *     "emperor": { "provider": "anthropic", "model": "claude-opus-5-5", "cheap_model": "claude-sonnet-5-5",
  *                  "max_tokens": 1500, "interval_months": 3,
- *                  "price": { "input": 5, "output": 25, "cache_read": 0.5, "cache_write": 10 } }
+ *                  "price": { "input": 5, "output": 25, "cache_read": 0.5, "cache_write": 10 } },
+ *     "walker": { "provider": "openrouter", "model": "anthropic/claude-haiku-5.5", "reasoning": "none" }
  *   }
  * }
  *
+ * "reasoning" is the OpenRouter reasoning effort ("none", "low", "medium", "high", ...); empty or
+ * missing leaves the model's default. Short lines need "none": with its default effort a model can spend
+ * the whole token limit thinking and return no text.
  * Prices are US dollars per million tokens and are only used when the API does not report a cost.
  * Provider names: "anthropic", "openrouter", "jev" (OpenRouter Decisions API, DECIDE only), "mock".
  */
@@ -24,6 +28,7 @@
 #define AI_ROLE_NAME_LENGTH 32
 #define AI_PROVIDER_NAME_LENGTH 24
 #define AI_MODEL_LENGTH 96
+#define AI_REASONING_LENGTH 16
 
 typedef struct {
     double input;
@@ -38,6 +43,7 @@ typedef struct {
     char model[AI_MODEL_LENGTH];
     char cheap_model[AI_MODEL_LENGTH];  /**< Used at the CHEAP budget level; empty = same model */
     int max_tokens;
+    char reasoning[AI_REASONING_LENGTH]; /**< OpenRouter reasoning effort; empty = the model's default */
     int interval_months;
     ai_price price;
 } ai_role;

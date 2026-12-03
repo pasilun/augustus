@@ -63,7 +63,8 @@ All optional; files go in the config directory (where Augustus keeps `augustus.i
   `{"anthropic": "sk-ant-...", "openrouter": "sk-or-..."}`. Never commit keys. Without an
   Anthropic key the Emperor goes through OpenRouter (`claude-opus-5-5` becomes
   `anthropic/claude-opus-5.5`). Without any key he stays silent and the game plays as upstream.
-- **`roles.json`:** overrides the built-in roles; see `src/ai/roles.h` for the format. Keep the
+- **`roles.json`:** overrides the built-in roles; see `src/ai/roles.h` for the format. `"reasoning"` sets
+  a role's OpenRouter reasoning effort (walkers: `none`, so a short line never runs out of tokens thinking). Keep the
   Emperor's `max_tokens` generous (1500 by default): Opus reasons before longer answers and that
   reasoning counts as output, so a low cap cuts letters off. A cut-off reply never reaches the
   player as raw JSON; only a complete letter text is kept. The built-in
@@ -274,6 +275,10 @@ the game window briefly and needs the real game files, so it is not part of ctes
   its cache, and the CTZN round trip on Valentia (no citizens there: it has no buildings).
 - Opened from Finder (`/Applications`), the game finds the data folder from its saved preference,
   reads `keys.json` there and starts all three roles on OpenRouter.
+- Walker voices in play (macOS, Haiku 5.5 through OpenRouter): clicking a walker shows the vanilla
+  phrase, then the window redraws with the model's line, about $0.00004 a line. With Haiku's default
+  reasoning (medium) one of three requests spent all 150 tokens thinking and returned no text; the
+  walker role now asks for `"reasoning": "none"` (a test call: 0 reasoning tokens, 70 output tokens).
 
 ## Not yet verified
 

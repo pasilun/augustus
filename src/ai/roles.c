@@ -44,6 +44,7 @@ void ai_roles_defaults(ai_roles *roles)
     copy_field(walker->provider, sizeof(walker->provider), "openrouter");
     copy_field(walker->model, sizeof(walker->model), "anthropic/claude-haiku-5.5");
     walker->max_tokens = 150;
+    copy_field(walker->reasoning, sizeof(walker->reasoning), "none");
     walker->interval_months = 0;
     walker->price.input = 0.1;
     walker->price.output = 0.5;
@@ -118,6 +119,7 @@ int ai_roles_parse(ai_roles *roles, const char *json, char *error, size_t error_
         read_string(entry, "model", role->model, sizeof(role->model));
         read_string(entry, "cheap_model", role->cheap_model, sizeof(role->cheap_model));
         read_int(entry, "max_tokens", &role->max_tokens);
+        read_string(entry, "reasoning", role->reasoning, sizeof(role->reasoning));
         read_int(entry, "interval_months", &role->interval_months);
         const cJSON *price = cJSON_GetObjectItemCaseSensitive(entry, "price");
         if (cJSON_IsObject(price)) {

@@ -28,7 +28,8 @@ int ai_llm_parse_choice(const char *text, int num_options, ai_response *resp);
 char *ai_anthropic_build_body(const ai_request *req, const char *model, int max_tokens);
 int ai_anthropic_parse_response(const ai_request *req, const char *json, const ai_price *price, ai_response *resp);
 
-char *ai_openrouter_build_body(const ai_request *req, const char *model, int max_tokens);
+/** reasoning: OpenRouter reasoning effort, or empty or null for the model's default */
+char *ai_openrouter_build_body(const ai_request *req, const char *model, int max_tokens, const char *reasoning);
 int ai_openrouter_parse_response(const ai_request *req, const char *json, const ai_price *price, ai_response *resp);
 
 /**

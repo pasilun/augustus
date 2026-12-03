@@ -178,7 +178,7 @@ int ai_anthropic_parse_response(const ai_request *req, const char *json, const a
     return ok;
 }
 
-char *ai_openrouter_build_body(const ai_request *req, const char *model, int max_tokens)
+char *ai_openrouter_build_body(const ai_request *req, const char *model, int max_tokens, const char *reasoning)
 {
     char *user = ai_llm_user_text(req);
     if (!user) {
@@ -187,6 +187,10 @@ char *ai_openrouter_build_body(const ai_request *req, const char *model, int max
     cJSON *root = cJSON_CreateObject();
     cJSON_AddStringToObject(root, "model", model);
     cJSON_AddNumberToObject(root, "max_tokens", max_tokens);
+    if (reasoning && *reasoning) {
+        cJSON *effort = cJSON_AddObjectToObject(root, "reasoning");
+        cJSON_AddStringToObject(effort, "effort", reasoning);
+    }
     cJSON *usage = cJSON_AddObjectToObject(root, "usage");
     cJSON_AddBoolToObject(usage, "include", 1);
     cJSON *messages = cJSON_AddArrayToObject(root, "messages");
@@ -250,7 +254,7 @@ static int execute(ai_provider *provider, const ai_request *req, ai_response *re
         data->role.cheap_model : data->role.model;
     int max_tokens = resolve_max_tokens(req, data->role.max_tokens);
     char *body = data->wire == WIRE_ANTHROPIC ?
-        ai_anthropic_build_body(req, model, max_tokens) : ai_openrouter_build_body(req, model, max_tokens);
+        ai_anthropic_build_body(req, model, max_tokens) : ai_openrouter_build_body(req, model, max_tokens, data->role.reasoning);
     ai_response_init(resp);
     if (!body) {
         ai_response_set_error(resp, "out of memory building request");
