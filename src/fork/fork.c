@@ -7,6 +7,7 @@
 #include "fork/meta.h"
 #include "fork/save_ext.h"
 #include "fork/version.h"
+#include "fork/voice.h"
 #include "graphics/window.h"
 
 void fork_init(void)
@@ -19,6 +20,7 @@ void fork_init(void)
     fork_meta_register();
     fork_chronicle_register();
     fork_emperor_register();
+    fork_voice_register();
     fork_ai_init();
     log_info("Empire fork initialized", FORK_VERSION, 0);
 }
@@ -39,6 +41,16 @@ void fork_on_frame(void)
     if (window_is(WINDOW_CITY) || window_is(WINDOW_CITY_MILITARY)) {
         fork_ai_poll();
     }
+}
+
+void fork_on_city_message(int message_type, int param1, int param2)
+{
+    fork_emperor_on_city_message(message_type, param1, param2);
+}
+
+const lang_message *fork_message_text(const lang_message *msg, int text_id, int year, int month, int param1)
+{
+    return fork_emperor_message_text(msg, text_id, year, month, param1);
 }
 
 void fork_on_gift_sent(int size, int cost)

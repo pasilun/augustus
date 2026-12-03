@@ -1,3 +1,4 @@
+#include "fork/fork.h"
 #include "message.h"
 
 #include "city/warning.h"
@@ -210,6 +211,7 @@ void city_message_post(int use_popup, int message_type, int param1, int param2)
     msg->param1 = param1;
     msg->param2 = param2;
     msg->sequence = ++data.next_message_sequence;
+    fork_on_city_message(message_type, param1, param2);
 
     int text_id = city_message_get_text_id(message_type);
     lang_message_type lang_msg_type = lang_get_message(text_id)->message_type;

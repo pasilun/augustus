@@ -103,6 +103,15 @@ int fork_letter_parse(const char *reply, fork_letter *out)
         }
         out->favour_delta = value > FORK_LETTER_MAX_FAVOUR ? FORK_LETTER_MAX_FAVOUR :
             value < -FORK_LETTER_MAX_FAVOUR ? -FORK_LETTER_MAX_FAVOUR : value;
+        const cJSON *action = cJSON_GetObjectItemCaseSensitive(root, "action");
+        if (cJSON_IsString(action)) {
+            snprintf(out->action, sizeof(out->action), "%s", action->valuestring);
+            for (char *c = out->action; *c; c++) {
+                if (*c >= 'A' && *c <= 'Z') {
+                    *c = (char) (*c - 'A' + 'a');
+                }
+            }
+        }
         const cJSON *reply_option;
         cJSON_ArrayForEach(reply_option, cJSON_GetObjectItemCaseSensitive(root, "replies")) {
             if (out->num_replies >= FORK_LETTER_MAX_REPLIES) {

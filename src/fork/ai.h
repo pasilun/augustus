@@ -39,7 +39,8 @@ ai_budget_level fork_ai_budget_level(void);
 
 /**
  * Sends req to the worker. Applies the budget: at the CHEAP level the role's cheap model is used,
- * when EXHAUSTED nothing is sent. callback runs on the game thread from fork_ai_poll().
+ * when EXHAUSTED nothing is sent. callback runs on the game thread from fork_ai_poll(), also when
+ * the request failed (resp->ok is 0). It may submit again, e.g. to retry.
  * Returns 1 if the request was queued.
  */
 int fork_ai_submit(const ai_request *req, fork_ai_callback callback);

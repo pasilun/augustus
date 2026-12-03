@@ -16,7 +16,8 @@
 
 #include <stdio.h>
 
-#define BUTTON_WIDTH 120
+#define BUTTON_WIDTH 80
+#define CANCEL_WIDTH 120
 #define BUTTON_HEIGHT 26
 
 #define WINDOW_X 80
@@ -42,6 +43,7 @@ static struct {
         int visible;
         int focused;
     } reply_button;
+    int letter;               /**< The letter in the open message window, -1 if none */
     unsigned int focus_option;
 } data;
 
@@ -52,14 +54,21 @@ static const uint8_t *ascii(const char *text)
     return converted ? converted : string_from_ascii("?");
 }
 
-void fork_reply_draw_button(int custom_message_id, int x, int y, int width, int height)
+void fork_reply_draw_button(int custom_message_id, int text_id, int year, int month, int param1,
+    int x, int y, int width, int height)
 {
-    data.reply_button.visible = fork_emperor_can_reply(custom_message_id);
+    data.letter = fork_emperor_letter_for_message(custom_message_id, text_id, year, month, param1);
+    data.reply_button.visible = fork_emperor_can_reply(data.letter);
     if (!data.reply_button.visible) {
         return;
     }
-    data.reply_button.x = x + width / 2 - BUTTON_WIDTH / 2;
-    data.reply_button.y = y + height - 40;
+    // Left of the Close button; a standard message may have the 200 pixel wide Dispatch button in the
+    // middle of the same row, so if they would meet the Reply button goes one row up
+    data.reply_button.x = x + width - 38 - 8 - BUTTON_WIDTH;
+    data.reply_button.y = y + height - 38;
+    if (!custom_message_id && data.reply_button.x < x + width / 2 + 100 + 8) {
+        data.reply_button.y -= 32;
+    }
     button_border_draw(data.reply_button.x, data.reply_button.y, BUTTON_WIDTH, BUTTON_HEIGHT,
         data.reply_button.focused);
     text_draw_centered(ascii("Reply"), data.reply_button.x, data.reply_button.y + 7, BUTTON_WIDTH,
@@ -68,7 +77,7 @@ void fork_reply_draw_button(int custom_message_id, int x, int y, int width, int 
 
 static void send(const char *text)
 {
-    if (fork_emperor_send_reply(text)) {
+    if (fork_emperor_send_reply(data.letter, text)) {
         window_go_back(); // back to his letter; the Reply button is gone now
     }
 }
@@ -94,8 +103,8 @@ static void button_option(const generic_button *button)
     if (option == OWN_OPTION) {
         window_text_input_show(ascii("Your letter to the Emperor"), ascii("Write a short reply"), 0,
             FORK_LETTER_OWN_REPLY_LENGTH, own_text_entered);
-    } else if (option < fork_emperor_num_reply_options()) {
-        send(fork_emperor_reply_option(option));
+    } else if (option < fork_emperor_num_reply_options(data.letter)) {
+        send(fork_emperor_reply_option(data.letter, option));
     }
 }
 
@@ -106,7 +115,7 @@ static void layout(void)
         generic_button *button = &options[i];
         button->x = OPTION_X;
         button->y = y;
-        button->width = i == CANCEL_OPTION ? BUTTON_WIDTH : OPTION_WIDTH;
+        button->width = i == CANCEL_OPTION ? CANCEL_WIDTH : OPTION_WIDTH;
         button->height = OPTION_HEIGHT;
         button->left_click_handler = button_option;
         button->parameter1 = i;
@@ -115,12 +124,12 @@ static void layout(void)
             y += 40; // room for the fee line
         }
     }
-    options[CANCEL_OPTION].x = OPTION_X + OPTION_WIDTH - BUTTON_WIDTH;
+    options[CANCEL_OPTION].x = OPTION_X + OPTION_WIDTH - CANCEL_WIDTH;
 }
 
 static int option_visible(int option)
 {
-    return option >= fork_emperor_num_reply_options() ? option >= OWN_OPTION : 1;
+    return option >= fork_emperor_num_reply_options(data.letter) ? option >= OWN_OPTION : 1;
 }
 
 static void draw_background(void)
@@ -152,7 +161,7 @@ static void draw_foreground(void)
         int y = WINDOW_Y + button->y;
         button_border_draw(x, y, button->width, button->height, data.focus_option == (unsigned int) i + 1);
         const char *label = i == OWN_OPTION ? "Write your own..." : i == CANCEL_OPTION ? "Cancel" :
-            fork_emperor_reply_option(i);
+            fork_emperor_reply_option(data.letter, i);
         text_draw_centered(ascii(label), x, y + 9, button->width, FONT_NORMAL_BLACK, 0);
     }
     graphics_reset_dialog();
@@ -162,9 +171,10 @@ static void handle_input(const mouse *m, const hotkeys *h)
 {
     const mouse *m_dialog = mouse_in_dialog(m);
     // Hidden guided options have no button: hand only the visible ones to the mouse
-    int first = fork_emperor_num_reply_options() < FORK_LETTER_MAX_REPLIES ? OWN_OPTION : 0;
+    int num_options = fork_emperor_num_reply_options(data.letter);
+    int first = num_options < FORK_LETTER_MAX_REPLIES ? OWN_OPTION : 0;
     if (first) {
-        for (int i = 0; i < fork_emperor_num_reply_options(); i++) {
+        for (int i = 0; i < num_options; i++) {
             if (generic_buttons_handle_mouse(m_dialog, WINDOW_X, WINDOW_Y, &options[i], 1, 0)) {
                 return;
             }
@@ -195,9 +205,9 @@ static void show_reply_window(void)
     window_show(&window);
 }
 
-int fork_reply_handle_button(int custom_message_id, const mouse *m)
+int fork_reply_handle_button(const mouse *m)
 {
-    if (!data.reply_button.visible || !fork_emperor_can_reply(custom_message_id)) {
+    if (!data.reply_button.visible || !fork_emperor_can_reply(data.letter)) {
         data.reply_button.focused = 0;
         return 0;
     }

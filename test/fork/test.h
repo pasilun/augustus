@@ -17,5 +17,6 @@ extern int test_checks;
 void test_save_ext(void);
 void test_ai(void);
 void test_m1(void);
+void test_voice(void);
 
 #endif // TEST_FORK_TEST_H

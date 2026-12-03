@@ -5,6 +5,7 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/ai.c
     ${PROJECT_SOURCE_DIR}/src/fork/chronicle.c
     ${PROJECT_SOURCE_DIR}/src/fork/emperor.c
+    ${PROJECT_SOURCE_DIR}/src/fork/emperor_rules.c
     ${PROJECT_SOURCE_DIR}/src/fork/fork.c
     ${PROJECT_SOURCE_DIR}/src/fork/letter.c
     ${PROJECT_SOURCE_DIR}/src/fork/meta.c
@@ -12,6 +13,7 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/save_ext.c
     ${PROJECT_SOURCE_DIR}/src/fork/selftest.c
     ${PROJECT_SOURCE_DIR}/src/fork/text.c
+    ${PROJECT_SOURCE_DIR}/src/fork/voice.c
     ${PROJECT_SOURCE_DIR}/src/ai/budget.c
     ${PROJECT_SOURCE_DIR}/src/ai/log.c
     ${PROJECT_SOURCE_DIR}/src/ai/provider_llm.c
@@ -53,7 +55,10 @@ macro(fork_setup_targets)
         ${PROJECT_SOURCE_DIR}/test/fork/test_save_ext.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_ai.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_m1.c
+        ${PROJECT_SOURCE_DIR}/test/fork/test_voice.c
         ${PROJECT_SOURCE_DIR}/src/fork/chronicle.c
+        ${PROJECT_SOURCE_DIR}/src/fork/emperor_rules.c
+        ${PROJECT_SOURCE_DIR}/src/fork/voice.c
         ${PROJECT_SOURCE_DIR}/src/fork/letter.c
         ${PROJECT_SOURCE_DIR}/src/fork/save_ext.c
         ${PROJECT_SOURCE_DIR}/src/fork/text.c

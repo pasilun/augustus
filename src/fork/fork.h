@@ -1,6 +1,8 @@
 #ifndef FORK_FORK_H
 #define FORK_FORK_H
 
+#include "core/lang.h"
+
 /**
  * @file
  * Entry points from Augustus into the fork. Every hook into upstream code calls one of these,
@@ -24,6 +26,15 @@ void fork_on_gift_sent(int size, int cost);
 
 /** The scenario's emperor change just happened */
 void fork_on_emperor_change(void);
+
+/** Called at the end of city_message_post for every message the game posts */
+void fork_on_city_message(int message_type, int param1, int param2);
+
+/**
+ * The message dialog's text for a standard message (not a custom one): the Emperor's own words
+ * when the message is one of his notices and his letter is ready, else msg unchanged.
+ */
+const lang_message *fork_message_text(const lang_message *msg, int text_id, int year, int month, int param1);
 
 /** 1 if open play should keep favour instead of resetting it every month */
 int fork_keeps_favour(void);

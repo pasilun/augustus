@@ -260,7 +260,9 @@ void fork_ai_poll(void)
             }
             if (!resp.ok) {
                 log_error("AI: request failed:", resp.error, 0);
-            } else if (p->session == data.session && p->callback) {
+            }
+            // Failures go to the callback too, so callers can retry or tell the player
+            if (p->session == data.session && p->callback) {
                 p->callback(&p->req, &resp);
             }
             ai_request_free(&p->req);

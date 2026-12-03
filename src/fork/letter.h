@@ -26,6 +26,7 @@ typedef struct {
     int manipulative;   /**< He judged the governor's last letter an attempt to manipulate him */
     int num_replies;    /**< Guided answers he offers the governor */
     char replies[FORK_LETTER_MAX_REPLIES][FORK_LETTER_REPLY_LENGTH];
+    char action[32];    /**< The action he chose from the legal menu, "" if none was given */
 } fork_letter;
 
 /**
