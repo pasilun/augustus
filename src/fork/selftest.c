@@ -10,6 +10,8 @@
 #include "core/string.h"
 #include "fork/ai.h"
 #include "fork/chronicle.h"
+#include "fork/citizens.h"
+#include "fork/citizens_rules.h"
 #include "fork/emperor.h"
 #include "fork/emperor_rules.h"
 #include "fork/fork.h"
@@ -124,6 +126,48 @@ static void print_last_letter(void)
             check(summary[0] != '{' && !strstr(summary, "\"letter\""), "letter is not raw JSON");
             return;
         }
+    }
+}
+
+/**
+ * A year of citizen decisions. A new scenario has no buildings, so citizens only appear in a grown
+ * city: set FORK_SELFTEST_CITY to a saved game's file name to run the year there.
+ */
+static void run_citizens_year(void)
+{
+    if (!fork_ai_role_enabled("citizen")) {
+        printf("[fork selftest] citizen AI off, skipping citizen checks\n");
+        return;
+    }
+    const char *city = getenv("FORK_SELFTEST_CITY");
+    if (city && *city) {
+        check(game_file_load_saved_game(dir_get_file_at_location(city, PATH_LOCATION_SAVEGAME)) == FILE_LOAD_SUCCESS,
+            "load the citizens' city");
+    }
+    for (int month = 0; month < 12; month++) {
+        run_months(1);
+        check(wait_for_ai(), "AI worker finished a month of citizen decisions");
+    }
+    const fork_citizens_stats *stats = fork_citizens_get_stats();
+    printf("[fork selftest] citizens: %d, decisions asked %d, deeds applied %d, deeds kept %d\n",
+        fork_citizens_count(), stats->decisions_requested, stats->deeds_applied, fork_citizens_deed_count());
+    for (int i = 0; i < fork_citizens_deed_count(); i++) {
+        printf("[fork selftest]   deed: %s\n", fork_citizens_deed(i)->text);
+    }
+    check(fork_citizens_count() <= FORK_CITIZENS_MAX, "at most eight citizens");
+    check(stats->max_price_step <= FORK_CITIZEN_PRICE_STEP_MAX, "price steps within the cap");
+    check(stats->max_sentiment_change <= FORK_CITIZEN_SENTIMENT, "happiness changes within the cap");
+    check(stats->max_strike_days <= FORK_CITIZEN_STRIKE_DAYS, "strikes last at most a month");
+    check(stats->max_donation <= FORK_CITIZEN_DONATION, "donations within the cap");
+    for (int i = 0; i < fork_citizens_count(); i++) {
+        const fork_citizen *c = fork_citizens_get(i);
+        check(c->price_steps <= FORK_CITIZEN_PRICE_STEPS_MAX && c->price_steps >= -FORK_CITIZEN_PRICE_STEPS_MAX,
+            "a citizen's net price steps within the cap");
+        check(c->mood >= 0 && c->mood <= 100, "a citizen's mood in range");
+    }
+    if (city && *city) {
+        check(fork_citizens_count() >= 1, "the grown city has notable citizens");
+        check(stats->decisions_requested >= 1, "Jev was asked for citizen decisions");
     }
 }
 
@@ -244,6 +288,13 @@ int fork_selftest_run(void (*pump_window_events)(void))
         printf("[fork selftest] Emperor AI off (no key or FORK_AI_PROVIDER), skipping letter checks\n");
     }
 
+    run_citizens_year();
+    months = game_time_total_months();
+    letters = fork_emperor_letters_sent();
+    chronicle = fork_chronicle_count();
+    int citizens = fork_citizens_count();
+    int deeds = fork_citizens_deed_count();
+
     const char *filename = dir_append_location(SELFTEST_FILE, PATH_LOCATION_SAVEGAME);
     check(game_file_write_saved_game(filename), "first save");
     check(fork_meta_save_count() == 1, "save count is 1 after first save");
@@ -260,6 +311,8 @@ int fork_selftest_run(void (*pump_window_events)(void))
     check(strcmp(fork_meta_created_with(), FORK_VERSION) == 0, "META created_with restored from file");
     check(fork_chronicle_count() == chronicle, "chronicle restored from file");
     check(fork_emperor_letters_sent() == letters, "Emperor state restored from file");
+    check(fork_citizens_count() == citizens, "citizens restored from file (CTZN)");
+    check(fork_citizens_deed_count() == deeds, "citizens' deeds restored from file");
 
     check(game_file_write_saved_game(filename), "second save");
     check(fork_meta_save_count() == 2, "save count is 2 after second save");

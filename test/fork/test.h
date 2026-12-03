@@ -19,5 +19,6 @@ void test_ai(void);
 void test_m1(void);
 void test_voice(void);
 void test_decisions(void);
+void test_citizens(void);
 
 #endif // TEST_FORK_TEST_H

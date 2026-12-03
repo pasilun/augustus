@@ -3,6 +3,7 @@
 #include "core/log.h"
 #include "fork/ai.h"
 #include "fork/chronicle.h"
+#include "fork/citizens.h"
 #include "fork/emperor.h"
 #include "fork/meta.h"
 #include "fork/save_ext.h"
@@ -21,6 +22,7 @@ void fork_init(void)
     fork_chronicle_register();
     fork_emperor_register();
     fork_voice_register();
+    fork_citizens_register();
     fork_ai_init();
     log_info("Empire fork initialized", FORK_VERSION, 0);
 }
@@ -33,6 +35,7 @@ void fork_new_game(void)
 void fork_on_month_end(void)
 {
     fork_emperor_month_end();
+    fork_citizens_month_end();
 }
 
 void fork_on_frame(void)

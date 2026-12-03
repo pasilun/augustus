@@ -4,6 +4,9 @@
 set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/ai.c
     ${PROJECT_SOURCE_DIR}/src/fork/chronicle.c
+    ${PROJECT_SOURCE_DIR}/src/fork/citizens.c
+    ${PROJECT_SOURCE_DIR}/src/fork/citizens_record.c
+    ${PROJECT_SOURCE_DIR}/src/fork/citizens_rules.c
     ${PROJECT_SOURCE_DIR}/src/fork/emperor.c
     ${PROJECT_SOURCE_DIR}/src/fork/emperor_rules.c
     ${PROJECT_SOURCE_DIR}/src/fork/fork.c
@@ -58,8 +61,11 @@ macro(fork_setup_targets)
         ${PROJECT_SOURCE_DIR}/test/fork/test_m1.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_voice.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_decisions.c
+        ${PROJECT_SOURCE_DIR}/test/fork/test_citizens.c
         ${PROJECT_SOURCE_DIR}/src/fork/chronicle.c
         ${PROJECT_SOURCE_DIR}/src/fork/emperor_rules.c
+        ${PROJECT_SOURCE_DIR}/src/fork/citizens_rules.c
+        ${PROJECT_SOURCE_DIR}/src/fork/citizens_record.c
         ${PROJECT_SOURCE_DIR}/src/fork/voice.c
         ${PROJECT_SOURCE_DIR}/src/fork/letter.c
         ${PROJECT_SOURCE_DIR}/src/fork/save_ext.c
