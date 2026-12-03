@@ -17,7 +17,7 @@
  * }
  *
  * Prices are US dollars per million tokens and are only used when the API does not report a cost.
- * Provider names: "anthropic", "mock".
+ * Provider names: "anthropic", "openrouter", "jev" (OpenRouter Decisions API, DECIDE only), "mock".
  */
 
 #define AI_MAX_ROLES 16

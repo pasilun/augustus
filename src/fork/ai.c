@@ -1,5 +1,6 @@
 #include "fork/ai.h"
 
+#include "ai/decisions.h"
 #include "ai/http.h"
 #include "ai/llm.h"
 #include "ai/log.h"
@@ -98,6 +99,9 @@ static ai_provider *create_provider(ai_role *role)
         to_openrouter_model(role->model, sizeof(role->model));
         to_openrouter_model(role->cheap_model, sizeof(role->cheap_model));
         log_info("AI: no Anthropic key, using OpenRouter for role", role->name, 0);
+    }
+    if (strcmp(role->provider, "jev") == 0) {
+        return ai_provider_decisions_create(role, data.openrouter_key, 0, ai_http_curl_post);
     }
     const char *key = strcmp(role->provider, "anthropic") == 0 ? data.anthropic_key : data.openrouter_key;
     return ai_provider_llm_create(role, key, 0, ai_http_curl_post);

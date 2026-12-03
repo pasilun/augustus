@@ -108,6 +108,27 @@ void ai_response_free(ai_response *resp)
     ai_response_init(resp);
 }
 
+float ai_response_margin(const ai_response *resp, int num_options)
+{
+    float best = 0.0f, second = 0.0f;
+    if (num_options > AI_MAX_OPTIONS) {
+        num_options = AI_MAX_OPTIONS;
+    }
+    for (int i = 0; i < num_options; i++) {
+        float p = resp->probabilities[i];
+        if (p > best) {
+            second = best;
+            best = p;
+        } else if (p > second) {
+            second = p;
+        }
+    }
+    if (best <= 0.0f) {
+        return -1.0f;
+    }
+    return best - second;
+}
+
 static uint64_t fnv_update(uint64_t hash, const void *data, size_t length)
 {
     const uint8_t *bytes = data;

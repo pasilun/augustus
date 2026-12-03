@@ -1,0 +1,187 @@
+#include "test.h"
+
+#include "ai/decisions.h"
+#include "ai/roles.h"
+#include "cJSON/cJSON.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+static struct {
+    char url[256];
+    char headers[512];
+    char *body;
+    const char *reply;
+    long status;
+} fake;
+
+static int fake_post(const char *url, const char *const *headers, const char *body,
+    int timeout_seconds, ai_http_response *out)
+{
+    (void) timeout_seconds;
+    memset(out, 0, sizeof(*out));
+    snprintf(fake.url, sizeof(fake.url), "%s", url);
+    fake.headers[0] = 0;
+    for (int i = 0; headers[i]; i++) {
+        strncat(fake.headers, headers[i], sizeof(fake.headers) - strlen(fake.headers) - 2);
+        strcat(fake.headers, "\n");
+    }
+    free(fake.body);
+    fake.body = malloc(strlen(body) + 1);
+    strcpy(fake.body, body);
+    out->status = fake.status;
+    out->body = malloc(strlen(fake.reply) + 1);
+    strcpy(out->body, fake.reply);
+    return 1;
+}
+
+static void make_request(ai_request *req)
+{
+    ai_request_init(req, AI_REQUEST_DECIDE, "citizen");
+    ai_request_set_system(req, "Marcus, a greedy grain merchant.");
+    ai_request_set_state(req, "Grain stock is low. Prices are high.");
+    ai_request_set_question(req, "What does Marcus do this month?");
+    ai_request_add_option(req, "Hoard grain to raise its price.");
+    ai_request_add_option(req, "Sell grain to the city.");
+    ai_request_add_option(req, "Do nothing this month.");
+}
+
+static void test_body(void)
+{
+    ai_request req;
+    make_request(&req);
+    char *body = ai_decisions_build_body(&req, "typesafe/jev-1.14");
+    cJSON *root = cJSON_Parse(body);
+    CHECK(root != 0);
+    const cJSON *state = cJSON_GetObjectItemCaseSensitive(root, "state");
+    CHECK(cJSON_IsString(state) && strstr(state->valuestring, "greedy grain merchant") &&
+        strstr(state->valuestring, "Prices are high"));
+    const cJSON *q = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(root, "questions"), "d");
+    CHECK(strcmp(cJSON_GetObjectItemCaseSensitive(q, "type")->valuestring, "choice") == 0);
+    CHECK(strcmp(cJSON_GetObjectItemCaseSensitive(q, "instructions")->valuestring,
+        "What does Marcus do this month?") == 0);
+    const cJSON *criteria = cJSON_GetObjectItemCaseSensitive(q, "criteria");
+    CHECK(cJSON_GetArraySize(criteria) == 3);
+    CHECK(strcmp(cJSON_GetObjectItemCaseSensitive(criteria, "o2")->valuestring, "Sell grain to the city.") == 0);
+    cJSON_Delete(root);
+    free(body);
+
+    ai_request gen;
+    ai_request_init(&gen, AI_REQUEST_GENERATE, "citizen");
+    CHECK(ai_decisions_build_body(&gen, "m") == 0);
+    ai_request_free(&gen);
+    ai_request_free(&req);
+}
+
+static void test_parse(void)
+{
+    ai_request req;
+    make_request(&req);
+    ai_response resp;
+
+    CHECK(ai_decisions_parse_response(&req,
+        "{\"model\":\"typesafe/jev-1.14\",\"answers\":{\"d\":{\"type\":\"choice\",\"choice\":\"o1\","
+        "\"confidence\":0.7,\"probabilities\":{\"o1\":0.7,\"o2\":0.2,\"o3\":0.1}}},"
+        "\"usage\":{\"input_tokens\":120,\"output_tokens\":1,\"cost\":0.000017}}", 0, &resp));
+    CHECK(resp.ok && resp.choice == 0);
+    CHECK(resp.probabilities[1] > 0.19f && resp.probabilities[1] < 0.21f);
+    CHECK(resp.input_tokens == 120 && resp.cost_usd > 0.000016 && resp.cost_usd < 0.000018);
+    float margin = ai_response_margin(&resp, req.num_options);
+    CHECK(margin > 0.49f && margin < 0.51f);
+    ai_response_free(&resp);
+
+    // Close call: the margin says so
+    CHECK(ai_decisions_parse_response(&req,
+        "{\"answers\":{\"d\":{\"type\":\"choice\",\"choice\":\"o3\","
+        "\"probabilities\":{\"o1\":0.40,\"o2\":0.15,\"o3\":0.45}}},\"usage\":{}}", 0, &resp));
+    CHECK(resp.choice == 2 && ai_response_margin(&resp, 3) < 0.15f);
+    ai_response_free(&resp);
+
+    // No probabilities: the choice still counts, with full weight
+    CHECK(ai_decisions_parse_response(&req,
+        "{\"answers\":{\"d\":{\"type\":\"choice\",\"choice\":\"o2\"}},\"usage\":{}}", 0, &resp));
+    CHECK(resp.choice == 1 && resp.probabilities[1] == 1.0f);
+    ai_response_free(&resp);
+
+    // Price from roles when the API reports no cost
+    ai_price price = { 1.0, 0, 0, 0 };
+    CHECK(ai_decisions_parse_response(&req,
+        "{\"answers\":{\"d\":{\"type\":\"choice\",\"choice\":\"o2\"}},\"usage\":{\"input_tokens\":1000000}}",
+        &price, &resp));
+    CHECK(resp.cost_usd > 0.99 && resp.cost_usd < 1.01);
+    ai_response_free(&resp);
+
+    // Fail closed
+    CHECK(!ai_decisions_parse_response(&req, "{\"answers\":{\"d\":{\"type\":\"refusal\"}},\"usage\":{}}", 0, &resp));
+    CHECK(!resp.ok && strstr(resp.error, "refused"));
+    ai_response_free(&resp);
+    CHECK(!ai_decisions_parse_response(&req, "{\"answers\":{},\"usage\":{}}", 0, &resp));
+    ai_response_free(&resp);
+    CHECK(!ai_decisions_parse_response(&req,
+        "{\"answers\":{\"d\":{\"type\":\"choice\",\"choice\":\"o4\"}}}", 0, &resp));
+    ai_response_free(&resp);
+    CHECK(!ai_decisions_parse_response(&req,
+        "{\"answers\":{\"d\":{\"type\":\"choice\",\"choice\":\"o1x\"}}}", 0, &resp));
+    ai_response_free(&resp);
+    CHECK(!ai_decisions_parse_response(&req,
+        "{\"answers\":{\"d\":{\"type\":\"score\",\"score\":1}}}", 0, &resp));
+    ai_response_free(&resp);
+    CHECK(!ai_decisions_parse_response(&req, "{\"error\":{\"message\":\"no credits\"}}", 0, &resp));
+    CHECK(strcmp(resp.error, "no credits") == 0);
+    ai_response_free(&resp);
+    CHECK(!ai_decisions_parse_response(&req, "not json", 0, &resp));
+    ai_response_free(&resp);
+
+    // Unknown margin without probabilities
+    ai_response_init(&resp);
+    CHECK(ai_response_margin(&resp, 3) < 0.0f);
+    ai_request_free(&req);
+}
+
+static void test_provider(void)
+{
+    ai_roles roles;
+    ai_roles_defaults(&roles);
+    const ai_role *role = ai_roles_find(&roles, "citizen");
+    CHECK(role && strcmp(role->provider, "jev") == 0 && strcmp(role->model, "typesafe/jev-1.14") == 0);
+    CHECK(ai_roles_find(&roles, "walker") != 0);
+    CHECK(ai_provider_decisions_create(role, "", 0, fake_post) == 0);
+
+    ai_provider *provider = ai_provider_decisions_create(role, "sk-or-test", 0, fake_post);
+    CHECK(provider && strcmp(provider->name, "jev") == 0);
+    ai_request req;
+    make_request(&req);
+    ai_response resp;
+    fake.status = 200;
+    fake.reply = "{\"answers\":{\"d\":{\"type\":\"choice\",\"choice\":\"o2\"}},\"usage\":{\"cost\":0.00002}}";
+    CHECK(ai_provider_execute(provider, &req, &resp));
+    CHECK(resp.choice == 1);
+    CHECK(strcmp(fake.url, AI_DECISIONS_URL) == 0);
+    CHECK(strstr(fake.headers, "Authorization: Bearer sk-or-test") != 0);
+    CHECK(strstr(fake.body, "typesafe/jev-1.14") != 0);
+    ai_response_free(&resp);
+
+    fake.status = 402;
+    fake.reply = "{\"error\":{\"message\":\"Insufficient credits\"}}";
+    CHECK(!ai_provider_execute(provider, &req, &resp));
+    CHECK(strstr(resp.error, "HTTP 402") && strstr(resp.error, "Insufficient credits"));
+    ai_response_free(&resp);
+
+    ai_request gen;
+    ai_request_init(&gen, AI_REQUEST_GENERATE, "citizen");
+    CHECK(!ai_provider_execute(provider, &gen, &resp));
+    ai_response_free(&resp);
+    ai_request_free(&gen);
+
+    ai_request_free(&req);
+    ai_provider_destroy(provider);
+    free(fake.body);
+    fake.body = 0;
+}
+
+void test_decisions(void)
+{
+    test_body();
+    test_parse();
+    test_provider();
+}

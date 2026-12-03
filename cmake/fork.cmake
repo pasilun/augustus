@@ -17,6 +17,7 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/ai/budget.c
     ${PROJECT_SOURCE_DIR}/src/ai/log.c
     ${PROJECT_SOURCE_DIR}/src/ai/provider_llm.c
+    ${PROJECT_SOURCE_DIR}/src/ai/provider_decisions.c
     ${PROJECT_SOURCE_DIR}/src/ai/provider_mock.c
     ${PROJECT_SOURCE_DIR}/src/ai/provider_replay.c
     ${PROJECT_SOURCE_DIR}/src/ai/request.c
@@ -56,6 +57,7 @@ macro(fork_setup_targets)
         ${PROJECT_SOURCE_DIR}/test/fork/test_ai.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_m1.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_voice.c
+        ${PROJECT_SOURCE_DIR}/test/fork/test_decisions.c
         ${PROJECT_SOURCE_DIR}/src/fork/chronicle.c
         ${PROJECT_SOURCE_DIR}/src/fork/emperor_rules.c
         ${PROJECT_SOURCE_DIR}/src/fork/voice.c
@@ -65,7 +67,8 @@ macro(fork_setup_targets)
         ${PROJECT_SOURCE_DIR}/src/ai/budget.c
         ${PROJECT_SOURCE_DIR}/src/ai/log.c
         ${PROJECT_SOURCE_DIR}/src/ai/provider_llm.c
-        ${PROJECT_SOURCE_DIR}/src/ai/provider_mock.c
+        ${PROJECT_SOURCE_DIR}/src/ai/provider_decisions.c
+    ${PROJECT_SOURCE_DIR}/src/ai/provider_mock.c
         ${PROJECT_SOURCE_DIR}/src/ai/provider_replay.c
         ${PROJECT_SOURCE_DIR}/src/ai/request.c
         ${PROJECT_SOURCE_DIR}/src/ai/roles.c

@@ -63,6 +63,12 @@ void ai_response_set_error(ai_response *resp, const char *error);
 void ai_response_free(ai_response *resp);
 
 /**
+ * DECIDE: how far the chosen option's probability is ahead of the next best, 0..1.
+ * -1 when the provider gave no probabilities (all zero), so the margin is unknown.
+ */
+float ai_response_margin(const ai_response *resp, int num_options);
+
+/**
  * Stable fingerprint of a request (FNV-1a 64-bit, as 16 hex digits).
  * Identical requests produce identical hashes; the replay provider matches on it.
  */
