@@ -88,7 +88,6 @@ int game_pre_init(void)
     scenario_settings_init();
     game_campaign_clear();
     game_state_unpause();
-    fork_init();
 
     if (!lang_load(0)) {
         errlog("'c3.eng' or 'c3_mm.eng' files not found or too large.");
@@ -96,6 +95,7 @@ int game_pre_init(void)
     }
     update_encoding(0);
     random_init();
+    fork_init();
     return 1;
 }
 
