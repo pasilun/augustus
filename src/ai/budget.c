@@ -1,5 +1,6 @@
 #include "ai/budget.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #define HOUR_MS 3600000ULL
@@ -84,4 +85,13 @@ int ai_budget_interval_multiplier(ai_budget_level level)
         case AI_BUDGET_CHEAP: return 2;
         default: return 0;
     }
+}
+
+void ai_budget_describe(double spent, double budget, ai_budget_level level, char *out, size_t size)
+{
+    static const char *SUFFIX[] = { "", ", slowing down", ", cheaper models", ", paused until spend falls" };
+    if (level < AI_BUDGET_NORMAL || level > AI_BUDGET_EXHAUSTED) {
+        level = AI_BUDGET_NORMAL;
+    }
+    snprintf(out, size, "AI $%.2f of $%.2f this hour%s", spent < 0 ? 0.0 : spent, budget, SUFFIX[level]);
 }

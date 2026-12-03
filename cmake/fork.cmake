@@ -15,6 +15,7 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/reply.c
     ${PROJECT_SOURCE_DIR}/src/fork/save_ext.c
     ${PROJECT_SOURCE_DIR}/src/fork/selftest.c
+    ${PROJECT_SOURCE_DIR}/src/fork/spend_meter.c
     ${PROJECT_SOURCE_DIR}/src/fork/text.c
     ${PROJECT_SOURCE_DIR}/src/fork/voice.c
     ${PROJECT_SOURCE_DIR}/src/ai/budget.c

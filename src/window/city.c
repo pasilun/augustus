@@ -4,6 +4,7 @@
 #include "building/construction.h"
 #include "building/data_transfer.h"
 #include "building/menu.h"
+#include "fork/fork.h"
 #include "building/monument.h"
 #include "building/properties.h"
 #include "building/rotation.h"
@@ -297,6 +298,7 @@ static void draw_foreground(void)
     draw_speedrun_info();
     if (window_city_is_window_cityview()) {
         draw_time_left();
+        fork_draw_city_overlay();
         window_city_draw_custom_variables_text_display();
         widget_city_draw_construction_buttons();
         if (!mouse_get()->is_touch || sidebar_extra_is_information_displayed(SIDEBAR_EXTRA_DISPLAY_GAME_SPEED)) {

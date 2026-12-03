@@ -36,6 +36,9 @@ void fork_on_city_message(int message_type, int param1, int param2);
  */
 const lang_message *fork_message_text(const lang_message *msg, int text_id, int year, int month, int param1);
 
+/** Called while drawing the city view's foreground: the spend meter */
+void fork_draw_city_overlay(void);
+
 /** 1 if open play should keep favour instead of resetting it every month */
 int fork_keeps_favour(void);
 

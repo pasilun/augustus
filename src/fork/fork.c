@@ -7,6 +7,7 @@
 #include "fork/emperor.h"
 #include "fork/meta.h"
 #include "fork/save_ext.h"
+#include "fork/spend_meter.h"
 #include "fork/version.h"
 #include "fork/voice.h"
 #include "graphics/window.h"
@@ -64,6 +65,11 @@ void fork_on_gift_sent(int size, int cost)
 void fork_on_emperor_change(void)
 {
     fork_emperor_on_emperor_change();
+}
+
+void fork_draw_city_overlay(void)
+{
+    fork_spend_meter_draw();
 }
 
 int fork_keeps_favour(void)

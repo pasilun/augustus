@@ -1,6 +1,7 @@
 #ifndef AI_BUDGET_H
 #define AI_BUDGET_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 /**
@@ -33,5 +34,11 @@ ai_budget_level ai_budget_level_at(uint64_t now_ms);
 
 /** How much to multiply routine call intervals by at a level: 1, 2, 2, or 0 for no calls */
 int ai_budget_interval_multiplier(ai_budget_level level);
+
+/**
+ * The spend meter's line, e.g. "AI $0.42 of $5.00 this hour", with what the governor is doing
+ * at that level appended: "slowing down", "cheaper models" or "paused until spend falls".
+ */
+void ai_budget_describe(double spent, double budget, ai_budget_level level, char *out, size_t size);
 
 #endif // AI_BUDGET_H

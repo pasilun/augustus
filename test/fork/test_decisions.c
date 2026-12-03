@@ -1,5 +1,6 @@
 #include "test.h"
 
+#include "ai/budget.h"
 #include "ai/decisions.h"
 #include "ai/roles.h"
 #include "cJSON/cJSON.h"
@@ -179,8 +180,24 @@ static void test_provider(void)
     fake.body = 0;
 }
 
+static void test_spend_meter_text(void)
+{
+    char line[96];
+    ai_budget_describe(0.4212, 5.0, AI_BUDGET_NORMAL, line, sizeof(line));
+    CHECK(strcmp(line, "AI $0.42 of $5.00 this hour") == 0);
+    ai_budget_describe(3.6, 5.0, AI_BUDGET_STRETCH, line, sizeof(line));
+    CHECK(strcmp(line, "AI $3.60 of $5.00 this hour, slowing down") == 0);
+    ai_budget_describe(4.6, 5.0, AI_BUDGET_CHEAP, line, sizeof(line));
+    CHECK(strstr(line, "cheaper models") != 0);
+    ai_budget_describe(5.2, 5.0, AI_BUDGET_EXHAUSTED, line, sizeof(line));
+    CHECK(strstr(line, "$5.20") && strstr(line, "paused"));
+    ai_budget_describe(-1, 5.0, 17, line, sizeof(line));
+    CHECK(strcmp(line, "AI $0.00 of $5.00 this hour") == 0);
+}
+
 void test_decisions(void)
 {
+    test_spend_meter_text();
     test_body();
     test_parse();
     test_provider();
