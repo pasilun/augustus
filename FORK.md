@@ -167,13 +167,15 @@ lives, else the lowest id. With none out, the citizen is "at home". Guild heads 
 cart pushers only go out with goods.
 
 A **Citizens (n)** button above the spend meter opens a panel listing them by urgency: who they are,
-mood, out walking or at home, their grievance with the city fact behind it ("Taxes 12%: fixed below
-10%"), the next risk with its threshold ("Strikes below mood 30 (now 34)", "Leaves after 3 months
-below mood 15") and an open petition's deadline. **Go to** centres the view on their building and opens
+mood in one word (Bitter, Angry, Unhappy, Content, Pleased, Devoted), out walking or at home, their
+grievance in words with what fixes it ("Resents high taxes; lower them", "Starved of games; hold a
+festival"), the next risk ("Close to striking", "Packing to leave the city!") and an open petition
+("Petition waiting: answer it soon!" with two months or less). No numbers: the words are graded by the
+same thresholds the rules use (`fork_finder_mood_word`, `fork_finder_explain`). **Go to** centres the view on their building and opens
 its info window. **Follow** keeps the camera on their walker (on their building while they are at
 home), moving a tile at a time; it stops when the camera moves any other way (keys, edge scroll,
 dragging, minimap, zoom: the camera position differs from where follow left it), on Esc, or by clicking
-the button, which reads "Following <name> (Esc)". Name markers, smooth following and a citizen card in
+the button, which reads "Following <name> - Esc stops". Name markers, smooth following and a citizen card in
 the walker's info window are planned for M2.
 
 ### Cut: walker voices (4 December)

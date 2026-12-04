@@ -405,7 +405,7 @@ static void draw_background(void)
         int text_width = panel_width() - 48 - ROW_BUTTON_WIDTH - 12;
         draw_line(who, x, y + 4, text_width, FONT_NORMAL_BLACK, 0);
         char status[96];
-        snprintf(status, sizeof(status), "Mood %d. %s", c->mood, fork_finder_walker(c) ? "Out walking." : "At home.");
+        snprintf(status, sizeof(status), "%s. %s", fork_finder_mood_word(c->mood), fork_finder_walker(c) ? "Out walking." : "At home.");
         draw_line(status, x, y + 22, 210, FONT_SMALL_PLAIN, 0);
         color_t urgent = row.urgency >= 90 ? COLOR_FONT_RED : 0;
         draw_line(row.grievance, x + 220, y + 22, text_width - 220, FONT_SMALL_PLAIN, 0);

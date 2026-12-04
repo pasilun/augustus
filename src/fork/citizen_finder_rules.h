@@ -14,7 +14,7 @@
 
 typedef struct {
     int urgency;                                /**< Higher first in the panel */
-    char grievance[FORK_FINDER_TEXT_LENGTH];    /**< The grievance and the fact behind it, or "No grievance" */
+    char grievance[FORK_FINDER_TEXT_LENGTH];    /**< The grievance in words and what fixes it, or "No complaints" */
     char risk[FORK_FINDER_TEXT_LENGTH];         /**< What they do next and when, "" if nothing is near */
     char petition[FORK_FINDER_TEXT_LENGTH];     /**< An open petition and its time left, "" if none */
 } fork_finder_row;
@@ -23,6 +23,9 @@ typedef struct {
  * Explains one citizen for the panel. petition_months_left is the months left to grant their open
  * petition (0 or less: none open). god_name is the priest's god, else ignored.
  */
+/** One word for a mood: Bitter, Angry, Unhappy, Content, Pleased or Devoted. */
+const char *fork_finder_mood_word(int mood);
+
 void fork_finder_explain(const fork_citizen_state *citizen, const fork_citizen_facts *facts,
     int petition_months_left, const char *god_name, fork_finder_row *out);
 

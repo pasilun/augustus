@@ -35,14 +35,17 @@ static void test_explain(void)
     fork_citizen_facts f = calm_city();
 
     fork_finder_explain(&s, &f, 0, "", &row);
-    CHECK(strcmp(row.grievance, "No grievance") == 0);
+    CHECK(strcmp(row.grievance, "No complaints") == 0);
     CHECK(row.risk[0] == 0); // calm, mood 50
     CHECK(row.petition[0] == 0);
     int calm = row.urgency;
 
     s.mood = 70;
     fork_finder_explain(&s, &f, 0, "", &row);
-    CHECK(strstr(row.risk, "May praise you") != 0);
+    CHECK(strcmp(row.risk, "May speak well of you") == 0);
+    CHECK(strcmp(fork_finder_mood_word(70), "Pleased") == 0);
+    CHECK(strcmp(fork_finder_mood_word(10), "Bitter") == 0);
+    CHECK(strcmp(fork_finder_mood_word(34), "Unhappy") == 0);
     CHECK(row.urgency < calm);
 
     // A grievance shows the city fact and how to fix it
@@ -50,17 +53,18 @@ static void test_explain(void)
     s.grievance = FORK_GRIEVANCE_TAXES;
     f.tax_percentage = 12;
     fork_finder_explain(&s, &f, 0, "", &row);
-    CHECK(strcmp(row.grievance, "Taxes 12%: fixed below 10%") == 0);
-    CHECK(strstr(row.risk, "below mood 40 (now 45)") != 0);
+    CHECK(strcmp(row.grievance, "Resents high taxes; lower them") == 0);
+    CHECK(strcmp(row.risk, "Close to speaking against you") == 0);
+    CHECK(strstr(row.risk, "4") == 0 && strstr(row.grievance, "1") == 0); // no numbers
     CHECK(row.urgency > calm);
     int grievance = row.urgency;
 
     // An open petition comes with its deadline and raises urgency
     fork_finder_explain(&s, &f, 7, "", &row);
-    CHECK(strcmp(row.petition, "Petition open: 7 months left to grant it") == 0);
+    CHECK(strcmp(row.petition, "Petition waiting for your answer") == 0);
     CHECK(row.urgency > grievance);
     fork_finder_explain(&s, &f, 1, "", &row);
-    CHECK(strstr(row.petition, "1 month left") != 0);
+    CHECK(strcmp(row.petition, "Petition waiting: answer it soon!") == 0);
 
     // A guild head with a grievance: strikes are the risk
     s.kind = FORK_CITIZEN_GUILD;
@@ -69,21 +73,21 @@ static void test_explain(void)
     f.unemployment_percentage = 18;
     s.mood = 34;
     fork_finder_explain(&s, &f, 0, "", &row);
-    CHECK(strcmp(row.risk, "Strikes below mood 30 (now 34)") == 0);
-    CHECK(strcmp(row.grievance, "Unemployment 18%: fixed below 15%") == 0);
+    CHECK(strcmp(row.risk, "Close to striking") == 0);
+    CHECK(strcmp(row.grievance, "Sees idle hands; add workplaces") == 0);
     int near_strike = row.urgency;
     s.mood = 25;
     fork_finder_explain(&s, &f, 0, "", &row);
     CHECK(row.urgency > near_strike); // under the threshold now
     s.months_since_strike = 4;
     fork_finder_explain(&s, &f, 0, "", &row);
-    CHECK(strcmp(row.risk, "Struck recently; can strike again in 8 months") == 0);
+    CHECK(strcmp(row.risk, "Struck lately; resting for now") == 0);
 
     // About to leave beats everything
     s.mood = 10;
     s.months_unhappy = 2;
     fork_finder_explain(&s, &f, 9, "", &row);
-    CHECK(strcmp(row.risk, "Leaves after 3 months below mood 15 (now 10, month 2)") == 0);
+    CHECK(strcmp(row.risk, "Packing to leave the city!") == 0);
     CHECK(row.urgency >= 120);
 
     // Priests name their god
@@ -93,14 +97,14 @@ static void test_explain(void)
     f = calm_city();
     f.god_happiness = 32;
     fork_finder_explain(&s, &f, 0, "Ceres", &row);
-    CHECK(strcmp(row.grievance, "Ceres's happiness 32: fixed at 40 or more") == 0);
+    CHECK(strcmp(row.grievance, "Fears the anger of Ceres; build temples") == 0);
     s.grievance = FORK_GRIEVANCE_GAMES;
     f.months_since_festival = 30;
     fork_finder_explain(&s, &f, 0, "Ceres", &row);
-    CHECK(strcmp(row.grievance, "No festival for 30 months: fixed by holding one") == 0);
+    CHECK(strcmp(row.grievance, "Misses the games; hold a festival") == 0);
     s.grievance = FORK_GRIEVANCE_FOOD;
     fork_finder_explain(&s, &f, 0, "", &row);
-    CHECK(strstr(row.grievance, "Food for under a month") == row.grievance);
+    CHECK(strcmp(row.grievance, "Fears hunger; store more food") == 0);
 }
 
 static void test_pick_walker(void)

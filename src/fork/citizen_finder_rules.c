@@ -3,28 +3,43 @@
 #include <stdio.h>
 #include <string.h>
 
+const char *fork_finder_mood_word(int mood)
+{
+    if (mood < FORK_CITIZEN_LEAVE_MOOD) return "Bitter";
+    if (mood < FORK_CITIZEN_STRIKE_MOOD) return "Angry";
+    if (mood < FORK_CITIZEN_DECRY_MOOD) return "Unhappy";
+    if (mood < FORK_CITIZEN_PRAISE_MOOD) return "Content";
+    if (mood < 80) return "Pleased";
+    return "Devoted";
+}
+
+// Words, not numbers: how bad it is, then what fixes it
 static void explain_grievance(const fork_citizen_state *c, const fork_citizen_facts *f, const char *god,
     char *out, size_t size)
 {
+    const char *g = god && god[0] ? god : "their god";
     switch (c->grievance) {
         case FORK_GRIEVANCE_TAXES:
-            snprintf(out, size, "Taxes %d%%: fixed below 10%%", f->tax_percentage);
+            snprintf(out, size, "%s; lower them", f->tax_percentage <= 11 ? "Finds taxes a little high" :
+                f->tax_percentage <= 15 ? "Resents high taxes" : "Feels crushed by taxes");
             break;
         case FORK_GRIEVANCE_FOOD:
-            snprintf(out, size, "Food for under a month: fixed with a month in store");
+            snprintf(out, size, "Fears hunger; store more food");
             break;
         case FORK_GRIEVANCE_WORK:
-            snprintf(out, size, "Unemployment %d%%: fixed below 15%%", f->unemployment_percentage);
+            snprintf(out, size, "%s; add workplaces", f->unemployment_percentage < 20 ?
+                "Sees idle hands" : "Sees idle crowds");
             break;
         case FORK_GRIEVANCE_GAMES:
-            snprintf(out, size, "No festival for %d months: fixed by holding one", f->months_since_festival);
+            snprintf(out, size, "%s; hold a festival", f->months_since_festival < 36 ?
+                "Misses the games" : "Starved of games");
             break;
         case FORK_GRIEVANCE_GOD:
-            snprintf(out, size, "%s's happiness %d: fixed at 40 or more", god && god[0] ? god : "Their god",
-                f->god_happiness);
+            snprintf(out, size, "%s %s; build temples", f->god_happiness >= 20 ?
+                "Fears the anger of" : "Dreads the wrath of", g);
             break;
         default:
-            snprintf(out, size, "No grievance");
+            snprintf(out, size, "No complaints");
             break;
     }
 }
@@ -39,28 +54,31 @@ void fork_finder_explain(const fork_citizen_state *c, const fork_citizen_facts *
 
     if (c->mood < FORK_CITIZEN_LEAVE_MOOD) {
         int months = c->months_unhappy < FORK_CITIZEN_LEAVE_MONTHS ? c->months_unhappy : FORK_CITIZEN_LEAVE_MONTHS;
-        snprintf(out->risk, sizeof(out->risk), "Leaves after %d months below mood %d (now %d, month %d)",
-            FORK_CITIZEN_LEAVE_MONTHS, FORK_CITIZEN_LEAVE_MOOD, c->mood, months);
+        snprintf(out->risk, sizeof(out->risk), "%s", months >= FORK_CITIZEN_LEAVE_MONTHS - 1 ?
+            "Packing to leave the city!" : "Thinking of leaving the city");
         out->urgency = 100 + 10 * months;
     } else if (c->has_workplace && has_grievance && strike_wait > 0 && c->mood < FORK_CITIZEN_STRIKE_MOOD) {
-        snprintf(out->risk, sizeof(out->risk), "Struck recently; can strike again in %d months", strike_wait);
+        snprintf(out->risk, sizeof(out->risk), "%s", strike_wait <= 2 ?
+            "Struck lately, and will strike again soon" : "Struck lately; resting for now");
         out->urgency = 70;
     } else if (c->has_workplace && has_grievance) {
-        snprintf(out->risk, sizeof(out->risk), "Strikes below mood %d (now %d)", FORK_CITIZEN_STRIKE_MOOD, c->mood);
+        snprintf(out->risk, sizeof(out->risk), "%s", c->mood < FORK_CITIZEN_STRIKE_MOOD ? "Ready to strike" :
+            c->mood < FORK_CITIZEN_STRIKE_MOOD + 6 ? "Close to striking" : "Muttering about a strike");
         out->urgency = c->mood < FORK_CITIZEN_STRIKE_MOOD ? 90 : 60;
     } else if (has_grievance) {
-        snprintf(out->risk, sizeof(out->risk), "Speaks against you below mood %d (now %d)",
-            FORK_CITIZEN_DECRY_MOOD, c->mood);
+        snprintf(out->risk, sizeof(out->risk), "%s", c->mood < FORK_CITIZEN_DECRY_MOOD ?
+            "Speaking against you" : c->mood < FORK_CITIZEN_DECRY_MOOD + 6 ? "Close to speaking against you" :
+            "Grumbling in private");
         out->urgency = c->mood < FORK_CITIZEN_DECRY_MOOD ? 55 : 40;
     } else if (c->mood >= FORK_CITIZEN_PRAISE_MOOD) {
-        snprintf(out->risk, sizeof(out->risk), "May praise you (mood %d+, now %d)", FORK_CITIZEN_PRAISE_MOOD, c->mood);
+        snprintf(out->risk, sizeof(out->risk), "May speak well of you");
         out->urgency = 5;
     } else {
         out->urgency = 10 + (FORK_CITIZEN_PRAISE_MOOD - c->mood) / 10; // calm, the unhappier first
     }
     if (petition_months_left > 0) {
-        snprintf(out->petition, sizeof(out->petition), "Petition open: %d month%s left to grant it",
-            petition_months_left, petition_months_left == 1 ? "" : "s");
+        snprintf(out->petition, sizeof(out->petition), "%s", petition_months_left <= 2 ?
+            "Petition waiting: answer it soon!" : "Petition waiting for your answer");
         out->urgency += 25;
     }
 }
