@@ -51,13 +51,6 @@ int fork_ai_pending(void);
 /** Delivers finished responses to their callbacks. Game thread only. */
 void fork_ai_poll(void);
 
-/**
- * Delivers finished responses for one role only; answers for other roles are held until the next
- * fork_ai_poll(). Lets walker voices arrive while the info window is open without the Emperor's
- * pop-up letters arriving there too.
- */
-void fork_ai_poll_role(const char *role);
-
 /** Waits for the worker to finish everything queued, then polls. For the self-test. */
 int fork_ai_flush(int timeout_ms);
 

@@ -23,7 +23,7 @@ static int shown(void)
     if (setting && strcmp(setting, "0") == 0) {
         return 0;
     }
-    return fork_ai_role_enabled("emperor") || fork_ai_role_enabled("citizen") || fork_ai_role_enabled("walker");
+    return fork_ai_role_enabled("emperor") || fork_ai_role_enabled("citizen");
 }
 
 void fork_spend_meter_draw(void)

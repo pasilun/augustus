@@ -52,7 +52,6 @@ Caesar III assets and no network. CI runs them on Linux and macOS
 | `src/ai/provider_decisions.c` | Provider `jev`: OpenRouter's Decisions API (`/api/alpha/decisions`), DECIDE only, fails closed |
 | `src/fork/citizens.c` | Notable citizens: who they are, their monthly deed from Jev, its capped effect; `CTZN` section |
 | `src/fork/citizens_rules.c`, `citizens_record.c` | Their rules as pure functions (grievances, mood, legal deeds, caps) and their save records |
-| `src/fork/walker_voice.c`, `walker_cache.c` | Walker voices from a small model, cached per walker type and situation |
 | `src/fork/spend_meter.c` | The spend meter in the city view |
 
 ### Configuration
@@ -64,13 +63,13 @@ All optional; files go in the config directory (where Augustus keeps `augustus.i
   Anthropic key the Emperor goes through OpenRouter (`claude-opus-5-5` becomes
   `anthropic/claude-opus-5.5`). Without any key he stays silent and the game plays as upstream.
 - **`roles.json`:** overrides the built-in roles; see `src/ai/roles.h` for the format. `"reasoning"` sets
-  a role's OpenRouter reasoning effort (walkers: `none`, so a short line never runs out of tokens thinking). Keep the
+  a role's OpenRouter reasoning effort (`none` keeps a short answer from running out of tokens thinking). Keep the
   Emperor's `max_tokens` generous (1500 by default): Opus reasons before longer answers and that
   reasoning counts as output, so a low cap cuts letters off. A cut-off reply never reaches the
   player as raw JSON; only a complete letter text is kept. The built-in
   Anthropic prices are placeholders, used only when the API reports no cost (OpenRouter does).
-- **Roles built in:** `emperor` (Opus 5.5), `citizen` (Jev, `typesafe/jev-1.14`, needs the
-  OpenRouter key) and `walker` (`anthropic/claude-haiku-5.5` through OpenRouter).
+- **Roles built in:** `emperor` (Opus 5.5) and `citizen` (Jev, `typesafe/jev-1.14`, needs the
+  OpenRouter key).
 - **`FORK_AI=0`** turns AI off; **`FORK_AI_PROVIDER=mock`** answers every role offline.
 - **`FORK_SPEND_METER=0`** hides the spend meter.
 - Every request and response is appended to `ai_requests.jsonl` in the savegame directory.
@@ -150,15 +149,12 @@ month; Jev's confidence is not used. Arrivals, petitions, strikes, gifts and dep
 (never pop-ups); price and talk deeds go into a monthly "Talk of the forum" digest. The latest deeds
 reach the Emperor's state summary as "Talk from the city". A citizen whose building is gone leaves.
 
-### Walker voices
+### Cut: walker voices (4 December)
 
-Clicking a walker asks the `walker` role for one or two first-person lines, grounded in the walker's
-job, the vanilla phrase they would say, the city's numbers and the latest deeds. While the line is
-on its way the phrase shows nothing, for at most 8 seconds; then the line replaces it, or the
-vanilla phrase shows if no line came (a failed answer shows it at once). The line is cached per walker type, phrase and city mood (in steps of
-20) for a game year, 64 lines at most, not saved. Answers for this role are delivered while the info
-window is open; the Emperor's answers wait for the city view. No model, no budget or no answer: the
-vanilla text shows.
+Clicking a walker used to show a line from a small model in place of the vanilla phrase. After play
+it added little, so it was cut on 4 December (Playtest Log): its role, cache, info-window hook, the
+two upstream hooks in `figures.c` and `lang_text.c`, the role-only AI poll, its tests and self-test
+checks are gone. Its lines were never saved, so no save section changed.
 
 ### Spend meter
 
@@ -185,8 +181,6 @@ Keep this list short; every line here is a potential merge conflict.
 | `src/platform/SDL2/augustus.c` | after `game_init()`: run `fork_selftest_run()` if `FORK_SELFTEST` is set |
 | `src/game/file_io.c` | write the trailer after the standard save; read it after loading from file or buffer |
 | `src/window/city.c` | `fork_draw_city_overlay()` in `draw_foreground()` (the spend meter) |
-| `src/window/building/figures.c` | `fork_on_figure_phrase()` in `window_building_play_figure_phrase()` |
-| `src/graphics/lang_text.c` | `fork_text_override()` around `lang_get_string()` in `lang_text_draw_multiline()` (walker voices) |
 
 ## Fixes to upstream code
 
@@ -248,8 +242,7 @@ Emperor active it also checks that he wrote a letter and that the chronicle and 
 the round trip; add `FORK_AI_PROVIDER=mock` to run that part offline. It then runs a year of
 citizen decisions and checks every effect stayed within its cap and that citizens survive the save
 round trip; a new scenario has no buildings, so set `FORK_SELFTEST_CITY=<save file name>` to run that
-year in a grown city from the savegame directory. Finally it clicks a walker and checks a voice line
-replaces the vanilla phrase and that a second click is served from the cache. The test pumps window events
+year in a grown city from the savegame directory. The test pumps window events
 while it runs, so the desktop does not flag the window as hung; don't run it while you are playing,
 since it opens a second full-screen window. Exits 0 on success. It opens
 the game window briefly and needs the real game files, so it is not part of ctest.
@@ -259,27 +252,22 @@ the game window briefly and needs the real game files, so it is not part of ctes
 - In-game save round trip, automated (`FORK_SELFTEST=1`) and by hand through the game's menus on
   Linux: saves carry the `CEFK` trailer with a `META` section, and load without fork errors.
 - Linux CI (`ubuntu-24.04`) passes the fork tests.
-- Fork unit tests (663 checks) pass, also under AddressSanitizer and UBSan (Linux, 3 December).
-- The `one-voice` build and the citizens, walker voice and spend meter build compile and start
-  headless on Linux; without game files the game exits at pre-init as expected.
+- Fork unit tests pass, also under AddressSanitizer and UBSan (663 checks on 3 December; 649 after the walker cut).
+- After the walker voice cut (4 December, Linux): the game builds and the fork unit tests (649
+  checks) pass under ASan and UBSan. FORK_SELFTEST was not run after the cut: the Caesar III files
+  are not in that workspace.
 - Jev through OpenRouter: a real citizen decision matched the provider's parser exactly (it is a
   test fixture now); it picked "complain" over "petition" for an angry, proud guild leader, at
   $0.000022 a decision.
-- Walker voice prompt on `anthropic/claude-haiku-5.5`: a good two-sentence line, 34 output tokens and
-  no reasoning tokens, about $0.00008 a line.
 - The Emperor through OpenRouter (`anthropic/claude-opus-5.5`): the self-test got a real letter in
   the expected JSON, about $0.01 per letter at the start of a game.
 - macOS 13 (Intel), 3 December: the game builds; the fork unit tests (663 checks) pass, also under
   ASan/UBSan; `FORK_SELFTEST=1 FORK_AI_PROVIDER=mock` passes with the real Caesar III files (GOG
   edition), including the one-voice checks (his words in the request window, the title kept,
-  replies to older letters, the injection cap, gift and new emperor letters), the walker voice and
-  its cache, and the CTZN round trip on Valentia (no citizens there: it has no buildings).
+  replies to older letters, the injection cap, gift and new emperor letters), and the CTZN round
+  trip on Valentia (no citizens there: it has no buildings).
 - Opened from Finder (`/Applications`), the game finds the data folder from its saved preference,
-  reads `keys.json` there and starts all three roles on OpenRouter.
-- Walker voices in play (macOS, Haiku 5.5 through OpenRouter): clicking a walker shows the vanilla
-  phrase, then the window redraws with the model's line, about $0.00004 a line. With Haiku's default
-  reasoning (medium) one of three requests spent all 150 tokens thinking and returned no text; the
-  walker role now asks for `"reasoning": "none"` (a test call: 0 reasoning tokens, 70 output tokens).
+  reads `keys.json` there and starts its AI roles on OpenRouter.
 
 ## Not yet verified
 
@@ -291,10 +279,9 @@ the game window briefly and needs the real game files, so it is not part of ctes
   in an open pop-up.
 - Demands, praise, warnings, extensions and forgiveness in a real open-play game, and whether the
   numbers feel fair.
-- Citizens, walker voices and the spend meter in the game: none has run with the Caesar III files.
-  Unchecked: that citizens appear and act in a grown city, that a strike stops production, the
-  digest's noise level, the voice line replacing the phrase in the info window (and the window
-  redrawing when it arrives), the meter's position against other bottom-left UI, and the CTZN
+- FORK_SELFTEST with the game files since the walker voice cut.
+- Citizens and the spend meter in play. Unchecked: that citizens appear and act in a grown city,
+  that a strike stops production, the digest's noise level, the meter's position against other bottom-left UI, and the CTZN
   round trip in a real save.
 
 - The macOS CI job: its last run was cancelled before any step started (runner never picked it up).

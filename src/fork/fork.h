@@ -36,12 +36,6 @@ void fork_on_city_message(int message_type, int param1, int param2);
  */
 const lang_message *fork_message_text(const lang_message *msg, int text_id, int year, int month, int param1);
 
-/** A walker's info window shows figure_id, with the game's phrase sound_id and phrase_id */
-void fork_on_figure_phrase(int figure_id, int sound_id, int phrase_id);
-
-/** Text to draw for a game string in a multiline box: a walker's voice in place of their phrase, else str */
-const uint8_t *fork_text_override(int group, int number, const uint8_t *str);
-
 /** Called while drawing the city view's foreground: the spend meter */
 void fork_draw_city_overlay(void);
 

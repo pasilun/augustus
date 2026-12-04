@@ -37,19 +37,6 @@ void ai_roles_defaults(ai_roles *roles)
     copy_field(citizen->model, sizeof(citizen->model), "typesafe/jev-1.14");
     citizen->interval_months = 1;
     citizen->price.input = 0.1;
-
-    // Walker voices: a line or two from a small model, cached per walker type and situation
-    ai_role *walker = &roles->roles[roles->num_roles++];
-    copy_field(walker->name, sizeof(walker->name), "walker");
-    copy_field(walker->provider, sizeof(walker->provider), "openrouter");
-    copy_field(walker->model, sizeof(walker->model), "anthropic/claude-haiku-5.5");
-    walker->max_tokens = 150;
-    copy_field(walker->reasoning, sizeof(walker->reasoning), "none");
-    walker->interval_months = 0;
-    walker->price.input = 0.1;
-    walker->price.output = 0.5;
-    walker->price.cache_read = 0.01;
-    walker->price.cache_write = 0.2;
 }
 
 static ai_role *find_or_add(ai_roles *roles, const char *name)

@@ -13,7 +13,7 @@
  *     "emperor": { "provider": "anthropic", "model": "claude-opus-5-5", "cheap_model": "claude-sonnet-5-5",
  *                  "max_tokens": 1500, "interval_months": 3,
  *                  "price": { "input": 5, "output": 25, "cache_read": 0.5, "cache_write": 10 } },
- *     "walker": { "provider": "openrouter", "model": "anthropic/claude-haiku-5.5", "reasoning": "none" }
+ *     "citizen": { "provider": "jev", "model": "typesafe/jev-1.14" }
  *   }
  * }
  *
