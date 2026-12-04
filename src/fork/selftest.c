@@ -15,13 +15,20 @@
 #include "figure/figure.h"
 #include "figure/type.h"
 #include "fork/citizens_rules.h"
+#include "fork/debug.h"
+#include "fork/playlog.h"
+#include "scenario/property.h"
 #include "building/building.h"
 #include "city/population.h"
+#include "city/data_private.h"
+#include "city/festival.h"
+#include "city/sentiment.h"
 #include "fork/emperor.h"
 #include "fork/emperor_rules.h"
 #include "fork/fork.h"
 #include "fork/meta.h"
 #include "fork/version.h"
+#include "game/cheats.h"
 #include "game/file.h"
 #include "game/time.h"
 #include "game/tick.h"
@@ -31,6 +38,7 @@
 #include "scenario/event/controller.h"
 #include "scenario/request.h"
 
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -53,8 +61,9 @@ static void pump(void)
 /** Waits for the AI worker in short steps, pumping window events in between */
 static int wait_for_ai(void)
 {
+    // A failed letter is sent again from inside its callback, so idle once is not enough
     for (int waited = 0; waited < 120000; waited += 100) {
-        if (fork_ai_flush(100)) {
+        if (fork_ai_flush(100) && !fork_emperor_pending_letters()) {
             return 1;
         }
         pump();
@@ -121,6 +130,312 @@ static int chronicle_mentions(const char *text)
         }
     }
     return 0;
+}
+
+/** The chronicle keeps its last 100 entries, so counting can't show a new one: look at the newest few */
+static int chronicle_recent(const char *text)
+{
+    for (int i = fork_chronicle_count() - 1; i >= 0 && i >= fork_chronicle_count() - 4; i--) {
+        if (strstr(fork_chronicle_get(i)->text, text)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int debug(const char *format, ...)
+{
+    char line[128];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(line, sizeof(line), format, args);
+    va_end(args);
+    return fork_debug_command(line);
+}
+
+static int open_request_months(void)
+{
+    int total = 0;
+    for (unsigned int id = 0; id < scenario_request_count_total(); id++) {
+        const scenario_request *r = scenario_request_get(id);
+        if (r && r->resource && r->visible &&
+            (r->state == REQUEST_STATE_NORMAL || r->state == REQUEST_STATE_OVERDUE)) {
+            total += r->months_to_comply;
+        }
+    }
+    return total;
+}
+
+static void set_request_state(int id, int state)
+{
+    const scenario_request *found = scenario_request_get(id);
+    if (found) {
+        scenario_request request = *found;
+        request.state = state;
+        scenario_request_update(&request);
+    }
+}
+
+/** Each action of his, forced through the debug commands but still past his rules, has its effect */
+static void run_emperor_actions(void)
+{
+    int id = scenario_request_new();
+    const scenario_request *created = id >= 0 ? scenario_request_get(id) : 0;
+    if (!created) {
+        check(0, "second test request created");
+        return;
+    }
+    scenario_request request = *created;
+    request.resource = RESOURCE_DENARII;
+    request.amount.min = request.amount.max = 150;
+    request.deadline_years = 1;
+    scenario_request_update(&request);
+    scenario_request_force_start(id);
+    check(wait_for_ai(), "AI worker finished after the second request");
+    run_months(1); // he sees it open at a month end before it can go overdue
+    check(wait_for_ai(), "AI worker finished a month with the second request");
+
+    // Once through the cheat console's own parser, the way a player types it
+    uint8_t typed[] = "fork emperor trust 75";
+    game_cheat_parse_command(typed);
+    check(fork_emperor_trust() == 75, "debug: a fork command typed in the cheat console runs");
+    check(debug("fork emperor trust 75") == 1, "debug: his trust can be set");
+    check(fork_emperor_trust() == 75, "his trust is what was set");
+    check(debug("fork emperor write dance") == -1, "debug: an unknown action is refused");
+
+    int months = open_request_months();
+    check(debug("fork emperor write extend") == 1, "debug: an extension letter is legal at trust 75");
+    check(wait_for_ai(), "AI worker finished after the extension");
+    check(open_request_months() == months + FORK_EXTEND_MONTHS, "an extension adds its months to a request");
+
+    int result = debug("fork emperor write praise");
+    if (result == 1) {
+        check(wait_for_ai(), "AI worker finished after the praise");
+        check(chronicle_recent("honoured the governor"), "praise is in the chronicle");
+    } else {
+        printf("[fork selftest] praise not legal now (he praised within the year): not checked\n");
+    }
+
+    // A warning needs a cause: an overdue request
+    check(debug("fork emperor write warn") == -1, "a warning without a cause is refused");
+    set_request_state(id, REQUEST_STATE_OVERDUE);
+    run_months(1);
+    check(wait_for_ai(), "AI worker finished a month with an overdue request");
+    fork_emperor_debug_trust(75);
+    check(debug("fork emperor write warn") == 1, "debug: a warning is legal after an overdue request");
+    check(wait_for_ai(), "AI worker finished after the warning");
+    check(chronicle_recent("formal warning"), "the warning is in the chronicle");
+    check(fork_emperor_trust() < 75, "a warning lowers his trust");
+
+    // Forgiveness needs an ignored request
+    set_request_state(id, REQUEST_STATE_IGNORED);
+    run_months(1);
+    check(wait_for_ai(), "AI worker finished a month with an ignored request");
+    fork_emperor_debug_trust(75);
+    check(debug("fork emperor write forgive") == 1, "debug: forgiveness is legal after an ignored request");
+    check(wait_for_ai(), "AI worker finished after the forgiveness");
+    check(chronicle_recent("forgave the governor"), "forgiveness is in the chronicle");
+    check(debug("fork emperor write forgive") == -1, "he forgives the same request only once");
+
+    if (scenario_is_open_play()) {
+        unsigned int requests = scenario_request_count_total();
+        check(debug("fork emperor write demand") == 1, "debug: a demand is legal in open play");
+        check(wait_for_ai(), "AI worker finished after the demand");
+        check(scenario_request_count_total() == requests + 1, "a demand becomes a request");
+    } else {
+        check(debug("fork emperor write demand") == -1, "a demand outside open play is refused");
+    }
+
+    // A letter that fails on every attempt: the messenger returns and the fee comes back
+    int letter = fork_emperor_latest_letter();
+    if (fork_emperor_can_reply(letter)) {
+        int treasury = city_finance_treasury();
+        int sent = fork_emperor_letters_sent();
+        int messages = custom_messages_count();
+        check(debug("fork emperor fail") == 1, "debug: the next letter will fail");
+        check(fork_emperor_send_reply(letter, "Caesar, a word on the roads."), "reply sent for the failure test");
+        check(wait_for_ai(), "AI worker finished after the failed reply");
+        check(fork_emperor_letters_sent() == sent, "no answer comes from a failed letter");
+        check(city_finance_treasury() == treasury, "the messenger fee is refunded");
+        check(custom_messages_count() == messages + 2, "the governor's letter and the messenger's return are shown");
+    } else {
+        check(0, "his last letter can be answered, for the failure test");
+    }
+}
+
+static fork_citizen *citizen_with(int kind, int grievance, int index_out[1])
+{
+    for (int i = 0; i < fork_citizens_count(); i++) {
+        fork_citizen *c = (fork_citizen *) fork_citizens_get(i);
+        if ((kind < 0 || c->kind == kind) && (grievance < 0 ? c->grievance != FORK_GRIEVANCE_NONE :
+            c->grievance == grievance) && !c->petition_grievance) {
+            index_out[0] = i + 1;
+            return c;
+        }
+    }
+    return 0;
+}
+
+static int has_deed(const char *name, const char *what, int from)
+{
+    for (int i = from; i < fork_citizens_deed_count(); i++) {
+        const char *text = fork_citizens_deed(i)->text;
+        if (strstr(text, name) == text && strstr(text, what)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/** Strikes, petitions and leaving, forced through the debug commands, have their effect in the city */
+static void run_citizen_effects(void)
+{
+    // From the save again: the city's own year (an invasion in Syracusae) can take citizens' buildings
+    const char *city = getenv("FORK_SELFTEST_CITY");
+    if (city && *city) {
+        check(game_file_load_saved_game(dir_get_file_at_location(city, PATH_LOCATION_SAVEGAME)) == FILE_LOAD_SUCCESS,
+            "load the citizens' city again for the effect checks");
+    }
+    if (!fork_ai_role_enabled("citizen") || fork_citizens_count() < 2) {
+        printf("[fork selftest] fewer than two citizens: effect checks skipped\n");
+        return;
+    }
+    int tax = city_finance_tax_percentage();
+    check(debug("fork citizens quiet on") == 1, "debug: citizens can be kept quiet");
+    city_finance_set_tax_percentage(14);
+    run_months(1);
+    fork_citizens_debug_list();
+    int n[1];
+
+    // A strike stops the workshop
+    fork_citizen *c = citizen_with(FORK_CITIZEN_GUILD, -1, n);
+    if (c && game_time_total_months() - c->last_strike_month >= FORK_CITIZEN_STRIKE_PACE_MONTHS) {
+        building *b = building_get(c->building_id);
+        check(debug("fork citizen %d do strike", n[0]) == -1, "a content guild head will not strike");
+        check(debug("fork citizen %d mood 20", n[0]) == 1, "debug: a citizen's mood can be set");
+        int tally = city_data.building.num_striking_industries;
+        check(debug("fork citizen %d do strike", n[0]) == 1, "an angry guild head with a grievance strikes");
+        check(b->strike_duration_days > 0, "the strike stops the workshop");
+        check(city_data.building.num_striking_industries == tally + 1, "the game counts the strike");
+        // The game shortens strikes in a content city (a day above happiness 65), so watch it day by day
+        int progress = b->data.industry.progress, grew = 0, days = 0;
+        for (int t = 0; t < TICKS_PER_MONTH && b->strike_duration_days > 0; t++) {
+            game_tick_run();
+            grew |= b->strike_duration_days > 0 && b->data.industry.progress != progress;
+            days = t / 50;
+        }
+        printf("[fork selftest] strike lasted about %d days at city happiness %d\n", days, city_sentiment());
+        check(!grew, "the workshop makes nothing during the strike");
+        check(b->strike_duration_days == 0, "the strike ends within a month");
+        check(city_data.building.num_striking_industries == tally, "the strike count is back where it was");
+        check(debug("fork citizen %d do strike", n[0]) == -1, "a second strike within the year is refused");
+    } else {
+        printf("[fork selftest] no guild head free to strike: strike not checked\n");
+    }
+
+    // A petition granted in time: the citizen thanks the governor. Taxes and games are the grievances
+    // a test can fix at once
+    c = citizen_with(-1, FORK_GRIEVANCE_TAXES, n);
+    if (!c) {
+        c = citizen_with(-1, FORK_GRIEVANCE_GAMES, n);
+    }
+    fork_citizen *granted = 0;
+    if (c && debug("fork citizen %d do petition", n[0]) == 1) {
+        granted = c;
+        check(c->petition_grievance == c->grievance, "the petition asks for what troubles them");
+        if (c->grievance == FORK_GRIEVANCE_TAXES) {
+            city_finance_set_tax_percentage(5);
+        } else {
+            city_festival_calculate_costs();
+            city_festival_select_size(FESTIVAL_SMALL);
+            city_festival_schedule();
+        }
+        for (int month = 0; month < 6 && c->petition_grievance; month++) {
+            run_months(1);
+        }
+        check(c->petition_grievance == 0, "a granted petition is closed");
+        check(has_deed(c->name, "thanked the governor", 0), "the citizen thanks the governor");
+    } else {
+        check(0, "a citizen with a tax or games grievance can petition");
+    }
+
+    // Leaving: refused while content, done after three bitter months
+    int count = fork_citizens_count();
+    c = (fork_citizen *) fork_citizens_get(count - 1);
+    char name[FORK_CITIZEN_NAME_LENGTH];
+    snprintf(name, sizeof(name), "%s", c->name);
+    check(debug("fork citizen %d mood 50 0", count) == 1 && debug("fork citizen %d do leave", count) == -1,
+        "a content citizen will not leave");
+    check(debug("fork citizen %d mood 5 3", count) == 1 && debug("fork citizen %d do leave", count) == 1,
+        "a citizen bitter for three months leaves");
+    check(fork_citizens_count() == count - 1, "one citizen fewer");
+    check(has_deed(name, "left the city", 0), "the leaving is among the deeds");
+
+    // A petition left unanswered expires after a year
+    c = 0;
+    for (int pass = 0; pass < 2 && !c; pass++) {
+        for (int i = 0; i < fork_citizens_count() && !c; i++) {
+            fork_citizen *candidate = (fork_citizen *) fork_citizens_get(i);
+            if (candidate != granted && candidate->grievance != FORK_GRIEVANCE_NONE &&
+                (pass || candidate->kind == FORK_CITIZEN_GUILD) && debug("fork citizen %d do petition", i + 1) == 1) {
+                c = candidate;
+            }
+        }
+    }
+    if (!c) {
+        printf("[fork selftest] no second citizen could petition: expiry not checked\n");
+    } else {
+        int grievance = c->grievance;
+        // Dated a year back rather than waiting a year: Syracusae's invasion comes within it
+        c->last_petition_month = game_time_total_months() - FORK_CITIZEN_PETITION_WAIT_MONTHS;
+        run_months(2);
+        if (!c->active) {
+            printf("[fork selftest] the petitioner left during the year: expiry not checked\n");
+        } else if (c->grievance != grievance) {
+            printf("[fork selftest] the grievance changed by itself: expiry not checked\n");
+        } else {
+            check(c->petition_grievance == 0, "an unanswered petition closes after a year");
+            check(!has_deed(c->name, "thanked", 0), "an unanswered petition brings no thanks");
+        }
+    }
+
+    city_finance_set_tax_percentage(tax);
+    debug("fork citizens quiet off");
+}
+
+static void check_playlog(void)
+{
+    const char *path = fork_playlog_path();
+    FILE *fp = path && *path ? fopen(path, "r") : 0;
+    check(fp != 0, "the play log file exists");
+    if (!fp) {
+        return;
+    }
+    static const char *EVENTS[] = { "game_started", "month", "emperor_letter", "reply_sent", "letter_failed",
+        "citizen_deed", "citizen_left", "petition_granted", "debug", "debug_refused", "game_saved" };
+    int found[sizeof(EVENTS) / sizeof(EVENTS[0])] = { 0 };
+    char line[2048];
+    int lines = 0, malformed = 0;
+    while (fgets(line, sizeof(line), fp)) {
+        size_t length = strlen(line);
+        lines++;
+        if (length < 3 || line[0] != '{' || line[length - 1] != '\n' || line[length - 2] != '}') {
+            malformed++;
+        }
+        for (size_t i = 0; i < sizeof(EVENTS) / sizeof(EVENTS[0]); i++) {
+            char key[64];
+            snprintf(key, sizeof(key), "\"event\":\"%s\"", EVENTS[i]);
+            found[i] += strstr(line, key) != 0;
+        }
+    }
+    fclose(fp);
+    printf("[fork selftest] play log: %d lines in %s\n", lines, path);
+    check(lines > 0 && malformed == 0, "every play log line is one JSON object");
+    for (size_t i = 0; i < sizeof(EVENTS) / sizeof(EVENTS[0]); i++) {
+        char what[96];
+        snprintf(what, sizeof(what), "the play log has a %s line", EVENTS[i]);
+        check(found[i] > 0, what);
+    }
 }
 
 static void print_last_letter(void)
@@ -359,6 +674,8 @@ int fork_selftest_run(void (*pump_window_events)(void))
         check(fork_emperor_letters_sent() == sent + 2, "the new Emperor wrote");
         print_last_letter();
 
+        run_emperor_actions();
+
         months = game_time_total_months();
         letters = fork_emperor_letters_sent();
         chronicle = fork_chronicle_count();
@@ -367,6 +684,7 @@ int fork_selftest_run(void (*pump_window_events)(void))
     }
 
     run_citizens_year();
+    run_citizen_effects();
     months = game_time_total_months();
     letters = fork_emperor_letters_sent();
     chronicle = fork_chronicle_count();
@@ -410,6 +728,7 @@ int fork_selftest_run(void (*pump_window_events)(void))
     check(fork_meta_save_count() == saves + 2, "META save count after the second save restored from file");
 
     remove(filename);
+    check_playlog();
     printf("[fork selftest] %s\n", failures ? "FAILED" : "PASSED");
     return failures ? 1 : 0;
 }

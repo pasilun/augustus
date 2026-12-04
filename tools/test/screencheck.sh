@@ -19,7 +19,7 @@ touch "$LOG.start"
 echo "Screen check on '$SAVE' at $SIZE, screenshots in $OUT"
 set +e
 xvfb-run -a -s "-screen 0 ${W}x${H}x24" env SDL_AUDIODRIVER=dummy FORK_AI_PROVIDER=mock \
-    FORK_SCREENCHECK="$SAVE" timeout 300 "$ROOT/build/augustus" --fullscreen "$C3_DATA" > "$LOG" 2>&1
+    FORK_PLAYLOG=0 FORK_SCREENCHECK="$SAVE" timeout 300 "$ROOT/build/augustus" --fullscreen "$C3_DATA" > "$LOG" 2>&1
 STATUS=$?
 set -e
 grep '\[fork screencheck\]' "$LOG" || tail -20 "$LOG"

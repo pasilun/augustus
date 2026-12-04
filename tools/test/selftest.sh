@@ -18,8 +18,10 @@ export HOME=${SELFTEST_HOME:-/tmp/fork-selftest-home}
 mkdir -p "$HOME"
 [ -e "$ROOT/build/assets" ] || ln -s ../res/assets "$ROOT/build/assets"
 echo "Self-test on '$SAVE' (mock AI), log in $LOG"
+# Its own play log, so a real one (fork_play.jsonl) is never touched or counted
+rm -f "$C3_DATA/fork_selftest_play.jsonl"
 set +e
-xvfb-run -a -s "-screen 0 1280x800x24" env SDL_AUDIODRIVER=dummy FORK_SELFTEST=1 FORK_AI_PROVIDER=mock \
+xvfb-run -a -s "-screen 0 1280x800x24" env SDL_AUDIODRIVER=dummy FORK_SELFTEST=1 FORK_AI_PROVIDER=mock FORK_PLAYLOG=fork_selftest_play.jsonl \
     FORK_SELFTEST_CITY="$SAVE" timeout 900 "$ROOT/build/augustus" "$C3_DATA" > "$LOG" 2>&1
 STATUS=$?
 set -e

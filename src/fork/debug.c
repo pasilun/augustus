@@ -1,0 +1,58 @@
+#include "fork/debug.h"
+
+#include "core/log.h"
+#include "fork/citizens.h"
+#include "fork/emperor.h"
+#include "fork/playlog.h"
+
+#include <stdio.h>
+
+static int refused(const char *line, const char *why)
+{
+    log_info("Fork debug refused:", line, 0);
+    log_info("  because", why, 0);
+    printf("[fork debug] refused: %s (%s)\n", line, why);
+    return -1;
+}
+
+int fork_debug_command(const char *line)
+{
+    fork_debug_command_t cmd;
+    const char *why = 0;
+    switch (fork_debug_parse(line, &cmd)) {
+        case FORK_DEBUG_NOT_FORK:
+            return 0;
+        case FORK_DEBUG_INVALID:
+            return refused(line, "unknown command or bad number; see src/fork/debug.h");
+        case FORK_DEBUG_CITIZEN_MOOD:
+            if (!fork_citizens_debug_mood(cmd.index, cmd.value, cmd.value2)) {
+                why = "no such citizen";
+            }
+            break;
+        case FORK_DEBUG_CITIZEN_DO:
+            why = fork_citizens_debug_deed(cmd.index, cmd.word);
+            break;
+        case FORK_DEBUG_CITIZENS_QUIET:
+            fork_citizens_debug_quiet(cmd.value);
+            break;
+        case FORK_DEBUG_CITIZENS_LIST:
+            fork_citizens_debug_list();
+            break;
+        case FORK_DEBUG_EMPEROR_TRUST:
+            fork_emperor_debug_trust(cmd.value);
+            break;
+        case FORK_DEBUG_EMPEROR_WRITE:
+            why = fork_emperor_debug_write(cmd.word);
+            break;
+        case FORK_DEBUG_EMPEROR_FAIL:
+            fork_emperor_debug_fail_next();
+            break;
+    }
+    // In the play log either way, so a session's log shows where effects were forced
+    fork_playlog_note(why ? "debug_refused" : "debug", "command", line);
+    if (why) {
+        return refused(line, why);
+    }
+    log_info("Fork debug:", line, 0);
+    return 1;
+}

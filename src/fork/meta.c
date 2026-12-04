@@ -1,5 +1,7 @@
 #include "fork/meta.h"
 
+#include "fork/playlog.h"
+
 #include "fork/save_ext.h"
 #include "fork/version.h"
 
@@ -28,6 +30,7 @@ static void save(buffer *buf)
     data.save_count++;
     buffer_write_raw(buf, data.created_with, VERSION_LENGTH);
     buffer_write_i32(buf, data.save_count);
+    fork_playlog_note("game_saved", 0, 0);
 }
 
 static void load(buffer *buf, int version)
@@ -36,6 +39,7 @@ static void load(buffer *buf, int version)
     buffer_read_raw(buf, data.created_with, VERSION_LENGTH);
     data.created_with[VERSION_LENGTH - 1] = 0;
     data.save_count = buffer_read_i32(buf);
+    fork_playlog_note("game_loaded", 0, 0);
 }
 
 void fork_meta_register(void)

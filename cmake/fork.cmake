@@ -7,6 +7,10 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/citizens.c
     ${PROJECT_SOURCE_DIR}/src/fork/citizen_finder.c
     ${PROJECT_SOURCE_DIR}/src/fork/citizen_finder_rules.c
+    ${PROJECT_SOURCE_DIR}/src/fork/debug.c
+    ${PROJECT_SOURCE_DIR}/src/fork/debug_parse.c
+    ${PROJECT_SOURCE_DIR}/src/fork/playlog.c
+    ${PROJECT_SOURCE_DIR}/src/fork/playlog_line.c
     ${PROJECT_SOURCE_DIR}/src/fork/screencheck.c
     ${PROJECT_SOURCE_DIR}/src/fork/citizens_record.c
     ${PROJECT_SOURCE_DIR}/src/fork/citizens_rules.c
@@ -71,6 +75,9 @@ macro(fork_setup_targets)
         ${PROJECT_SOURCE_DIR}/src/fork/citizens_rules.c
         ${PROJECT_SOURCE_DIR}/src/fork/citizen_finder_rules.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_finder.c
+        ${PROJECT_SOURCE_DIR}/test/fork/test_tools.c
+        ${PROJECT_SOURCE_DIR}/src/fork/debug_parse.c
+        ${PROJECT_SOURCE_DIR}/src/fork/playlog_line.c
         ${PROJECT_SOURCE_DIR}/src/fork/citizens_record.c
         ${PROJECT_SOURCE_DIR}/src/fork/voice.c
         ${PROJECT_SOURCE_DIR}/src/fork/letter.c

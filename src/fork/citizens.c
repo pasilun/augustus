@@ -1,6 +1,7 @@
 #include "fork/citizens.h"
 
 #include "building/building.h"
+#include "city/data_private.h"
 #include "city/finance.h"
 #include "city/festival.h"
 #include "city/gods.h"
@@ -15,6 +16,7 @@
 #include "fork/ai.h"
 #include "fork/citizens_rules.h"
 #include "fork/citizen_finder_rules.h"
+#include "fork/playlog.h"
 #include "fork/save_ext.h"
 #include "fork/text.h"
 #include "fork/voice.h"
@@ -55,6 +57,7 @@ static struct {
     int num_deeds;
     fork_citizen_deed_entry deeds[FORK_CITIZEN_DEEDS];
     fork_citizens_stats stats;      /**< Not saved: for the self-test */
+    int quiet;                  /**< Debug, not saved: no AI decisions */
 } data;
 
 typedef struct {
@@ -204,6 +207,20 @@ static void add_deed(const fork_citizen *c, const char *what, int minor)
     d->minor = minor;
     snprintf(d->text, sizeof(d->text), "%s %s.", c ? c->name : "", what);
     fork_text_clean(d->text);
+}
+
+static void log_citizen(const char *event, const fork_citizen *c, const char *key, const char *value)
+{
+    fork_playlog_line line;
+    fork_playlog_begin(&line, event);
+    fork_playlog_line_str(&line, "name", c->name);
+    fork_playlog_line_str(&line, "kind", fork_citizen_kind_name(c->kind));
+    fork_playlog_line_int(&line, "mood", c->mood);
+    fork_playlog_line_str(&line, "mood_word", fork_finder_mood_word(c->mood));
+    if (key) {
+        fork_playlog_line_str(&line, key, value);
+    }
+    fork_playlog_write(&line);
 }
 
 static void post_message(const char *title, const char *text)
@@ -419,6 +436,7 @@ static void fill_vacancies(void)
         snprintf(text, sizeof(text), "%s, %s, is now a voice to be reckoned with in the city.", c->name, who);
         post_message("A notable citizen", text);
         add_deed(c, "rose to note in the city", 0);
+        log_citizen("citizen_arrived", c, "who", who);
     }
 }
 
@@ -471,6 +489,11 @@ static void leave(fork_citizen *c, const char *why)
     snprintf(text, sizeof(text), "%s has left the city%s.", c->name, why);
     post_message("A citizen leaves", text);
     add_deed(c, "left the city", 0);
+    const char *reason = why;
+    while (*reason == ',' || *reason == ' ') {
+        reason++;
+    }
+    log_citizen("citizen_left", c, "why", reason);
     c->active = 0;
     data.vacancy_until = now_month() + FORK_CITIZEN_VACANCY_MONTHS;
 }
@@ -489,7 +512,7 @@ static void deed_option_text(const fork_citizen *c, fork_citizen_deed deed, char
         case FORK_DEED_PRAISE: snprintf(out, size, "Speak well of the governor in the neighbourhood."); break;
         case FORK_DEED_DECRY: snprintf(out, size, "Complain loudly in the neighbourhood that %s.",
             fork_citizen_grievance_text(c->grievance)); break;
-        case FORK_DEED_STRIKE: snprintf(out, size, "Call the workshop out on strike for a month."); break;
+        case FORK_DEED_STRIKE: snprintf(out, size, "Call the workshop out on strike."); break;
         case FORK_DEED_DONATE: snprintf(out, size, "Give %d denarii from their own purse to the city.",
             FORK_CITIZEN_DONATION); break;
         case FORK_DEED_LEAVE: snprintf(out, size, "Give up on the city and move away."); break;
@@ -566,13 +589,16 @@ static void apply_deed(fork_citizen *c, fork_citizen_deed deed)
             if (!b || b->strike_duration_days > 0) {
                 return;
             }
+            // Counted like the game's own strikes (building/industry.c), or the tally drops below zero when
+            // it ends and later strikes are undercounted. 16 days, like its 48, is a multiple of 4.
+            city_data.building.num_striking_industries++;
             b->strike_duration_days = FORK_CITIZEN_STRIKE_DAYS;
             c->last_strike_month = now_month();
             if (FORK_CITIZEN_STRIKE_DAYS > data.stats.max_strike_days) {
                 data.stats.max_strike_days = FORK_CITIZEN_STRIKE_DAYS;
             }
             snprintf(what, sizeof(what), "called the %s workshop out on strike", good);
-            snprintf(text, sizeof(text), "%s has called the %s workers out on strike for a month: %s.",
+            snprintf(text, sizeof(text), "%s has called the %s workers out on strike: %s.",
                 c->name, good, fork_citizen_grievance_text(c->grievance));
             post_message("A strike", text);
             minor = 0;
@@ -601,6 +627,7 @@ static void apply_deed(fork_citizen *c, fork_citizen_deed deed)
     c->last_deed_month = now_month();
     data.stats.deeds_applied++;
     add_deed(c, what, minor);
+    log_citizen("citizen_deed", c, "deed", fork_citizen_deed_name(deed));
 }
 
 static fork_citizen *find_by_serial(int serial)
@@ -758,13 +785,21 @@ void fork_citizens_month_end(void)
                     fork_citizen_grievance_wish(c->petition_grievance));
                 add_deed(c, what, 1);
                 c->mood = calc_bound(c->mood + FORK_CITIZEN_GRANTED_MOOD, 0, 100);
+                log_citizen("petition_granted", c, "wish", fork_citizen_grievance_wish(c->petition_grievance));
             }
             c->petition_grievance = 0;
         } else if (c->petition_grievance &&
             now_month() - c->last_petition_month > FORK_CITIZEN_PETITION_WAIT_MONTHS) {
+            log_citizen("petition_expired", c, "wish", fork_citizen_grievance_wish(c->petition_grievance));
             c->petition_grievance = 0; // forgotten, but not forgiven: mood already reflects it
         }
+        const char *word_before = fork_finder_mood_word(c->mood);
         c->mood = fork_citizen_rules_mood(c->mood, c->trait, &facts, c->grievance != FORK_GRIEVANCE_NONE);
+        if (strcmp(word_before, fork_finder_mood_word(c->mood)) != 0) {
+            fork_finder_row row;
+            fork_citizens_explain(c, &row);
+            log_citizen("citizen_mood", c, "grievance", row.grievance);
+        }
         c->months_unhappy = c->mood < FORK_CITIZEN_LEAVE_MOOD ? c->months_unhappy + 1 : 0;
         c->purse += fork_citizen_rules_income(c->kind);
         if (c->resource && c->kind == FORK_CITIZEN_MERCHANT && building_valid(c)) {
@@ -775,7 +810,80 @@ void fork_citizens_month_end(void)
                 c->resource = current; // a trader follows the market while they hold no position
             }
         }
-        ask(c, i, &facts);
+        if (!data.quiet) {
+            ask(c, i, &facts);
+        }
     }
     fill_vacancies();
+}
+
+// ---- Debug (fork/debug.c) ----
+
+static fork_citizen *active_citizen(int index)
+{
+    for (int i = 0; i < FORK_CITIZENS_MAX; i++) {
+        if (data.citizens[i].active && index-- == 0) {
+            return &data.citizens[i];
+        }
+    }
+    return 0;
+}
+
+int fork_citizens_debug_mood(int index, int mood, int months_unhappy)
+{
+    fork_citizen *c = active_citizen(index);
+    if (!c) {
+        return 0;
+    }
+    c->mood = calc_bound(mood, 0, 100);
+    if (months_unhappy >= 0) {
+        c->months_unhappy = months_unhappy;
+    }
+    return 1;
+}
+
+const char *fork_citizens_debug_deed(int index, const char *name)
+{
+    fork_citizen *c = active_citizen(index);
+    if (!c) {
+        return "no such citizen";
+    }
+    fork_citizen_deed deed = FORK_DEED_NUM;
+    for (int d = FORK_DEED_HOARD; d < FORK_DEED_NUM; d++) {
+        if (strcmp(name, fork_citizen_deed_name((fork_citizen_deed) d)) == 0) {
+            deed = (fork_citizen_deed) d;
+        }
+    }
+    if (deed == FORK_DEED_NUM) {
+        return "no such deed: hoard, sell, petition, praise, decry, strike, donate or leave";
+    }
+    fork_citizen_facts facts;
+    fork_citizen_state state;
+    gather_facts(c, &facts);
+    c->grievance = fork_citizen_rules_grievance(c->kind, &facts);
+    to_state(c, &state);
+    if (!fork_citizen_rules_deed_legal(deed, &state, &facts)) {
+        return "the legal menu does not offer that deed now (mood, grievance, workplace or pace)";
+    }
+    int applied = data.stats.deeds_applied;
+    apply_deed(c, deed);
+    return data.stats.deeds_applied > applied ? 0 : "the game could not carry it out (workshop busy, price capped)";
+}
+
+void fork_citizens_debug_quiet(int quiet)
+{
+    data.quiet = quiet;
+}
+
+void fork_citizens_debug_list(void)
+{
+    for (int i = 0; i < fork_citizens_count(); i++) {
+        const fork_citizen *c = fork_citizens_get(i);
+        fork_finder_row row;
+        fork_citizens_explain(c, &row);
+        char text[300];
+        snprintf(text, sizeof(text), "%d. %s: mood %d (%s), %d months unhappy; %s; %s", i + 1, c->name, c->mood,
+            fork_finder_mood_word(c->mood), c->months_unhappy, row.grievance, row.risk[0] ? row.risk : "calm");
+        log_info("Citizen", text, 0);
+    }
 }

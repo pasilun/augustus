@@ -7,6 +7,11 @@
 #include "fork/chronicle.h"
 #include "fork/citizens.h"
 #include "fork/emperor.h"
+#include "fork/playlog.h"
+#include "city/finance.h"
+#include "city/population.h"
+#include "city/ratings.h"
+#include "city/sentiment.h"
 #include "fork/meta.h"
 #include "fork/save_ext.h"
 #include "fork/spend_meter.h"
@@ -36,10 +41,21 @@ void fork_new_game(void)
 {
     fork_save_ext_reset_all();
     fork_finder_reset();
+    fork_playlog_note("game_started", 0, 0);
 }
 
 void fork_on_month_end(void)
 {
+    fork_playlog_line line;
+    fork_playlog_begin(&line, "month");
+    fork_playlog_line_int(&line, "treasury", city_finance_treasury());
+    fork_playlog_line_int(&line, "population", city_population());
+    fork_playlog_line_int(&line, "happiness", city_sentiment());
+    fork_playlog_line_int(&line, "favour", city_rating_favor());
+    fork_playlog_line_int(&line, "tax", city_finance_tax_percentage());
+    fork_playlog_line_int(&line, "trust", fork_emperor_trust());
+    fork_playlog_line_int(&line, "citizens", fork_citizens_count());
+    fork_playlog_write(&line);
     fork_emperor_month_end();
     fork_citizens_month_end();
 }
@@ -94,5 +110,7 @@ int fork_keeps_favour(void)
 
 void fork_shutdown(void)
 {
+    fork_playlog_note("game_closed", 0, 0);
+    fork_playlog_close();
     fork_ai_shutdown();
 }

@@ -93,4 +93,11 @@ void fork_emperor_on_gift(int size, int cost);
 /** The scenario's emperor change happened: the next persona takes over the chronicle */
 void fork_emperor_on_emperor_change(void);
 
+/** Debug: sets his trust (0-100) */
+void fork_emperor_debug_trust(int trust);
+/** Debug: the next letter he starts fails on every attempt, through the real failure path */
+void fork_emperor_debug_fail_next(void);
+/** Debug: he writes now with this action; returns 0 if sent, else why it was refused */
+const char *fork_emperor_debug_write(const char *action);
+
 #endif // FORK_EMPEROR_H

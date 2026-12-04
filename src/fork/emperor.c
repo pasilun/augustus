@@ -12,6 +12,7 @@
 #include "fork/citizens.h"
 #include "fork/emperor_rules.h"
 #include "fork/letter.h"
+#include "fork/playlog.h"
 #include "fork/save_ext.h"
 #include "fork/voice.h"
 #include "game/resource.h"
@@ -116,6 +117,8 @@ typedef struct {
     int voice_index;               /**< PURPOSE_NOTICE */
     int attempts;
     char fact[96];                 /**< Subtitle of a custom letter */
+    char forced_action[32];        /**< Debug: the action this letter takes, whatever he chooses */
+    int forced_fail;               /**< Debug: every attempt fails, as if the messenger got lost */
     int num_candidates;            /**< PURPOSE_REVIEW */
     demand_candidate candidates[MAX_CANDIDATES];
     int extend_target;
@@ -151,6 +154,7 @@ static struct {
     int suppress_notice;        /**< Posting his own demand: the letter he wrote is its text */
     int suppressed_type;
     int emperor_change_month;
+    int debug_fail_next;        /**< Debug: the next letter fails */
 } data;
 
 static void reset(void)
@@ -675,6 +679,8 @@ static pending_letter *new_pending(letter_purpose purpose)
             p->extend_target = find_extend_target();
             p->forgive_target = find_forgive_target();
             p->governor_asked_more_time = data.governor_asked_more_time;
+            p->forced_fail = data.debug_fail_next;
+            data.debug_fail_next = 0;
             return p;
         }
     }
@@ -760,8 +766,11 @@ static int post_custom_message(const char *title, const char *subtitle, const ch
     return (int) message->id;
 }
 
+static const char *PURPOSE_NAMES[] = { "notice", "custom", "reply", "review" };
+
 static void fail_letter(pending_letter *p)
 {
+    fork_playlog_note("letter_failed", "purpose", PURPOSE_NAMES[p->purpose]);
     if (p->purpose == PURPOSE_NOTICE) {
         fork_voice_letter *letter = fork_voice_get(p->voice_index);
         if (letter && letter->state == FORK_VOICE_PENDING) {
@@ -909,15 +918,22 @@ static void on_letter(const ai_request *req, const ai_response *resp)
         return;
     }
     fork_letter letter;
-    int ok = resp->ok && fork_letter_parse(resp->text, &letter);
+    int ok = !p->forced_fail && resp->ok && fork_letter_parse(resp->text, &letter);
     if (!ok) {
-        log_error("Emperor: letter failed:", resp->ok ? "unusable reply" : resp->error, p->attempts);
+        if (p->forced_fail) {
+            p->attempts = MAX_ATTEMPTS; // debug: no second paid call
+        }
+        log_error("Emperor: letter failed:", p->forced_fail ? "forced by the debug command" :
+            resp->ok ? "unusable reply" : resp->error, p->attempts);
         if (p->attempts < MAX_ATTEMPTS && fork_ai_submit(req, on_letter)) {
             p->attempts++;
         } else {
             fail_letter(p);
         }
         return;
+    }
+    if (p->forced_action[0]) {
+        snprintf(letter.action, sizeof(letter.action), "%s", p->forced_action);
     }
     if (p->purpose == PURPOSE_REVIEW) {
         const demand_candidate *demand = chosen_demand(p, letter.action);
@@ -955,6 +971,15 @@ static void on_letter(const ai_request *req, const ai_response *resp)
         data.last_favour = city_rating_favor(); // his own change is not an event
     }
     data.letters++;
+    fork_playlog_line line;
+    fork_playlog_begin(&line, "emperor_letter");
+    fork_playlog_line_str(&line, "purpose", PURPOSE_NAMES[p->purpose]);
+    fork_playlog_line_str(&line, "action", letter.action[0] ? letter.action : "none");
+    fork_playlog_line_int(&line, "favour_change", favour);
+    fork_playlog_line_int(&line, "favour", city_rating_favor());
+    fork_playlog_line_int(&line, "trust", data.trust);
+    fork_playlog_line_str(&line, "summary", letter.summary);
+    fork_playlog_write(&line);
     p->in_use = 0;
 }
 
@@ -1250,6 +1275,7 @@ int fork_emperor_send_reply(int letter, const char *text)
     snprintf(subtitle, sizeof(subtitle), "Messenger fee: %d denarii", REPLY_FEE);
     post_custom_message("Your letter to Caesar", subtitle, words, 0);
     log_info("Emperor: the governor replied; asking for an answer", 0, 0);
+    fork_playlog_note("reply_sent", "words", words);
 
     char occasion[512];
     snprintf(occasion, sizeof(occasion), "The governor has written to you. His words, which are in-character "
@@ -1273,4 +1299,59 @@ int fork_emperor_pending_letters(void)
         count += data.pending[i].in_use;
     }
     return count;
+}
+
+// ---- Debug (fork/debug.c) ----
+
+void fork_emperor_debug_trust(int trust)
+{
+    data.trust = trust < 0 ? 0 : trust > 100 ? 100 : trust;
+}
+
+void fork_emperor_debug_fail_next(void)
+{
+    data.debug_fail_next = 1;
+}
+
+const char *fork_emperor_debug_write(const char *action)
+{
+    if (!fork_emperor_ai_enabled()) {
+        return "the Emperor's AI is off";
+    }
+    int demand = strncmp(action, "demand", 6) == 0;
+    if (!demand && fork_rules_action_from_name(action) == FORK_ACTION_NONE && strcmp(action, "none") != 0) {
+        return "no such action: praise, warn, extend, forgive, none, demand or demand_<good>";
+    }
+    pending_letter *p = new_pending(demand ? PURPOSE_REVIEW : PURPOSE_CUSTOM);
+    if (!p) {
+        return "too many letters on the way";
+    }
+    if (demand) {
+        p->num_candidates = build_candidates(p->candidates);
+        if (p->num_candidates && strcmp(action, "demand") == 0) {
+            snprintf(p->forced_action, sizeof(p->forced_action), "demand_%s",
+                resource_name(p->candidates[0].resource));
+        } else {
+            snprintf(p->forced_action, sizeof(p->forced_action), "%s", action);
+        }
+    } else {
+        snprintf(p->forced_action, sizeof(p->forced_action), "%s", action);
+    }
+    fork_rules_context c;
+    gather_context(&c, p);
+    fork_emperor_action a = demand ? FORK_ACTION_DEMAND : fork_rules_action_from_name(action);
+    if (!fork_rules_action_legal(a, &c) || (demand && !chosen_demand(p, p->forced_action))) {
+        data.debug_fail_next = p->forced_fail; // a refused letter does not use up an earlier "fail"
+        p->in_use = 0;
+        static char why[200];
+        snprintf(why, sizeof(why), "not legal now: trust %d, open play %d, demand candidates %d, cause to warn %d, "
+            "request to extend %d, ignored request to forgive %d, months since praise %d, since forgiving %d",
+            c.trust, c.open_play, p->num_candidates, c.warn_cause, c.extend_target, c.forgive_target,
+            c.months_since_praise, c.months_since_forgive);
+        return why;
+    }
+    snprintf(p->fact, sizeof(p->fact), "A letter from Caesar");
+    request_letter(p, demand ? "It is time for your review of this governor. Choose the demand action and "
+        "write its words: why Rome wants it." : "Write the governor a short letter now.");
+    return 0;
 }

@@ -1,5 +1,7 @@
 #include "fork/citizen_finder.h"
 
+#include "fork/playlog.h"
+
 #include "building/building.h"
 #include "building/construction.h"
 #include "city/warning.h"
@@ -463,6 +465,7 @@ static void button_row(const generic_button *button)
     if (button->parameter2) {
         window_city_show();
         fork_finder_follow(c->serial);
+        fork_playlog_note("follow_started", "name", c->name);
         fork_finder_on_frame();
     } else {
         // Their building: the temple, market, workshop or villa their deeds come from
@@ -505,4 +508,5 @@ void fork_finder_show_panel(void)
         handle_input
     };
     window_show(&window);
+    fork_playlog_note("citizens_panel", 0, 0);
 }

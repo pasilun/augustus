@@ -100,4 +100,13 @@ void fork_citizens_describe(const fork_citizen *c, char *out, size_t size);
 /** Their urgency, grievance with its city fact, next risk and open petition, for the panel */
 void fork_citizens_explain(const fork_citizen *c, fork_finder_row *row);
 
+/** Debug: sets a citizen's mood, and months unhappy if >= 0. 0 if there is no such citizen. */
+int fork_citizens_debug_mood(int index, int mood, int months_unhappy);
+/** Debug: the deed now, if the legal menu offers it. Returns 0 if done, else why not. */
+const char *fork_citizens_debug_deed(int index, const char *deed);
+/** Debug: stop or resume asking the AI for citizen decisions (not saved) */
+void fork_citizens_debug_quiet(int quiet);
+/** Debug: each citizen's mood, grievance and risk to the log */
+void fork_citizens_debug_list(void);
+
 #endif // FORK_CITIZENS_H

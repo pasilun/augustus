@@ -55,6 +55,8 @@ Caesar III assets and no network. CI runs them on Linux and macOS
 | `src/fork/citizen_finder.c` | Finding them: the walker that carries each name, the Citizens button and panel, Go to and Follow |
 | `src/fork/citizen_finder_rules.c` | Its pure rules: urgency, grievance facts, next risk, sticky walker pick, camera-moved check |
 | `src/fork/spend_meter.c` | The spend meter in the city view |
+| `src/fork/debug.c`, `debug_parse.c` | Debug commands in the cheat console (`fork ...`), used by the self-test too; they still pass the legal menu |
+| `src/fork/playlog.c`, `playlog_line.c` | The play log: one JSON line per notable event in `fork_play.jsonl`, for the Playtest Log |
 
 ### Configuration
 
@@ -209,6 +211,7 @@ Keep this list short; every line here is a potential merge conflict.
 | `src/game/file.c` | `fork_new_game()` in `clear_scenario_data()` |
 | `src/platform/SDL2/augustus.c` | after `game_init()`: run `fork_selftest_run()` if `FORK_SELFTEST` is set |
 | `src/game/file_io.c` | write the trailer after the standard save; read it after loading from file or buffer |
+| `src/game/cheats.c` | `fork_debug_command()` at the end of `game_cheat_parse_command()`: lines starting `fork` |
 | `src/window/city.c` | `fork_draw_city_overlay()` in `draw_foreground()` (the spend meter and the Citizens button); `fork_city_handle_input()` first in `handle_input()` (the button, Esc to stop following) |
 
 ## Fixes to upstream code
@@ -224,6 +227,35 @@ sending upstream (Keriew/augustus still had them on 2 December 2026).
 | `res/assets/Graphics/monuments.xml` | `Caravanserai_S_ON_01`-`03` match the files' case. They only loaded on case-insensitive file systems (macOS), not on Linux. |
 
 Still dangling, left alone because nothing loads them: the `ibex_*` walker images and `Reeds_Cart_*`.
+
+## Debug commands
+
+Typed in Augustus's cheat console: open a well's or fountain's info window, press Alt+K (Option+K on a
+Mac) to turn cheats on, then Alt+X opens the console. Every command goes through the game's rules: a deed or an action the
+legal menu would not offer is refused, with the reason in the log. Both kinds land in the play log.
+
+| Command | Does |
+| --- | --- |
+| `fork citizen <n> mood <0-100> [months unhappy]` | Sets a citizen's mood; n counts from 1 in save order |
+| `fork citizen <n> do <deed>` | hoard, sell, petition, praise, decry, strike, donate or leave, now |
+| `fork citizens quiet on\|off` | Stops asking the AI for citizen decisions (for tests that wait months) |
+| `fork citizens list` | Citizens, moods, grievances and risks to the log |
+| `fork emperor trust <0-100>` | Sets his trust |
+| `fork emperor write <action>` | A letter now with that action: praise, warn, extend, forgive, none, demand, demand_<good> |
+| `fork emperor fail` | His next letter fails, with no second paid attempt: the real messenger-return path |
+
+## Play log
+
+`fork_play.jsonl` in the savegame directory, one JSON object per line, flushed as it goes. Local only.
+`FORK_PLAYLOG=0` turns it off; `FORK_PLAYLOG=<name>` writes another file (the self-test writes
+`fork_selftest_play.jsonl`, the screen check none). AI cost is in `ai_requests.jsonl`, not here.
+
+Every line has `time` (wall clock), `year`, `month` and `event`. Events: `game_started`, `game_loaded`,
+`game_saved`, `game_closed`; `month` (treasury, population, happiness, favour, tax, his trust, citizens);
+`emperor_letter` (purpose, action, favour change, favour, trust, his summary), `reply_sent`,
+`letter_failed`; `citizen_arrived`, `citizen_deed`, `citizen_mood` (only when the mood word changes),
+`petition_granted`, `petition_expired`, `citizen_left`; `citizens_panel`, `follow_started`; `debug`,
+`debug_refused`. QA reads it to write the Playtest Log entry.
 
 ## Save format
 
@@ -340,19 +372,27 @@ the game window briefly and needs the real game files, so it is not part of ctes
 
 ## Not yet verified
 
-Checked on 4 December by the self-test (Syracusae, 106-108 checks) and the screen check (1280x800,
-800x600): the Citizens button and panel layout, Follow's camera, the Reply button beside Send request,
-his words replacing the canned text in an open pop-up, citizens appearing and acting in a grown city,
-the Jev skip-vs-act rule, every cap, and the CTZN, VOIC and EMPR round trips. Still open:
+Checked in the game on 4 December by the self-test (Syracusae, 172 checks, twice) and the screen check (1280x800,
+800x600): the Citizens button and panel, Follow's camera, the Reply button, his words in an open pop-up,
+citizens appearing and acting, the Jev skip-vs-act rule, every cap, the CTZN, VOIC and EMPR round trips,
+a fork command typed in the cheat console, and, through the debug commands, every effect: a strike stopping a workshop and ending, a petition
+granted (thanks) and one a year old (closed, no thanks; dated back, as Syracusae's invasion falls within a real year), a citizen refusing to leave until bitter three
+months and then leaving, his praise, warning (needs an overdue request), extension (+6 months),
+forgiveness (once per ignored request), a demand in open play, and a failed reply refunding the fee.
+Still open:
 
-- Effects the self-test only caps, never watches happen: a strike stopping a workshop, a citizen
-  leaving after three bitter months, a petition granted or expired, and a demand, warning, extension
-  or forgiveness landing in open play.
-- The failed-letter path (messenger returns, fee refunded) inside the game: unit tests only.
 - Real AI in the game: only the mock runs here; the prompts were checked live in chat (rung 4).
 - The Anthropic provider against the real API (skipped by decision; OpenRouter is the path).
 - Fun and fairness: whether demands feel fair, whether idle citizens make the city feel dead, the
   digest's noise, the spend meter. Only play answers these.
+
+Found by these checks on 4 December:
+- A citizen's strike did not count in the game's strike tally, so when it ended the tally went below
+  zero and the game's own strikes were later undercounted. Fixed in `citizens.c` (it raises the tally).
+- The game shortens strikes in a content city (4 days a day above happiness 50, over the next day above
+  65). Kept: a happy city shrugs off a strike. The citizen's menu and message no longer promise a month.
+- Syracusae's invasion, 13 months after the save, takes three citizens' buildings; they leave. Not a
+  bug, but the effect checks reload the save first.
 
 - The macOS CI job: its last run was cancelled before any step started (runner never picked it up).
 - The upstream `Build Augustus` workflow fails on Windows MSVC (dav1d `__has_include_next`). The fork
