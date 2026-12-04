@@ -87,6 +87,7 @@ void ai_response_init(ai_response *resp)
 {
     memset(resp, 0, sizeof(ai_response));
     resp->choice = -1;
+    resp->confidence = -1.0f;
 }
 
 void ai_response_set_text(ai_response *resp, const char *text)
@@ -127,6 +128,11 @@ float ai_response_margin(const ai_response *resp, int num_options)
         return -1.0f;
     }
     return best - second;
+}
+
+int ai_response_confident(const ai_response *resp, float min_confidence)
+{
+    return resp->ok && resp->confidence >= 0.0f && resp->confidence >= min_confidence;
 }
 
 static uint64_t fnv_update(uint64_t hash, const void *data, size_t length)

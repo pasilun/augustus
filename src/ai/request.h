@@ -38,6 +38,7 @@ typedef struct {
     int ok;
     int choice;                                /**< DECIDE: index into options */
     float probabilities[AI_MAX_OPTIONS];       /**< DECIDE: per option, may all be 0 if unknown */
+    float confidence;                          /**< DECIDE: the provider's confidence 0..1, -1 = not given */
     char *text;                                /**< GENERATE: the written text */
     int input_tokens;
     int output_tokens;
@@ -67,6 +68,12 @@ void ai_response_free(ai_response *resp);
  * -1 when the provider gave no probabilities (all zero), so the margin is unknown.
  */
 float ai_response_margin(const ai_response *resp, int num_options);
+
+/**
+ * DECIDE: 1 if the response is ok and its confidence is at least min_confidence.
+ * A missing confidence (-1) counts as low, so it never passes.
+ */
+int ai_response_confident(const ai_response *resp, float min_confidence);
 
 /**
  * Stable fingerprint of a request (FNV-1a 64-bit, as 16 hex digits).

@@ -50,8 +50,27 @@ static void test_mock_provider(void)
     CHECK(ai_provider_execute(hashed, &req, &again));
     CHECK(resp.choice >= 0 && resp.choice < 3);
     CHECK(resp.choice == again.choice); // reproducible
+    CHECK(resp.confidence == again.confidence);
     ai_response_free(&resp);
     ai_response_free(&again);
+
+    // Hashed mode answers some requests with low confidence, so the self-test sees both branches
+    int low = 0, high = 0;
+    for (int i = 0; i < 30; i++) {
+        char state[32];
+        ai_request r;
+        snprintf(state, sizeof(state), "month %d", i);
+        make_governor_request(&r, state);
+        CHECK(ai_provider_execute(hashed, &r, &resp));
+        low += !ai_response_confident(&resp, 0.5f);
+        high += ai_response_confident(&resp, 0.5f);
+        ai_response_free(&resp);
+        ai_request_free(&r);
+    }
+    CHECK(low > 0 && high > 0);
+    CHECK(ai_provider_execute(first, &req, &resp));
+    CHECK(resp.confidence > 0.89f); // first-option mode is always sure
+    ai_response_free(&resp);
 
     ai_request letter;
     ai_request_init(&letter, AI_REQUEST_GENERATE, "emperor");
@@ -90,6 +109,7 @@ static void test_log_and_replay(void)
         ai_provider_execute(mock, &requests[i], &recorded[i]);
         recorded[i].input_tokens = 100 + i;
         recorded[i].cost_usd = 0.001 * (i + 1);
+        recorded[i].confidence = i == 1 ? 0.3f : 0.8f; // one unsure answer, so replay covers the skip branch
         CHECK(ai_log_write(log, &requests[i], &recorded[i], mock->name));
     }
     ai_request letter;
@@ -111,6 +131,9 @@ static void test_log_and_replay(void)
             ai_response resp;
             CHECK(ai_provider_execute(replay, &requests[i], &resp));
             CHECK(resp.choice == recorded[i].choice);
+            // Confidence survives the log, so a replay takes the same act/skip branch
+            CHECK(resp.confidence == recorded[i].confidence);
+            CHECK(ai_response_confident(&resp, 0.5f) == ai_response_confident(&recorded[i], 0.5f));
             CHECK(resp.input_tokens == 100 + i);
             ai_response_free(&resp);
         }
@@ -139,9 +162,54 @@ static void test_log_and_replay(void)
     remove(path);
 }
 
+static void test_log_confidence(void)
+{
+    ai_request req;
+    make_governor_request(&req, "month 3");
+    ai_response resp, back;
+    char hash[AI_HASH_LENGTH];
+
+    // Written and read back exactly (0.47 as float)
+    ai_response_init(&resp);
+    resp.ok = 1;
+    resp.choice = 1;
+    resp.confidence = 0.47f;
+    char *json = ai_log_entry_to_json(&req, &resp, "jev");
+    CHECK(json && strstr(json, "\"confidence\"") != 0);
+    CHECK(json && ai_log_entry_from_json(json, hash, &back));
+    CHECK(back.confidence == 0.47f && back.choice == 1);
+    CHECK(!ai_response_confident(&back, 0.5f));
+    ai_response_free(&back);
+    free(json);
+
+    // No confidence: not written, and read back as -1 (low)
+    resp.confidence = -1.0f;
+    json = ai_log_entry_to_json(&req, &resp, "jev");
+    CHECK(json && strstr(json, "confidence") == 0);
+    CHECK(json && ai_log_entry_from_json(json, hash, &back));
+    CHECK(back.confidence < 0.0f && !ai_response_confident(&back, 0.0f));
+    ai_response_free(&back);
+    free(json);
+
+    // An older log line without the field
+    CHECK(ai_log_entry_from_json("{\"hash\":\"0123456789abcdef\",\"response\":{\"ok\":true,\"choice\":0,"
+        "\"probabilities\":[0.9,0.1]}}", hash, &back));
+    CHECK(back.ok && back.choice == 0 && back.confidence < 0.0f);
+    ai_response_free(&back);
+    // Out of range is ignored
+    CHECK(ai_log_entry_from_json("{\"hash\":\"0123456789abcdef\",\"response\":{\"ok\":true,\"choice\":0,"
+        "\"confidence\":7}}", hash, &back));
+    CHECK(back.confidence < 0.0f);
+    ai_response_free(&back);
+
+    ai_response_free(&resp);
+    ai_request_free(&req);
+}
+
 void test_ai(void)
 {
     test_hash_is_stable_and_sensitive();
     test_mock_provider();
     test_log_and_replay();
+    test_log_confidence();
 }

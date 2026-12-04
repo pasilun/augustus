@@ -36,6 +36,8 @@ void ai_roles_defaults(ai_roles *roles)
     copy_field(citizen->provider, sizeof(citizen->provider), "jev");
     copy_field(citizen->model, sizeof(citizen->model), "typesafe/jev-1.14");
     citizen->interval_months = 1;
+    // Jev decision rule (4 December): at 0.5 or more its pick stands; below, the citizen does nothing
+    citizen->min_confidence = 0.5f;
     citizen->price.input = 0.1;
 }
 
@@ -108,6 +110,9 @@ int ai_roles_parse(ai_roles *roles, const char *json, char *error, size_t error_
         read_int(entry, "max_tokens", &role->max_tokens);
         read_string(entry, "reasoning", role->reasoning, sizeof(role->reasoning));
         read_int(entry, "interval_months", &role->interval_months);
+        double min_confidence = role->min_confidence;
+        read_number(entry, "min_confidence", &min_confidence);
+        role->min_confidence = (float) (min_confidence < 0.0 ? 0.0 : min_confidence > 1.0 ? 1.0 : min_confidence);
         const cJSON *price = cJSON_GetObjectItemCaseSensitive(entry, "price");
         if (cJSON_IsObject(price)) {
             read_number(price, "input", &role->price.input);

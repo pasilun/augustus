@@ -89,6 +89,8 @@ static void test_parse(void)
     CHECK(resp.input_tokens == 120 && resp.cost_usd > 0.000016 && resp.cost_usd < 0.000018);
     float margin = ai_response_margin(&resp, req.num_options);
     CHECK(margin > 0.49f && margin < 0.51f);
+    CHECK(resp.confidence > 0.69f && resp.confidence < 0.71f);
+    CHECK(ai_response_confident(&resp, 0.5f));
     ai_response_free(&resp);
 
     // A real answer from typesafe/jev-1.14 (3 December 2026), six options
@@ -106,6 +108,10 @@ static void test_parse(void)
     CHECK(resp.choice == 4 && resp.input_tokens == 523 && resp.cost_usd > 0.0000219 && resp.cost_usd < 0.000022);
     margin = ai_response_margin(&resp, 6);
     CHECK(margin > 0.19f && margin < 0.21f);
+    // 0.47: below the citizens' 0.5, so the citizen would do nothing that month
+    CHECK(resp.confidence > 0.46f && resp.confidence < 0.48f);
+    CHECK(!ai_response_confident(&resp, 0.5f));
+    CHECK(ai_response_confident(&resp, 0.0f));
     ai_response_free(&resp);
     ai_request_free(&six);
 
@@ -120,6 +126,19 @@ static void test_parse(void)
     CHECK(ai_decisions_parse_response(&req,
         "{\"answers\":{\"d\":{\"type\":\"choice\",\"choice\":\"o2\"}},\"usage\":{}}", 0, &resp));
     CHECK(resp.choice == 1 && resp.probabilities[1] == 1.0f);
+    // No confidence given: -1, treated as low even with no threshold
+    CHECK(resp.confidence < 0.0f);
+    CHECK(!ai_response_confident(&resp, 0.5f) && !ai_response_confident(&resp, 0.0f));
+    ai_response_free(&resp);
+
+    // Out-of-range or non-number confidence is ignored (stays -1)
+    CHECK(ai_decisions_parse_response(&req,
+        "{\"answers\":{\"d\":{\"type\":\"choice\",\"choice\":\"o2\",\"confidence\":1.5}}}", 0, &resp));
+    CHECK(resp.confidence < 0.0f);
+    ai_response_free(&resp);
+    CHECK(ai_decisions_parse_response(&req,
+        "{\"answers\":{\"d\":{\"type\":\"choice\",\"choice\":\"o2\",\"confidence\":\"high\"}}}", 0, &resp));
+    CHECK(resp.confidence < 0.0f);
     ai_response_free(&resp);
 
     // Price from roles when the API reports no cost
@@ -154,6 +173,17 @@ static void test_parse(void)
     // Unknown margin without probabilities
     ai_response_init(&resp);
     CHECK(ai_response_margin(&resp, 3) < 0.0f);
+
+    // The threshold: exactly at it stands, just below does not, a failed answer never does
+    resp.ok = 1;
+    resp.confidence = 0.5f;
+    CHECK(ai_response_confident(&resp, 0.5f));
+    resp.confidence = 0.49f;
+    CHECK(!ai_response_confident(&resp, 0.5f));
+    resp.confidence = 0.95f;
+    CHECK(ai_response_confident(&resp, 0.5f) && ai_response_confident(&resp, 1.0f) == 0);
+    resp.ok = 0;
+    CHECK(!ai_response_confident(&resp, 0.5f));
     ai_request_free(&req);
 }
 
@@ -172,6 +202,18 @@ static void test_provider(void)
     CHECK(strcmp(ai_roles_find(&roles, "rival")->reasoning, "low") == 0);
     CHECK(strcmp(ai_roles_find(&roles, "rival")->model, "x/small") == 0);
     CHECK(ai_roles_find(&roles, "emperor")->reasoning[0] == 0);
+    // min_confidence: citizens 0.5 built in, 0 (no threshold) elsewhere, read from roles.json and clamped
+    ai_roles_defaults(&roles);
+    CHECK(ai_roles_find(&roles, "citizen")->min_confidence == 0.5f);
+    CHECK(ai_roles_find(&roles, "emperor")->min_confidence == 0.0f);
+    CHECK(ai_roles_parse(&roles, "{\"roles\":{\"citizen\":{\"min_confidence\":0.6},"
+        "\"rival\":{\"min_confidence\":3},\"governor\":{\"min_confidence\":-1}}}", error, sizeof(error)));
+    CHECK(ai_roles_find(&roles, "citizen")->min_confidence == 0.6f);
+    CHECK(strcmp(ai_roles_find(&roles, "citizen")->model, "typesafe/jev-1.14") == 0);
+    CHECK(ai_roles_find(&roles, "rival")->min_confidence == 1.0f);
+    CHECK(ai_roles_find(&roles, "governor")->min_confidence == 0.0f);
+    CHECK(ai_roles_parse(&roles, "{\"roles\":{\"citizen\":{\"model\":\"typesafe/jev-2\"}}}", error, sizeof(error)));
+    CHECK(ai_roles_find(&roles, "citizen")->min_confidence == 0.6f);
     ai_roles_defaults(&roles);
     role = ai_roles_find(&roles, "citizen");
     CHECK(ai_provider_decisions_create(role, "", 0, fake_post) == 0);

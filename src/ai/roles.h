@@ -13,13 +13,15 @@
  *     "emperor": { "provider": "anthropic", "model": "claude-opus-5-5", "cheap_model": "claude-sonnet-5-5",
  *                  "max_tokens": 1500, "interval_months": 3,
  *                  "price": { "input": 5, "output": 25, "cache_read": 0.5, "cache_write": 10 } },
- *     "citizen": { "provider": "jev", "model": "typesafe/jev-1.14" }
+ *     "citizen": { "provider": "jev", "model": "typesafe/jev-1.14", "min_confidence": 0.5 }
  *   }
  * }
  *
  * "reasoning" is the OpenRouter reasoning effort ("none", "low", "medium", "high", ...); empty or
  * missing leaves the model's default. Short lines need "none": with its default effort a model can spend
  * the whole token limit thinking and return no text.
+ * "min_confidence" (DECIDE roles): a pick below it is not acted on; the caller decides what happens
+ * instead (citizens do nothing that month). 0 = every pick with a confidence stands.
  * Prices are US dollars per million tokens and are only used when the API does not report a cost.
  * Provider names: "anthropic", "openrouter", "jev" (OpenRouter Decisions API, DECIDE only), "mock".
  */
@@ -45,6 +47,7 @@ typedef struct {
     int max_tokens;
     char reasoning[AI_REASONING_LENGTH]; /**< OpenRouter reasoning effort; empty = the model's default */
     int interval_months;
+    float min_confidence;               /**< DECIDE: picks below this are not acted on; 0 = no threshold */
     ai_price price;
 } ai_role;
 

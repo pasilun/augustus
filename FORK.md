@@ -63,8 +63,11 @@ All optional; files go in the config directory (where Augustus keeps `augustus.i
   Anthropic key the Emperor goes through OpenRouter (`claude-opus-5-5` becomes
   `anthropic/claude-opus-5.5`). Without any key he stays silent and the game plays as upstream.
 - **`roles.json`:** overrides the built-in roles; see `src/ai/roles.h` for the format. `"reasoning"` sets
-  a role's OpenRouter reasoning effort (`none` keeps a short answer from running out of tokens thinking). Keep the
-  Emperor's `max_tokens` generous (1500 by default): Opus reasons before longer answers and that
+  a role's OpenRouter reasoning effort (`none` keeps a short answer from running out of tokens thinking).
+  `"min_confidence"` (0 to 1, DECIDE roles) is the confidence a pick needs to be acted on: citizens 0.5,
+  other roles 0 (every pick with a confidence stands). An answer without a confidence never passes, and
+  only the `jev` and `mock` providers give one, so the citizen role must use one of them; with another
+  provider every citizen stays idle (logged once). Keep the Emperor's `max_tokens` generous (1500 by default): Opus reasons before longer answers and that
   reasoning counts as output, so a low cap cuts letters off. A cut-off reply never reaches the
   player as raw JSON; only a complete letter text is kept. The built-in
   Anthropic prices are placeholders, used only when the API reports no cost (OpenRouter does).
@@ -145,7 +148,10 @@ Each month the game builds a legal menu per citizen and Jev picks one; the game 
 | leave | they go; someone new appears after 6 months | mood under 15 for 3 months |
 
 The deed is checked again when the answer arrives. A failed or refused decision means nothing that
-month; Jev's confidence is not used. Arrivals, petitions, strikes, gifts and departures are messages
+month. Jev decision rule (decided 4 December, see the plan): Jev's own `confidence` decides whether its
+pick stands. At the citizen role's `min_confidence` (0.5) or more the deed is carried out; below it, or
+with no confidence in the answer, the citizen does nothing that month. Skips are counted in the
+citizens' stats (`decisions_skipped` against `decisions_acted`). Arrivals, petitions, strikes, gifts and departures are messages
 (never pop-ups); price and talk deeds go into a monthly "Talk of the forum" digest. The latest deeds
 reach the Emperor's state summary as "Talk from the city". A citizen whose building is gone leaves.
 
@@ -223,12 +229,17 @@ The AI never changes game state.
 - **Mock:** `AI_MOCK_FIRST_OPTION` for predictable tests, `AI_MOCK_HASHED_OPTION` for varied but
   reproducible play without a network.
 - **Replay:** reads a log written by `ai_log` and answers each request with the recorded
-  response for the same request hash. Reproduces any bug report that includes its log.
+  response for the same request hash, including Jev's `confidence`, so a replay takes the same
+  act-or-skip branch. It is only used by the unit tests so far: the game cannot load a log for
+  replay yet (no `FORK_AI_PROVIDER=replay`), so a bug report's log cannot be replayed in the game.
 
 Network providers, the worker thread, `roles.json` and the budget governor are described under M1.
 The Jev provider sends a DECIDE request as one `choice` question keyed `d`, options keyed `o1`, `o2`,
-..., and the request's system text and state joined as `state`. `ai_response_margin()` gives the gap
-between the top two probabilities, for the escalation rule still to be decided before M3.
+..., and the request's system text and state joined as `state`. The answer's `confidence` (0 to 1) is
+kept in `ai_response.confidence` and the request log; when it is missing or out of range it is -1, and
+`ai_response_confident()` treats that as low. The escalation rule uses this confidence, not the margin
+between the top two probabilities (`ai_response_margin()`, which stays as a diagnostic): at high stakes
+a pick below 0.5 goes to Haiku 5.5 in M3. Not built yet.
 
 ## In-game self-test
 
@@ -241,7 +252,10 @@ state), loads the save and checks the META section, then repeats with a second s
 Emperor active it also checks that he wrote a letter and that the chronicle and his state survive
 the round trip; add `FORK_AI_PROVIDER=mock` to run that part offline. It then runs a year of
 citizen decisions and checks every effect stayed within its cap and that citizens survive the save
-round trip; a new scenario has no buildings, so set `FORK_SELFTEST_CITY=<save file name>` to run that
+round trip. It prints how many citizen decisions were acted on and how many were skipped as too unsure,
+and checks that deeds only come from confident ones; with `FORK_AI_PROVIDER=mock` (which answers about
+a third of requests at confidence 0.3) it also checks both counts are above zero once 12 or more
+decisions were asked; a new scenario has no buildings, so set `FORK_SELFTEST_CITY=<save file name>` to run that
 year in a grown city from the savegame directory. The test pumps window events
 while it runs, so the desktop does not flag the window as hung; don't run it while you are playing,
 since it opens a second full-screen window. Exits 0 on success. It opens
@@ -253,6 +267,9 @@ the game window briefly and needs the real game files, so it is not part of ctes
   Linux: saves carry the `CEFK` trailer with a `META` section, and load without fork errors.
 - Linux CI (`ubuntu-24.04`) passes the fork tests.
 - Fork unit tests pass, also under AddressSanitizer and UBSan (663 checks on 3 December; 649 after the walker cut).
+- Jev decision rule (4 December, Linux): the game builds and the fork unit tests (724 checks,
+  including the threshold, a missing confidence and the log round trip) pass under ASan and UBSan.
+  FORK_SELFTEST's skipped-vs-acted count has not run: no Caesar III files in that workspace.
 - After the walker voice cut (4 December, Linux): the game builds and the fork unit tests (649
   checks) pass under ASan and UBSan. FORK_SELFTEST was not run after the cut: the Caesar III files
   are not in that workspace.
@@ -279,7 +296,10 @@ the game window briefly and needs the real game files, so it is not part of ctes
   in an open pop-up.
 - Demands, praise, warnings, extensions and forgiveness in a real open-play game, and whether the
   numbers feel fair.
-- FORK_SELFTEST with the game files since the walker voice cut.
+- FORK_SELFTEST with the game files since the walker voice cut and the Jev decision rule (the
+  skipped-vs-acted count).
+- Citizens idle below the threshold in play: whether the city feels dead (Patrik declined the
+  temperament default; watch for it).
 - Citizens and the spend meter in play. Unchecked: that citizens appear and act in a grown city,
   that a strike stops production, the digest's noise level, the meter's position against other bottom-left UI, and the CTZN
   round trip in a real save.

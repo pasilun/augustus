@@ -19,6 +19,7 @@
 #define FORK_CITIZEN_STRIKE_PACE_MONTHS 12
 #define FORK_CITIZEN_STRIKE_MOOD 30
 #define FORK_CITIZEN_DONATION 100
+#define FORK_CITIZEN_MIN_CONFIDENCE 0.5f /**< If roles.json has no citizen role; see ai/roles.c */
 #define FORK_CITIZEN_PETITION_PACE_MONTHS 6
 #define FORK_CITIZEN_PETITION_WAIT_MONTHS 12 /**< A petition counts as granted if fixed this soon */
 #define FORK_CITIZEN_GRANTED_MOOD 15

@@ -127,6 +127,11 @@ int ai_decisions_parse_response(const ai_request *req, const char *json, const a
             if (!any) {
                 resp->probabilities[index] = 1.0f;
             }
+            // Jev's own confidence predicts its mistakes; missing or out of range stays -1 (low)
+            const cJSON *confidence = cJSON_GetObjectItemCaseSensitive(answer, "confidence");
+            if (cJSON_IsNumber(confidence) && confidence->valuedouble >= 0.0 && confidence->valuedouble <= 1.0) {
+                resp->confidence = (float) confidence->valuedouble;
+            }
             resp->ok = 1;
             ok = 1;
         }

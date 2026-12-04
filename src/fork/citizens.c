@@ -609,7 +609,27 @@ static void on_decision(const ai_request *req, const ai_response *resp)
         return;
     }
     fork_citizen *c = find_by_serial(serial);
-    int choice = resp->ok ? resp->choice : -1;
+    // Jev decision rule: below the role's min_confidence (or no confidence) the citizen does nothing
+    const ai_role *role = fork_ai_role(ROLE);
+    float min_confidence = role ? role->min_confidence : FORK_CITIZEN_MIN_CONFIDENCE;
+    if (!resp->ok) {
+        p->serial = 0;
+        return;
+    }
+    if (!ai_response_confident(resp, min_confidence)) {
+        static int warned;
+        if (resp->confidence < 0.0f && !warned) {
+            // Only Jev (and the mock) report a confidence: with another provider every citizen stays idle
+            log_info("Citizens: the answer has no confidence, so the citizen does nothing; "
+                "use the jev provider for the citizen role", 0, 0);
+            warned = 1;
+        }
+        data.stats.decisions_skipped++;
+        p->serial = 0;
+        return;
+    }
+    data.stats.decisions_acted++;
+    int choice = resp->choice;
     fork_citizen_deed deed = choice >= 0 && choice < p->num_deeds ? p->deeds[choice] : FORK_DEED_NOTHING;
     p->serial = 0;
     if (!c || deed == FORK_DEED_NOTHING) {

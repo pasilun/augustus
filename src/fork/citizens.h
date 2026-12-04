@@ -87,6 +87,8 @@ typedef struct {
     int max_donation;
     int deeds_applied;
     int decisions_requested;
+    int decisions_acted;    /**< answers at or above the role's min_confidence */
+    int decisions_skipped;  /**< answers below it: the citizen did nothing that month */
 } fork_citizens_stats;
 
 const fork_citizens_stats *fork_citizens_get_stats(void);

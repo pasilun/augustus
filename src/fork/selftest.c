@@ -182,6 +182,20 @@ static void run_citizens_year(void)
     const fork_citizens_stats *stats = fork_citizens_get_stats();
     printf("[fork selftest] citizens: %d, decisions asked %d, deeds applied %d, deeds kept %d\n",
         fork_citizens_count(), stats->decisions_requested, stats->deeds_applied, fork_citizens_deed_count());
+    // Jev decision rule: below the citizen role's min_confidence the citizen does nothing that month
+    printf("[fork selftest] citizen decisions: %d acted, %d skipped as too unsure (min confidence %.2f)\n",
+        stats->decisions_acted, stats->decisions_skipped,
+        fork_ai_role("citizen") ? fork_ai_role("citizen")->min_confidence : 0.0f);
+    check(stats->decisions_acted + stats->decisions_skipped <= stats->decisions_requested,
+        "every acted or skipped decision was asked for");
+    check(stats->deeds_applied <= stats->decisions_acted, "deeds only come from confident decisions");
+    const char *provider = getenv("FORK_AI_PROVIDER");
+    if (provider && strcmp(provider, "mock") == 0 && stats->decisions_requested >= 12) {
+        // The mock answers about a third of requests with confidence 0.3, the rest with 0.8. Fixed for a
+        // given city, but not guaranteed: about a 1% chance per city that 12 answers are all confident
+        check(stats->decisions_skipped >= 1, "low-confidence citizen decisions are skipped");
+        check(stats->decisions_acted >= 1, "confident citizen decisions are acted on");
+    }
     for (int i = 0; i < fork_citizens_deed_count(); i++) {
         printf("[fork selftest]   deed: %s\n", fork_citizens_deed(i)->text);
     }

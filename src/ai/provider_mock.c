@@ -23,6 +23,15 @@ static int execute(ai_provider *provider, const ai_request *req, ai_response *re
             resp->probabilities[i] = i == choice ? 0.9f : 0.1f / (float) (req->num_options > 1 ? req->num_options - 1 : 1);
         }
         resp->choice = choice;
+        // Hashed mode gives some low-confidence answers too, so callers' "too unsure" branch is exercised
+        resp->confidence = 0.9f;
+        if (mode == AI_MOCK_HASHED_OPTION) {
+            char hash[AI_HASH_LENGTH], high[9];
+            ai_request_hash(req, hash);
+            memcpy(high, hash, 8);
+            high[8] = 0;
+            resp->confidence = strtoul(high, 0, 16) % 3 == 0 ? 0.3f : 0.8f;
+        }
     } else {
         char text[256];
         snprintf(text, sizeof(text), "[mock %s] %s", req->role, req->question ? req->question : "");

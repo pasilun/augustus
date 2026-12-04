@@ -53,6 +53,9 @@ char *ai_log_entry_to_json(const ai_request *req, const ai_response *resp, const
         for (int i = 0; i < req->num_options; i++) {
             cJSON_AddItemToArray(probabilities, cJSON_CreateNumber(resp->probabilities[i]));
         }
+        if (resp->confidence >= 0.0f) {
+            cJSON_AddNumberToObject(response, "confidence", resp->confidence);
+        }
     }
     if (resp->text) {
         cJSON_AddStringToObject(response, "text", resp->text);
@@ -121,6 +124,11 @@ int ai_log_entry_from_json(const char *line, char hash[AI_HASH_LENGTH], ai_respo
             break;
         }
         resp->probabilities[i++] = (float) p->valuedouble;
+    }
+    // Missing in older logs: stays -1, treated as low confidence, as when the provider gave none
+    const cJSON *confidence = cJSON_GetObjectItemCaseSensitive(response, "confidence");
+    if (cJSON_IsNumber(confidence) && confidence->valuedouble >= 0.0 && confidence->valuedouble <= 1.0) {
+        resp->confidence = (float) confidence->valuedouble;
     }
     const cJSON *text = cJSON_GetObjectItemCaseSensitive(response, "text");
     if (cJSON_IsString(text)) {
