@@ -55,6 +55,10 @@ Caesar III assets and no network. CI runs them on Linux and macOS
 | `src/fork/citizen_finder.c` | Finding them: the walker that carries each name, the Citizens button and panel, Go to and Follow |
 | `src/fork/citizen_finder_rules.c` | Its pure rules: urgency, grievance facts, next risk, sticky walker pick, camera-moved check |
 | `src/fork/spend_meter.c` | The spend meter in the city view |
+| `src/fork/holdings.c` | Holdings: grants, shipments and payments, governors' monthly deed (Jev, or his trait), the procurator, the digest; `HOLD` section |
+| `src/fork/holdings_rules.c` | Their rules as pure functions: loyalty, shipment sizes, payments, deeds, grants; a five-year balance test |
+| `src/fork/holdings_ui.c` | The Holdings button and panel, the pennants and the manage button on the empire map |
+| `src/fork/features.c` | `features.json` on/off switches (holdings) |
 | `src/fork/debug.c`, `debug_parse.c` | Debug commands in the cheat console (`fork ...`), used by the self-test too; they still pass the legal menu |
 | `src/fork/playlog.c`, `playlog_line.c` | The play log: one JSON line per notable event in `fork_play.jsonl`, for the Playtest Log |
 
@@ -66,6 +70,8 @@ All optional; files go in the config directory (where Augustus keeps `augustus.i
   `{"anthropic": "sk-ant-...", "openrouter": "sk-or-..."}`. Never commit keys. Without an
   Anthropic key the Emperor goes through OpenRouter (`claude-opus-5-5` becomes
   `anthropic/claude-opus-5.5`). Without any key he stays silent and the game plays as upstream.
+- **`features.json`:** `{"holdings": false}` switches holdings off; a missing file or key means on. Switched off,
+  nothing is granted, shipped or shown, and the `HOLD` data stays in the save untouched.
 - **`roles.json`:** overrides the built-in roles; see `src/ai/roles.h` for the format. `"reasoning"` sets
   a role's OpenRouter reasoning effort (`none` keeps a short answer from running out of tokens thinking).
   `"min_confidence"` (0 to 1, DECIDE roles) is the confidence a pick needs to be acted on: citizens 0.5,
@@ -207,10 +213,11 @@ Keep this list short; every line here is a potential merge conflict.
 | `src/scenario/emperor_change.c` | `fork_on_emperor_change()` when the scenario's emperor change happens |
 | `src/window/message_dialog.c` | `fork_message_text()` around `lang_get_message()` in `get_custom_or_standard_lang_message()`; `fork_reply_draw_button()` in `draw_foreground_normal()`; `fork_reply_handle_button()` first in `handle_input_normal()` |
 | `src/city/message.c` | `fork_on_city_message()` in `city_message_post()`, before the pop-up opens |
-| `src/graphics/window.h` | `WINDOW_FORK_EMPEROR_REPLY` and `WINDOW_FORK_CITIZENS` at the end of `window_id` |
+| `src/graphics/window.h` | `WINDOW_FORK_EMPEROR_REPLY`, `WINDOW_FORK_CITIZENS` and `WINDOW_FORK_HOLDINGS` at the end of `window_id` |
 | `src/game/file.c` | `fork_new_game()` in `clear_scenario_data()` |
 | `src/platform/SDL2/augustus.c` | after `game_init()`: run `fork_selftest_run()` if `FORK_SELFTEST` is set |
 | `src/game/file_io.c` | write the trailer after the standard save; read it after loading from file or buffer |
+| `src/window/empire.c` | `fork_empire_handle_input()` first in `handle_input()`; `fork_empire_draw_markers()` after the cities in `draw_map()`; `fork_empire_draw_foreground()` at the end of `draw_foreground()` |
 | `src/game/cheats.c` | `fork_debug_command()` at the end of `game_cheat_parse_command()`: lines starting `fork` |
 | `src/window/city.c` | `fork_draw_city_overlay()` in `draw_foreground()` (the spend meter and the Citizens button); `fork_city_handle_input()` first in `handle_input()` (the button, Esc to stop following) |
 
@@ -228,6 +235,31 @@ sending upstream (Keriew/augustus still had them on 2 December 2026).
 
 Still dangling, left alone because nothing loads them: the `ibex_*` walker images and `Reeds_Cart_*`.
 
+## Holdings
+
+Slice brief 4 December (M2 and M3 together); numbers are first guesses to tune in play.
+
+- **Grants:** Caesar grants the first holding 6 months into a game at trust 50 or more, later ones at
+  trust 65 a year apart, at most 3. The best town is one that sells a good the capital cannot make; any
+  trade, distant Roman or vulnerable Roman city may be granted, never Rome. He writes about it (Opus), or
+  a plain message comes when his AI is off.
+- **Focus:** a good the town sells, shipped every 3 months: 3 loads at loyalty 50+, 2 at 25-49, none
+  below; each shipment costs 1 loyalty. Food goes to granaries first, then warehouses; what does not fit
+  is sold at half price. Or trade: 150/250/350 denarii a quarter at low/normal/high tax, booked as donated.
+- **Tax:** loyalty +2 / 0 / -3 a month. Below 15 for 3 months the town is lost and Caesar's trust falls 5.
+- **Governors:** a trait sets output (greedy 120%, ambitious 110%, honest 90%, timid 85%) and what he may do.
+  Each month Jev picks one deed from the legal menu (invest, skim, crack down, feast, ask for 150
+  denarii), with the citizens' rule (below confidence 0.5 he does nothing); without an AI his trait picks.
+  Replacing him costs 300 denarii and 5 loyalty.
+- **The procurator:** quarterly; finds skimming when Caesar's trust is under 45 or the skim is large.
+  Caesar writes about it; the player pardons (trust -3) or replaces the man (trust +2). Unanswered
+  findings and requests for help lapse after 3 months as a pardon and a refusal.
+- **Shown:** a "Holdings (n)" button beside Citizens (red "!" when something needs an answer), a panel
+  with loyalty in words and its direction, the next arrival, and buttons for focus, tax, new governor and
+  open choices; purple pennants on the empire map and a manage button on a selected holding; one
+  "News from your holdings" message a month with arrivals and exceptions only.
+- **Out of this slice:** caravans on the map, rivals, garrisons, conquest, promotion.
+
 ## Debug commands
 
 Typed in Augustus's cheat console: open a well's or fountain's info window, press Alt+K (Option+K on a
@@ -242,6 +274,11 @@ legal menu would not offer is refused, with the reason in the log. Both kinds la
 | `fork citizens list` | Citizens, moods, grievances and risks to the log |
 | `fork emperor trust <0-100>` | Sets his trust |
 | `fork emperor write <action>` | A letter now with that action: praise, warn, extend, forgive, none, demand, demand_<good> |
+| `fork holdings on\|off` | Switches holdings for this session |
+| `fork holding grant` | Caesar grants the best town now, past the grant rules |
+| `fork holding <n> loyalty <0-100>` | Sets a holding's loyalty |
+| `fork holding <n> do <deed>` | invest, skim, crack_down, feast, ask_help, if the legal menu offers it |
+| `fork holding audit` | The procurator audits every holding now |
 | `fork emperor fail` | His next letter fails, with no second paid attempt: the real messenger-return path |
 
 ## Play log
@@ -254,7 +291,10 @@ Every line has `time` (wall clock), `year`, `month` and `event`. Events: `game_s
 `game_saved`, `game_closed`; `month` (treasury, population, happiness, favour, tax, his trust, citizens);
 `emperor_letter` (purpose, action, favour change, favour, trust, his summary), `reply_sent`,
 `letter_failed`; `citizen_arrived`, `citizen_deed`, `citizen_mood` (only when the mood word changes),
-`petition_granted`, `petition_expired`, `citizen_left`; `citizens_panel`, `follow_started`; `debug`,
+`petition_granted`, `petition_expired`, `citizen_left`; `citizens_panel`, `follow_started`; `holding_granted`,
+`holding_shipment`, `holding_payment`, `holding_focus`, `holding_tax`, `holding_lost`, `governor_deed`,
+`governor_skimmed`, `procurator_finding`, `governor_pardoned`, `governor_replaced`, `help_given`,
+`help_refused`, `holdings_panel`; `debug`,
 `debug_refused`. QA reads it to write the Playtest Log entry.
 
 ## Save format
@@ -379,6 +419,15 @@ a fork command typed in the cheat console, and, through the debug commands, ever
 granted (thanks) and one a year old (closed, no thanks; dated back, as Syracusae's invasion falls within a real year), a citizen refusing to leave until bitter three
 months and then leaving, his praise, warning (needs an overdue request), extension (+6 months),
 forgiveness (once per ignored request), a demand in open play, and a failed reply refunding the fee.
+Holdings, checked on 4 December: rules and a five-year balance run in the unit tests (860 checks); in the
+game a grant (never Rome), a shipment of furniture from Capua stored in the warehouses, a trade payment
+booked as donated, a skim found by the procurator, a pardon (trust -3), a new governor (300 denarii, -5
+loyalty), the switch off and on, a revolt losing the town (trust down), and the `HOLD` round trip (self-test,
+209 checks); the panel, the Holdings button, the pennants and the manage button at 1280x800 and 800x600
+(screen check); governor menus on Jev and the grant and procurator letters on Opus (rung 4, in chat), with
+the writer's fixes applied. Not checked in the game: an ambitious governor's request for help (rules only),
+a corrupt or truncated `HOLD` section (code review only), and food shipments into granaries.
+
 Still open:
 
 - Real AI in the game: only the mock runs here; the prompts were checked live in chat (rung 4).

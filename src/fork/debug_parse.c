@@ -68,6 +68,26 @@ fork_debug_kind fork_debug_parse(const char *line, fork_debug_command_t *out)
         out->kind = FORK_DEBUG_CITIZENS_QUIET;
     } else if (count == 3 && strcmp(w[1], "citizens") == 0 && strcmp(w[2], "list") == 0) {
         out->kind = FORK_DEBUG_CITIZENS_LIST;
+    } else if (count == 3 && strcmp(w[1], "holdings") == 0 &&
+        (strcmp(w[2], "on") == 0 || strcmp(w[2], "off") == 0)) {
+        out->value = strcmp(w[2], "on") == 0;
+        out->kind = FORK_DEBUG_HOLDINGS_SWITCH;
+    } else if (count == 3 && strcmp(w[1], "holding") == 0 && strcmp(w[2], "grant") == 0) {
+        out->kind = FORK_DEBUG_HOLDING_GRANT;
+    } else if (count == 3 && strcmp(w[1], "holding") == 0 && strcmp(w[2], "audit") == 0) {
+        out->kind = FORK_DEBUG_HOLDING_AUDIT;
+    } else if (count == 5 && strcmp(w[1], "holding") == 0) {
+        int n;
+        if (!number(w[2], 1, 9, &n)) {
+            return out->kind;
+        }
+        out->index = n - 1;
+        if (strcmp(w[3], "loyalty") == 0 && number(w[4], 0, 100, &out->value)) {
+            out->kind = FORK_DEBUG_HOLDING_LOYALTY;
+        } else if (strcmp(w[3], "do") == 0) {
+            strcpy(out->word, w[4]);
+            out->kind = FORK_DEBUG_HOLDING_DO;
+        }
     } else if (count >= 3 && strcmp(w[1], "emperor") == 0) {
         if (count == 4 && strcmp(w[2], "trust") == 0 && number(w[3], 0, 100, &out->value)) {
             out->kind = FORK_DEBUG_EMPEROR_TRUST;

@@ -17,6 +17,7 @@
 #include "empire/trade_route.h"
 #include "empire/trade_prices.h"
 #include "empire/type.h"
+#include "fork/fork.h"
 #include "game/system.h"
 #include "game/time.h"
 #include "game/tutorial.h"
@@ -2323,6 +2324,7 @@ static void draw_map(void)
     empire_object_foreach_of_type(draw_empire_object, EMPIRE_OBJECT_LAND_TRADE_ROUTE);
     empire_object_foreach_of_type(draw_empire_object, EMPIRE_OBJECT_SEA_TRADE_ROUTE);
     empire_object_foreach_of_type(draw_empire_object, EMPIRE_OBJECT_CITY);
+    fork_empire_draw_markers(data.x_draw_offset, data.y_draw_offset); // empire fork: holdings
 
     scenario_invasion_foreach_warning(draw_invasion_warning);
     int map_width = map_clip_x_max - map_clip_x_min;
@@ -2476,6 +2478,7 @@ static void draw_foreground(void)
     draw_object_info();
     draw_panel_buttons();
     draw_trade_button_highlights();
+    fork_empire_draw_foreground(data.x_min, data.sidebar.x_min, data.y_max); // empire fork: holdings
 }
 
 static void determine_selected_object(const mouse *m)
@@ -2814,6 +2817,9 @@ static void reset_filter_click(complex_button *button)
 
 static void handle_input(const mouse *m, const hotkeys *h)
 {
+    if (fork_empire_handle_input(m, h)) { // empire fork: the holding's manage button
+        return;
+    }
     pixel_offset position;
     if (data.sidebar.dragging) {
         handle_sidebar_dragging(m);

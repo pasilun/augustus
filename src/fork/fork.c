@@ -8,6 +8,9 @@
 #include "fork/citizens.h"
 #include "fork/emperor.h"
 #include "fork/playlog.h"
+#include "fork/features.h"
+#include "fork/holdings.h"
+#include "fork/holdings_ui.h"
 #include "city/finance.h"
 #include "city/population.h"
 #include "city/ratings.h"
@@ -33,6 +36,8 @@ void fork_init(void)
     fork_emperor_register();
     fork_voice_register();
     fork_citizens_register();
+    fork_holdings_register();
+    fork_features_load();
     fork_ai_init();
     log_info("Empire fork initialized", FORK_VERSION, 0);
 }
@@ -55,9 +60,11 @@ void fork_on_month_end(void)
     fork_playlog_line_int(&line, "tax", city_finance_tax_percentage());
     fork_playlog_line_int(&line, "trust", fork_emperor_trust());
     fork_playlog_line_int(&line, "citizens", fork_citizens_count());
+    fork_playlog_line_int(&line, "holdings", fork_holdings_count());
     fork_playlog_write(&line);
     fork_emperor_month_end();
     fork_citizens_month_end();
+    fork_holdings_month_end();
 }
 
 void fork_on_frame(void)
@@ -74,7 +81,7 @@ void fork_on_frame(void)
 
 int fork_city_handle_input(const mouse *m, const hotkeys *h)
 {
-    return fork_finder_handle_city_input(m, h);
+    return fork_finder_handle_city_input(m, h) || fork_holdings_handle_city_input(m, h);
 }
 
 void fork_on_city_message(int message_type, int param1, int param2)
@@ -101,6 +108,22 @@ void fork_draw_city_overlay(void)
 {
     fork_spend_meter_draw();
     fork_finder_draw_button();
+    fork_holdings_draw_city_button();
+}
+
+int fork_empire_handle_input(const mouse *m, const hotkeys *h)
+{
+    return fork_holdings_handle_empire_input(m, h);
+}
+
+void fork_empire_draw_markers(int x_offset, int y_offset)
+{
+    fork_holdings_draw_empire_markers(x_offset, y_offset);
+}
+
+void fork_empire_draw_foreground(int x_min, int x_max, int y_max)
+{
+    fork_holdings_draw_empire_foreground(x_min, x_max, y_max);
 }
 
 int fork_keeps_favour(void)

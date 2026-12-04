@@ -22,7 +22,7 @@ will be cut. So:
 
 - **Build a whole playable slice between sessions** (a milestone or two), not one feature at a time.
   No small polish rounds between sessions.
-- **Every big feature has an on/off setting** (`fork.ini` or `roles.json`), so a disliked feature is
+- **Every big feature has an on/off setting** (`features.json` in the config directory), so a disliked feature is
   switched off and play goes on. Old saves always load, so a cut never breaks a city.
 - **Cut fast:** after a session Patrik says keep, tune or cut, and cut code goes the same week.
 

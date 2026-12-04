@@ -39,6 +39,15 @@ void ai_roles_defaults(ai_roles *roles)
     // Jev decision rule (4 December): at 0.5 or more its pick stands; below, the citizen does nothing
     citizen->min_confidence = 0.5f;
     citizen->price.input = 0.1;
+
+    // Holding governors: one Jev decision per holding per month, the same rule as citizens
+    ai_role *governor = &roles->roles[roles->num_roles++];
+    copy_field(governor->name, sizeof(governor->name), "governor");
+    copy_field(governor->provider, sizeof(governor->provider), "jev");
+    copy_field(governor->model, sizeof(governor->model), "typesafe/jev-1.14");
+    governor->interval_months = 1;
+    governor->min_confidence = 0.5f;
+    governor->price.input = 0.1;
 }
 
 static ai_role *find_or_add(ai_roles *roles, const char *name)

@@ -22,5 +22,6 @@ void test_decisions(void);
 void test_citizens(void);
 void test_finder(void);
 void test_tools(void);
+void test_holdings(void);
 
 #endif // TEST_FORK_TEST_H

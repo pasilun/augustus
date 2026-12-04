@@ -3,6 +3,8 @@
 #include "core/log.h"
 #include "fork/citizens.h"
 #include "fork/emperor.h"
+#include "fork/features.h"
+#include "fork/holdings.h"
 #include "fork/playlog.h"
 
 #include <stdio.h>
@@ -46,6 +48,23 @@ int fork_debug_command(const char *line)
             break;
         case FORK_DEBUG_EMPEROR_FAIL:
             fork_emperor_debug_fail_next();
+            break;
+        case FORK_DEBUG_HOLDINGS_SWITCH:
+            fork_features_set_holdings(cmd.value);
+            break;
+        case FORK_DEBUG_HOLDING_GRANT:
+            why = fork_holdings_debug_grant();
+            break;
+        case FORK_DEBUG_HOLDING_LOYALTY:
+            if (!fork_holdings_debug_loyalty(cmd.index, cmd.value)) {
+                why = "no such holding";
+            }
+            break;
+        case FORK_DEBUG_HOLDING_DO:
+            why = fork_holdings_debug_deed(cmd.index, cmd.word);
+            break;
+        case FORK_DEBUG_HOLDING_AUDIT:
+            fork_holdings_debug_audit();
             break;
     }
     // In the play log either way, so a session's log shows where effects were forced

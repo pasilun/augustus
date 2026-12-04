@@ -93,6 +93,15 @@ void fork_emperor_on_gift(int size, int cost);
 /** The scenario's emperor change happened: the next persona takes over the chronicle */
 void fork_emperor_on_emperor_change(void);
 
+/**
+ * He writes a letter about something another module did (a holding granted, a procurator's report).
+ * fact is its subtitle, occasion what happened, for his prompt and his chronicle. Returns 0 if his AI
+ * is off, so the caller posts a plain message instead.
+ */
+int fork_emperor_write_about(const char *fact, const char *occasion);
+/** Moves his trust by delta (clamped 0-100) and notes why in his chronicle */
+void fork_emperor_adjust_trust(int delta, const char *why);
+
 /** Debug: sets his trust (0-100) */
 void fork_emperor_debug_trust(int trust);
 /** Debug: the next letter he starts fails on every attempt, through the real failure path */

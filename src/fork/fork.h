@@ -44,6 +44,13 @@ const lang_message *fork_message_text(const lang_message *msg, int text_id, int 
 /** Called while drawing the city view's foreground: the spend meter */
 void fork_draw_city_overlay(void);
 
+/** The empire window: first in its input handling (the holding's manage button). Returns 1 if used. */
+int fork_empire_handle_input(const mouse *m, const hotkeys *h);
+/** The empire map, after its cities: a pennant on each holding */
+void fork_empire_draw_markers(int x_offset, int y_offset);
+/** The end of the empire window's foreground: the manage button for a selected holding */
+void fork_empire_draw_foreground(int x_min, int x_max, int y_max);
+
 /** 1 if open play should keep favour instead of resetting it every month */
 int fork_keeps_favour(void);
 

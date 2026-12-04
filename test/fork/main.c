@@ -13,6 +13,7 @@ int main(void)
     test_citizens();
     test_finder();
     test_tools();
+    test_holdings();
     printf("%d checks, %d failures\n", test_checks, test_failures);
     return test_failures ? 1 : 0;
 }

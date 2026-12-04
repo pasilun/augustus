@@ -1301,6 +1301,32 @@ int fork_emperor_pending_letters(void)
     return count;
 }
 
+// ---- For other fork modules (holdings) ----
+
+int fork_emperor_write_about(const char *fact, const char *occasion)
+{
+    if (!fork_emperor_ai_enabled()) {
+        return 0;
+    }
+    add_event(occasion);
+    pending_letter *p = new_pending(PURPOSE_CUSTOM);
+    if (!p) {
+        return 0;
+    }
+    snprintf(p->fact, sizeof(p->fact), "%s", fact);
+    request_letter(p, occasion);
+    return 1;
+}
+
+void fork_emperor_adjust_trust(int delta, const char *why)
+{
+    data.trust = data.trust + delta < 0 ? 0 : data.trust + delta > 100 ? 100 : data.trust + delta;
+    data.last_trust_event_month = now_month();
+    if (why && *why) {
+        add_event(why);
+    }
+}
+
 // ---- Debug (fork/debug.c) ----
 
 void fork_emperor_debug_trust(int trust)

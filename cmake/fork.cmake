@@ -8,6 +8,10 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/citizen_finder.c
     ${PROJECT_SOURCE_DIR}/src/fork/citizen_finder_rules.c
     ${PROJECT_SOURCE_DIR}/src/fork/debug.c
+    ${PROJECT_SOURCE_DIR}/src/fork/features.c
+    ${PROJECT_SOURCE_DIR}/src/fork/holdings.c
+    ${PROJECT_SOURCE_DIR}/src/fork/holdings_rules.c
+    ${PROJECT_SOURCE_DIR}/src/fork/holdings_ui.c
     ${PROJECT_SOURCE_DIR}/src/fork/debug_parse.c
     ${PROJECT_SOURCE_DIR}/src/fork/playlog.c
     ${PROJECT_SOURCE_DIR}/src/fork/playlog_line.c
@@ -76,6 +80,8 @@ macro(fork_setup_targets)
         ${PROJECT_SOURCE_DIR}/src/fork/citizen_finder_rules.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_finder.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_tools.c
+        ${PROJECT_SOURCE_DIR}/test/fork/test_holdings.c
+        ${PROJECT_SOURCE_DIR}/src/fork/holdings_rules.c
         ${PROJECT_SOURCE_DIR}/src/fork/debug_parse.c
         ${PROJECT_SOURCE_DIR}/src/fork/playlog_line.c
         ${PROJECT_SOURCE_DIR}/src/fork/citizens_record.c

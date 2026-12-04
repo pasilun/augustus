@@ -14,6 +14,11 @@
  *   fork emperor write <action>      a letter now with this action: praise, warn, extend, forgive, none,
  *                                    demand or demand_<good> (open play only)
  *   fork emperor fail                the next letter fails on every attempt (the messenger returns)
+ *   fork holdings on|off             switch holdings (features.json) for this session
+ *   fork holding grant               the Emperor grants the best town now, past the grant rules
+ *   fork holding <n> loyalty <0-100>
+ *   fork holding <n> do <deed>       invest, skim, crack_down, feast, ask_help
+ *   fork holding audit               the procurator audits every holding now
  *
  * The parser (debug_parse.c) has no game code, so the unit tests use it.
  */
@@ -27,12 +32,17 @@ typedef enum {
     FORK_DEBUG_CITIZENS_LIST,
     FORK_DEBUG_EMPEROR_TRUST,
     FORK_DEBUG_EMPEROR_WRITE,
-    FORK_DEBUG_EMPEROR_FAIL
+    FORK_DEBUG_EMPEROR_FAIL,
+    FORK_DEBUG_HOLDINGS_SWITCH,
+    FORK_DEBUG_HOLDING_GRANT,
+    FORK_DEBUG_HOLDING_LOYALTY,
+    FORK_DEBUG_HOLDING_DO,
+    FORK_DEBUG_HOLDING_AUDIT
 } fork_debug_kind;
 
 typedef struct {
     fork_debug_kind kind;
-    int index;                  /**< Citizen, from 0 */
+    int index;                  /**< Citizen or holding, from 0 */
     int value;                  /**< Mood, trust, or quiet on/off */
     int value2;                 /**< Months unhappy, -1 to keep */
     char word[32];              /**< Deed or action */
