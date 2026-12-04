@@ -28,6 +28,7 @@
 #define MAX_TAGS 16
 #define MARGIN 8
 #define CITIZENS_BUTTON_WIDTH 220
+#define FOLLOWING_BUTTON_WIDTH 320
 #define CITIZENS_BUTTON_HEIGHT 26
 #define SPEND_METER_SPACE 32      /**< The spend meter's line sits below the button */
 
@@ -238,6 +239,11 @@ static int button_x(void)
     return MARGIN;
 }
 
+static int button_width(void)
+{
+    return data.follow.serial ? FOLLOWING_BUTTON_WIDTH : CITIZENS_BUTTON_WIDTH;
+}
+
 static int button_y(void)
 {
     return screen_height() - MARGIN - SPEND_METER_SPACE - CITIZENS_BUTTON_HEIGHT;
@@ -252,15 +258,15 @@ void fork_finder_draw_button(void)
     char label[96];
     const fork_citizen *followed = citizen_by_serial(data.follow.serial);
     if (followed) {
-        snprintf(label, sizeof(label), "Following %s (Esc)", followed->name);
+        snprintf(label, sizeof(label), "Following %s - Esc stops", followed->name);
     } else {
         snprintf(label, sizeof(label), "Citizens (%d)", fork_citizens_count());
     }
     fork_text_clean(label);
-    button_border_draw(button_x(), button_y(), CITIZENS_BUTTON_WIDTH, CITIZENS_BUTTON_HEIGHT, data.button.focused);
-    graphics_fill_rect(button_x() + 1, button_y() + 1, CITIZENS_BUTTON_WIDTH - 2, CITIZENS_BUTTON_HEIGHT - 2,
+    button_border_draw(button_x(), button_y(), button_width(), CITIZENS_BUTTON_HEIGHT, data.button.focused);
+    graphics_fill_rect(button_x() + 1, button_y() + 1, button_width() - 2, CITIZENS_BUTTON_HEIGHT - 2,
         COLOR_BLACK);
-    text_draw_centered_ellipsized(ascii(label), button_x() + 4, button_y() + 7, CITIZENS_BUTTON_WIDTH - 8,
+    text_draw_centered_ellipsized(ascii(label), button_x() + 4, button_y() + 7, button_width() - 8,
         FONT_NORMAL_WHITE, 0);
 }
 
@@ -275,7 +281,7 @@ int fork_finder_handle_city_input(const mouse *m, const hotkeys *h)
         data.button.focused = 0;
         return 0;
     }
-    data.button.focused = m->x >= button_x() && m->x < button_x() + CITIZENS_BUTTON_WIDTH &&
+    data.button.focused = m->x >= button_x() && m->x < button_x() + button_width() &&
         m->y >= button_y() && m->y < button_y() + CITIZENS_BUTTON_HEIGHT;
     if (data.button.focused && m->left.went_down) {
         return 1; // the press belongs to the button, so no construction starts under it

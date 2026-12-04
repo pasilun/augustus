@@ -335,15 +335,21 @@ static int target_count(void)
     return target > FORK_CITIZENS_MAX ? FORK_CITIZENS_MAX : target;
 }
 
+static const char *article(const char *word)
+{
+    return word && strchr("aeiouAEIOU", word[0]) && word[0] ? "an" : "a";
+}
+
 void fork_citizens_describe(const fork_citizen *c, char *out, size_t size)
 {
+    const char *trait = fork_citizen_trait_name(c->trait);
     switch (c->kind) {
         case FORK_CITIZEN_MERCHANT:
-            snprintf(out, size, "a %s merchant who trades %s", fork_citizen_trait_name(c->trait),
+            snprintf(out, size, "%s %s merchant who trades %s", article(trait), fork_citizen_trait_name(c->trait),
                 c->resource ? resource_name(c->resource) : "whatever sells");
             break;
         case FORK_CITIZEN_PRIEST:
-            snprintf(out, size, "a %s %s of %s", fork_citizen_trait_name(c->trait),
+            snprintf(out, size, "%s %s %s of %s", article(trait), fork_citizen_trait_name(c->trait),
                 c->female ? "priestess" : "priest", GODS[c->god]);
             break;
         case FORK_CITIZEN_GUILD:
@@ -351,7 +357,7 @@ void fork_citizens_describe(const fork_citizen *c, char *out, size_t size)
                 resource_name(c->resource));
             break;
         default:
-            snprintf(out, size, "a %s patrician of a rich villa", fork_citizen_trait_name(c->trait));
+            snprintf(out, size, "%s %s patrician of a rich villa", article(trait), fork_citizen_trait_name(c->trait));
             break;
     }
 }

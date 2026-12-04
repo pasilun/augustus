@@ -1,5 +1,7 @@
 #include "fork/fork.h"
 
+#include "editor/editor.h"
+
 #include "core/log.h"
 #include "fork/ai.h"
 #include "fork/chronicle.h"
@@ -10,6 +12,7 @@
 #include "fork/spend_meter.h"
 #include "fork/version.h"
 #include "fork/citizen_finder.h"
+#include "fork/screencheck.h"
 #include "fork/voice.h"
 #include "graphics/window.h"
 
@@ -43,10 +46,13 @@ void fork_on_month_end(void)
 
 void fork_on_frame(void)
 {
-    // Letters open as pop-ups, so only deliver them while the player is looking at the city
-    if (window_is(WINDOW_CITY) || window_is(WINDOW_CITY_MILITARY)) {
+    // Letters open as pop-ups, so deliver them while the player is looking at the city, or at one of
+    // the messages, so his words can replace a notice's text in an open pop-up (new pop-ups queue)
+    if (window_is(WINDOW_CITY) || window_is(WINDOW_CITY_MILITARY) ||
+        (window_is(WINDOW_MESSAGE_DIALOG) && !editor_is_active())) {
         fork_ai_poll();
     }
+    fork_screencheck_on_frame();
     fork_finder_on_frame();
 }
 

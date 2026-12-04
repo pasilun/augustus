@@ -16,6 +16,7 @@ SAVE=${1:-$(cd "$C3_DATA" && ls -t *.svx 2>/dev/null | head -1)}
 LOG=${LOG:-/tmp/fork-selftest.log}
 export HOME=${SELFTEST_HOME:-/tmp/fork-selftest-home}
 mkdir -p "$HOME"
+[ -e "$ROOT/build/assets" ] || ln -s ../res/assets "$ROOT/build/assets"
 echo "Self-test on '$SAVE' (mock AI), log in $LOG"
 set +e
 xvfb-run -a -s "-screen 0 1280x800x24" env SDL_AUDIODRIVER=dummy FORK_SELFTEST=1 FORK_AI_PROVIDER=mock \

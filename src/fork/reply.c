@@ -192,7 +192,7 @@ static void handle_input(const mouse *m, const hotkeys *h)
     }
 }
 
-static void show_reply_window(void)
+void fork_reply_show(void)
 {
     layout();
     data.focus_option = 0;
@@ -214,7 +214,7 @@ int fork_reply_handle_button(const mouse *m)
     data.reply_button.focused = m->x >= data.reply_button.x && m->x < data.reply_button.x + BUTTON_WIDTH &&
         m->y >= data.reply_button.y && m->y < data.reply_button.y + BUTTON_HEIGHT;
     if (data.reply_button.focused && m->left.went_up) {
-        show_reply_window();
+        fork_reply_show();
         return 1;
     }
     return 0;

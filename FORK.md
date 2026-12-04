@@ -267,6 +267,15 @@ a pick below 0.5 goes to Haiku 5.5 in M3. Not built yet.
 Headless, anywhere with the game files and Xvfb: `tools/test/selftest.sh [save]` (see the testing
 ladder in CLAUDE.md).
 
+## Screen check
+
+`tools/test/screencheck.sh [save] [WIDTHxHEIGHT]` sets `FORK_SCREENCHECK=<save>` (`src/fork/screencheck.c`):
+the game loads the save and steps through the city view, the Citizens panel, following the most urgent
+citizen, an Emperor's request pop-up before and after his words arrive, and the reply window, saving a
+screenshot at each step into `/tmp/fork-screencheck` (numbered), then quits. It uses the mock AI. Augustus's
+own graphics (`res/assets`) must be next to the binary or new buildings and UI draw black; the scripts link
+them into `build/`.
+
 ```sh
 FORK_SELFTEST=1 build/augustus /path/to/caesar3     # optional: FORK_SELFTEST_SCENARIO=Valentia
 ```
@@ -294,6 +303,11 @@ the game window briefly and needs the real game files, so it is not part of ctes
   Linux: saves carry the `CEFK` trailer with a `META` section, and load without fork errors.
 - Linux CI (`ubuntu-24.04`) passes the fork tests.
 - Fork unit tests pass, also under AddressSanitizer and UBSan (663 checks on 3 December; 649 after the walker cut).
+- Screen check (4 December, headless at 1280x800 and 800x600, commit after 6451a28): the Citizens button
+  and panel fit and read well, Follow moves the camera, an open request pop-up switches from the game's
+  text to his words (after AI results were also delivered while a message window is open), and the Reply
+  button sits beside Send request. It found and fixed: "a ambitious" in citizen descriptions, and the
+  "Following <name>" label cut off.
 - In-game self-test on a grown city, Linux cloud workspace with Patrik's game files, headless (Xvfb),
   mock AI, 4 December, commit 65c6787: PASSED (107-108 checks; the mock's random confidences vary the
   count). In Syracusae: 5 citizens, 60 decisions asked, 41 acted, 19 skipped as too unsure; all 5 out

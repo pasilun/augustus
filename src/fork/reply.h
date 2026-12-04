@@ -17,6 +17,9 @@
 void fork_reply_draw_button(int custom_message_id, int text_id, int year, int month, int param1,
     int x, int y, int width, int height);
 
+/** Opens the reply window for the letter in the open message window (the screen check uses it) */
+void fork_reply_show(void);
+
 /** Called first in the message dialog's mouse handling. Returns 1 if the Reply button took the click. */
 int fork_reply_handle_button(const mouse *m);
 
