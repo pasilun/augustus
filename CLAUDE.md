@@ -15,21 +15,28 @@ We work as a small studio. Patrik is the creative director, the only real playte
 final say. Five roles live in `.claude/agents/`: game-designer, producer, tech-lead, writer and qa.
 They are consulted at the gates below, not on every task, because each consult costs tokens.
 
+### Pace: big slices, cheap to cut (Patrik, 4 December)
+
+Patrik has few evenings to play, so each session should test something big. He accepts that some work
+will be cut. So:
+
+- **Build a whole playable slice between sessions** (a milestone or two), not one feature at a time.
+  No small polish rounds between sessions.
+- **Every big feature has an on/off setting** (`fork.ini` or `roles.json`), so a disliked feature is
+  switched off and play goes on. Old saves always load, so a cut never breaks a city.
+- **Cut fast:** after a session Patrik says keep, tune or cut, and cut code goes the same week.
+
 | When | Consult |
 | --- | --- |
-| Milestone kickoff (the brief) | game-designer, producer, tech-lead |
-| A change to upstream hooks, the save format, the AI worker or providers | tech-lead, before merging |
-| A prompt, persona or legal-menu change for any AI character | writer |
-| A new feature, or one that grows the plan | producer first |
-| A feature is built | qa runs the tests; tech-lead reviews if it touches upstream or saves |
-| After Patrik plays | qa writes the Playtest Log entry; game-designer and producer decide keep, tune or cut |
-| End of milestone | play review: is the game more fun than after the last milestone? |
+| Slice kickoff (the brief) | game-designer, producer, tech-lead, once |
+| The slice is built | qa runs the tests; tech-lead reviews anything touching upstream, saves, the AI worker or providers; writer reviews the slice's prompts and menus once |
+| After Patrik plays | qa writes the Playtest Log entry from the play log; game-designer and producer propose keep, tune or cut; Patrik decides |
 
-### Milestone brief
+### Slice brief
 
 One page, written before building, added to the plan:
 
-1. **Fun hypothesis:** the one thing this milestone tests, e.g. "rivals feel like players".
+1. **Fun hypothesis:** the one thing this slice tests, e.g. "rivals feel like players".
 2. **What the player decides** that they couldn't before.
 3. **In and out:** what is built, and what is explicitly not.
 4. **How we'll know:** what Patrik should see in play, and the tests that must pass.
