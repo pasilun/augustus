@@ -340,25 +340,19 @@ the game window briefly and needs the real game files, so it is not part of ctes
 
 ## Not yet verified
 
-- Finding the citizens (4 December, built without the game files): the Citizens button's place above
-  the spend meter, the panel's layout and fonts at different resolutions, Follow's camera in play,
-  and the self-test's new walker checks in a grown city.
+Checked on 4 December by the self-test (Syracusae, 106-108 checks) and the screen check (1280x800,
+800x600): the Citizens button and panel layout, Follow's camera, the Reply button beside Send request,
+his words replacing the canned text in an open pop-up, citizens appearing and acting in a grown city,
+the Jev skip-vs-act rule, every cap, and the CTZN, VOIC and EMPR round trips. Still open:
 
-- The Anthropic provider against the real Anthropic API (only tested with a fake transport), including
-  the `"ttl": "1h"` cache setting.
-- Prompt caching in play: the chronicle is below the minimum cacheable size early in a game.
-- The live self-test (real providers) on this branch: so far only the mock run above.
-- The Reply button's position next to the Dispatch button, and his words replacing the canned text
-  in an open pop-up.
-- Demands, praise, warnings, extensions and forgiveness in a real open-play game, and whether the
-  numbers feel fair.
-- FORK_SELFTEST with the game files since the walker voice cut and the Jev decision rule (the
-  skipped-vs-acted count).
-- Citizens idle below the threshold in play: whether the city feels dead (Patrik declined the
-  temperament default; watch for it).
-- Citizens and the spend meter in play. Unchecked: that citizens appear and act in a grown city,
-  that a strike stops production, the digest's noise level, the meter's position against other bottom-left UI, and the CTZN
-  round trip in a real save.
+- Effects the self-test only caps, never watches happen: a strike stopping a workshop, a citizen
+  leaving after three bitter months, a petition granted or expired, and a demand, warning, extension
+  or forgiveness landing in open play.
+- The failed-letter path (messenger returns, fee refunded) inside the game: unit tests only.
+- Real AI in the game: only the mock runs here; the prompts were checked live in chat (rung 4).
+- The Anthropic provider against the real API (skipped by decision; OpenRouter is the path).
+- Fun and fairness: whether demands feel fair, whether idle citizens make the city feel dead, the
+  digest's noise, the spend meter. Only play answers these.
 
 - The macOS CI job: its last run was cancelled before any step started (runner never picked it up).
 - The upstream `Build Augustus` workflow fails on Windows MSVC (dav1d `__has_include_next`). The fork
