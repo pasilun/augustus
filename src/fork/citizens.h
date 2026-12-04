@@ -53,6 +53,7 @@ typedef struct {
 #define FORK_CITIZEN_DEED_RECORD_SIZE (2 * 4 + FORK_CITIZEN_DEED_LENGTH)
 
 #include "core/buffer.h"
+#include "fork/citizen_finder_rules.h"
 
 /** CTZN records (citizens_record.c, no game code, so the unit tests can round-trip them) */
 void fork_citizen_write(buffer *buf, const fork_citizen *c);
@@ -92,5 +93,11 @@ typedef struct {
 } fork_citizens_stats;
 
 const fork_citizens_stats *fork_citizens_get_stats(void);
+
+/** "a pious priestess of Ceres": who they are, for messages and the citizens panel */
+void fork_citizens_describe(const fork_citizen *c, char *out, size_t size);
+
+/** Their urgency, grievance with its city fact, next risk and open petition, for the panel */
+void fork_citizens_explain(const fork_citizen *c, fork_finder_row *row);
 
 #endif // FORK_CITIZENS_H

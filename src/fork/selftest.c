@@ -10,7 +10,10 @@
 #include "core/string.h"
 #include "fork/ai.h"
 #include "fork/chronicle.h"
+#include "fork/citizen_finder.h"
 #include "fork/citizens.h"
+#include "figure/figure.h"
+#include "figure/type.h"
 #include "fork/citizens_rules.h"
 #include "building/building.h"
 #include "city/population.h"
@@ -204,6 +207,36 @@ static void run_citizens_year(void)
     check(stats->max_sentiment_change <= FORK_CITIZEN_SENTIMENT, "happiness changes within the cap");
     check(stats->max_strike_days <= FORK_CITIZEN_STRIKE_DAYS, "strikes last at most a month");
     check(stats->max_donation <= FORK_CITIZEN_DONATION, "donations within the cap");
+    // Finding them: each citizen walks as a walker from their own building, or is at home
+    int out = 0;
+    for (int i = 0; i < fork_citizens_count(); i++) {
+        const fork_citizen *c = fork_citizens_get(i);
+        int walker = fork_finder_walker(c);
+        const figure *f = walker ? figure_get(walker) : 0;
+        check(!walker || (f && f->state == FIGURE_STATE_ALIVE && f->building_id == (unsigned int) c->building_id),
+            "a citizen's walker is alive and comes from their building");
+        fork_finder_row row;
+        fork_citizens_explain(c, &row);
+        printf("[fork selftest]   %s: %s; %s; urgency %d; %s\n", c->name, row.grievance,
+            row.risk[0] ? row.risk : "calm", row.urgency, walker ? "out walking" : "at home");
+        out += walker != 0;
+    }
+    printf("[fork selftest] citizens out walking: %d of %d\n", out, fork_citizens_count());
+    // A few ticks later each name is still on the same walker, if that walker is still out
+    int walkers[FORK_CITIZENS_MAX];
+    for (int i = 0; i < fork_citizens_count() && i < FORK_CITIZENS_MAX; i++) {
+        walkers[i] = fork_finder_walker(fork_citizens_get(i));
+    }
+    for (int t = 0; t < 20; t++) {
+        game_tick_run();
+    }
+    for (int i = 0; i < fork_citizens_count() && i < FORK_CITIZENS_MAX; i++) {
+        const fork_citizen *c = fork_citizens_get(i);
+        const figure *before = walkers[i] ? figure_get(walkers[i]) : 0;
+        if (before && before->state == FIGURE_STATE_ALIVE && before->building_id == (unsigned int) c->building_id) {
+            check(fork_finder_walker(c) == walkers[i], "a citizen keeps the same walker while it lives");
+        }
+    }
     for (int i = 0; i < fork_citizens_count(); i++) {
         const fork_citizen *c = fork_citizens_get(i);
         check(c->price_steps <= FORK_CITIZEN_PRICE_STEPS_MAX && c->price_steps >= -FORK_CITIZEN_PRICE_STEPS_MAX,

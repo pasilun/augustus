@@ -2,6 +2,8 @@
 #define FORK_FORK_H
 
 #include "core/lang.h"
+#include "input/hotkey.h"
+#include "input/mouse.h"
 
 /**
  * @file
@@ -26,6 +28,9 @@ void fork_on_gift_sent(int size, int cost);
 
 /** The scenario's emperor change just happened */
 void fork_on_emperor_change(void);
+
+/** First in the city window's input handling (the Citizens button, Esc to stop following). Returns 1 if used. */
+int fork_city_handle_input(const mouse *m, const hotkeys *h);
 
 /** Called at the end of city_message_post for every message the game posts */
 void fork_on_city_message(int message_type, int param1, int param2);

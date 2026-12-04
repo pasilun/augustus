@@ -9,6 +9,7 @@
 #include "fork/save_ext.h"
 #include "fork/spend_meter.h"
 #include "fork/version.h"
+#include "fork/citizen_finder.h"
 #include "fork/voice.h"
 #include "graphics/window.h"
 
@@ -31,6 +32,7 @@ void fork_init(void)
 void fork_new_game(void)
 {
     fork_save_ext_reset_all();
+    fork_finder_reset();
 }
 
 void fork_on_month_end(void)
@@ -45,6 +47,12 @@ void fork_on_frame(void)
     if (window_is(WINDOW_CITY) || window_is(WINDOW_CITY_MILITARY)) {
         fork_ai_poll();
     }
+    fork_finder_on_frame();
+}
+
+int fork_city_handle_input(const mouse *m, const hotkeys *h)
+{
+    return fork_finder_handle_city_input(m, h);
 }
 
 void fork_on_city_message(int message_type, int param1, int param2)
@@ -70,6 +78,7 @@ void fork_on_emperor_change(void)
 void fork_draw_city_overlay(void)
 {
     fork_spend_meter_draw();
+    fork_finder_draw_button();
 }
 
 int fork_keeps_favour(void)

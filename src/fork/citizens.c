@@ -14,6 +14,7 @@
 #include "empire/trade_prices.h"
 #include "fork/ai.h"
 #include "fork/citizens_rules.h"
+#include "fork/citizen_finder_rules.h"
 #include "fork/save_ext.h"
 #include "fork/text.h"
 #include "fork/voice.h"
@@ -334,7 +335,7 @@ static int target_count(void)
     return target > FORK_CITIZENS_MAX ? FORK_CITIZENS_MAX : target;
 }
 
-static void describe(const fork_citizen *c, char *out, size_t size)
+void fork_citizens_describe(const fork_citizen *c, char *out, size_t size)
 {
     switch (c->kind) {
         case FORK_CITIZEN_MERCHANT:
@@ -408,7 +409,7 @@ static void fill_vacancies(void)
         c->last_deed = FORK_DEED_NOTHING;
         c->last_deed_month = NEVER;
         char who[120], text[300];
-        describe(c, who, sizeof(who));
+        fork_citizens_describe(c, who, sizeof(who));
         snprintf(text, sizeof(text), "%s, %s, is now a voice to be reckoned with in the city.", c->name, who);
         post_message("A notable citizen", text);
         add_deed(c, "rose to note in the city", 0);
@@ -442,6 +443,20 @@ static void to_state(const fork_citizen *c, fork_citizen_state *s)
     s->months_since_petition = now_month() - c->last_petition_month;
     s->months_since_strike = now_month() - c->last_strike_month;
     s->grievance = c->grievance;
+}
+
+void fork_citizens_explain(const fork_citizen *c, fork_finder_row *row)
+{
+    fork_citizen_facts facts;
+    fork_citizen_state state;
+    gather_facts(c, &facts);
+    to_state(c, &state);
+    int months_left = 0;
+    if (c->petition_grievance) {
+        months_left = FORK_CITIZEN_PETITION_WAIT_MONTHS - (now_month() - c->last_petition_month);
+    }
+    fork_finder_explain(&state, &facts, months_left,
+        c->kind == FORK_CITIZEN_PRIEST && c->god >= 0 && c->god < 5 ? GODS[c->god] : "", row);
 }
 
 static void leave(fork_citizen *c, const char *why)
@@ -658,7 +673,7 @@ static void ask(fork_citizen *c, int slot, const fork_citizen_facts *facts)
         return; // only "nothing": no call needed
     }
     char who[160], prompt[PROMPT_LENGTH], option[200];
-    describe(c, who, sizeof(who));
+    fork_citizens_describe(c, who, sizeof(who));
     ai_request req;
     ai_request_init(&req, AI_REQUEST_DECIDE, ROLE);
     snprintf(prompt, sizeof(prompt),

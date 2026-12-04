@@ -52,6 +52,8 @@ Caesar III assets and no network. CI runs them on Linux and macOS
 | `src/ai/provider_decisions.c` | Provider `jev`: OpenRouter's Decisions API (`/api/alpha/decisions`), DECIDE only, fails closed |
 | `src/fork/citizens.c` | Notable citizens: who they are, their monthly deed from Jev, its capped effect; `CTZN` section |
 | `src/fork/citizens_rules.c`, `citizens_record.c` | Their rules as pure functions (grievances, mood, legal deeds, caps) and their save records |
+| `src/fork/citizen_finder.c` | Finding them: the walker that carries each name, the Citizens button and panel, Go to and Follow |
+| `src/fork/citizen_finder_rules.c` | Its pure rules: urgency, grievance facts, next risk, sticky walker pick, camera-moved check |
 | `src/fork/spend_meter.c` | The spend meter in the city view |
 
 ### Configuration
@@ -155,6 +157,25 @@ citizens' stats (`decisions_skipped` against `decisions_acted`). Arrivals, petit
 (never pop-ups); price and talk deeds go into a monthly "Talk of the forum" digest. The latest deeds
 reach the Emperor's state summary as "Talk from the city". A citizen whose building is gone leaves.
 
+### Finding the notable citizens
+
+Each citizen walks as a walker their building already sends out: a temple's priest, a market's
+trader, a warehouse's warehouseman, a villa's patrician or a workshop's cart pusher. The name is a
+read-only tag (alive, right type, right building), found by scanning figures; walker behaviour and
+saves are unchanged. A villa sends several patricians, so the tag stays on the same walker while it
+lives, else the lowest id. With none out, the citizen is "at home". Guild heads are mostly at home:
+cart pushers only go out with goods.
+
+A **Citizens (n)** button above the spend meter opens a panel listing them by urgency: who they are,
+mood, out walking or at home, their grievance with the city fact behind it ("Taxes 12%: fixed below
+10%"), the next risk with its threshold ("Strikes below mood 30 (now 34)", "Leaves after 3 months
+below mood 15") and an open petition's deadline. **Go to** centres the view on their building and opens
+its info window. **Follow** keeps the camera on their walker (on their building while they are at
+home), moving a tile at a time; it stops when the camera moves any other way (keys, edge scroll,
+dragging, minimap, zoom: the camera position differs from where follow left it), on Esc, or by clicking
+the button, which reads "Following <name> (Esc)". Name markers, smooth following and a citizen card in
+the walker's info window are planned for M2.
+
 ### Cut: walker voices (4 December)
 
 Clicking a walker used to show a line from a small model in place of the vanilla phrase. After play
@@ -182,11 +203,11 @@ Keep this list short; every line here is a potential merge conflict.
 | `src/scenario/emperor_change.c` | `fork_on_emperor_change()` when the scenario's emperor change happens |
 | `src/window/message_dialog.c` | `fork_message_text()` around `lang_get_message()` in `get_custom_or_standard_lang_message()`; `fork_reply_draw_button()` in `draw_foreground_normal()`; `fork_reply_handle_button()` first in `handle_input_normal()` |
 | `src/city/message.c` | `fork_on_city_message()` in `city_message_post()`, before the pop-up opens |
-| `src/graphics/window.h` | `WINDOW_FORK_EMPEROR_REPLY` at the end of `window_id` |
+| `src/graphics/window.h` | `WINDOW_FORK_EMPEROR_REPLY` and `WINDOW_FORK_CITIZENS` at the end of `window_id` |
 | `src/game/file.c` | `fork_new_game()` in `clear_scenario_data()` |
 | `src/platform/SDL2/augustus.c` | after `game_init()`: run `fork_selftest_run()` if `FORK_SELFTEST` is set |
 | `src/game/file_io.c` | write the trailer after the standard save; read it after loading from file or buffer |
-| `src/window/city.c` | `fork_draw_city_overlay()` in `draw_foreground()` (the spend meter) |
+| `src/window/city.c` | `fork_draw_city_overlay()` in `draw_foreground()` (the spend meter and the Citizens button); `fork_city_handle_input()` first in `handle_input()` (the button, Esc to stop following) |
 
 ## Fixes to upstream code
 
@@ -256,7 +277,10 @@ round trip. It prints how many citizen decisions were acted on and how many were
 and checks that deeds only come from confident ones; with `FORK_AI_PROVIDER=mock` (which answers about
 a third of requests at confidence 0.3) it also checks both counts are above zero once 12 or more
 decisions were asked; a new scenario has no buildings, so set `FORK_SELFTEST_CITY=<save file name>` to run that
-year in a grown city from the savegame directory. The test pumps window events
+year in a grown city from the savegame directory. In that city it also checks the citizen finder: each
+citizen's walker is alive and comes from their building, and 20 ticks later the name is still on the
+same walker while it is out; it prints each citizen's grievance, risk, urgency and whether they are
+out walking. The test pumps window events
 while it runs, so the desktop does not flag the window as hung; don't run it while you are playing,
 since it opens a second full-screen window. Exits 0 on success. It opens
 the game window briefly and needs the real game files, so it is not part of ctest.
@@ -267,6 +291,10 @@ the game window briefly and needs the real game files, so it is not part of ctes
   Linux: saves carry the `CEFK` trailer with a `META` section, and load without fork errors.
 - Linux CI (`ubuntu-24.04`) passes the fork tests.
 - Fork unit tests pass, also under AddressSanitizer and UBSan (663 checks on 3 December; 649 after the walker cut).
+- Citizen finder (4 December, Linux): the game builds and the fork unit tests (752 checks, including
+  urgency and grievance texts, the sticky walker pick and the camera-moved check) pass under ASan and
+  UBSan; tech-lead review (changes requested, then fixed). FORK_SELFTEST's walker checks have not run:
+  no Caesar III files in that workspace.
 - Jev decision rule (4 December, Linux): the game builds and the fork unit tests (724 checks,
   including the threshold, a missing confidence and the log round trip) pass under ASan and UBSan.
   FORK_SELFTEST's skipped-vs-acted count has not run: no Caesar III files in that workspace.
@@ -287,6 +315,10 @@ the game window briefly and needs the real game files, so it is not part of ctes
   reads `keys.json` there and starts its AI roles on OpenRouter.
 
 ## Not yet verified
+
+- Finding the citizens (4 December, built without the game files): the Citizens button's place above
+  the spend meter, the panel's layout and fonts at different resolutions, Follow's camera in play,
+  and the self-test's new walker checks in a grown city.
 
 - The Anthropic provider against the real Anthropic API (only tested with a fake transport), including
   the `"ttl": "1h"` cache setting.
