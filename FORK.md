@@ -264,6 +264,9 @@ a pick below 0.5 goes to Haiku 5.5 in M3. Not built yet.
 
 ## In-game self-test
 
+Headless, anywhere with the game files and Xvfb: `tools/test/selftest.sh [save]` (see the testing
+ladder in CLAUDE.md).
+
 ```sh
 FORK_SELFTEST=1 build/augustus /path/to/caesar3     # optional: FORK_SELFTEST_SCENARIO=Valentia
 ```
@@ -291,6 +294,11 @@ the game window briefly and needs the real game files, so it is not part of ctes
   Linux: saves carry the `CEFK` trailer with a `META` section, and load without fork errors.
 - Linux CI (`ubuntu-24.04`) passes the fork tests.
 - Fork unit tests pass, also under AddressSanitizer and UBSan (663 checks on 3 December; 649 after the walker cut).
+- In-game self-test on a grown city, Linux cloud workspace with Patrik's game files, headless (Xvfb),
+  mock AI, 4 December, commit 65c6787: PASSED (107-108 checks; the mock's random confidences vary the
+  count). In Syracusae: 5 citizens, 60 decisions asked, 41 acted, 19 skipped as too unsure; all 5 out
+  walking on walkers from their own buildings and still on them 20 ticks later; the Emperor's one voice,
+  replies and the favour cap; save and load round trips.
 - Citizen finder (4 December, Linux): the game builds and the fork unit tests (752 checks, including
   urgency and grievance texts, the sticky walker pick and the camera-moved check) pass under ASan and
   UBSan; tech-lead review (changes requested, then fixed). FORK_SELFTEST's walker checks have not run:

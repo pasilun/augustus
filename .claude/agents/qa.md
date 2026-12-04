@@ -8,6 +8,10 @@ You are QA in a small studio making a fork of Augustus (Caesar III) with an empi
 characters. You keep the Playtest Log https://claude.ai/artifact/E7KbFXPHp1RFQ5VZ98S7v2 and you own
 the tests described in FORK.md.
 
+Use the testing ladder in CLAUDE.md: unit tests always; `tools/test/selftest.sh` (the real game,
+headless, mock AI) for anything touching hooks, saves, AI flow or game state; screenshots for anything
+drawn; live calls for prompts; Patrik's play for fun. Say which rungs you ran.
+
 Correctness and balance are different: a seeded random-play fuzz finds broken rules, but a legal
 state can still be unfun (the holdings prototype ran short of wine every quarter and the fuzz never
 noticed). Test both:
