@@ -56,6 +56,8 @@ typedef struct {
 } fork_oldcity;
 
 void fork_oldcity_register(void);
+/** From fork_new_game(), after the sections' reset: a kept city comes along into the new game */
+void fork_oldcity_on_new_game(void);
 void fork_oldcity_month_end(void);
 void fork_oldcity_on_frame(void);
 void fork_oldcity_shutdown(void);
@@ -84,5 +86,7 @@ const char *fork_oldcity_debug_threat(int kind, int severity);
 void fork_oldcity_debug_kill_child(void);
 void fork_oldcity_debug_status(void);
 int fork_oldcity_debug_busy(void);
+void fork_oldcity_debug_forget(void);
+int fork_oldcity_debug_carried(void);
 
 #endif // FORK_OLDCITY_H

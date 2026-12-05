@@ -663,8 +663,58 @@ static void run_oldcity(void)
     usleep(50000);
     fork_oldcity_debug_kill_child();
     check(wait_for_quarter(2), "the quarter is played after the background copy was killed");
-    check(holding_proc_restarts() >= 1, "the background copy was restarted");
+    check(holding_proc_restarts_total() >= 1, "the background copy was restarted");
     check(!c->frozen, "one crash does not freeze the old city");
+}
+
+/** The paths through the real game: keep, then a new scenario; keep, then a load; a load mid-quarter */
+static void run_oldcity_keep_paths(const char *saved, const uint8_t *scenario)
+{
+    const char *grown = getenv("FORK_SELFTEST_CITY");
+    fork_oldcity_debug_forget();
+    check(game_file_load_saved_game(saved) == FILE_LOAD_SUCCESS && fork_oldcity_get(), "the save brings its old city");
+    int file_quarters = fork_oldcity_get() ? fork_oldcity_get()->quarters : -1;
+
+    // keep, then found a new city
+    fork_oldcity_debug_forget();
+    check(fork_oldcity_keep(1) == 0, "the city can be kept from the window");
+    check(fork_oldcity_get() == 0, "a kept city waits for the new one");
+    check(game_file_start_scenario_by_name(scenario), "a new scenario starts after keeping");
+    const fork_oldcity *c = fork_oldcity_get();
+    check(c && fork_oldcity_debug_carried() && c->save_len > 10000, "the kept city came along into the new game");
+    run_months(1);
+    c = fork_oldcity_get();
+    check(c && !fork_oldcity_debug_carried() && c->kept_month >= 0, "its first month in the new game begins it");
+    check(wait_for_quarter(0), "the kept city's first quarter is played");
+    c = fork_oldcity_get();
+    check(c && c->last.population > 0 && strcmp(c->name, "Valentia") != 0, "the old city is the one kept, not the new");
+    if (c) {
+        printf("[fork selftest] kept %s and founded a new city: %d people after its first quarter\n", c->name,
+            c->last.population);
+    }
+
+    // a load while a quarter plays: the quarter is abandoned, the next one runs
+    check(fork_oldcity_debug_quarter() == 0, "a quarter starts before a load");
+    for (int waited = 0; waited < 30000 && c && !c->in_flight; waited += 20) {
+        fork_ai_poll();
+        usleep(20000);
+    }
+    check(game_file_load_saved_game(saved) == FILE_LOAD_SUCCESS, "a save loads while the quarter plays");
+    c = fork_oldcity_get();
+    check(c && !fork_oldcity_debug_busy() && c->quarters == file_quarters, "the load brings the save's old city, idle");
+    check(fork_oldcity_debug_quarter() == 0 && wait_for_quarter(file_quarters), "its next quarter is played");
+
+    // keep, then load a save instead: the keep is cancelled
+    fork_oldcity_debug_forget();
+    check(fork_oldcity_keep(0) == 0, "keep again");
+    check(game_file_load_saved_game(saved) == FILE_LOAD_SUCCESS, "load a save with an old city instead");
+    c = fork_oldcity_get();
+    check(c && !fork_oldcity_debug_carried() && c->quarters == file_quarters, "the save's own old city, not the kept one");
+    fork_oldcity_debug_forget();
+    check(fork_oldcity_keep(0) == 0, "keep once more");
+    check(grown && game_file_load_saved_game(dir_get_file_at_location(grown, PATH_LOCATION_SAVEGAME)) ==
+        FILE_LOAD_SUCCESS, "load a save without an old city instead");
+    check(fork_oldcity_get() == 0 && !fork_oldcity_debug_carried(), "the keep is cancelled, not attached to it");
 }
 
 static void check_playlog(void)
@@ -1026,7 +1076,11 @@ int fork_selftest_run(void (*pump_window_events)(void))
     check(game_file_load_saved_game(filename) == FILE_LOAD_SUCCESS, "load second save");
     check(fork_meta_save_count() == saves + 2, "META save count after the second save restored from file");
 
+    if (oldcity_quarters >= 0) {
+        run_oldcity_keep_paths(filename, name);
+    }
     remove(filename);
+    fork_oldcity_shutdown(); // the game's own exit does this; the self-test leaves through its own door
     check_playlog();
     printf("[fork selftest] %s\n", failures ? "FAILED" : "PASSED");
     return failures ? 1 : 0;

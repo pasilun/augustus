@@ -99,9 +99,9 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
-Holdings v3 ("your old cities live on") is planned, not built: brief in the plan (section "Holdings v3 brief"),
-findings in FORK.md ("Experiment: old cities as holdings"). Decided: design A (no scenario invasions in a
-holding; the empire raises threats). Open for Patrik: build v3 now or after playing M1 + holdings v2; and
-whether to take the no-invasion finding (cities barely decay; idle workers 25-38%) back to the game designer,
-which shifts v3 towards threats and growth rather than repair. Prototype 2 (start the background copy from the
-Mac `.app`) needs Patrik's Mac.
+Holdings v3 ("your old cities live on", threats and growth) is built and pushed, rungs 1-4 passed, reviewed by
+tech lead and writer: FORK.md "Holdings v3: old cities", plan "Holdings v3 re-brief". Waiting for Patrik to play
+M1, holdings v2 and v3 in one evening. First on his Mac: open a grown save, Old city button, keep it, pick a map;
+if the old city's first report never comes, the background copy didn't start from the `.app` (prototype 2): see
+`augustus-log.txt` for "Holdings v3:" lines. Switches: `holdings_v3`, `v3_threats`, `v3_growth`. After play: qa
+writes the Playtest Log entry; designer and producer propose keep, tune or cut (v2's town engine or v3 goes).

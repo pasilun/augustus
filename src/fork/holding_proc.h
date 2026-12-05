@@ -27,7 +27,9 @@ int holding_proc_poll(holding_report *r);
 
 holding_proc_state holding_proc_status(void);
 int holding_proc_restarts(void);
-/** Forgets a failure, so the next send starts over (a new holding, or the player tries again). */
+/** Restarts this session, for tests and the log */
+int holding_proc_restarts_total(void);
+/** Abandons a quarter in flight (stopping its child) and forgets failures: the next send starts over. */
 void holding_proc_reset(void);
 /** For tests: kills the child as if it crashed. */
 void holding_proc_debug_kill(void);

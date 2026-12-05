@@ -43,6 +43,7 @@ static fork_oldcity city;
 
 static struct {
     int carry;                 /**< keep the old city across the next new game */
+    int carried;               /**< attached to a new game, which must not turn out to be a load */
     int threat_starting;       /**< the quarter in flight starts Rome's next threat */
     int next_name;
     unsigned int seq;
@@ -209,22 +210,46 @@ static void section_save(buffer *buf)
     buffer_write_raw(buf, city.save, city.save_len);
 }
 
+static void cancel_keep(const char *why)
+{
+    log_event("oldcity_keep_cancelled", "why", why, 0);
+    data.carry = 0;
+    data.carried = 0;
+    clear_city();
+}
+
 static void section_reset(void)
 {
     if (data.carry) {
-        // "found a new city": the old one comes along into the new game, and starts with its first month
-        data.carry = 0;
-        city.active = 1;
-        city.kept_month = -1;
+        return; // a new game's reset: fork_oldcity_on_new_game() attaches the kept city right after
+    }
+    if (data.carried) {
+        cancel_keep("a save was loaded instead of a new city"); // a save without OLDC, after the new-game reset
         return;
     }
     clear_city();
 }
 
+void fork_oldcity_on_new_game(void)
+{
+    if (!data.carry) {
+        return;
+    }
+    // "found a new city": the old one comes along, and starts with the new city's first month. If this
+    // new-game reset is really the start of a load, the save's trailer cancels it (section_load or _reset).
+    data.carry = 0;
+    data.carried = 1;
+    city.active = 1;
+    city.kept_month = -1;
+}
+
 static void section_load(buffer *buf, int version)
 {
     (void) version;
-    data.carry = 0;
+    if (data.carry || data.carried) {
+        cancel_keep("a save was loaded instead of a new city");
+    }
+    holding_proc_reset(); // a quarter of the city that was open is abandoned
     clear_city();
     if (buffer_read_i32(buf) != 1) {
         return;
@@ -265,7 +290,6 @@ static void section_load(buffer *buf, int version)
     city.active = 1;
     city.in_flight = 0;  // a quarter that was playing when the game was saved is played again
     city.planning = 0;
-    holding_proc_reset();
 }
 
 void fork_oldcity_register(void)
@@ -284,13 +308,26 @@ static const char *temp_dir(void)
     return t && *t ? t : "/tmp";
 }
 
-static void make_paths(void)
+// Created once with mkstemps, so the names can't be guessed and no one else's file or link is followed.
+static int make_one(char *path, int size, const char *which)
 {
-    if (data.in_path[0]) {
-        return;
+    snprintf(path, size, "%s/augustus-oldcity-%s-XXXXXX.svx", temp_dir(), which);
+    int fd = mkstemps(path, 4);
+    if (fd < 0) {
+        path[0] = 0;
+        return 0;
     }
-    snprintf(data.in_path, sizeof(data.in_path), "%s/augustus-oldcity-%d-in.svx", temp_dir(), (int) getpid());
-    snprintf(data.out_path, sizeof(data.out_path), "%s/augustus-oldcity-%d-out.svx", temp_dir(), (int) getpid());
+    close(fd);
+    return 1;
+}
+
+static int make_paths(void)
+{
+    if (data.in_path[0] && data.out_path[0]) {
+        return 1;
+    }
+    return make_one(data.in_path, sizeof(data.in_path), "in") &&
+        make_one(data.out_path, sizeof(data.out_path), "out");
 }
 
 static int write_file(const char *path, const uint8_t *bytes, int len)
@@ -537,8 +574,7 @@ static void dispatch(const oldcity_menu *m, const int *picks, int n, const char 
         }
     }
     int starting = c.threat.start_at >= 0;
-    make_paths();
-    if (!write_file(data.in_path, city.save, city.save_len)) {
+    if (!make_paths() || !write_file(data.in_path, city.save, city.save_len)) {
         log_error("Old city: cannot write its save for the background copy", data.in_path, 0);
         return;
     }
@@ -551,8 +587,12 @@ static void dispatch(const oldcity_menu *m, const int *picks, int n, const char 
         city.in_flight = 1;
         city.fund_pending = 0;
         data.threat_starting = starting;
-    } else if (holding_proc_status() == HOLDING_PROC_FAILED) {
-        city.frozen = 1;
+    } else {
+        log_event("oldcity_quarter_failed", "error", holding_proc_status() == HOLDING_PROC_BUSY ?
+            "the background copy was busy" : "the background copy could not start", 0);
+        if (holding_proc_status() == HOLDING_PROC_FAILED) {
+            city.frozen = 1;
+        }
     }
 }
 
@@ -702,8 +742,6 @@ static void on_report(const holding_report *r)
     free(city.save);
     city.save = bytes;
     city.save_len = len;
-    remove(data.out_path);
-    remove(data.in_path);
     int first = !city.last.population;
     int before = city.last.population;
     city.last = *r;
@@ -788,12 +826,10 @@ void fork_oldcity_on_frame(void)
 void fork_oldcity_month_end(void)
 {
     if (data.carry && !city.active) {
-        // kept, but the player stayed in this city instead of founding a new one
-        data.carry = 0;
-        log_event("oldcity_keep_cancelled", 0, 0, 0);
-        clear_city();
+        cancel_keep("the player stayed in the same city");
         return;
     }
+    data.carried = 0; // a month has passed in the new city: it was a real new game
     if (!city.active || !fork_feature_holdings_v3()) {
         return;
     }
@@ -832,6 +868,7 @@ void fork_oldcity_shutdown(void)
     if (data.in_path[0]) {
         remove(data.in_path);
         remove(data.out_path);
+        data.in_path[0] = data.out_path[0] = 0;
     }
 }
 
@@ -853,13 +890,11 @@ int fork_oldcity_can_keep(const char **why)
 
 static int snapshot_current_city(void)
 {
-    make_paths();
-    if (!game_file_write_saved_game(data.in_path)) {
+    if (!make_paths() || !game_file_write_saved_game(data.in_path)) {
         return 0;
     }
     int len = 0;
     uint8_t *bytes = read_file(data.in_path, &len);
-    remove(data.in_path);
     if (!bytes) {
         return 0;
     }
@@ -1060,6 +1095,18 @@ void fork_oldcity_debug_status(void)
         city.active ? city.name : "no old city", city.last.population, city.last.mood, city.last.treasury,
         city.quarters, city.in_flight, city.frozen, holding_proc_restarts());
     log_info("Old city", line, 0);
+}
+
+void fork_oldcity_debug_forget(void)
+{
+    holding_proc_reset();
+    data.carry = data.carried = 0;
+    clear_city();
+}
+
+int fork_oldcity_debug_carried(void)
+{
+    return data.carried;
 }
 
 int fork_oldcity_debug_busy(void)

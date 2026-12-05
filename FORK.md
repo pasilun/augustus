@@ -555,6 +555,17 @@ the game window briefly and needs the real game files, so it is not part of ctes
   months; the grown save 24), and repeat identically; fork_tests 853 checks normal and ASan; self-test 218
   checks. Compared the monthly summary only, not the saved bytes; no northern or desert save.
 
+- Holdings v3 (old cities), 5 December evening: fork_tests 921 checks normal and ASan/UBSan (protocol round trips
+  and bounds, the line reader, menu, trait rules, Haiku answer parsing, picks to actions); self-test 259 checks on
+  the grown Syracusae with mock AI: keep in place, a quiet first quarter in the background copy (about 0.3 s), a
+  fire season announced and struck, money sent, a plan with his reason, tribute arriving, the child killed
+  mid-quarter and restarted, the OLDC round trip with the city's own save, keep from the window then a new
+  scenario (the city comes along and plays its first quarter), a load mid-quarter (abandoned, the next one runs),
+  keep then a load instead (cancelled, with and without OLDC in the loaded save); no child or temp file left after
+  exit. Screen check at 1280x800: the window with and without an old city, and the button. Live check on Haiku 5.5
+  (five calls, about $0.00014 each): legal picks within the treasury, in character after the writer's changes.
+  Tech lead and writer reviewed; their must-fix items are fixed.
+
 ## Not yet verified
 
 Checked in the game on 4 December by the self-test (Syracusae, 172 checks, twice) and the screen check (1280x800,
@@ -599,6 +610,12 @@ Found by these checks on 4 December:
 - On macOS 13 the Mac's own audio driver can hang (`AppleHDAHALPlugIn` stuck in `IOServiceOpen`),
   and with it every app that opens audio, the game included. Not a game problem: `sudo killall
   coreaudiod` or a restart fixes it, and `SDL_AUDIODRIVER=dummy` runs the game without sound.
+
+Holdings v3 (old cities): starting the background copy from the Mac `.app` (prototype 2: `_NSGetExecutablePath`,
+the data folder as its working directory, no Dock icon from a dummy-video child); the window at 800x600; real Haiku
+answers in the game (the cloud can't reach OpenRouter); threats and growth beyond one save and one seed; a year's
+digest and losing a city in play; the builder governor still prepares for serious threats in the live check, so
+builder and cautious may play alike (tune after play).
 
 ## Platforms
 

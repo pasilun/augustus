@@ -49,6 +49,7 @@ void fork_init(void)
 void fork_new_game(void)
 {
     fork_save_ext_reset_all();
+    fork_oldcity_on_new_game();
     fork_finder_reset();
     fork_playlog_note("game_started", 0, 0);
 }

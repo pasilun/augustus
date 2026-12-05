@@ -27,6 +27,7 @@ static struct {
     holding_line_reader reader;
     holding_proc_state state;
     int restarts;
+    int restarts_total;
     int awaited_seq;
     double deadline;
     char last_command[HOLDING_PROTO_MAX_LINE];
@@ -41,19 +42,21 @@ static double now_ms(void)
 
 static int executable_path(char *out, int size)
 {
-#ifdef __APPLE__
+#ifndef __APPLE__
+    // The kernel's own link: right even if the binary was rebuilt (renamed "... (deleted)") during the session
+    snprintf(out, size, "/proc/self/exe");
+    return access(out, X_OK) == 0;
+#else
     char raw[PATH_MAX];
     uint32_t len = sizeof(raw);
     if (_NSGetExecutablePath(raw, &len) != 0) {
         return 0;
     }
-    return realpath(raw, out) != 0 && (int) strlen(out) < size;
-#else
-    ssize_t n = readlink("/proc/self/exe", out, size - 1);
-    if (n <= 0) {
+    char real[PATH_MAX];
+    if (!realpath(raw, real) || (int) strlen(real) >= size) {
         return 0;
     }
-    out[n] = 0;
+    strcpy(out, real);
     return 1;
 #endif
 }
@@ -140,8 +143,15 @@ static int start_child(void)
     env[k++] = "FORK_PLAYLOG=0";
     env[k] = 0;
     char *argv[] = { exe, cwd, 0 };
+    posix_spawnattr_t attr;
+    posix_spawnattr_init(&attr);
+#ifdef POSIX_SPAWN_CLOEXEC_DEFAULT
+    // macOS: only the fds named above reach the child (the child also closes the rest itself)
+    posix_spawnattr_setflags(&attr, POSIX_SPAWN_CLOEXEC_DEFAULT);
+#endif
     pid_t pid;
-    int rc = posix_spawn(&pid, exe, &actions, 0, argv, env);
+    int rc = posix_spawn(&pid, exe, &actions, &attr, argv, env);
+    posix_spawnattr_destroy(&attr);
     posix_spawn_file_actions_destroy(&actions);
     free(env);
     close(down[0]);
@@ -200,6 +210,7 @@ static void retry_or_fail(const char *why)
         return;
     }
     data.restarts++;
+    data.restarts_total++;
     log_error("Holdings v3: restarting the background copy", why, data.restarts);
     if (!dispatch()) {
         retry_or_fail("could not start");
@@ -234,7 +245,18 @@ int holding_proc_poll(holding_report *r)
             holding_line_reader_feed(&data.reader, buf, (int) n);
             continue;
         }
-        if (n == 0) { // the child closed its end: it is gone
+        if (n == 0) { // the child closed its end: take a last report it wrote, else start again
+            static char last[HOLDING_PROTO_MAX_LINE];
+            while (holding_line_reader_next(&data.reader, last, sizeof(last))) {
+                holding_report got;
+                if (holding_proto_parse_report(last, &got) && got.seq == data.awaited_seq) {
+                    *r = got;
+                    stop_child();
+                    data.state = HOLDING_PROC_IDLE;
+                    data.restarts = 0;
+                    return 1;
+                }
+            }
             retry_or_fail("the background copy exited");
             return 0;
         }
@@ -249,6 +271,7 @@ int holding_proc_poll(holding_report *r)
         if (holding_proto_parse_report(line, &got) && got.seq == data.awaited_seq) {
             *r = got;
             data.state = HOLDING_PROC_IDLE;
+            data.restarts = 0; // three crashes in one quarter freeze it, not three in a session
             return 1;
         }
     }
@@ -274,11 +297,17 @@ int holding_proc_restarts(void)
     return data.restarts;
 }
 
+int holding_proc_restarts_total(void)
+{
+    return data.restarts_total;
+}
+
 void holding_proc_reset(void)
 {
-    if (data.state == HOLDING_PROC_FAILED) {
-        data.state = HOLDING_PROC_IDLE;
+    if (data.state == HOLDING_PROC_BUSY) {
+        stop_child(); // its quarter belongs to a city no longer open; it may still be writing the out file
     }
+    data.state = HOLDING_PROC_IDLE;
     data.restarts = 0;
 }
 

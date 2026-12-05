@@ -228,6 +228,16 @@ int fork_holding_child_run(void (*pump_window_events)(void))
 {
     (void) pump_window_events;
     signal(SIGPIPE, SIG_IGN);
+    // Nothing of the game's own files (its log, the AI request log) stays open here: only 0-4
+    long max_fd = sysconf(_SC_OPEN_MAX);
+    if (max_fd < 0 || max_fd > 4096) {
+        max_fd = 4096;
+    }
+    if (fcntl(3, F_GETFD) != -1) { // started by the game, not by hand
+        for (int fd = 5; fd < max_fd; fd++) {
+            close(fd);
+        }
+    }
     fork_background_setup();
     int in_fd = fcntl(3, F_GETFD) != -1 ? 3 : 0;
     int out_fd = fcntl(4, F_GETFD) != -1 ? 4 : 1;
