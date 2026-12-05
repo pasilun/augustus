@@ -5,19 +5,15 @@
  * On/off switches for big features, so one Patrik dislikes is switched off and play goes on (CLAUDE.md
  * "Pace"). features.json in the config directory, next to roles.json:
  *
- *   {"holdings": true, "holdings_v3": true, "v3_invasions": false, "v3_growth": true}
+ *   {"holdings_v3": true, "v3_growth": true, "v3_invasions": false}
  *
- * A missing file or key means on, except "holdings" (v2, off until Patrik decides v2 or v3) and "v3_invasions". A switched-off feature keeps its save data untouched, so switching
+ * A missing file or key means on, except "v3_invasions". A switched-off feature keeps its save data untouched, so switching
  * it back on later finds everything as it was.
  */
 
 void fork_features_load(void);
 
-/** Holdings on the empire map: grants, the panel, shipments, governors and the procurator */
-int fork_feature_holdings(void);
 
-/** For tests and debug: sets a switch without the file */
-void fork_features_set_holdings(int on);
 
 /** Holdings v3: keep an old city as a holding, played on in a background copy of the game */
 int fork_feature_holdings_v3(void);

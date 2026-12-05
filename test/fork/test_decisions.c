@@ -191,8 +191,8 @@ static void test_provider(void)
 {
     ai_roles roles;
     ai_roles_defaults(&roles);
-    const ai_role *role = ai_roles_find(&roles, "citizen");
-    CHECK(role && strcmp(role->provider, "jev") == 0 && strcmp(role->model, "typesafe/jev-1.14") == 0);
+    // Notable citizens were cut on 5 December: no citizen role is built in; a Jev role comes from roles.json
+    CHECK(ai_roles_find(&roles, "citizen") == 0);
     // Walker voices were cut on 4 December: no walker role is built in
     CHECK(ai_roles_find(&roles, "walker") == 0);
     CHECK(ai_roles_find(&roles, "emperor") && ai_roles_find(&roles, "emperor")->reasoning[0] == 0);
@@ -202,20 +202,20 @@ static void test_provider(void)
     CHECK(strcmp(ai_roles_find(&roles, "rival")->reasoning, "low") == 0);
     CHECK(strcmp(ai_roles_find(&roles, "rival")->model, "x/small") == 0);
     CHECK(ai_roles_find(&roles, "emperor")->reasoning[0] == 0);
-    // min_confidence: citizens 0.5 built in, 0 (no threshold) elsewhere, read from roles.json and clamped
+    // min_confidence: 0 (no threshold) unless roles.json says, clamped to 0..1
     ai_roles_defaults(&roles);
-    CHECK(ai_roles_find(&roles, "citizen")->min_confidence == 0.5f);
     CHECK(ai_roles_find(&roles, "emperor")->min_confidence == 0.0f);
-    CHECK(ai_roles_parse(&roles, "{\"roles\":{\"citizen\":{\"min_confidence\":0.6},"
-        "\"rival\":{\"min_confidence\":3},\"governor\":{\"min_confidence\":-1}}}", error, sizeof(error)));
-    CHECK(ai_roles_find(&roles, "citizen")->min_confidence == 0.6f);
-    CHECK(strcmp(ai_roles_find(&roles, "citizen")->model, "typesafe/jev-1.14") == 0);
+    CHECK(ai_roles_parse(&roles, "{\"roles\":{\"decider\":{\"provider\":\"jev\",\"model\":\"typesafe/jev-1.14\","
+        "\"min_confidence\":0.6},\"rival\":{\"min_confidence\":3},\"governor\":{\"min_confidence\":-1}}}", error,
+        sizeof(error)));
+    CHECK(ai_roles_find(&roles, "decider")->min_confidence == 0.6f);
+    CHECK(strcmp(ai_roles_find(&roles, "decider")->model, "typesafe/jev-1.14") == 0);
     CHECK(ai_roles_find(&roles, "rival")->min_confidence == 1.0f);
     CHECK(ai_roles_find(&roles, "governor")->min_confidence == 0.0f);
-    CHECK(ai_roles_parse(&roles, "{\"roles\":{\"citizen\":{\"model\":\"typesafe/jev-2\"}}}", error, sizeof(error)));
-    CHECK(ai_roles_find(&roles, "citizen")->min_confidence == 0.6f);
-    ai_roles_defaults(&roles);
-    role = ai_roles_find(&roles, "citizen");
+    CHECK(ai_roles_parse(&roles, "{\"roles\":{\"decider\":{\"model\":\"typesafe/jev-2\"}}}", error, sizeof(error)));
+    CHECK(ai_roles_find(&roles, "decider")->min_confidence == 0.6f);
+    CHECK(ai_roles_parse(&roles, "{\"roles\":{\"decider\":{\"model\":\"typesafe/jev-1.14\"}}}", error, sizeof(error)));
+    const ai_role *role = ai_roles_find(&roles, "decider");
     CHECK(ai_provider_decisions_create(role, "", 0, fake_post) == 0);
 
     ai_provider *provider = ai_provider_decisions_create(role, "sk-or-test", 0, fake_post);

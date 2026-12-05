@@ -13,21 +13,12 @@ static void test_parse(void)
     CHECK(fork_debug_parse("fork", &c) == FORK_DEBUG_INVALID);
     CHECK(fork_debug_parse("fork dance", &c) == FORK_DEBUG_INVALID);
 
-    CHECK(fork_debug_parse("fork citizen 2 mood 10", &c) == FORK_DEBUG_CITIZEN_MOOD);
-    CHECK(c.index == 1 && c.value == 10 && c.value2 == -1);
-    CHECK(fork_debug_parse("fork  citizen 1 mood 5 3", &c) == FORK_DEBUG_CITIZEN_MOOD);
-    CHECK(c.index == 0 && c.value == 5 && c.value2 == 3);
-    CHECK(fork_debug_parse("fork citizen 0 mood 10", &c) == FORK_DEBUG_INVALID);   // counts from 1
-    CHECK(fork_debug_parse("fork citizen 1 mood 101", &c) == FORK_DEBUG_INVALID);
-    CHECK(fork_debug_parse("fork citizen 1 mood x", &c) == FORK_DEBUG_INVALID);
-    CHECK(fork_debug_parse("fork citizen 1 mood", &c) == FORK_DEBUG_INVALID);
-
-    CHECK(fork_debug_parse("fork citizen 3 do strike", &c) == FORK_DEBUG_CITIZEN_DO);
-    CHECK(c.index == 2 && strcmp(c.word, "strike") == 0);
-    CHECK(fork_debug_parse("fork citizens quiet on", &c) == FORK_DEBUG_CITIZENS_QUIET && c.value == 1);
-    CHECK(fork_debug_parse("fork citizens quiet off", &c) == FORK_DEBUG_CITIZENS_QUIET && c.value == 0);
-    CHECK(fork_debug_parse("fork citizens quiet maybe", &c) == FORK_DEBUG_INVALID);
-    CHECK(fork_debug_parse("fork citizens list", &c) == FORK_DEBUG_CITIZENS_LIST);
+    CHECK(fork_debug_parse("fork citizen 2 mood 10", &c) == FORK_DEBUG_INVALID); // cut 5 December
+    CHECK(fork_debug_parse("fork holding grant", &c) == FORK_DEBUG_INVALID);      // cut 5 December
+    CHECK(fork_debug_parse("fork oldcity keep cautious", &c) == FORK_DEBUG_OLDCITY_KEEP && c.value == 1);
+    CHECK(fork_debug_parse("fork oldcity keep", &c) == FORK_DEBUG_OLDCITY_KEEP && c.value == 0);
+    CHECK(fork_debug_parse("fork oldcity keep lazy", &c) == FORK_DEBUG_INVALID);
+    CHECK(fork_debug_parse("fork oldcity quarter", &c) == FORK_DEBUG_OLDCITY_QUARTER);
 
     CHECK(fork_debug_parse("fork emperor trust 75", &c) == FORK_DEBUG_EMPEROR_TRUST && c.value == 75);
     CHECK(fork_debug_parse("fork emperor write demand_wine", &c) == FORK_DEBUG_EMPEROR_WRITE);
@@ -35,7 +26,7 @@ static void test_parse(void)
     CHECK(fork_debug_parse("fork emperor fail", &c) == FORK_DEBUG_EMPEROR_FAIL);
     CHECK(fork_debug_parse("fork emperor fail now", &c) == FORK_DEBUG_INVALID);
     // A long word is cut, not overflowed
-    CHECK(fork_debug_parse("fork citizen 1 do aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", &c) == FORK_DEBUG_CITIZEN_DO);
+    CHECK(fork_debug_parse("fork emperor write aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", &c) == FORK_DEBUG_EMPEROR_WRITE);
     CHECK(strlen(c.word) == 31);
 }
 

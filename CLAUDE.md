@@ -106,13 +106,9 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
-Fit pass 1 is built and pushed (plan "Fit pass 1 brief"; FORK.md): nothing is drawn over the city; notable
-citizens are found by clicking their walkers; a city is kept from the victory dialog ("Accept, and leave a
-governor here", campaign only) and its governor writes ordinary letters answered with Reply; holdings v2 is off
-by default. Waiting for Patrik to play M1 and v3 (v2 only if he switches "holdings": true). On his Mac first:
-win a mission (or `fork oldcity keep` in the cheat console to keep a city in place) and check the governor's first
-letter arrives; if not, the background copy didn't start from the `.app` (prototype 2): see `augustus-log.txt`
-for "Holdings v3:" lines. Switches: `holdings` (v2, off), `holdings_v3`, `v3_growth`, `v3_invasions` (off). Next
-fit items: throttle citizens' letters to deeds with an effect; the Emperor's reply window in the choice style
-without free text (designer). After play: qa writes the Playtest Log entry; designer and producer propose keep,
-tune or cut.
+New direction (Patrik, 5 December, late; pitch "Direction", plan "New direction"): a growing empire of the cities
+the player built. Step 1, the empire of old cities: several kept cities running under LLM governors, worth more the
+better the relationship is managed. Step 2 rivals, step 3 conquest with an LLM-commanded defence in the city view.
+Notable citizens and holdings v2 are cut (FORK.md "Cut: notable citizens and holdings v2"). Fit pass 1 is in
+(nothing drawn over the city; keep from the victory dialog; governor letters with Reply). Now: design step 1 with
+Patrik before building; the slice brief comes out of that. Switches: `holdings_v3`, `v3_growth`, `v3_invasions` (off).

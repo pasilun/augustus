@@ -1,10 +1,8 @@
 #include "fork/debug.h"
 
 #include "core/log.h"
-#include "fork/citizens.h"
 #include "fork/emperor.h"
 #include "fork/features.h"
-#include "fork/holdings.h"
 #include "fork/oldcity.h"
 #include "fork/playlog.h"
 
@@ -27,20 +25,6 @@ int fork_debug_command(const char *line)
             return 0;
         case FORK_DEBUG_INVALID:
             return refused(line, "unknown command or bad number; see src/fork/debug.h");
-        case FORK_DEBUG_CITIZEN_MOOD:
-            if (!fork_citizens_debug_mood(cmd.index, cmd.value, cmd.value2)) {
-                why = "no such citizen";
-            }
-            break;
-        case FORK_DEBUG_CITIZEN_DO:
-            why = fork_citizens_debug_deed(cmd.index, cmd.word);
-            break;
-        case FORK_DEBUG_CITIZENS_QUIET:
-            fork_citizens_debug_quiet(cmd.value);
-            break;
-        case FORK_DEBUG_CITIZENS_LIST:
-            fork_citizens_debug_list();
-            break;
         case FORK_DEBUG_EMPEROR_TRUST:
             fork_emperor_debug_trust(cmd.value);
             break;
@@ -49,32 +33,6 @@ int fork_debug_command(const char *line)
             break;
         case FORK_DEBUG_EMPEROR_FAIL:
             fork_emperor_debug_fail_next();
-            break;
-        case FORK_DEBUG_HOLDINGS_SWITCH:
-            fork_features_set_holdings(cmd.value);
-            break;
-        case FORK_DEBUG_HOLDING_GRANT:
-            why = fork_holdings_debug_grant();
-            break;
-        case FORK_DEBUG_HOLDING_LOYALTY:
-            if (!fork_holdings_debug_loyalty(cmd.index, cmd.value)) {
-                why = "no such holding";
-            }
-            break;
-        case FORK_DEBUG_HOLDING_MOOD:
-            if (!fork_holdings_debug_mood(cmd.index, cmd.value)) {
-                why = "no such holding";
-            }
-            break;
-        case FORK_DEBUG_HOLDING_PLAN:
-            if (cmd.index >= fork_holdings_count()) {
-                why = "no such holding";
-            } else {
-                fork_holdings_debug_plan(cmd.index);
-            }
-            break;
-        case FORK_DEBUG_HOLDING_AUDIT:
-            fork_holdings_debug_audit();
             break;
         case FORK_DEBUG_OLDCITY_SWITCH:
             fork_features_set_holdings_v3(cmd.value);

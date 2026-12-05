@@ -27,19 +27,9 @@
 typedef enum {
     FORK_DEBUG_NOT_FORK = 0,    /**< Not a fork command: the cheat console's own */
     FORK_DEBUG_INVALID,
-    FORK_DEBUG_CITIZEN_MOOD,
-    FORK_DEBUG_CITIZEN_DO,
-    FORK_DEBUG_CITIZENS_QUIET,
-    FORK_DEBUG_CITIZENS_LIST,
     FORK_DEBUG_EMPEROR_TRUST,
     FORK_DEBUG_EMPEROR_WRITE,
     FORK_DEBUG_EMPEROR_FAIL,
-    FORK_DEBUG_HOLDINGS_SWITCH,
-    FORK_DEBUG_HOLDING_GRANT,
-    FORK_DEBUG_HOLDING_LOYALTY,
-    FORK_DEBUG_HOLDING_MOOD,
-    FORK_DEBUG_HOLDING_PLAN,
-    FORK_DEBUG_HOLDING_AUDIT,
     FORK_DEBUG_OLDCITY_SWITCH,      /**< fork oldcity on|off */
     FORK_DEBUG_OLDCITY_KEEP,        /**< fork oldcity keep [builder|cautious|greedy]: keep this city, stay in it */
     FORK_DEBUG_OLDCITY_QUARTER,     /**< fork oldcity quarter: plays a quarter now */
@@ -49,10 +39,10 @@ typedef enum {
 
 typedef struct {
     fork_debug_kind kind;
-    int index;                  /**< Citizen or holding, from 0 */
+    int index;
     int value;                  /**< Mood, trust, or quiet on/off */
-    int value2;                 /**< Months unhappy, -1 to keep */
-    char word[32];              /**< Deed or action */
+    int value2;
+    char word[32];              /**< The Emperor's action */
 } fork_debug_command_t;
 
 fork_debug_kind fork_debug_parse(const char *line, fork_debug_command_t *out);

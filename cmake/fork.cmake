@@ -4,15 +4,8 @@
 set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/ai.c
     ${PROJECT_SOURCE_DIR}/src/fork/chronicle.c
-    ${PROJECT_SOURCE_DIR}/src/fork/citizens.c
-    ${PROJECT_SOURCE_DIR}/src/fork/citizen_finder.c
-    ${PROJECT_SOURCE_DIR}/src/fork/citizen_finder_rules.c
     ${PROJECT_SOURCE_DIR}/src/fork/debug.c
     ${PROJECT_SOURCE_DIR}/src/fork/features.c
-    ${PROJECT_SOURCE_DIR}/src/fork/holdings.c
-    ${PROJECT_SOURCE_DIR}/src/fork/town_rules.c
-    ${PROJECT_SOURCE_DIR}/src/fork/town_plan.c
-    ${PROJECT_SOURCE_DIR}/src/fork/holdings_ui.c
     ${PROJECT_SOURCE_DIR}/src/fork/debug_parse.c
     ${PROJECT_SOURCE_DIR}/src/fork/playlog.c
     ${PROJECT_SOURCE_DIR}/src/fork/playlog_line.c
@@ -25,8 +18,6 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/oldcity.c
     ${PROJECT_SOURCE_DIR}/src/fork/oldcity_plan.c
     ${PROJECT_SOURCE_DIR}/src/fork/oldcity_victory.c
-    ${PROJECT_SOURCE_DIR}/src/fork/citizens_record.c
-    ${PROJECT_SOURCE_DIR}/src/fork/citizens_rules.c
     ${PROJECT_SOURCE_DIR}/src/fork/emperor.c
     ${PROJECT_SOURCE_DIR}/src/fork/emperor_rules.c
     ${PROJECT_SOURCE_DIR}/src/fork/fork.c
@@ -82,22 +73,14 @@ macro(fork_setup_targets)
         ${PROJECT_SOURCE_DIR}/test/fork/test_m1.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_voice.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_decisions.c
-        ${PROJECT_SOURCE_DIR}/test/fork/test_citizens.c
         ${PROJECT_SOURCE_DIR}/src/fork/chronicle.c
         ${PROJECT_SOURCE_DIR}/src/fork/emperor_rules.c
-        ${PROJECT_SOURCE_DIR}/src/fork/citizens_rules.c
-        ${PROJECT_SOURCE_DIR}/src/fork/citizen_finder_rules.c
-        ${PROJECT_SOURCE_DIR}/test/fork/test_finder.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_tools.c
-        ${PROJECT_SOURCE_DIR}/test/fork/test_town.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_holding_v3.c
         ${PROJECT_SOURCE_DIR}/src/fork/holding_proto.c
         ${PROJECT_SOURCE_DIR}/src/fork/oldcity_plan.c
-        ${PROJECT_SOURCE_DIR}/src/fork/town_rules.c
-        ${PROJECT_SOURCE_DIR}/src/fork/town_plan.c
         ${PROJECT_SOURCE_DIR}/src/fork/debug_parse.c
         ${PROJECT_SOURCE_DIR}/src/fork/playlog_line.c
-        ${PROJECT_SOURCE_DIR}/src/fork/citizens_record.c
         ${PROJECT_SOURCE_DIR}/src/fork/voice.c
         ${PROJECT_SOURCE_DIR}/src/fork/letter.c
         ${PROJECT_SOURCE_DIR}/src/fork/save_ext.c

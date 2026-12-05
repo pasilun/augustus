@@ -50,16 +50,8 @@ Caesar III assets and no network. CI runs them on Linux and macOS
 | `src/fork/letter.c`, `text.c` | Parse his JSON reply (favour change capped to +-3, guided replies), clean text to the game's character set |
 | `src/fork/reply.c` | Reply button on any letter he wrote in the last 12 months, and the reply window: guided replies, own words, messenger fee |
 | `src/ai/provider_decisions.c` | Provider `jev`: OpenRouter's Decisions API (`/api/alpha/decisions`), DECIDE only, fails closed |
-| `src/fork/citizens.c` | Notable citizens: who they are, their monthly deed from Jev, its capped effect; `CTZN` section |
-| `src/fork/citizens_rules.c`, `citizens_record.c` | Their rules as pure functions (grievances, mood, legal deeds, caps) and their save records |
-| `src/fork/citizen_finder.c` | Finding them: the walker that carries each name, the Citizens button and panel, Go to and Follow |
-| `src/fork/citizen_finder_rules.c` | Its pure rules: urgency, grievance facts, next risk, sticky walker pick, camera-moved check |
 | `src/fork/spend_meter.c` | The spend meter: a developer's display only (`FORK_SPEND_METER=1`); one message when the hourly AI limit is reached |
-| `src/fork/town_rules.c` | A town without tiles: tiers, needs, workers, production, money, mood, growth (pure) |
-| `src/fork/town_plan.c` | The governor's menu with forecasts, his trait's pick, and the strict JSON parser for his answer (pure) |
-| `src/fork/holdings.c` | Holdings: seeding from game data, grants, the quarterly plan (Haiku or trait), arrivals, requests, the procurator, the digest; `HOLD` v2 |
-| `src/fork/holdings_ui.c` | The Holdings button and panel, the pennants and the manage button on the empire map |
-| `src/fork/features.c` | `features.json` on/off switches (holdings) |
+| `src/fork/features.c` | `features.json` on/off switches (`holdings_v3`, `v3_growth`, `v3_invasions`) |
 | `src/fork/debug.c`, `debug_parse.c` | Debug commands in the cheat console (`fork ...`), used by the self-test too; they still pass the legal menu |
 | `src/fork/playlog.c`, `playlog_line.c` | The play log: one JSON line per notable event in `fork_play.jsonl`, for the Playtest Log |
 
@@ -134,53 +126,15 @@ or unusable answer is retried once; if it still fails, "Your messenger returned"
 is refunded. The player's words reach him between `<governor_letter>` tags, stripped of `< > { }`
 and backticks. While he is active, open play keeps favour instead of resetting it to 50 every month.
 
-### Notable citizens
+### Cut: notable citizens and holdings v2 (5 December, late)
 
-Five to eight named people (five, plus one per 3,000 population) appear from the city's own
-buildings, one kind at a time so the kinds stay mixed: a trader at a market or warehouse, a priest
-of a temple's god (large temples first), the head of a workshop's guild, a villa owner. Names and
-traits (greedy, pious, proud, generous, timid, ambitious, loyal, quarrelsome) come from a hash, never
-from the game's random generator. Each has a mood, a purse of their own (5 to 20 denarii a month) and
-at most one grievance read from real city state: taxes of 10% or more, food under a month (once the
-city stores food), unemployment of 15% or more, no festival for 24 months, or, for priests, their
-god's happiness under 40. Mood moves a third of the way toward city happiness each month, 20 lower
-with a grievance.
-
-Each month the game builds a legal menu per citizen and Jev picks one; the game applies it:
-
-| Deed | Effect, capped | Legal when |
-| --- | --- | --- |
-| nothing | | always |
-| hoard / sell | their good's price +-5% of base (1 to 10 denarii) | trader or guild; net 3 steps each way at most |
-| petition | a message asking for the fix; fixing it within 12 months brings thanks and +15 mood | a grievance, every 6 months |
-| praise / decry | house happiness +-2 within 10 tiles of their building | praise: no grievance, mood 60+; decry: grievance, mood under 40 |
-| strike | their workshop stops for 16 days | guild, grievance, mood under 30, once a year |
-| donate | 100 denarii from their purse to the treasury | purse 100+, mood 50+ |
-| leave | they go; someone new appears after 6 months | mood under 15 for 3 months |
-
-The deed is checked again when the answer arrives. A failed or refused decision means nothing that
-month. Jev decision rule (decided 4 December, see the plan): Jev's own `confidence` decides whether its
-pick stands. At the citizen role's `min_confidence` (0.5) or more the deed is carried out; below it, or
-with no confidence in the answer, the citizen does nothing that month. Skips are counted in the
-citizens' stats (`decisions_skipped` against `decisions_acted`). Arrivals, petitions, strikes, gifts and departures are messages
-(never pop-ups); price and talk deeds go into a monthly "Talk of the forum" digest. The latest deeds
-reach the Emperor's state summary as "Talk from the city". A citizen whose building is gone leaves.
-
-### Finding the notable citizens
-
-Each citizen walks as a walker their building already sends out: a temple's priest, a market's
-trader, a warehouse's warehouseman, a villa's patrician or a workshop's cart pusher. The name is a
-read-only tag (alive, right type, right building), found by scanning figures; walker behaviour and
-saves are unchanged. A villa sends several patricians, so the tag stays on the same walker while it
-lives, else the lowest id. With none out, the citizen is "at home". Guild heads are mostly at home:
-cart pushers only go out with goods.
-
-**Fit pass (5 December, late):** the Citizens button, its panel, Go to and Follow are cut (nothing is drawn over
-the city). A notable citizen is found as the game finds anyone: click the walker, and the game's own walker info
-window adds one line under the walker's thought, naming whom the walker serves and what troubles him: "In the service of
-Julia Crispus, a notable merchant. Starved of games; hold a festival. Speaking against you." (hook at the end of
-`draw_normal_figure()` in `window/building/figures.c`). The words come from the same thresholds as before
-(`fork_finder_mood_word`, `fork_finder_explain`).
+Patrik dropped the notable citizens (Jev's monthly deeds, their letters, finding them by their walkers) and holdings
+v2 (towns Caesar granted, run by the town engine), so the empire is only cities the player built: the old cities
+of holdings v3. Gone: `citizens*.c`, `citizen_finder*.c`, `holdings*.c`, `town_rules.c`, `town_plan.c`, their tests,
+debug commands, the `citizen` role's defaults, the `holdings` switch, the walker info hook in `figures.c` and the
+window ids. Their save sections (`CTZN`, `HOLD`) are no longer registered: an older save still loads, and the
+trailer reader skips sections it does not know. The Jev decision provider stays in `src/ai/` for later rivals.
+The three empire map hooks stay, doing nothing, for the empire of old cities (next slice).
 
 ### Cut: walker voices (4 December)
 
@@ -237,52 +191,6 @@ sending upstream (Keriew/augustus still had them on 2 December 2026).
 | `res/assets/Graphics/monuments.xml` | `Caravanserai_S_ON_01`-`03` match the files' case. They only loaded on case-insensitive file systems (macOS), not on Linux. |
 
 Still dangling, left alone because nothing loads them: the `ibex_*` walker images and `Reeds_Cart_*`.
-
-## Holdings
-
-Holdings v2 (5 December) replaced v1 (4 December, never played): a holding is a small Caesar III town
-without tiles, and its governor plans it. Numbers are first guesses, tuned by a ten-year balance run.
-
-- **The town engine** (`town_rules.c`, pure, shared with rivals later): four tiers (tents, casae, insulae,
-  villas) with the needs of the game's own house models (large tent, small casa, medium insula, small villa):
-  water, gods, entertainment, school/doctor/baths, food types, pottery, furniture, oil, wine. A tier moves up
-  an eighth of the way a month as far as its needs are met, down a fifth of what is unmet. Farms (wheat at the
-  game's rate, halved in a northern climate), a second food, fountains, temples, theatres, amphitheatres, a
-  civic block, homes, a raw-material yard and a workshop for its trade good. A third of people work; farms
-  take workers first. Taxes by tier at 8%, wages, upkeep; goods it can't make are bought when it can afford
-  them. Mood follows needs met, idleness, food and tribute; people arrive above mood 50 while there is room,
-  leave below 45; below 20 for three months it revolts and is lost. An empty treasury leaves upkeep unpaid and
-  a building falls into ruin every other month.
-- **Seeded** when granted at 40% of the capital's people (300 to 2,000), copying the game's numbers into the
-  holding, so a town never changes when another scenario loads. It ships the house good its map city sells,
-  else a good the capital lacks, else any it sells, else nothing (tribute only).
-- **What arrives:** each quarter its tribute (light 20%, normal 40%, heavy 70% of its tax, booked as donated)
-  and its trade good: the surplus over two months of its own houses' need, everything, or nothing. Heavy
-  tribute pays most for a year or two, then shrinks the town; a resentful governor (loyalty under 30) refuses
-  "ship everything", openly.
-- **The governor** plans each quarter from a menu the game builds (most useful first, with forecasts, and
-  "build nothing"). Haiku (`governor_plan`, about $0.00012 a plan) picks as his trait would and gives one
-  sentence of why, as `{"pick": n, "why": "..."}`; anything else, or no AI, and his trait picks. A project he
-  can't afford becomes a request: the player funds it (loyalty +5) or refuses (-3; no answer in three months
-  is a refusal). A greedy governor keeps 10% of the tribute; the procurator finds it as in v1 (pardon: trust
-  -3; a new governor for 300 denarii: trust +2). The first governor is ambitious (he asks for money early),
-  the second greedy.
-- **Grants:** one town to begin with: six months into a game at trust 50 or more.
-- **Shown:** the Holdings button (red "!" when something needs an answer); a panel per town with homes by tier,
-  needs in words, workers, its treasury, the governor's project and his sentence, the next quarter's arrival,
-  open choices, and buttons for tribute, shipping, standing order (grow, export, save) and a new governor;
-  pennants and a manage button on the empire map; one "News from your holdings" message a month.
-- **Balance run** (`test_town.c`, ten years from 1,200 people): normal tribute grows a town 20-70% in five
-  years for every trait but the miser; light tribute grows at least as much with more insulae and villas,
-  for about half the tribute; heavy tribute shrinks it by 15% or more within two years and pays less over
-  ten; a builder the player funds ends larger, with insulae and villas.
-- **Save:** `HOLD` v2 writes each town's tables and state as counted runs of ints in their field order (90 and
-  38 ints; the build fails if either struct changes, which means a new save version); tables read from a file
-  are bounded (`town_tables_sanitize`), and so is every index. Each plan request carries a sequence number,
-  so a late answer never lands on a newer request. A v1 holding loads as a town seeded around its old tax,
-  loyalty and good.
-- **Out of this slice:** event decisions (fire, shortage) on Jev, more than one grant, caravans on the map,
-  riots and governor competence.
 
 ## Experiment: old cities as holdings (5 December)
 
@@ -427,14 +335,9 @@ the game's own rules. Switches in `features.json`: `holdings_v3` and `v3_growth`
 `fork_selftest_play.jsonl`, the screen check none). AI cost is in `ai_requests.jsonl`, not here.
 
 Every line has `time` (wall clock), `year`, `month` and `event`. Events: `game_started`, `game_loaded`,
-`game_saved`, `game_closed`; `month` (treasury, population, happiness, favour, tax, his trust, citizens);
+`game_saved`, `game_closed`; `month` (treasury, population, happiness, favour, tax, his trust, old_city);
 `emperor_letter` (purpose, action, favour change, favour, trust, his summary), `reply_sent`,
-`letter_failed`; `citizen_arrived`, `citizen_deed`, `citizen_mood` (only when the mood word changes),
-`petition_granted`, `petition_expired`, `citizen_left`; `citizens_panel`, `follow_started`; `holding_granted`,
-`holding_shipment`, `holding_tribute`, `holding_built`, `holding_decayed`, `holding_lost`, `holding_tribute_set`,
-`holding_shipping_set`, `holding_order_set`, `governor_plan`, `governor_plan_ai`, `governor_plan_fallback`,
-`governor_request`, `request_funded`, `request_refused`, `governor_refused`, `governor_skimmed`,
-`procurator_finding`, `governor_pardoned`, `governor_replaced`, `holdings_panel`; `oldcity_kept`,
+`letter_failed`; `oldcity_kept`,
 `oldcity_keep_cancelled`, `oldcity_begins`, `oldcity_plan`, `oldcity_plan_ai`, `oldcity_plan_fallback`, `oldcity_quarter`,
 `oldcity_quarter_failed`, `oldcity_tribute`, `oldcity_request`, `oldcity_request_funded`, `oldcity_request_refused`,
 `oldcity_money_sent`, `oldcity_tribute_set`, `oldcity_governor_replaced`, `oldcity_danger`, `oldcity_lost`, `oldcity_frozen`, `oldcity_digest`, `oldcity_window`; `debug`,

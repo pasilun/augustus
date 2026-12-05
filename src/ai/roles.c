@@ -30,16 +30,6 @@ void ai_roles_defaults(ai_roles *roles)
     emperor->price.cache_read = 0.5;
     emperor->price.cache_write = 10.0;
 
-    // Notable citizens: one Jev decision per citizen per month, about $0.00002 each
-    ai_role *citizen = &roles->roles[roles->num_roles++];
-    copy_field(citizen->name, sizeof(citizen->name), "citizen");
-    copy_field(citizen->provider, sizeof(citizen->provider), "jev");
-    copy_field(citizen->model, sizeof(citizen->model), "typesafe/jev-1.14");
-    citizen->interval_months = 1;
-    // Jev decision rule (4 December): at 0.5 or more its pick stands; below, the citizen does nothing
-    citizen->min_confidence = 0.5f;
-    citizen->price.input = 0.1;
-
     // Holding governors: a quarterly plan from a legal menu, about $0.00015 each (Haiku 5.5 on OpenRouter:
     // $0.10 in, $0.50 out per million tokens, 5 December)
     ai_role *plan = &roles->roles[roles->num_roles++];

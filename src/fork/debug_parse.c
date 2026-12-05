@@ -49,47 +49,7 @@ fork_debug_kind fork_debug_parse(const char *line, fork_debug_command_t *out)
         return out->kind = FORK_DEBUG_NOT_FORK;
     }
     out->kind = FORK_DEBUG_INVALID;
-    if (count >= 4 && strcmp(w[1], "citizen") == 0) {
-        int n;
-        if (!number(w[2], 1, 99, &n)) {
-            return out->kind;
-        }
-        out->index = n - 1;
-        if (strcmp(w[3], "mood") == 0 && (count == 5 || count == 6) && number(w[4], 0, 100, &out->value) &&
-            (count == 5 || number(w[5], 0, 99, &out->value2))) {
-            out->kind = FORK_DEBUG_CITIZEN_MOOD;
-        } else if (strcmp(w[3], "do") == 0 && count == 5) {
-            strcpy(out->word, w[4]);
-            out->kind = FORK_DEBUG_CITIZEN_DO;
-        }
-    } else if (count == 4 && strcmp(w[1], "citizens") == 0 && strcmp(w[2], "quiet") == 0 &&
-        (strcmp(w[3], "on") == 0 || strcmp(w[3], "off") == 0)) {
-        out->value = strcmp(w[3], "on") == 0;
-        out->kind = FORK_DEBUG_CITIZENS_QUIET;
-    } else if (count == 3 && strcmp(w[1], "citizens") == 0 && strcmp(w[2], "list") == 0) {
-        out->kind = FORK_DEBUG_CITIZENS_LIST;
-    } else if (count == 3 && strcmp(w[1], "holdings") == 0 &&
-        (strcmp(w[2], "on") == 0 || strcmp(w[2], "off") == 0)) {
-        out->value = strcmp(w[2], "on") == 0;
-        out->kind = FORK_DEBUG_HOLDINGS_SWITCH;
-    } else if (count == 3 && strcmp(w[1], "holding") == 0 && strcmp(w[2], "grant") == 0) {
-        out->kind = FORK_DEBUG_HOLDING_GRANT;
-    } else if (count == 3 && strcmp(w[1], "holding") == 0 && strcmp(w[2], "audit") == 0) {
-        out->kind = FORK_DEBUG_HOLDING_AUDIT;
-    } else if ((count == 4 || count == 5) && strcmp(w[1], "holding") == 0) {
-        int n;
-        if (!number(w[2], 1, 9, &n)) {
-            return out->kind;
-        }
-        out->index = n - 1;
-        if (count == 5 && strcmp(w[3], "loyalty") == 0 && number(w[4], 0, 100, &out->value)) {
-            out->kind = FORK_DEBUG_HOLDING_LOYALTY;
-        } else if (count == 5 && strcmp(w[3], "mood") == 0 && number(w[4], 0, 100, &out->value)) {
-            out->kind = FORK_DEBUG_HOLDING_MOOD;
-        } else if (count == 4 && strcmp(w[3], "plan") == 0) {
-            out->kind = FORK_DEBUG_HOLDING_PLAN;
-        }
-    } else if (count >= 3 && strcmp(w[1], "oldcity") == 0) {
+    if (count >= 3 && strcmp(w[1], "oldcity") == 0) {
         if (count == 3 && (strcmp(w[2], "on") == 0 || strcmp(w[2], "off") == 0)) {
             out->value = strcmp(w[2], "on") == 0;
             out->kind = FORK_DEBUG_OLDCITY_SWITCH;

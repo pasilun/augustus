@@ -19,10 +19,7 @@ void test_ai(void);
 void test_m1(void);
 void test_voice(void);
 void test_decisions(void);
-void test_citizens(void);
-void test_finder(void);
 void test_tools(void);
-void test_town(void);
 void test_holding_v3(void);
 
 #endif // TEST_FORK_TEST_H

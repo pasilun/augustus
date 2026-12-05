@@ -53,8 +53,7 @@ void fork_spend_meter_month_end(void)
     static uint64_t told_at;
     uint64_t now = time_get_millis();
     // Only when the AI is on: with no budget (AI off) the level reads as exhausted
-    int ai_on = fork_ai_role_enabled("emperor") || fork_ai_role_enabled("citizen") ||
-        fork_ai_role_enabled("governor_plan");
+    int ai_on = fork_ai_role_enabled("emperor") || fork_ai_role_enabled("governor_plan");
     if (!ai_on || ai_budget_per_hour() <= 0 || ai_budget_level_at(now) != AI_BUDGET_EXHAUSTED ||
         (told_at && now - told_at < 3600000)) {
         return;

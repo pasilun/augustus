@@ -5,13 +5,10 @@
 #include "core/log.h"
 #include "fork/ai.h"
 #include "fork/chronicle.h"
-#include "fork/citizens.h"
 #include "fork/emperor.h"
 #include "fork/playlog.h"
 #include "fork/simulate.h"
 #include "fork/features.h"
-#include "fork/holdings.h"
-#include "fork/holdings_ui.h"
 #include "fork/holding_child.h"
 #include "fork/oldcity.h"
 #include "city/finance.h"
@@ -22,7 +19,6 @@
 #include "fork/save_ext.h"
 #include "fork/spend_meter.h"
 #include "fork/version.h"
-#include "fork/citizen_finder.h"
 #include "fork/screencheck.h"
 #include "fork/voice.h"
 #include "graphics/window.h"
@@ -38,8 +34,6 @@ void fork_init(void)
     fork_chronicle_register();
     fork_emperor_register();
     fork_voice_register();
-    fork_citizens_register();
-    fork_holdings_register();
     fork_oldcity_register();
     fork_features_load();
     fork_ai_init();
@@ -50,7 +44,6 @@ void fork_new_game(void)
 {
     fork_save_ext_reset_all();
     fork_oldcity_on_new_game();
-    fork_finder_reset();
     fork_playlog_note("game_started", 0, 0);
 }
 
@@ -67,12 +60,9 @@ void fork_on_month_end(void)
     fork_playlog_line_int(&line, "favour", city_rating_favor());
     fork_playlog_line_int(&line, "tax", city_finance_tax_percentage());
     fork_playlog_line_int(&line, "trust", fork_emperor_trust());
-    fork_playlog_line_int(&line, "citizens", fork_citizens_count());
-    fork_playlog_line_int(&line, "holdings", fork_holdings_count());
+    fork_playlog_line_int(&line, "old_city", fork_oldcity_get() != 0);
     fork_playlog_write(&line);
     fork_emperor_month_end();
-    fork_citizens_month_end();
-    fork_holdings_month_end();
     fork_oldcity_month_end();
     fork_spend_meter_month_end();
 }
@@ -121,17 +111,22 @@ void fork_draw_city_overlay(void)
 
 int fork_empire_handle_input(const mouse *m, const hotkeys *h)
 {
-    return fork_holdings_handle_empire_input(m, h);
+    (void) m; // the empire map: reserved for the empire of old cities (next slice)
+    (void) h;
+    return 0;
 }
 
 void fork_empire_draw_markers(int x_offset, int y_offset)
 {
-    fork_holdings_draw_empire_markers(x_offset, y_offset);
+    (void) x_offset;
+    (void) y_offset;
 }
 
 void fork_empire_draw_foreground(int x_min, int x_max, int y_max)
 {
-    fork_holdings_draw_empire_foreground(x_min, x_max, y_max);
+    (void) x_min;
+    (void) x_max;
+    (void) y_max;
 }
 
 int fork_keeps_favour(void)

@@ -9,7 +9,6 @@
 #include "core/log.h"
 #include "fork/ai.h"
 #include "fork/chronicle.h"
-#include "fork/citizens.h"
 #include "fork/emperor_rules.h"
 #include "fork/letter.h"
 #include "fork/playlog.h"
@@ -508,11 +507,6 @@ static void build_summary(char *out, size_t size)
                 request->amount.requested, resource_name(request->resource), request->months_to_comply,
                 request->state == REQUEST_STATE_OVERDUE ? " (overdue)" : "");
         }
-    }
-    char deeds[600];
-    fork_citizens_recent_deeds_text(deeds, sizeof(deeds), 4);
-    if (deeds[0] && n < (int) size - 64) {
-        n += snprintf(out + n, size - n, "Talk from the city: %s\n", deeds);
     }
     snprintf(out + n, size - n, "Your stance toward this governor: %s.\n", fork_rules_stance(data.trust));
 }

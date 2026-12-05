@@ -3,23 +3,16 @@
 #include "city/message.h"
 #include "core/dir.h"
 #include "core/log.h"
-#include "fork/citizen_finder.h"
-#include "fork/citizens.h"
 #include "fork/emperor.h"
 #include "fork/fork.h"
 #include "fork/reply.h"
-#include "fork/holdings.h"
 #include "fork/oldcity.h"
 #include "fork/features.h"
 #include "fork/oldcity_victory.h"
 #include "city/victory.h"
-#include "figure/figure.h"
-#include "window/building_info.h"
 #include "window/message_dialog.h"
 #include "window/victory_dialog.h"
-#include "empire/city.h"
 #include "empire/empire.h"
-#include "empire/object.h"
 #include "window/empire.h"
 #include "game/file.h"
 #include "game/resource.h"
@@ -39,7 +32,6 @@
 typedef enum {
     STEP_START = 0,
     STEP_CITY,
-    STEP_WALKER,
     STEP_REQUEST_CANNED,
     STEP_REQUEST_LETTER,
     STEP_REPLY,
@@ -59,7 +51,6 @@ static struct {
     long step_started;
     int frames;
     int request_id;
-    int walker;
     int failures;
 } data;
 
@@ -152,23 +143,6 @@ void fork_screencheck_on_frame(void)
         case STEP_CITY:
             if (ready()) {
                 shot("01 city view: nothing drawn over the city");
-                int walker = 0;
-                for (int i = 0; i < fork_citizens_count() && !walker; i++) {
-                    walker = fork_finder_walker(fork_citizens_get(i));
-                }
-                if (walker) {
-                    window_building_info_show(figure_get(walker)->grid_offset);
-                    data.walker = walker;
-                } else {
-                    fail("no notable citizen is out walking");
-                }
-                next(STEP_WALKER);
-            }
-            break;
-        case STEP_WALKER:
-            if (ready()) {
-                shot("02 the game's walker info window, for a notable citizen");
-                window_city_show();
                 data.request_id = start_request();
                 if (data.request_id < 0) {
                     fail("start a request");
@@ -199,28 +173,13 @@ void fork_screencheck_on_frame(void)
         case STEP_REPLY:
             if (ready()) {
                 shot("05 reply to the Emperor");
-                // Holdings v2 (off by default): one granted town, seen on the empire map
-                fork_features_set_holdings(1);
-                window_city_show();
-                if (!fork_holdings_count() && fork_holdings_debug_grant()) {
-                    fail("grant a holding");
-                }
                 window_empire_show();
-                if (fork_holdings_count()) {
-                    const empire_city *city = empire_city_get(fork_holdings_get(0)->city_id);
-                    empire_select_object_by_id(city->empire_object_id);
-                    const empire_object *obj = empire_object_get(city->empire_object_id);
-                    empire_scroll_map(-100000, -100000);
-                    if (obj) {
-                        empire_scroll_map(obj->x - 300, obj->y - 300);
-                    }
-                }
                 next(STEP_EMPIRE);
             }
             break;
         case STEP_EMPIRE:
             if (ready()) {
-                shot("06 empire map with a holding (v2, off by default)");
+                shot("06 empire map");
                 window_city_show();
                 city_victory_force_win();
                 city_victory_check(); // the game's own check turns the forced win into a won state
