@@ -110,5 +110,7 @@ New direction (Patrik, 5 December, late; pitch "Direction", plan "New direction"
 the player built. Step 1, the empire of old cities: several kept cities running under LLM governors, worth more the
 better the relationship is managed. Step 2 rivals, step 3 conquest with an LLM-commanded defence in the city view.
 Notable citizens and holdings v2 are cut (FORK.md "Cut: notable citizens and holdings v2"). Fit pass 1 is in
-(nothing drawn over the city; keep from the victory dialog; governor letters with Reply). Now: design step 1 with
-Patrik before building; the slice brief comes out of that. Switches: `holdings_v3`, `v3_growth`, `v3_invasions` (off).
+(nothing drawn over the city; keep from the victory dialog; governor letters with Reply). Step 1's slice brief is
+drafted in the plan ("Empire mode step 1: slice brief"); waiting on Patrik: play the one-old-city build first
+(recommended), and goods straight to the warehouses (recommended) or as a caravan. Build nothing before his go.
+First build item: the bare snapshot (FORK.md "Findings for Empire mode step 1"). Switches: `holdings_v3`, `v3_growth`, `v3_invasions` (off).

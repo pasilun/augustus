@@ -328,6 +328,18 @@ the game's own rules. Switches in `features.json`: `holdings_v3` and `v3_growth`
 - Threats (cut since): an injected fire season on the fragile 21-30 left 803 people untended and 1,244 with two
   prefectures; sickness and a grain levy were mild in the game's rules. The switches are gone with them.
 
+**Findings for Empire mode step 1** (tech lead, 5 December; not yet built):
+- `snapshot_current_city()` (`oldcity.c`) saves through `game_file_write_saved_game`, which writes the whole fork
+  trailer, OLDC included. With one old city that is harmless; with several, each snapshot would nest all the others
+  and the save would grow without limit. Fix before several cities: a bare-save mode in `save_ext.c`.
+- `c3.emp` uses one picture and one coordinate space for every scenario (our city sits at e.g. 934,585 in empires
+  11, 19 and 20), so an old city's own `EMPIRE_CITY_OURS` position, stored at keep time, can be drawn on a later
+  mission's map through the 3 empire hooks. Positions can clash with the new home city or a trade city.
+- A free caravan would need a new `empire_city` with an open route in the upstream save and a hook in the trader's
+  sale code; delivery with `building_warehouses_add_resource()` needs neither.
+- Empire mode entry: a pseudo entry in `select_campaign.c` `init()` and a name mapping first in
+  `game_campaign_load()` (2 one-line hooks, not yet added); `game_campaign_is_original()` stays true.
+
 ## Play log
 
 `fork_play.jsonl` in the savegame directory, one JSON object per line, flushed as it goes. Local only.
