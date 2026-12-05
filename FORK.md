@@ -223,6 +223,7 @@ Keep this list short; every line here is a potential merge conflict.
 | `src/core/image.c` | `image_logic_only()` (`FORK_LOGIC_ONLY`, honoured only with `FORK_SIMULATE`); in `image_load_climate()` an early return after `prepare_images()`: the index, no pixels, atlas or textures |
 | `src/assets/image.c` | early return in `asset_image_load_all()` when `image_logic_only()`: asset ids from the XML, no pixels |
 | `src/core/random.c` | `random_fix_stdlib_seed()`: stops `random_from_stdlib()` reseeding from the wall clock (background cities) |
+| `src/platform/log.c` | under `FORK_SIMULATE` the log is `augustus-log-background.txt`, so a background city never empties the player's log |
 | `src/window/city.c` | `fork_draw_city_overlay()` in `draw_foreground()` (the spend meter and the Citizens button); `fork_city_handle_input()` first in `handle_input()` (the button, Esc to stop following) |
 
 ## Fixes to upstream code
@@ -310,6 +311,14 @@ Results on the cloud machine (2 cores, software drawing; a Mac is faster):
   drawing reads, except custom-empire placement when a scenario starts: background copies start from saves only.
   Four copies on 2 cores played 5 years each in 11 seconds. Memory barely grows with population (the map is at
   most 162x162 tiles), but no city above 1,500 people has been run.
+- **It never touches the player's files** (found by the tech lead, fixed 5 December): it switches off the
+  monthly and yearly autosaves in memory (they wrote `autosave.svx`, and the yearly one the config), and logs
+  to `augustus-log-background.txt`. A 14-month run wrote nothing else.
+- **Prototype (a) for holdings v3, rebuilding headless:** `FORK_SIM_REPAIR_AT=<month>` calls the game's own
+  `building_repair_at()` on every ruin (it charges the treasury itself; no confirmation window). During the
+  invasion it refuses every ruin (enemies nearby: the game's rule). At month 24 of the grown save it rebuilt
+  32 of 55 ruins for 1,895 denarii; a year later unemployment was 0 (was 52%), food 8 months (was 0) and mood
+  79 (was 30). The other 23 were not looked into yet.
 - **A background city is Caesar III alone:** `fork_on_month_end()` returns at once under `FORK_SIMULATE`, so
   no Emperor, citizens or holdings run inside it.
 - **The main game:** a background copy simulating nonstop cost the main game about 15% of its frames (40 to

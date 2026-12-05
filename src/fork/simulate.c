@@ -2,15 +2,19 @@
 
 #include "building/building.h"
 #include "building/type.h"
+#include "city/figures.h"
 #include "city/finance.h"
+#include "map/building.h"
 #include "city/labor.h"
 #include "city/population.h"
 #include "city/resource.h"
 #include "city/sentiment.h"
 #include "core/dir.h"
 #include "game/file.h"
+#include "core/config.h"
 #include "core/random.h"
 #include "core/time.h"
+#include "game/settings.h"
 #include "game/tick.h"
 #include "game/time.h"
 #include "graphics/window.h"
@@ -105,6 +109,33 @@ int fork_simulate_requested(void)
     return value && *value;
 }
 
+// Prototype (a) for holdings v3: can a background city rebuild its ruins with the game's own repair, no screen?
+// FORK_SIM_REPAIR_AT=<month>: at that month repair every ruin the game would let the player repair.
+static void repair_all_ruins(void)
+{
+    int treasury = city_finance_treasury();
+    int asked = 0, repaired = 0, cost = 0;
+    for (int i = 1; i < building_count(); i++) {
+        building *b = building_get(i);
+        if (b->state != BUILDING_STATE_RUBBLE || !b->grid_offset) {
+            continue;
+        }
+        asked++;
+        building *rubble = building_get(map_building_rubble_building_id(b->grid_offset));
+        printf("{\"ruin\":%d,\"type\":%d,\"og_type\":%d,\"rubble_id\":%d,\"repairable\":%d,\"enemy_near\":%d}\n",
+            b->id, b->type, b->data.rubble.og_type, rubble ? rubble->id : 0,
+            building_can_repair_type(b->type) || building_can_repair_type(b->data.rubble.og_type),
+            city_figures_enemies() > 0);
+        int spent = building_repair_at(b->grid_offset);
+        if (spent > 0) {
+            repaired++;
+            cost += spent;
+        }
+    }
+    printf("{\"repair\":true,\"ruins\":%d,\"repaired\":%d,\"cost\":%d,\"treasury_before\":%d,\"after\":%d}\n",
+        asked, repaired, cost, treasury, city_finance_treasury());
+}
+
 int fork_simulate_run(void (*pump_window_events)(void))
 {
     const char *save = getenv("FORK_SIMULATE");
@@ -114,6 +145,12 @@ int fork_simulate_run(void (*pump_window_events)(void))
     // A background city keeps its own clock and seed, so the same save always plays out the same way. The
     // game's own clock only moves in the frame loop; frozen, it made house evolution skip every house
     // ("already updated this millisecond") after the first tick.
+    // Never touch the player's files: no monthly autosave.svx, no yearly autosave (which also writes the
+    // config). Changed in memory only; a background run exits without saving settings.
+    if (setting_monthly_autosave()) {
+        setting_toggle_monthly_autosave();
+    }
+    config_set(CONFIG_GP_CH_YEARLY_AUTOSAVE, 0);
     random_fix_stdlib_seed(1);
     time_millis clock = 1;
     time_set_millis(clock);
@@ -123,7 +160,12 @@ int fork_simulate_run(void (*pump_window_events)(void))
     }
     printf("{\"loaded\":\"%s\",\"ms\":%.1f,\"peak_kb\":%ld}\n", save, now_ms() - start, peak_kb());
     print_month(0, 0);
+    const char *repair_text = getenv("FORK_SIM_REPAIR_AT");
+    int repair_at = repair_text ? atoi(repair_text) : -1;
     for (int m = 1; m <= months; m++) {
+        if (m - 1 == repair_at) {
+            repair_all_ruins();
+        }
         double month_start = now_ms();
         int target = game_time_total_months() + 1;
         for (int ticks = 0; game_time_total_months() < target && ticks < 2000; ticks++) {

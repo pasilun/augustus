@@ -6,6 +6,7 @@
 #include "platform/platform.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #ifdef _MSC_VER
@@ -135,8 +136,10 @@ int platform_log_is_ready(void)
 
 void platform_log_setup(void)
 {
-    const char *filename = "augustus-log.txt";
-    const char *backup_filename = "augustus-log-backup.txt";
+    const char *background = getenv("FORK_SIMULATE"); // empire fork: a background city keeps the player's log
+    const char *filename = background && *background ? "augustus-log-background.txt" : "augustus-log.txt";
+    const char *backup_filename = background && *background ?
+        "augustus-log-background-backup.txt" : "augustus-log-backup.txt";
     char log_file[FILE_NAME_MAX];
     char log_file_old[FILE_NAME_MAX];
     const char *pref_dir = platform_get_logging_path();
