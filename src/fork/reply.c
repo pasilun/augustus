@@ -47,6 +47,7 @@ static struct {
     } reply_button;
     int letter;               /**< The letter in the open message window, -1 if none */
     int governor;             /**< The open letter is from the old city's governor: his answers, no fee */
+    char notice[120];         /**< why his answer could not be given */
     unsigned int focus_option;
 } data;
 
@@ -109,8 +110,13 @@ static void button_option(const generic_button *button)
     }
     if (data.governor) {
         int answer = governor_answer(option);
-        if (answer < fork_oldcity_reply_count() && !fork_oldcity_reply(answer)) {
+        const char *why = answer < fork_oldcity_reply_count() ? fork_oldcity_reply(answer) : "no such answer";
+        if (!why) {
             window_go_back();
+        } else {
+            snprintf(data.notice, sizeof(data.notice), "It cannot be done: %s.", why);
+            fork_text_clean(data.notice);
+            window_request_refresh();
         }
         return;
     }
@@ -162,6 +168,10 @@ static void draw_background(void)
         snprintf(title, sizeof(title), "Reply to %s", fork_oldcity_governor_name());
         fork_text_clean(title);
         text_draw_centered(ascii(title), WINDOW_X, WINDOW_Y + 20, WINDOW_WIDTH_BLOCKS * BLOCK_SIZE, FONT_LARGE_BLACK, 0);
+        if (data.notice[0]) {
+            text_draw(ascii(data.notice), WINDOW_X + OPTION_X, WINDOW_Y + options[CANCEL_OPTION].y + 8,
+                FONT_NORMAL_BLACK, COLOR_FONT_RED);
+        }
         graphics_reset_dialog();
         return; // his messengers cost nothing: the city's own riders
     }
@@ -243,6 +253,7 @@ void fork_reply_show(void)
 {
     layout();
     data.focus_option = 0;
+    data.notice[0] = 0;
     window_type window = {
         WINDOW_FORK_EMPEROR_REPLY,
         draw_background,

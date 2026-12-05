@@ -2,6 +2,7 @@
 
 #include "building/properties.h"
 #include "city/finance.h"
+#include "city/victory.h"
 #include "city/message.h"
 #include "fork/holding_proto.h"
 #include "fork/holding_sim.h"
@@ -98,6 +99,9 @@ static void run_quarter(const holding_command *c, holding_report *r)
         snprintf(r->error, sizeof(r->error), "cannot load the holding's save");
         return;
     }
+    // A city kept from the victory dialog was saved in its won state: like a player who chose "Continue
+    // governing", the copy governs on, so the game's own victory check never ends its mission again.
+    city_victory_continue_governing(1200);
     if (!c->invasions) {
         scenario_invasion_clear(); // design A: no scenario invasions in an old city (switch v3_invasions)
     }

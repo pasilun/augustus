@@ -10,6 +10,7 @@
 #include "graphics/screen.h"
 #include "graphics/text.h"
 #include "city/message.h"
+#include "core/log.h"
 #include "scenario/custom_messages.h"
 #include "scenario/message_media_text_blob.h"
 
@@ -51,16 +52,21 @@ void fork_spend_meter_month_end(void)
 {
     static uint64_t told_at;
     uint64_t now = time_get_millis();
-    if (ai_budget_level_at(now) != AI_BUDGET_EXHAUSTED || (told_at && now - told_at < 3600000)) {
+    // Only when the AI is on: with no budget (AI off) the level reads as exhausted
+    int ai_on = fork_ai_role_enabled("emperor") || fork_ai_role_enabled("citizen") ||
+        fork_ai_role_enabled("governor_plan");
+    if (!ai_on || ai_budget_per_hour() <= 0 || ai_budget_level_at(now) != AI_BUDGET_EXHAUSTED ||
+        (told_at && now - told_at < 3600000)) {
         return;
     }
     told_at = now;
     custom_message_t *message = custom_messages_create_blank();
     if (!message) {
+        log_error("Spend meter: unable to create the message", 0, 0);
         return;
     }
     message->title = message_media_text_blob_add_encoded("The voices fall quiet");
-    message->display_text = message_media_text_blob_add_encoded("This hour's AI spending limit is reached. The Emperor, "
-        "the governors and the citizens act by their own rules, without new words, until the hour is out.");
+    message->display_text = message_media_text_blob_add_encoded("The scribes have used this hour's allowance. Caesar, "
+        "your governors and your citizens act by custom, without new words, until the hour is out.");
     city_message_post(0, MESSAGE_CUSTOM_MESSAGE, message->id, 0);
 }

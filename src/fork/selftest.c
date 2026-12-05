@@ -2,6 +2,7 @@
 
 #include "city/emperor.h"
 #include "city/finance.h"
+#include "city/victory.h"
 #include "city/message.h"
 #include "city/ratings.h"
 #include "core/dir.h"
@@ -678,9 +679,14 @@ static void run_oldcity_keep_paths(const char *saved, const uint8_t *scenario)
     check(game_file_load_saved_game(saved) == FILE_LOAD_SUCCESS && fork_oldcity_get(), "the save brings its old city");
     int file_quarters = fork_oldcity_get() ? fork_oldcity_get()->quarters : -1;
 
-    // keep, then found a new city
+    // keep from a real won state (as from the victory dialog), then found a new city
     fork_oldcity_debug_forget();
-    check(fork_oldcity_keep(1) == 0, "the city can be kept from the window");
+    city_victory_force_win();
+    city_victory_check();
+    check(city_victory_state() == VICTORY_STATE_WON, "the city has won its mission");
+    int restarts_before = holding_proc_restarts_total();
+    check(fork_oldcity_keep(1) == 0, "the won city can be kept");
+    city_victory_reset();
     check(fork_oldcity_get() == 0, "a kept city waits for the new one");
     check(game_file_start_scenario_by_name(scenario), "a new scenario starts after keeping");
     const fork_oldcity *c = fork_oldcity_get();
@@ -689,6 +695,7 @@ static void run_oldcity_keep_paths(const char *saved, const uint8_t *scenario)
     c = fork_oldcity_get();
     check(c && !fork_oldcity_debug_carried() && c->kept_month >= 0, "its first month in the new game begins it");
     check(wait_for_quarter(0), "the kept city's first quarter is played");
+    check(holding_proc_restarts_total() == restarts_before, "a city kept in its won state plays on (no mission end)");
     c = fork_oldcity_get();
     check(c && c->last.population > 0 && strcmp(c->name, "Valentia") != 0, "the old city is the one kept, not the new");
     if (c) {

@@ -4,6 +4,7 @@
 #include "core/string.h"
 #include "figure/figure.h"
 #include "figure/type.h"
+#include "core/time.h"
 #include "fork/citizen_finder_rules.h"
 #include "fork/citizens_rules.h"
 #include "fork/text.h"
@@ -125,12 +126,29 @@ void fork_finder_reset(void)
 
 const fork_citizen *fork_finder_citizen_for_walker(int figure_id)
 {
+    // The info window draws every frame: remember the last answer for a second rather than scanning again
+    static int cached_figure, cached_serial;
+    static uint64_t cached_at;
+    uint64_t now = time_get_millis();
     if (figure_id <= 0) {
         return 0;
     }
+    if (figure_id == cached_figure && now - cached_at < 1000) {
+        for (int i = 0; i < fork_citizens_count(); i++) {
+            const fork_citizen *c = fork_citizens_get(i);
+            if (c && c->active && c->serial == cached_serial) {
+                return c;
+            }
+        }
+        return 0;
+    }
+    cached_figure = figure_id;
+    cached_at = now;
+    cached_serial = 0;
     for (int i = 0; i < fork_citizens_count(); i++) {
         const fork_citizen *c = fork_citizens_get(i);
         if (c && c->active && fork_finder_walker(c) == figure_id) {
+            cached_serial = c->serial;
             return c;
         }
     }
@@ -149,7 +167,7 @@ void fork_figure_info_draw(int figure_id, int x_offset, int y_offset, int width_
     fork_citizens_explain(c, &row);
     char text[400];
     // The walker is one of his people (his market's trader, his temple's priest): say whom he serves
-    snprintf(text, sizeof(text), "Works for %s, a notable %s. %s.%s%s%s", c->name, fork_citizen_kind_name(c->kind),
+    snprintf(text, sizeof(text), "In the service of %s, a notable %s. %s.%s%s%s", c->name, fork_citizen_kind_name(c->kind),
         row.grievance, row.risk[0] ? " " : "", row.risk, row.risk[0] ? "." : "");
     fork_text_clean(text);
     text_draw_multiline(ascii(text), x_offset + 28, y_offset + 204, 16 * (width_blocks - 4), 0, FONT_NORMAL_BROWN, 0);

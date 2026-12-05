@@ -497,8 +497,8 @@ static void dispatch(const oldcity_menu *m, const int *picks, int n, const char 
         city.ask_amount = ask;
         city.ask_month = now_month();
         char text[600];
-        snprintf(text, sizeof(text), "The treasury of %s runs low, and I must ask you for %d denarii. \"%s\" "
-            "Answer me with Reply. If I hear nothing in three months, I will take it as a refusal. %s, governor.",
+        snprintf(text, sizeof(text), "The treasury of %s runs low, and I must ask you for %d denarii. %s "
+            "If no answer comes within three months, I shall take it that you refuse. %s, governor.",
             city.name, ask, why, city.governor);
         post_letter(text);
         log_event("oldcity_request", "why", why, ask);
@@ -657,7 +657,7 @@ static void routine_letter(void)
     if (city.total_skimmed) {
         snprintf(skim, sizeof(skim), " (and, between us, %d for my own trouble)", city.total_skimmed);
     }
-    snprintf(text, sizeof(text), "All is in order in %s. \"%s\" %s%s The city has %d people, against %d when you "
+    snprintf(text, sizeof(text), "All is in order in %s. %s %s%s The city has %d people, against %d when you "
         "left it, and has sent %d denarii home%s. %s, governor.", city.name,
         city.year_why[0] ? city.year_why : city.why, city.outcome[0] ? city.outcome : "", city.outcome[0] ? " " : "",
         r->population, city.kept_population, city.total_tribute, skim, city.governor);
@@ -708,19 +708,19 @@ static void on_report(const holding_report *r)
     {
         // the bet's result: a worry he left or answered, and what the quarter brought (the city's own messages)
         static const struct { int bit; const char *left_hit, *left_spared, *answered_spared, *answered_hit; } BETS[] = {
-            { 1, "He left the streets no prefect walks unguarded, and fire came.",
-                "He left the streets no prefect walks unguarded; no fire came this time.",
-                "He guarded the streets no prefect walked, and no fire came.",
-                "He guarded the streets, but fire came all the same." },
-            { 4, "He let the angry god wait, and the god struck.", "He let the angry god wait; no wrath came yet.",
-                "He held a festival, and the god was quiet.", "He held a festival, but the god struck anyway." },
-            { 2, "He left the houses without a doctor, and sickness came.",
-                "He left the houses without a doctor; they stayed well this time.",
-                "He built a clinic where none reached, and the houses stayed well.",
-                "He built a clinic, but sickness came all the same." },
-            { 8, "He kept back Caesar's request, and Caesar is angry.",
-                "He kept back Caesar's request; Caesar has not noticed yet.", "He sent Caesar his request.",
-                "He sent Caesar his request." },
+            { 1, "I left the streets no prefect walks unguarded, and fire came.",
+                "I left the streets no prefect walks unguarded; no fire came this time.",
+                "I guarded the streets no prefect walked, and no fire came.",
+                "I guarded the streets, but fire came all the same." },
+            { 4, "I let the angry god wait, and the god struck.", "I let the angry god wait; no wrath has come yet.",
+                "I held a festival, and the god was quiet.", "I held a festival, but the god struck anyway." },
+            { 2, "I left the houses without a doctor, and sickness came.",
+                "I left the houses without a doctor; they stayed well this time.",
+                "I built a clinic where none reached, and the houses stayed well.",
+                "I built a clinic, but sickness came all the same." },
+            { 8, "I kept back Caesar's request, and Caesar is angry.",
+                "I kept back Caesar's request; Caesar has not noticed yet.", "I sent Caesar his request.",
+                "I sent Caesar his request." },
         };
         int hit[4] = { r->ev_fires > 0, r->ev_god_wrath > 0, r->ev_sickness > 0, r->ev_caesar_wrath > 0 };
         for (int i = 0; i < 4 && !city.outcome[0]; i++) {
@@ -760,7 +760,7 @@ static void on_report(const holding_report *r)
         char events[300];
         oldcity_plan_events(r, events, sizeof(events));
         snprintf(text, sizeof(text), "I write with bad news. %s %d buildings are lost, and the people have fallen from "
-            "%d to %d. %s%s\"%s\" %s, governor.", events, r->burned, before, r->population, city.outcome,
+            "%d to %d. %s%s%s %s, governor.", events, r->burned, before, r->population, city.outcome,
             city.outcome[0] ? " " : "", city.why, city.governor);
         post_letter(text);
         wrote = 1;
@@ -772,7 +772,7 @@ static void on_report(const holding_report *r)
     if (city.danger_quarters == 1) {
         char text[400];
         snprintf(text, sizeof(text), "%s is in danger: %s. If nothing changes, it will be lost within two quarters. "
-            "Send money, or a governor who can do better, with Reply. %s, governor.", city.name,
+            "Send funds, or send a better man in my place. %s, governor.", city.name,
             r->mood < 20 ? "the people are close to revolt" : r->treasury < -1000 ? "the treasury is deep in debt" :
             "it is starving and emptying", city.governor);
         post_letter(text);
@@ -787,7 +787,7 @@ static void on_report(const holding_report *r)
         char text[700];
         snprintf(text, sizeof(text), "I have taken charge of %s in your name, as you commanded. It has %d people, "
             "and its treasury holds %d denarii. I will send the tribute each quarter and write when there is news. "
-            "Should you wish to change the tribute, send money, or replace me, answer any of my letters with Reply. "
+            "Should you wish to change the tribute, send funds, or recall me, you need only reply to any of my letters. "
             "%s, governor.", city.name, r->population, r->treasury, city.governor);
         post_letter(text);
         wrote = 1;
@@ -796,7 +796,7 @@ static void on_report(const holding_report *r)
     int struck = r->ev_fires || r->ev_god_wrath || r->ev_sickness || r->ev_caesar_wrath;
     if (!wrote && struck && city.outcome[0] && city.quarters - letters.last_quarter >= 2) {
         char text[600];
-        snprintf(text, sizeof(text), "News from %s. %s \"%s\" %s, governor.", city.name, city.outcome, city.why,
+        snprintf(text, sizeof(text), "News from %s. %s %s %s, governor.", city.name, city.outcome, city.why,
             city.governor);
         post_letter(text);
         wrote = 1;
@@ -818,8 +818,8 @@ void fork_oldcity_on_frame(void)
         city.in_flight = 0;
         city.frozen = 1;
         char text[400];
-        snprintf(text, sizeof(text), "No messenger has come from %s for many months. (The background copy of the city "
-            "failed three times; the city waits, unchanged, until you load this save again.)", city.name);
+        snprintf(text, sizeof(text), "No messenger has come from %s for many months. Nothing is known of its affairs; "
+            "they will stand as they were until you next load this game.", city.name);
         post_message("Silence from a city", text);
         log_event("oldcity_frozen", 0, 0, holding_proc_restarts());
     }
@@ -1138,12 +1138,12 @@ const char *fork_oldcity_reply_label(int index)
         return "";
     }
     switch (kinds[index]) {
-        case REPLY_FUND: snprintf(label, sizeof(label), "Send the %d denarii he asks for", city.ask_amount); break;
+        case REPLY_FUND: snprintf(label, sizeof(label), "Send the %d Dn he asks for", city.ask_amount); break;
         case REPLY_REFUSE: snprintf(label, sizeof(label), "Refuse him the money"); break;
-        case REPLY_SEND: snprintf(label, sizeof(label), "Send him %d denarii", OLDCITY_FUND_AMOUNT); break;
-        case REPLY_LIGHTER: snprintf(label, sizeof(label), "Ask a lighter tribute (now %s)", TRIBUTE_NAMES[city.tribute]); break;
-        case REPLY_HEAVIER: snprintf(label, sizeof(label), "Ask a heavier tribute (now %s)", TRIBUTE_NAMES[city.tribute]); break;
-        default: snprintf(label, sizeof(label), "Replace him (%d denarii)", OLDCITY_REPLACE_COST); break;
+        case REPLY_SEND: snprintf(label, sizeof(label), "Send him %d Dn", OLDCITY_FUND_AMOUNT); break;
+        case REPLY_LIGHTER: snprintf(label, sizeof(label), "Lower the tribute (now %s)", TRIBUTE_NAMES[city.tribute]); break;
+        case REPLY_HEAVIER: snprintf(label, sizeof(label), "Raise the tribute (now %s)", TRIBUTE_NAMES[city.tribute]); break;
+        default: snprintf(label, sizeof(label), "Recall him (%d Dn)", OLDCITY_REPLACE_COST); break;
     }
     return label;
 }

@@ -6,6 +6,7 @@
 #include "fork/playlog.h"
 #include "fork/text.h"
 #include "game/campaign.h"
+#include "graphics/color.h"
 #include "graphics/graphics.h"
 #include "graphics/panel.h"
 #include "graphics/text.h"
@@ -24,6 +25,7 @@
 static struct {
     int focused;
     int choice_focus;      /**< 1, 2: a governor; 3: back */
+    char notice[120];      /**< why a keep failed */
 } data;
 
 static const uint8_t *ascii(const char *text)
@@ -32,9 +34,11 @@ static const uint8_t *ascii(const char *text)
     return converted ? converted : string_from_ascii("?");
 }
 
+// Only in a campaign: there the promotion leads to a next mission, and the city comes along into it. A custom
+// scenario's victory leads back to the menu, so there is nowhere for the city to go.
 static int shown(void)
 {
-    return city_victory_state() == VICTORY_STATE_WON && fork_oldcity_can_keep(0);
+    return city_victory_state() == VICTORY_STATE_WON && game_campaign_is_active() && fork_oldcity_can_keep(0);
 }
 
 /** Below the dialog's own choices: under "Continue governing" when it offers them, else under "Accept" */
@@ -51,7 +55,7 @@ void fork_victory_draw(void)
     }
     graphics_in_dialog();
     large_label_draw(LABEL_X, label_y(), LABEL_WIDTH_BLOCKS, data.focused);
-    text_draw_centered(ascii("Accept promotion, and leave this city to a governor"), LABEL_X, label_y() + 6,
+    text_draw_centered(ascii("Accept, and leave a governor here"), LABEL_X, label_y() + 6,
         LABEL_WIDTH, FONT_NORMAL_GREEN, 0);
     graphics_reset_dialog();
 }
@@ -91,13 +95,17 @@ static void draw_choice_background(void)
     fork_oldcity_candidates(names, traits);
     for (int i = 0; i < 2; i++) {
         static const char *SAYS[OLDCITY_TRAITS] = {
-            "A builder: he puts idle hands to work, and gambles with fire.",
+            "A builder: he finds work for idle hands, and trusts to luck against fire.",
             "Cautious: he guards against every risk, and builds little.",
-            "Greedy: he taxes, pleases Caesar, and keeps a tenth."
+            "Greedy: he taxes hard, flatters Caesar, and pockets a share."
         };
         snprintf(line, sizeof(line), "%s", SAYS[traits[i]]);
         fork_text_clean(line);
         text_draw_centered(ascii(line), PANEL_X, choice_y(i) + 26, PANEL_W_BLOCKS * 16, FONT_NORMAL_BLACK, 0);
+    }
+    if (data.notice[0]) {
+        text_draw_centered(ascii(data.notice), PANEL_X, choice_y(2) - 18, PANEL_W_BLOCKS * 16, FONT_NORMAL_BLACK,
+            COLOR_FONT_RED);
     }
     graphics_reset_dialog();
 }
@@ -136,7 +144,9 @@ static void handle_choice_input(const mouse *m, const hotkeys *h)
         }
         const char *why = fork_oldcity_keep(data.choice_focus - 1);
         if (why) {
-            window_go_back();
+            snprintf(data.notice, sizeof(data.notice), "It cannot be done: %s.", why);
+            fork_text_clean(data.notice);
+            window_request_refresh();
             return;
         }
         window_city_show(); // as the dialog's own "Accept promotion" does: the mission ends from here
@@ -150,6 +160,7 @@ static void handle_choice_input(const mouse *m, const hotkeys *h)
 void fork_victory_show_choice(void)
 {
     data.choice_focus = 0;
+    data.notice[0] = 0;
     window_type window = {
         WINDOW_FORK_OLDCITY,
         draw_choice_background,

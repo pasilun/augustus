@@ -177,7 +177,7 @@ cart pushers only go out with goods.
 
 **Fit pass (5 December, late):** the Citizens button, its panel, Go to and Follow are cut (nothing is drawn over
 the city). A notable citizen is found as the game finds anyone: click the walker, and the game's own walker info
-window adds one line under the walker's thought, naming whom the walker serves and what troubles him: "Works for
+window adds one line under the walker's thought, naming whom the walker serves and what troubles him: "In the service of
 Julia Crispus, a notable merchant. Starved of games; hold a festival. Speaking against you." (hook at the end of
 `draw_normal_figure()` in `window/building/figures.c`). The words come from the same thresholds as before
 (`fork_finder_mood_word`, `fork_finder_explain`).
@@ -221,7 +221,7 @@ Keep this list short; every line here is a potential merge conflict.
 | `src/core/random.c` | `random_fix_stdlib_seed()`: stops `random_from_stdlib()` reseeding from the wall clock (background cities) |
 | `src/platform/log.c` | under `FORK_SIMULATE` the log is `augustus-log-background.txt`, so a background city never empties the player's log |
 | `src/window/city.c` | `fork_draw_city_overlay()` in `draw_foreground()` (only the developer's spend meter since the fit pass; the input hook is gone) |
-| `src/window/victory_dialog.c` | `fork_victory_draw()` at the end of `draw_foreground()` and `fork_victory_handle_input()` first in `handle_input()`: "Accept promotion, and leave this city to a governor" (holdings v3) |
+| `src/window/victory_dialog.c` | `fork_victory_draw()` at the end of `draw_foreground()` and `fork_victory_handle_input()` first in `handle_input()`: "Accept, and leave a governor here" (holdings v3) |
 | `src/window/building/figures.c` | `fork_figure_info_draw()` at the end of `draw_normal_figure()`: the notable citizen a walker serves |
 
 ## Fixes to upstream code
@@ -384,7 +384,7 @@ the game's own rules. Switches in `features.json`: `holdings_v3` and `v3_growth`
 | `oldcity.c` | State, save section `OLDC`, the quarter cycle, tribute, his letters and their Reply answers, keep / replace / send money |
 | `oldcity_victory.c` | Keeping a city where the original would offer it: a line in the victory dialog, then a choice of two governors in the same panel |
 
-- **Keep (fit pass):** in the victory dialog, "Accept promotion, and leave this city to a governor" opens a choice
+- **Keep (fit pass):** in the victory dialog, "Accept, and leave a governor here" opens a choice
   of two governors in the dialog's own panel; choosing saves the city into memory and accepts the promotion. A
   one-shot carry flag keeps `OLDC` across the next new game's reset (the next mission); any load cancels it, and
   so does staying in the same city a month. Open play has no victory, so there it is only the debug command.
@@ -557,6 +557,12 @@ the game window briefly and needs the real game files, so it is not part of ctes
   months; the grown save 24), and repeat identically; fork_tests 853 checks normal and ASan; self-test 218
   checks. Compared the monthly summary only, not the saved bytes; no northern or desert save.
 
+- Fit pass 1 (5 December, late): fork_tests 937 checks normal and ASan; self-test 259 checks, including a city
+  kept from a real won state that plays on in the background copy (the copy governs on instead of ending its
+  mission), keep then new scenario, keep then load, a load mid-quarter; screen check at 1280x800 of the city view
+  with nothing drawn over it, the walker info window for a notable citizen, the Emperor's letter and Reply, the
+  victory dialog with "Accept, and leave a governor here" on a campaign save, the choice of governor, his first
+  letter and the Reply to him. Tech lead and writer reviewed; their must-fix items are fixed.
 - Holdings v3 redesign (the governor sees what the player would have seen), 5 December late: fork_tests 937
   checks normal and ASan; self-test 256 checks (the cautious governor read an unhappy Venus and 960 people without
   a doctor from the real city and held a festival and built a clinic there); screen check of the letter window;
@@ -617,6 +623,12 @@ Found by these checks on 4 December:
 - On macOS 13 the Mac's own audio driver can hang (`AppleHDAHALPlugIn` stuck in `IOServiceOpen`),
   and with it every app that opens audio, the game included. Not a game problem: `sudo killall
   coreaudiod` or a restart fixes it, and `SDL_AUDIODRIVER=dummy` runs the game without sound.
+
+Fit pass 1: a real victory played through mission end into the next mission with a kept city (the self-test
+keeps from a forced win and starts a scenario by name); the last campaign mission (no next mission: the carry would
+wait for the next new game); custom scenarios hide the keep (no next mission); notable citizens' letters are not yet
+throttled to "only with an effect"; finding a citizen without Follow (click his walker) in play; the screen check at
+800x600.
 
 Holdings v3 (old cities): starting the background copy from the Mac `.app` (prototype 2: `_NSGetExecutablePath`,
 the data folder as its working directory, no Dock icon from a dummy-video child); the window at 800x600; real Haiku
