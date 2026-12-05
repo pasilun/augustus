@@ -282,7 +282,25 @@ without tiles, and its governor plans it. Numbers are first guesses, tuned by a 
 - **Out of this slice:** event decisions (fire, shortage) on Jev, more than one grant, caravans on the map,
   riots and governor competence.
 
-## Debug commands
+## Experiment: old cities as holdings (5 December)
+
+Can a city you built run on as a holding in a second, invisible copy of the game? `src/fork/simulate.c`:
+`FORK_SIMULATE=<save> FORK_SIM_MONTHS=n` plays a save at full speed with nobody governing, one JSON line a
+month (people by house level, buildings, ruins, fires, treasury, mood, work, food, time); `FORK_FRAMELOG=<save>`
+times a normal game's frames. Both run through the self-test's entry point, so no upstream hook. With
+`SDL_VIDEODRIVER=dummy` it needs no screen at all.
+
+Results on the cloud machine (2 cores, software drawing; a Mac is faster):
+- **Cost:** loading a save 26-450 ms; a month of Syracusae (1,200 people) 46-104 ms on average, 168 ms at
+  most; about 230 MB of memory per copy, mostly graphics it does not need.
+- **Untended cities fall apart:** early Syracusae (93 people) lost 15 of 51 buildings to fire and collapse in two
+  years; grown Syracusae lost 56 buildings to its invasion, then ran out of food, unemployment reached 55% and
+  mood fell from 64 to 27. A governor has real work.
+- **The main game:** a background copy simulating nonstop cost the main game about 15% of its frames (40 to
+  34 a second) and raised the worst frame from about 30 to 60 ms. In play it would run a tenth of a second
+  per game month, which at normal speed is about 25 seconds: under 1% of the time.
+
+
 
 Typed in Augustus's cheat console: open a well's or fountain's info window, press Alt+K (Option+K on a
 Mac) to turn cheats on, then Alt+X opens the console. Every command goes through the game's rules: a deed or an action the

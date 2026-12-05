@@ -17,6 +17,7 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/playlog.c
     ${PROJECT_SOURCE_DIR}/src/fork/playlog_line.c
     ${PROJECT_SOURCE_DIR}/src/fork/screencheck.c
+    ${PROJECT_SOURCE_DIR}/src/fork/simulate.c
     ${PROJECT_SOURCE_DIR}/src/fork/citizens_record.c
     ${PROJECT_SOURCE_DIR}/src/fork/citizens_rules.c
     ${PROJECT_SOURCE_DIR}/src/fork/emperor.c

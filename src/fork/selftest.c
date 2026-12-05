@@ -17,6 +17,7 @@
 #include "fork/citizens_rules.h"
 #include "core/buffer.h"
 #include "fork/debug.h"
+#include "fork/simulate.h"
 #include "fork/features.h"
 #include "fork/holdings.h"
 #include "city/resource.h"
@@ -757,11 +758,14 @@ static void run_citizens_year(void)
 int fork_selftest_requested(void)
 {
     const char *value = getenv("FORK_SELFTEST");
-    return value && *value && strcmp(value, "0") != 0;
+    return (value && *value && strcmp(value, "0") != 0) || fork_simulate_requested();
 }
 
 int fork_selftest_run(void (*pump_window_events)(void))
 {
+    if (fork_simulate_requested()) {
+        return fork_simulate_run(pump_window_events); // the experiment shares the self-test's door
+    }
     pump_events = pump_window_events;
     const char *scenario = getenv("FORK_SELFTEST_SCENARIO");
     if (!scenario || !*scenario) {

@@ -1,0 +1,181 @@
+#include "fork/simulate.h"
+
+#include "building/building.h"
+#include "building/type.h"
+#include "city/finance.h"
+#include "city/labor.h"
+#include "city/population.h"
+#include "city/resource.h"
+#include "city/sentiment.h"
+#include "core/dir.h"
+#include "game/file.h"
+#include "game/tick.h"
+#include "game/time.h"
+#include "graphics/window.h"
+#include "window/city.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/resource.h>
+#include <time.h>
+
+/*
+ * Experiment (5 December): can an old city run as a holding in a second, invisible copy of the game?
+ *
+ * FORK_SIMULATE=<save> FORK_SIM_MONTHS=12: loads the save without a window to look at and plays it at full
+ * speed with nobody governing, printing one JSON line a month: people by house level, ruins, fires,
+ * treasury, mood, work and food, and how long the month took. Entered through the self-test's door, so
+ * no upstream hook.
+ *
+ * FORK_FRAMELOG=<save> FORK_FRAMELOG_SECONDS=60: the other side: a normal game at normal speed on that save,
+ * printing its frame times every five seconds, to see whether a background copy makes it stutter.
+ */
+
+static double now_ms(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec * 1000.0 + ts.tv_nsec / 1000000.0;
+}
+
+static long peak_kb(void)
+{
+    struct rusage usage;
+    getrusage(RUSAGE_SELF, &usage);
+#ifdef __APPLE__
+    return usage.ru_maxrss / 1024; // bytes on macOS
+#else
+    return usage.ru_maxrss;        // kilobytes on Linux
+#endif
+}
+
+typedef struct {
+    int people[5];      /**< tents and shacks, casae, insulae, villas, palaces */
+    int houses;
+    int buildings;
+    int ruins;
+    int burning;
+} city_census;
+
+static void census(city_census *c)
+{
+    memset(c, 0, sizeof(*c));
+    for (int i = 1; i < building_count(); i++) {
+        building *b = building_get(i);
+        if (b->state == BUILDING_STATE_RUBBLE) {
+            c->ruins++;
+            continue;
+        }
+        if (b->state != BUILDING_STATE_IN_USE) {
+            continue;
+        }
+        if (b->type == BUILDING_BURNING_RUIN) {
+            c->burning++;
+            continue;
+        }
+        c->buildings++;
+        if (b->type >= BUILDING_HOUSE_SMALL_TENT && b->type <= BUILDING_HOUSE_LUXURY_PALACE) {
+            int level = b->type - BUILDING_HOUSE_SMALL_TENT;
+            int group = level < 6 ? 0 : level < 8 ? 1 : level < 12 ? 2 : level < 16 ? 3 : 4;
+            c->people[group] += b->house_population;
+            c->houses++;
+        }
+    }
+}
+
+static void print_month(int month, double ms)
+{
+    city_census c;
+    census(&c);
+    printf("{\"month\":%d,\"ms\":%.1f,\"peak_kb\":%ld,\"population\":%d,\"tents\":%d,\"casae\":%d,\"insulae\":%d,"
+        "\"villas\":%d,\"palaces\":%d,\"houses\":%d,\"buildings\":%d,\"ruins\":%d,\"burning\":%d,\"treasury\":%d,"
+        "\"mood\":%d,\"unemployed\":%d,\"food_months\":%d}\n", month, ms, peak_kb(), city_population(), c.people[0],
+        c.people[1], c.people[2], c.people[3], c.people[4], c.houses, c.buildings, c.ruins, c.burning,
+        city_finance_treasury(), city_sentiment(), city_labor_unemployment_percentage(),
+        city_resource_food_supply_months());
+    fflush(stdout);
+}
+
+int fork_simulate_requested(void)
+{
+    const char *value = getenv("FORK_SIMULATE");
+    return value && *value;
+}
+
+int fork_simulate_run(void (*pump_window_events)(void))
+{
+    const char *save = getenv("FORK_SIMULATE");
+    const char *months_text = getenv("FORK_SIM_MONTHS");
+    int months = months_text ? atoi(months_text) : 12;
+    double start = now_ms();
+    if (game_file_load_saved_game(dir_get_file_at_location(save, PATH_LOCATION_SAVEGAME)) != FILE_LOAD_SUCCESS) {
+        printf("{\"error\":\"cannot load %s\"}\n", save);
+        return 1;
+    }
+    printf("{\"loaded\":\"%s\",\"ms\":%.1f,\"peak_kb\":%ld}\n", save, now_ms() - start, peak_kb());
+    print_month(0, 0);
+    for (int m = 1; m <= months; m++) {
+        double month_start = now_ms();
+        int target = game_time_total_months() + 1;
+        for (int ticks = 0; game_time_total_months() < target && ticks < 2000; ticks++) {
+            game_tick_run();
+            if (ticks % 200 == 0 && pump_window_events) {
+                pump_window_events();
+            }
+        }
+        print_month(m, now_ms() - month_start);
+    }
+    printf("{\"done\":true,\"total_ms\":%.1f}\n", now_ms() - start);
+    return 0;
+}
+
+// ---- The frame log: a normal game, timed ----
+
+static struct {
+    int started;
+    double begin;
+    double window_start;
+    double last;
+    int frames;
+    double worst;
+    double seconds;
+} frames;
+
+void fork_framelog_on_frame(void)
+{
+    const char *save = getenv("FORK_FRAMELOG");
+    if (!save || !*save) {
+        return;
+    }
+    double t = now_ms();
+    if (!frames.started) {
+        frames.started = 1;
+        const char *seconds = getenv("FORK_FRAMELOG_SECONDS");
+        frames.seconds = seconds ? atof(seconds) : 60;
+        if (game_file_load_saved_game(dir_get_file_at_location(save, PATH_LOCATION_SAVEGAME)) != FILE_LOAD_SUCCESS) {
+            printf("{\"error\":\"cannot load %s\"}\n", save);
+            exit(1);
+        }
+        window_city_show();
+        frames.begin = frames.window_start = frames.last = t;
+        return;
+    }
+    double dt = t - frames.last;
+    frames.last = t;
+    frames.frames++;
+    if (dt > frames.worst) {
+        frames.worst = dt;
+    }
+    if (t - frames.window_start >= 5000) {
+        printf("{\"at_s\":%.0f,\"fps\":%.1f,\"worst_frame_ms\":%.1f,\"game_month\":%d}\n", (t - frames.begin) / 1000,
+            frames.frames * 1000.0 / (t - frames.window_start), frames.worst, game_time_total_months());
+        fflush(stdout);
+        frames.window_start = t;
+        frames.frames = 0;
+        frames.worst = 0;
+    }
+    if (t - frames.begin >= frames.seconds * 1000) {
+        exit(0);
+    }
+}

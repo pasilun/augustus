@@ -8,6 +8,7 @@
 #include "fork/citizens.h"
 #include "fork/emperor.h"
 #include "fork/playlog.h"
+#include "fork/simulate.h"
 #include "fork/features.h"
 #include "fork/holdings.h"
 #include "fork/holdings_ui.h"
@@ -77,6 +78,7 @@ void fork_on_frame(void)
     }
     fork_screencheck_on_frame();
     fork_finder_on_frame();
+    fork_framelog_on_frame();
 }
 
 int fork_city_handle_input(const mouse *m, const hotkeys *h)
