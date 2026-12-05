@@ -214,7 +214,8 @@ void fork_screencheck_on_frame(void)
                 if (fork_holdings_count() < 2) {
                     fail("grant two holdings");
                 } else {
-                    fork_holdings_debug_loyalty(1, 10);
+                    fork_holdings_debug_mood(1, 10); // the second close to revolt, so its warning shows
+                    fork_holdings_debug_plan(0);     // the first with a plan and its reason
                 }
                 fork_holdings_show_panel();
                 next(STEP_HOLDINGS);

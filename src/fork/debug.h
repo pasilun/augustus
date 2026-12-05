@@ -16,8 +16,9 @@
  *   fork emperor fail                the next letter fails on every attempt (the messenger returns)
  *   fork holdings on|off             switch holdings (features.json) for this session
  *   fork holding grant               the Emperor grants the best town now, past the grant rules
- *   fork holding <n> loyalty <0-100>
- *   fork holding <n> do <deed>       invest, skim, crack_down, feast, ask_help
+ *   fork holding <n> loyalty <0-100> its governor's loyalty to you
+ *   fork holding <n> mood <0-100>    its people's mood
+ *   fork holding <n> plan            its governor plans now (the AI if on, else his trait)
  *   fork holding audit               the procurator audits every holding now
  *
  * The parser (debug_parse.c) has no game code, so the unit tests use it.
@@ -36,7 +37,8 @@ typedef enum {
     FORK_DEBUG_HOLDINGS_SWITCH,
     FORK_DEBUG_HOLDING_GRANT,
     FORK_DEBUG_HOLDING_LOYALTY,
-    FORK_DEBUG_HOLDING_DO,
+    FORK_DEBUG_HOLDING_MOOD,
+    FORK_DEBUG_HOLDING_PLAN,
     FORK_DEBUG_HOLDING_AUDIT
 } fork_debug_kind;
 

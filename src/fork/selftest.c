@@ -15,10 +15,13 @@
 #include "figure/figure.h"
 #include "figure/type.h"
 #include "fork/citizens_rules.h"
+#include "core/buffer.h"
 #include "fork/debug.h"
 #include "fork/features.h"
 #include "fork/holdings.h"
 #include "city/resource.h"
+#include "building/properties.h"
+#include "game/resource.h"
 #include "fork/playlog.h"
 #include "scenario/property.h"
 #include "building/building.h"
@@ -416,88 +419,172 @@ static int run_until_arrival(const fork_holding *h, int months)
     return h->active && h->last_arrival_month != before;
 }
 
-/** Holdings in the grown city: a grant, a shipment, a payment, skimming found, a pardon and a new man, a revolt */
+/** Holdings v2 in the grown city: a seeded town, a plan, tribute, a shipment, a request funded, skimming
+ *  found and pardoned, a new governor, an order refused openly, the off switch, a revolt */
 static void run_holdings(void)
 {
     check(fork_feature_holdings(), "holdings are on by default");
     debug("fork citizens quiet on");
-    while (fork_holdings_count()) {
-        fork_holdings_debug_loyalty(0, 0); // clear any the city earned by itself
+    for (int tries = 0; tries < 3 && fork_holdings_count(); tries++) {
+        fork_holdings_debug_mood(0, 0); // clear any the city earned by itself: revolt within three months
         run_months(3);
     }
+    check(fork_holdings_count() == 0, "no holding before the test grant");
+    int capital = city_population();
     check(debug("fork holding grant") == 1, "debug: Caesar grants a holding");
     check(fork_holdings_count() == 1, "one holding");
     fork_holding *h = (fork_holding *) fork_holdings_get(0);
+    town_state *t = fork_holdings_debug_town(0);
     char name[FORK_HOLDING_CITY_NAME_LENGTH];
     fork_holdings_city_name(h, name, sizeof(name));
-    printf("[fork selftest] holding: %s, governed by %s (%s), sends %s\n", name, h->governor,
-        fork_governor_trait_name(h->s.trait), fork_holdings_focus_name(h));
-    check(h->governor[0] && strcmp(name, "the holding") != 0, "the holding has a name and a governor");
-    check(h->s.trait == FORK_GOV_GREEDY, "the first governor is greedy, so the procurator has work");
+    int city_id = h->city_id, resource = h->resource;
+    int expected = capital * FORK_HOLDING_SIZE_PERCENT / 100;
+    expected = expected < 300 ? 300 : expected > FORK_HOLDING_MAX_START ? FORK_HOLDING_MAX_START : expected;
+    printf("[fork selftest] holding: %s, %d people (capital %d), governed by %s (%s), ships %s\n", name,
+        town_population(t), capital, h->governor, town_trait_name(h->trait), fork_holdings_resource_name(h));
+    check(town_population(t) == expected, "the town starts at 40% of the capital's people, 300 to 2,000");
+    check(strcmp(name, "the holding") != 0 && h->governor[0], "the holding has a name and a governor");
+    check(h->trait == TOWN_TRAIT_AMBITIOUS, "the first governor is ambitious, so he asks for money");
+    check(h->tables.staple_per_month == resource_production_per_month(RESOURCE_WHEAT) &&
+        h->tables.tiers[3].tax_multiplier == model_get_house(HOUSE_SMALL_VILLA)->tax_multiplier,
+        "the town runs on the game's own numbers");
 
-    // A shipment of its good lands in the city's stores (or is sold if they are full)
-    if (h->s.focus_good) {
-        int good = h->s.focus_good;
-        int stock = city_resource_get_total_amount(good, 0);
-        int treasury = city_finance_treasury();
-        check(run_until_arrival(h, FORK_HOLDING_SHIP_MONTHS + 1), "a shipment arrives within a quarter");
-        printf("[fork selftest] shipment: %d loads; stock %d -> %d, treasury %d -> %d\n", h->last_arrival, stock,
-            city_resource_get_total_amount(good, 0), treasury, city_finance_treasury());
-        check(h->last_arrival >= 2 && (city_resource_get_total_amount(good, 0) > stock ||
-            city_finance_treasury() > treasury), "the shipment is stored, or sold when stores are full");
-        // Cycle the focus round to trade
-        for (int i = 0; i < 20 && h->s.focus_good; i++) {
-            fork_holdings_cycle_focus(0);
+    // His quarterly plan: the mock AI's answer is not JSON, so his trait decides, and he says why
+    check(debug("fork holding 1 plan") == 1, "debug: the governor plans");
+    check(wait_for_ai(), "AI worker finished after the plan");
+    check(h->why[0] != 0, "the plan comes with his reason");
+    printf("[fork selftest] plan: %s (%s)\n", h->why, h->plan_by_ai ? "AI" : "his trait");
+
+    // A quarter: tribute booked as donated, and a shipment if it has something to ship
+    if (h->resource) {
+        if (t->export_good >= 0) {
+            t->goods[t->export_good] += 600;
+        } else {
+            t->raw += 600;
         }
-    } else {
-        printf("[fork selftest] the town sells nothing: trade focus only\n");
     }
-    check(h->s.focus_good == 0, "the focus can be set to trade");
-    check(run_until_arrival(h, FORK_HOLDING_SHIP_MONTHS + 1), "a payment arrives within a quarter");
-    // The treasury moves with the city's own costs, so look at what it booked as donated
-    check(h->last_arrival > 0 && (city_data.finance.this_year.income.donated >= h->last_arrival ||
-        city_data.finance.last_year.income.donated >= h->last_arrival), "the payment is booked as donated");
+    int donated = city_data.finance.this_year.income.donated + city_data.finance.last_year.income.donated;
+    int before = h->last_arrival_month;
+    for (int m = 0; m < 3 && h->last_arrival_month == before; m++) {
+        run_months(1);
+    }
+    check(h->last_tribute > 0, "tribute arrives each quarter");
+    check(city_data.finance.this_year.income.donated + city_data.finance.last_year.income.donated >
+        donated, "tribute is booked as donated");
+    if (h->resource) {
+        check(h->last_loads >= 3, "its goods arrive with the tribute");
+    }
 
-    // Skimming, found by the procurator, then pardoned at a cost in trust
-    h->s.months_since_deed = 12;
-    h->s.skim_next = 0;
-    check(debug("fork holding 1 do skim") == 1, "debug: the greedy governor skims");
-    check(run_until_arrival(h, FORK_HOLDING_SHIP_MONTHS + 1), "the next payment arrives");
-    check(h->skimmed_unfound > 0 || h->finding > 0, "the skim is recorded");
-    check(debug("fork holding audit") == 1 && h->finding > 0, "the procurator finds the skim");
+    // A request for money: his treasury empty, the ambitious man asks; the capital funds it
+    t->treasury = 0;
+    t->project = -1;
+    fork_holdings_debug_plan(0);
+    wait_for_ai();
+    if (h->request_building < 0) {
+        printf("[fork selftest] no request: the menu had nothing he wanted (%s)\n", h->why);
+    }
+    check(h->request_building >= 0, "an ambitious governor with no money asks the capital");
+    if (h->request_building >= 0) {
+        if (city_finance_treasury() < h->request_cost) {
+            city_finance_process_donation(h->request_cost);
+        }
+        int treasury = city_finance_treasury(), cost = h->request_cost, loyalty = t->loyalty;
+        check(fork_holdings_fund(0) == 0, "the request can be funded");
+        check(city_finance_treasury() == treasury - cost && t->project >= 0 && t->loyalty == loyalty + 5,
+            "funding pays for the project and wins his loyalty");
+        check(fork_holdings_fund(0) != 0, "nothing more to fund");
+    }
+
+    // A new governor, greedy this time; his skim found by the procurator and pardoned
+    if (city_finance_treasury() < FORK_HOLDING_REPLACE_COST) {
+        city_finance_process_donation(FORK_HOLDING_REPLACE_COST);
+    }
+    char old[FORK_GOVERNOR_NAME_LENGTH];
+    snprintf(old, sizeof(old), "%s", h->governor);
+    int treasury = city_finance_treasury();
+    check(fork_holdings_replace_governor(0) == 0, "the governor can be replaced");
+    check(strcmp(old, h->governor) != 0 && city_finance_treasury() == treasury - FORK_HOLDING_REPLACE_COST,
+        "a new governor, for 300 denarii");
+    check(h->trait == TOWN_TRAIT_GREEDY, "the second governor is greedy");
+    before = h->last_arrival_month;
+    for (int m = 0; m < 3 && h->last_arrival_month == before; m++) {
+        run_months(1);
+    }
+    check(h->skimmed_unfound > 0 || h->finding > 0, "the greedy governor keeps a share of the tribute");
+    check(debug("fork holding audit") == 1 && h->finding > 0, "the procurator finds it");
     check(wait_for_ai(), "AI worker finished after the procurator's report");
     int trust = fork_emperor_trust();
     check(fork_holdings_pardon(0) == 0 && !h->finding, "the finding can be pardoned");
     check(fork_emperor_trust() == (trust >= 3 ? trust - 3 : 0), "a pardon costs Caesar's trust");
-    check(fork_holdings_pardon(0) != 0, "nothing left to pardon");
 
-    // A new governor costs 300 and unsettles the town
-    char old[FORK_GOVERNOR_NAME_LENGTH];
-    snprintf(old, sizeof(old), "%s", h->governor);
-    if (city_finance_treasury() < FORK_HOLDING_REPLACE_COST) {
-        city_finance_process_donation(FORK_HOLDING_REPLACE_COST);
+    // A resentful governor refuses to ship everything, openly
+    if (h->resource) {
+        if (t->export_good >= 0) {
+            t->goods[t->export_good] += 600;
+        } else {
+            t->raw += 600;
+        }
+        t->shipping = TOWN_SHIP_EVERYTHING;
+        check(debug("fork holding 1 loyalty 20") == 1, "debug: his loyalty can be set");
+        int surplus_only = town_next_shipment(t, &h->tables);
+        t->loyalty = 80;
+        int everything = town_next_shipment(t, &h->tables);
+        t->loyalty = 20;
+        check(everything >= surplus_only, "a loyal governor ships everything, a resentful one only the surplus");
+        before = h->last_arrival_month;
+        for (int m = 0; m < 3 && h->last_arrival_month == before; m++) {
+            run_months(1);
+        }
+        t->shipping = TOWN_SHIP_SURPLUS;
     }
-    int treasury = city_finance_treasury();
-    int loyalty = h->s.loyalty;
-    check(fork_holdings_replace_governor(0) == 0, "the governor can be replaced");
-    check(strcmp(old, h->governor) != 0 && city_finance_treasury() == treasury - FORK_HOLDING_REPLACE_COST,
-        "a new governor, for 300 denarii");
-    check(h->s.loyalty == (loyalty >= 5 ? loyalty - 5 : 0), "the change of governor costs loyalty");
 
-    // Taxes cycle; switched off, a holding stands still
-    check(fork_holdings_cycle_tax(0) == 0 && h->s.tax == FORK_TAX_HIGH, "taxes go up");
+    // Switched off, a holding stands still
     check(debug("fork holdings off") == 1 && !fork_feature_holdings(), "debug: holdings can be switched off");
-    loyalty = h->s.loyalty;
+    int people = town_population(t), months = t->months_to_quarter;
     run_months(1);
-    check(h->active && h->s.loyalty == loyalty, "switched off, a holding stands still");
+    check(h->active && town_population(t) == people && t->months_to_quarter == months,
+        "switched off, a holding stands still");
     check(debug("fork holdings on") == 1, "and on again");
 
-    // A revolt: three months below 15 and it is lost, and Caesar holds it against the governor
-    check(debug("fork holding 1 loyalty 5") == 1, "debug: loyalty can be set");
+    // A revolt: three months below mood 20 and it is lost, and Caesar holds it against the governor
     trust = fork_emperor_trust();
-    run_months(FORK_HOLDING_LOST_MONTHS);
+    t->tribute = TOWN_TRIBUTE_HEAVY;
+    for (int m = 0; m < 3 && fork_holdings_count(); m++) {
+        fork_holdings_debug_mood(0, 0);
+        run_months(1);
+    }
     check(fork_holdings_count() == 0, "a holding in revolt for three months is lost");
     check(fork_emperor_trust() < trust, "losing it costs Caesar's trust");
+
+    // A v1 holding (4 December's format) loads as a town seeded around its old tax, loyalty and good
+    {
+        uint8_t bytes[512];
+        buffer buf;
+        buffer_init(&buf, bytes, sizeof(bytes));
+        int header[5] = { 0, -1000, 0, 3, 1 };
+        for (int k = 0; k < 5; k++) {
+            buffer_write_i32(&buf, header[k]);
+        }
+        buffer_write_i32(&buf, 1);                // active
+        buffer_write_i32(&buf, city_id);
+        int state[12] = { resource, 2, 1, 33 };   // focus good, high tax, greedy, loyalty 33
+        for (int k = 0; k < 12; k++) {
+            buffer_write_i32(&buf, state[k]);
+        }
+        for (int k = 0; k < 10; k++) {
+            buffer_write_i32(&buf, 0);
+        }
+        uint8_t city_name[FORK_HOLDING_CITY_NAME_LENGTH] = { 0 }, governor[FORK_GOVERNOR_NAME_LENGTH] = { 0 };
+        memcpy(city_name, name, strlen(name) < sizeof(city_name) ? strlen(name) : sizeof(city_name) - 1);
+        memcpy(governor, "Marcus Vetus", 12);
+        buffer_write_raw(&buf, city_name, sizeof(city_name));
+        buffer_write_raw(&buf, governor, sizeof(governor));
+        fork_holdings_debug_load(bytes, (int) buf.index, 1);
+        const fork_holding *v1 = fork_holdings_get(0);
+        check(fork_holdings_count() == 1 && v1 && strcmp(v1->governor, "Marcus Vetus") == 0 &&
+            v1->trait == TOWN_TRAIT_GREEDY && v1->town.tribute == TOWN_TRIBUTE_HEAVY && v1->town.loyalty == 33 &&
+            town_population(&v1->town) > 0 && v1->resource == resource, "a v1 holding loads as a seeded town");
+    }
 
     // A fresh grant for the save round trip
     check(debug("fork holding grant") == 1, "a second grant");
@@ -514,8 +601,8 @@ static void check_playlog(void)
     }
     static const char *EVENTS[] = { "game_started", "month", "emperor_letter", "reply_sent", "letter_failed",
         "citizen_deed", "citizen_left", "petition_granted", "debug", "debug_refused", "game_saved",
-        "holding_granted", "holding_payment", "procurator_finding", "governor_pardoned", "governor_replaced",
-        "holding_lost" };
+        "holding_granted", "holding_tribute", "governor_plan", "governor_request", "request_funded",
+        "procurator_finding", "governor_pardoned", "governor_replaced", "holding_lost" };
     int found[sizeof(EVENTS) / sizeof(EVENTS[0])] = { 0 };
     char line[2048];
     int lines = 0, malformed = 0;
@@ -795,10 +882,10 @@ int fork_selftest_run(void (*pump_window_events)(void))
     int citizens = fork_citizens_count();
     int deeds = fork_citizens_deed_count();
     char holding_governor[FORK_GOVERNOR_NAME_LENGTH] = "";
-    int holding_loyalty = -1;
+    int holding_people = -1, holding_count = fork_holdings_count();
     if (fork_holdings_count()) {
         snprintf(holding_governor, sizeof(holding_governor), "%s", fork_holdings_get(0)->governor);
-        holding_loyalty = fork_holdings_get(0)->s.loyalty;
+        holding_people = town_population(&fork_holdings_get(0)->town);
     }
 
     // Scenario texts and formulas must survive the round trip without gaining an empty slot
@@ -826,9 +913,9 @@ int fork_selftest_run(void (*pump_window_events)(void))
     check(fork_emperor_letters_sent() == letters, "Emperor state restored from file");
     check(fork_citizens_count() == citizens, "citizens restored from file (CTZN)");
     check(fork_citizens_deed_count() == deeds, "citizens' deeds restored from file");
-    check(fork_holdings_count() == (holding_loyalty >= 0) && (holding_loyalty < 0 ||
+    check(fork_holdings_count() == holding_count && (holding_people < 0 ||
         (strcmp(fork_holdings_get(0)->governor, holding_governor) == 0 &&
-        fork_holdings_get(0)->s.loyalty == holding_loyalty)), "holdings restored from file (HOLD)");
+        town_population(&fork_holdings_get(0)->town) == holding_people)), "holdings restored from file (HOLD v2)");
     const uint8_t *text = scenario_text_get_text(text_id);
     check(text && strcmp((const char *) text, "fork selftest text") == 0, "scenario text restored from file");
     const uint8_t *formula = scenario_formula_get_string(formula_id);

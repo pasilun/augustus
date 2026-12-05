@@ -40,14 +40,17 @@ void ai_roles_defaults(ai_roles *roles)
     citizen->min_confidence = 0.5f;
     citizen->price.input = 0.1;
 
-    // Holding governors: one Jev decision per holding per month, the same rule as citizens
-    ai_role *governor = &roles->roles[roles->num_roles++];
-    copy_field(governor->name, sizeof(governor->name), "governor");
-    copy_field(governor->provider, sizeof(governor->provider), "jev");
-    copy_field(governor->model, sizeof(governor->model), "typesafe/jev-1.14");
-    governor->interval_months = 1;
-    governor->min_confidence = 0.5f;
-    governor->price.input = 0.1;
+    // Holding governors: a quarterly plan from a legal menu, about $0.00015 each (Haiku 5.5 on OpenRouter:
+    // $0.10 in, $0.50 out per million tokens, 5 December)
+    ai_role *plan = &roles->roles[roles->num_roles++];
+    copy_field(plan->name, sizeof(plan->name), "governor_plan");
+    copy_field(plan->provider, sizeof(plan->provider), "anthropic");
+    copy_field(plan->model, sizeof(plan->model), "claude-haiku-5-5");
+    copy_field(plan->reasoning, sizeof(plan->reasoning), "none");
+    plan->max_tokens = 300;
+    plan->interval_months = 3;
+    plan->price.input = 0.1;
+    plan->price.output = 0.5;
 }
 
 static ai_role *find_or_add(ai_roles *roles, const char *name)

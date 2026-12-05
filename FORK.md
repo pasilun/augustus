@@ -55,8 +55,9 @@ Caesar III assets and no network. CI runs them on Linux and macOS
 | `src/fork/citizen_finder.c` | Finding them: the walker that carries each name, the Citizens button and panel, Go to and Follow |
 | `src/fork/citizen_finder_rules.c` | Its pure rules: urgency, grievance facts, next risk, sticky walker pick, camera-moved check |
 | `src/fork/spend_meter.c` | The spend meter in the city view |
-| `src/fork/holdings.c` | Holdings: grants, shipments and payments, governors' monthly deed (Jev, or his trait), the procurator, the digest; `HOLD` section |
-| `src/fork/holdings_rules.c` | Their rules as pure functions: loyalty, shipment sizes, payments, deeds, grants; a five-year balance test |
+| `src/fork/town_rules.c` | A town without tiles: tiers, needs, workers, production, money, mood, growth (pure) |
+| `src/fork/town_plan.c` | The governor's menu with forecasts, his trait's pick, and the strict JSON parser for his answer (pure) |
+| `src/fork/holdings.c` | Holdings: seeding from game data, grants, the quarterly plan (Haiku or trait), arrivals, requests, the procurator, the digest; `HOLD` v2 |
 | `src/fork/holdings_ui.c` | The Holdings button and panel, the pennants and the manage button on the empire map |
 | `src/fork/features.c` | `features.json` on/off switches (holdings) |
 | `src/fork/debug.c`, `debug_parse.c` | Debug commands in the cheat console (`fork ...`), used by the self-test too; they still pass the legal menu |
@@ -237,28 +238,49 @@ Still dangling, left alone because nothing loads them: the `ibex_*` walker image
 
 ## Holdings
 
-Slice brief 4 December (M2 and M3 together); numbers are first guesses to tune in play.
+Holdings v2 (5 December) replaced v1 (4 December, never played): a holding is a small Caesar III town
+without tiles, and its governor plans it. Numbers are first guesses, tuned by a ten-year balance run.
 
-- **Grants:** Caesar grants the first holding 6 months into a game at trust 50 or more, later ones at
-  trust 65 a year apart, at most 3. The best town is one that sells a good the capital cannot make; any
-  trade, distant Roman or vulnerable Roman city may be granted, never Rome. He writes about it (Opus), or
-  a plain message comes when his AI is off.
-- **Focus:** a good the town sells, shipped every 3 months: 3 loads at loyalty 50+, 2 at 25-49, none
-  below; each shipment costs 1 loyalty. Food goes to granaries first, then warehouses; what does not fit
-  is sold at half price. Or trade: 150/250/350 denarii a quarter at low/normal/high tax, booked as donated.
-- **Tax:** loyalty +2 / 0 / -3 a month. Below 15 for 3 months the town is lost and Caesar's trust falls 5.
-- **Governors:** a trait sets output (greedy 120%, ambitious 110%, honest 90%, timid 85%) and what he may do.
-  Each month Jev picks one deed from the legal menu (invest, skim, crack down, feast, ask for 150
-  denarii), with the citizens' rule (below confidence 0.5 he does nothing); without an AI his trait picks.
-  Replacing him costs 300 denarii and 5 loyalty.
-- **The procurator:** quarterly; finds skimming when Caesar's trust is under 45 or the skim is large.
-  Caesar writes about it; the player pardons (trust -3) or replaces the man (trust +2). Unanswered
-  findings and requests for help lapse after 3 months as a pardon and a refusal.
-- **Shown:** a "Holdings (n)" button beside Citizens (red "!" when something needs an answer), a panel
-  with loyalty in words and its direction, the next arrival, and buttons for focus, tax, new governor and
-  open choices; purple pennants on the empire map and a manage button on a selected holding; one
-  "News from your holdings" message a month with arrivals and exceptions only.
-- **Out of this slice:** caravans on the map, rivals, garrisons, conquest, promotion.
+- **The town engine** (`town_rules.c`, pure, shared with rivals later): four tiers (tents, casae, insulae,
+  villas) with the needs of the game's own house models (large tent, small casa, medium insula, small villa):
+  water, gods, entertainment, school/doctor/baths, food types, pottery, furniture, oil, wine. A tier moves up
+  an eighth of the way a month as far as its needs are met, down a fifth of what is unmet. Farms (wheat at the
+  game's rate, halved in a northern climate), a second food, fountains, temples, theatres, amphitheatres, a
+  civic block, homes, a raw-material yard and a workshop for its trade good. A third of people work; farms
+  take workers first. Taxes by tier at 8%, wages, upkeep; goods it can't make are bought when it can afford
+  them. Mood follows needs met, idleness, food and tribute; people arrive above mood 50 while there is room,
+  leave below 45; below 20 for three months it revolts and is lost. An empty treasury leaves upkeep unpaid and
+  a building falls into ruin every other month.
+- **Seeded** when granted at 40% of the capital's people (300 to 2,000), copying the game's numbers into the
+  holding, so a town never changes when another scenario loads. It ships the house good its map city sells,
+  else a good the capital lacks, else any it sells, else nothing (tribute only).
+- **What arrives:** each quarter its tribute (light 20%, normal 40%, heavy 70% of its tax, booked as donated)
+  and its trade good: the surplus over two months of its own houses' need, everything, or nothing. Heavy
+  tribute pays most for a year or two, then shrinks the town; a resentful governor (loyalty under 30) refuses
+  "ship everything", openly.
+- **The governor** plans each quarter from a menu the game builds (most useful first, with forecasts, and
+  "build nothing"). Haiku (`governor_plan`, about $0.00012 a plan) picks as his trait would and gives one
+  sentence of why, as `{"pick": n, "why": "..."}`; anything else, or no AI, and his trait picks. A project he
+  can't afford becomes a request: the player funds it (loyalty +5) or refuses (-3; no answer in three months
+  is a refusal). A greedy governor keeps 10% of the tribute; the procurator finds it as in v1 (pardon: trust
+  -3; a new governor for 300 denarii: trust +2). The first governor is ambitious (he asks for money early),
+  the second greedy.
+- **Grants:** one town to begin with: six months into a game at trust 50 or more.
+- **Shown:** the Holdings button (red "!" when something needs an answer); a panel per town with homes by tier,
+  needs in words, workers, its treasury, the governor's project and his sentence, the next quarter's arrival,
+  open choices, and buttons for tribute, shipping, standing order (grow, export, save) and a new governor;
+  pennants and a manage button on the empire map; one "News from your holdings" message a month.
+- **Balance run** (`test_town.c`, ten years from 1,200 people): normal tribute grows a town 20-70% in five
+  years for every trait but the miser; light tribute grows at least as much with more insulae and villas,
+  for about half the tribute; heavy tribute shrinks it by 15% or more within two years and pays less over
+  ten; a builder the player funds ends larger, with insulae and villas.
+- **Save:** `HOLD` v2 writes each town's tables and state as counted runs of ints in their field order (90 and
+  38 ints; the build fails if either struct changes, which means a new save version); tables read from a file
+  are bounded (`town_tables_sanitize`), and so is every index. Each plan request carries a sequence number,
+  so a late answer never lands on a newer request. A v1 holding loads as a town seeded around its old tax,
+  loyalty and good.
+- **Out of this slice:** event decisions (fire, shortage) on Jev, more than one grant, caravans on the map,
+  riots and governor competence.
 
 ## Debug commands
 
@@ -276,8 +298,9 @@ legal menu would not offer is refused, with the reason in the log. Both kinds la
 | `fork emperor write <action>` | A letter now with that action: praise, warn, extend, forgive, none, demand, demand_<good> |
 | `fork holdings on\|off` | Switches holdings for this session |
 | `fork holding grant` | Caesar grants the best town now, past the grant rules |
-| `fork holding <n> loyalty <0-100>` | Sets a holding's loyalty |
-| `fork holding <n> do <deed>` | invest, skim, crack_down, feast, ask_help, if the legal menu offers it |
+| `fork holding <n> loyalty <0-100>` | Sets its governor's loyalty to you |
+| `fork holding <n> mood <0-100>` | Sets its people's mood |
+| `fork holding <n> plan` | Its governor plans now (the AI if on, else his trait) |
 | `fork holding audit` | The procurator audits every holding now |
 | `fork emperor fail` | His next letter fails, with no second paid attempt: the real messenger-return path |
 
@@ -292,9 +315,10 @@ Every line has `time` (wall clock), `year`, `month` and `event`. Events: `game_s
 `emperor_letter` (purpose, action, favour change, favour, trust, his summary), `reply_sent`,
 `letter_failed`; `citizen_arrived`, `citizen_deed`, `citizen_mood` (only when the mood word changes),
 `petition_granted`, `petition_expired`, `citizen_left`; `citizens_panel`, `follow_started`; `holding_granted`,
-`holding_shipment`, `holding_payment`, `holding_focus`, `holding_tax`, `holding_lost`, `governor_deed`,
-`governor_skimmed`, `procurator_finding`, `governor_pardoned`, `governor_replaced`, `help_given`,
-`help_refused`, `holdings_panel`; `debug`,
+`holding_shipment`, `holding_tribute`, `holding_built`, `holding_decayed`, `holding_lost`, `holding_tribute_set`,
+`holding_shipping_set`, `holding_order_set`, `governor_plan`, `governor_plan_ai`, `governor_plan_fallback`,
+`governor_request`, `request_funded`, `request_refused`, `governor_refused`, `governor_skimmed`,
+`procurator_finding`, `governor_pardoned`, `governor_replaced`, `holdings_panel`; `debug`,
 `debug_refused`. QA reads it to write the Playtest Log entry.
 
 ## Save format
@@ -419,14 +443,18 @@ a fork command typed in the cheat console, and, through the debug commands, ever
 granted (thanks) and one a year old (closed, no thanks; dated back, as Syracusae's invasion falls within a real year), a citizen refusing to leave until bitter three
 months and then leaving, his praise, warning (needs an overdue request), extension (+6 months),
 forgiveness (once per ignored request), a demand in open play, and a failed reply refunding the fee.
-Holdings, checked on 4 December: rules and a five-year balance run in the unit tests (860 checks); in the
-game a grant (never Rome), a shipment of furniture from Capua stored in the warehouses, a trade payment
-booked as donated, a skim found by the procurator, a pardon (trust -3), a new governor (300 denarii, -5
-loyalty), the switch off and on, a revolt losing the town (trust down), and the `HOLD` round trip (self-test,
-209 checks); the panel, the Holdings button, the pennants and the manage button at 1280x800 and 800x600
-(screen check); governor menus on Jev and the grant and procurator letters on Opus (rung 4, in chat), with
-the writer's fixes applied. Not checked in the game: an ambitious governor's request for help (rules only),
-a corrupt or truncated `HOLD` section (code review only), and food shipments into granaries.
+Holdings v2, checked on 5 December: the town engine and the governor's menu and parser in the unit tests,
+with a ten-year balance run (853 checks, normal and ASan); in the game a town seeded at 40% of Syracusae's
+people from the game's own numbers, a plan with its reason (the mock AI's non-JSON answer falling back to his
+trait), tribute booked as donated, a shipment of furniture, an ambitious governor's request funded, a greedy
+governor's skim found and pardoned, a new governor, the off switch, a revolt losing the town, and the
+`HOLD` v2 round trip (self-test, 217 checks); the panel at 1280x800 and 800x600 (screen check); the plan
+prompt on Haiku (rung 4: five calls, valid JSON every time, about $0.00012 each; after the writer's
+rewrite the greedy governor turns down homes "while tribute is so heavy" and the ambitious one takes the
+amphitheatre "worth emptying the treasury for"); loading a v1 holding, from v1 bytes in the self-test.
+Not checked in the game: a food holding's shipment into granaries, a late plan answer arriving after its
+governor was replaced (code review only), and the grant and procurator letters' new wording on Opus. A
+freshly seeded small town can show "some jobs empty" (about 90% filled): harmless, to tune in play.
 
 Still open:
 

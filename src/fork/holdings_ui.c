@@ -33,14 +33,14 @@
 #define PANEL_WIDTH_BLOCKS 44
 #define PANEL_MIN_WIDTH_BLOCKS 38
 #define HEADER_HEIGHT 56
-#define ROW_HEIGHT 108
+#define ROW_HEIGHT 176
 #define FOOTER_HEIGHT 52
 #define BUTTON_HEIGHT 24
 #define CLOSE_WIDTH 120
 
 #define EMPIRE_BUTTON_WIDTH 240
 
-enum { B_FOCUS, B_TAX, B_REPLACE, B_CHOICE_A, B_CHOICE_B, BUTTONS_PER_ROW };
+enum { B_TRIBUTE, B_SHIP, B_ORDER, B_REPLACE, B_CHOICE_A, B_CHOICE_B, BUTTONS_PER_ROW };
 
 static void button_row(const generic_button *button);
 static void button_close(const generic_button *button);
@@ -83,21 +83,14 @@ static void draw_line(const char *text, int x, int y, int width, font_t font, co
     text_draw_ellipsized(ascii(clean), x, y, width, font, color);
 }
 
-static const char *loyalty_word(int loyalty)
+static const char *mood_word(int mood)
 {
-    if (loyalty >= 80) {
-        return "Devoted";
-    }
-    if (loyalty >= 50) {
-        return "Loyal";
-    }
-    if (loyalty >= 25) {
-        return "Restless";
-    }
-    if (loyalty >= FORK_HOLDING_LOST_LOYALTY) {
-        return "Near revolt";
-    }
-    return "In revolt";
+    return mood >= 70 ? "happy" : mood >= 55 ? "content" : mood >= 45 ? "uneasy" : mood >= 20 ? "angry" : "in revolt";
+}
+
+static const char *need_word(int percent)
+{
+    return percent >= 95 ? "good" : percent >= 60 ? "fair" : percent > 0 ? "lacking" : "none";
 }
 
 static int panel_width(void)
@@ -122,7 +115,7 @@ void fork_holdings_draw_city_button(void)
     int attention = 0;
     for (int i = 0; i < fork_holdings_count(); i++) {
         const fork_holding *h = fork_holdings_get(i);
-        attention |= h->finding || h->s.help_asked || h->s.loyalty < 25;
+        attention |= h->finding || h->request_building >= 0 || h->town.mood < 30;
     }
     snprintf(label, sizeof(label), "Holdings (%d)%s", fork_holdings_count(), attention ? " !" : "");
     button_border_draw(CITY_BUTTON_X, city_button_y(), CITY_BUTTON_WIDTH, CITY_BUTTON_HEIGHT, data.city_button.focused);
@@ -185,15 +178,15 @@ static void layout(void)
         data.y = 0;
     }
     int inner = panel_width() - 48;
-    int third = (inner - 16) / 3;
+    int quarter = (inner - 24) / 4;
     for (int r = 0; r < data.rows; r++) {
         int y = HEADER_HEIGHT + r * ROW_HEIGHT;
         generic_button *b = &row_buttons[r * BUTTONS_PER_ROW];
-        place(&b[B_FOCUS], 24, y + 76, third, r, B_FOCUS);
-        place(&b[B_TAX], 24 + third + 8, y + 76, third, r, B_TAX);
-        place(&b[B_REPLACE], 24 + 2 * (third + 8), y + 76, third, r, B_REPLACE);
-        place(&b[B_CHOICE_A], panel_width() - 24 - 2 * 90 - 8, y + 50, 90, r, B_CHOICE_A);
-        place(&b[B_CHOICE_B], panel_width() - 24 - 90, y + 50, 90, r, B_CHOICE_B);
+        for (int k = 0; k <= B_REPLACE; k++) {
+            place(&b[k], 24 + k * (quarter + 8), y + 142, quarter, r, k);
+        }
+        place(&b[B_CHOICE_A], panel_width() - 24 - 2 * 90 - 8, y + 114, 90, r, B_CHOICE_A);
+        place(&b[B_CHOICE_B], panel_width() - 24 - 90, y + 114, 90, r, B_CHOICE_B);
     }
     close_button[0].x = panel_width() - 24 - CLOSE_WIDTH;
     close_button[0].y = data.height_blocks * BLOCK_SIZE - 40;
@@ -202,30 +195,93 @@ static void layout(void)
     close_button[0].left_click_handler = button_close;
 }
 
-/** Which choice a row offers: 0 none, 1 a finding (Pardon), 2 a request for help (Give / Refuse) */
+/** Which choice a row offers: 0 none, 1 a finding (Pardon), 2 a request for money (Fund / Refuse) */
 static int row_choice(const fork_holding *h)
 {
-    return h->finding ? 1 : h->s.help_asked ? 2 : 0;
+    return h->finding ? 1 : h->request_building >= 0 ? 2 : 0;
 }
 
-static void describe_arrival(const fork_holding *h, char *out, int size)
+static void draw_holding(const fork_holding *h, int index, int x, int y, int inner)
 {
-    int months = h->s.months_to_shipment;
-    if (h->s.focus_good) {
-        int loads = fork_holding_rules_shipment_size(&h->s);
-        if (loads > 0) {
-            snprintf(out, size, "Sends %d loads of %s in %d month%s.", loads, fork_holdings_focus_name(h), months,
-                months == 1 ? "" : "s");
-        } else {
-            snprintf(out, size, "Sends no %s while this disloyal.", fork_holdings_focus_name(h));
+    const town_state *t = &h->town;
+    town_report r;
+    town_report_now(t, &h->tables, &r);
+    int people = town_population(t);
+    char name[FORK_HOLDING_CITY_NAME_LENGTH], line[260];
+    fork_holdings_city_name(h, name, sizeof(name));
+    snprintf(line, sizeof(line), "%s: %d people. Governor %s, %s, %s to you.", name, people, h->governor,
+        town_trait_name(h->trait), t->loyalty >= 60 ? "loyal" : t->loyalty >= 30 ? "cool" : "resentful");
+    draw_line(line, x, y + 4, inner, FONT_NORMAL_BLACK, 0);
+
+    int pct[TOWN_TIERS];
+    for (int i = 0; i < TOWN_TIERS; i++) {
+        pct[i] = people > 0 ? (t->people[i] * 100 + people / 2) / people : 0;
+    }
+    snprintf(line, sizeof(line), "Homes: %d%% tents, %d%% casae, %d%% insulae, %d%% villas. People %s, %s.",
+        pct[0], pct[1], pct[2], pct[3], mood_word(t->mood), t->last_change > 0 ? "more arriving" :
+        t->last_change < 0 ? "some leaving" : people >= r.capacity ? "no room for more" : "steady");
+    draw_line(line, x, y + 22, inner, FONT_NORMAL_BLACK, t->mood < 30 ? COLOR_FONT_RED : 0);
+
+    int goods = 100;
+    for (int g = 0; g < TOWN_GOODS; g++) {
+        if (r.goods[g] < 99) {
+            int have = r.goods[g] >= 1 ? 100 : 0;
+            goods = have < goods ? have : goods;
         }
+    }
+    snprintf(line, sizeof(line), "Food %s, water %s, gods %s, fun %s, schools %s, goods %s.",
+        r.food_months >= 3 ? "plenty" : r.food_months >= 1 ? "short" : "none", need_word(r.water),
+        need_word(r.gods >= 2 ? r.religion : r.religion * 2 / 3), need_word(r.entertainment * 100 / 35),
+        need_word(r.civic), goods >= 100 ? "enough" : "lacking");
+    draw_line(line, x, y + 40, inner, FONT_NORMAL_BLACK, 0);
+
+    snprintf(line, sizeof(line), "Workers: %s. Its treasury: %d denarii.", r.staffed >= 95 ? "every job filled" :
+        r.staffed >= 70 ? "some jobs empty" : "many jobs empty", t->treasury);
+    draw_line(line, x, y + 58, inner, FONT_SMALL_PLAIN, 0);
+
+    if (t->project >= 0) {
+        snprintf(line, sizeof(line), "Building %s, %d month%s left. %s", town_building_name(t->project),
+            t->project_months, t->project_months == 1 ? "" : "s", h->why);
+    } else if (fork_holdings_planning(index)) {
+        snprintf(line, sizeof(line), "He is weighing this quarter's plan.");
+    } else if (h->why[0]) {
+        snprintf(line, sizeof(line), "%s", h->why);
     } else {
-        int pay = fork_holding_rules_payment(&h->s);
-        if (pay > 0) {
-            snprintf(out, size, "Sends %d denarii from trade in %d month%s.", pay, months, months == 1 ? "" : "s");
+        snprintf(line, sizeof(line), "No project yet: he plans each quarter.");
+    }
+    draw_line(line, x, y + 76, inner, FONT_SMALL_PLAIN, 0);
+
+    int loads = town_next_shipment(t, &h->tables);
+    if (h->resource && t->shipping != TOWN_SHIP_NOTHING) {
+        char goods[64];
+        if (loads > 0) {
+            snprintf(goods, sizeof(goods), "about %d load%s of %s", loads, loads == 1 ? "" : "s",
+                fork_holdings_resource_name(h));
         } else {
-            snprintf(out, size, "Sends no denarii while this disloyal.");
+            snprintf(goods, sizeof(goods), "no %s to spare yet", fork_holdings_resource_name(h));
         }
+        snprintf(line, sizeof(line), "Next quarter (%d month%s): tribute, and %s.", t->months_to_quarter,
+            t->months_to_quarter == 1 ? "" : "s", goods);
+    } else {
+        snprintf(line, sizeof(line), "Next quarter (%d month%s): tribute only.", t->months_to_quarter,
+            t->months_to_quarter == 1 ? "" : "s");
+    }
+    draw_line(line, x, y + 94, inner, FONT_SMALL_PLAIN, 0);
+
+    int choice = row_choice(h);
+    int choice_width = inner - (choice ? 2 * 90 + 16 : 0);
+    if (choice == 1) {
+        snprintf(line, sizeof(line), "The procurator found %d denarii skimmed. Pardon (Caesar's trust falls), or "
+            "a new governor.", h->finding);
+        draw_line(line, x, y + 118, choice_width, FONT_SMALL_PLAIN, COLOR_FONT_RED);
+    } else if (choice == 2) {
+        snprintf(line, sizeof(line), "He asks %d denarii for %s.", h->request_cost,
+            town_building_name(h->request_building));
+        draw_line(line, x, y + 118, choice_width, FONT_SMALL_PLAIN, COLOR_FONT_RED);
+    } else if (t->mood < 20) {
+        snprintf(line, sizeof(line), "Close to revolt: lost in %d month%s unless its people are calmed.",
+            3 - t->months_unrest, 3 - t->months_unrest == 1 ? "" : "s");
+        draw_line(line, x, y + 118, inner, FONT_SMALL_PLAIN, COLOR_FONT_RED);
     }
 }
 
@@ -236,47 +292,20 @@ static void draw_background(void)
     text_draw_centered(ascii("Your holdings"), data.x, data.y + 16, panel_width(), FONT_LARGE_BLACK, 0);
     int inner = panel_width() - 48;
     if (!data.rows) {
-        draw_line("No holdings yet. Caesar grants the first about six months into your term, if he trusts you",
+        draw_line("No holdings yet. Caesar grants a town about six months into your term, if he trusts you",
             data.x + 24, data.y + HEADER_HEIGHT, inner, FONT_NORMAL_BLACK, 0);
-        draw_line("(trust 50 or more), and more later as his trust grows. Up to three.",
-            data.x + 24, data.y + HEADER_HEIGHT + 18, inner, FONT_NORMAL_BLACK, 0);
+        draw_line("(trust 50 or more).", data.x + 24, data.y + HEADER_HEIGHT + 18, inner, FONT_NORMAL_BLACK, 0);
     }
     for (int r = 0; r < data.rows; r++) {
         const fork_holding *h = fork_holdings_get(r);
         if (!h) {
             continue;
         }
-        int x = data.x + 24;
         int y = data.y + HEADER_HEIGHT + r * ROW_HEIGHT;
         if (r > 0) {
-            graphics_fill_rect(x, y - 4, inner, 1, COLOR_BLACK);
+            graphics_fill_rect(data.x + 24, y - 4, inner, 1, COLOR_BLACK);
         }
-        char name[FORK_HOLDING_CITY_NAME_LENGTH], line[200];
-        fork_holdings_city_name(h, name, sizeof(name));
-        snprintf(line, sizeof(line), "%s: governed by %s, %s", name, h->governor, fork_governor_trait_name(h->s.trait));
-        draw_line(line, x, y + 4, inner, FONT_NORMAL_BLACK, 0);
-        int forecast = fork_holding_rules_forecast(&h->s);
-        snprintf(line, sizeof(line), "%s, %s. Taxes %s.", loyalty_word(h->s.loyalty),
-            forecast > h->s.loyalty ? "growing more loyal" : forecast < h->s.loyalty ? "growing less loyal" :
-            "steady", fork_holding_tax_name(h->s.tax));
-        draw_line(line, x, y + 22, inner, FONT_NORMAL_BLACK, h->s.loyalty < 25 ? COLOR_FONT_RED : 0);
-        describe_arrival(h, line, sizeof(line));
-        draw_line(line, x, y + 38, inner, FONT_SMALL_PLAIN, 0);
-        int choice = row_choice(h);
-        int choice_width = inner - (choice ? 2 * 90 + 16 : 0);
-        if (choice == 1) {
-            snprintf(line, sizeof(line), "The procurator found him skimming. Pardon (Caesar's trust falls) or "
-                "replace him.");
-            draw_line(line, x, y + 56, choice_width, FONT_SMALL_PLAIN, COLOR_FONT_RED);
-        } else if (choice == 2) {
-            snprintf(line, sizeof(line), "He asks for %d denarii for the town.", FORK_HOLDING_HELP_COST);
-            draw_line(line, x, y + 56, choice_width, FONT_SMALL_PLAIN, COLOR_FONT_RED);
-        } else if (h->s.loyalty < FORK_HOLDING_LOST_LOYALTY) {
-            snprintf(line, sizeof(line), "In revolt: lost in %d month%s unless loyalty rises. Lower its taxes.",
-                FORK_HOLDING_LOST_MONTHS - h->s.months_disloyal,
-                FORK_HOLDING_LOST_MONTHS - h->s.months_disloyal == 1 ? "" : "s");
-            draw_line(line, x, y + 56, inner, FONT_SMALL_PLAIN, COLOR_FONT_RED);
-        }
+        draw_holding(h, r, data.x + 24, y, inner);
     }
     if (data.notice[0]) {
         draw_line(data.notice, data.x + 24, data.y + data.height_blocks * BLOCK_SIZE - 34,
@@ -287,17 +316,20 @@ static void draw_background(void)
 static void button_label(const fork_holding *h, int which, char *out, int size)
 {
     switch (which) {
-        case B_FOCUS:
-            snprintf(out, size, "Sends: %s", h->s.focus_good ? fork_holdings_focus_name(h) : "denarii");
+        case B_TRIBUTE:
+            snprintf(out, size, "Tribute: %s", town_tribute_name(h->town.tribute));
             break;
-        case B_TAX:
-            snprintf(out, size, "Taxes: %s", fork_holding_tax_name(h->s.tax));
+        case B_SHIP:
+            snprintf(out, size, "Ship: %s", h->resource ? town_shipping_name(h->town.shipping) : "none");
+            break;
+        case B_ORDER:
+            snprintf(out, size, "Order: %s", town_order_name(h->town.order));
             break;
         case B_REPLACE:
-            snprintf(out, size, "New governor: %d", FORK_HOLDING_REPLACE_COST);
+            snprintf(out, size, "New governor %d", FORK_HOLDING_REPLACE_COST);
             break;
         case B_CHOICE_A:
-            snprintf(out, size, "%s", row_choice(h) == 1 ? "Pardon" : "Give");
+            snprintf(out, size, "%s", row_choice(h) == 1 ? "Pardon" : "Fund");
             break;
         default:
             snprintf(out, size, "Refuse");
@@ -351,20 +383,23 @@ static void button_row(const generic_button *button)
     }
     const char *why = 0;
     switch (button->parameter2) {
-        case B_FOCUS:
-            why = fork_holdings_cycle_focus(r);
+        case B_TRIBUTE:
+            why = fork_holdings_cycle_tribute(r);
             break;
-        case B_TAX:
-            why = fork_holdings_cycle_tax(r);
+        case B_SHIP:
+            why = fork_holdings_cycle_shipping(r);
+            break;
+        case B_ORDER:
+            why = fork_holdings_cycle_order(r);
             break;
         case B_REPLACE:
             why = fork_holdings_replace_governor(r);
             break;
         case B_CHOICE_A:
-            why = row_choice(h) == 1 ? fork_holdings_pardon(r) : fork_holdings_give_help(r);
+            why = row_choice(h) == 1 ? fork_holdings_pardon(r) : fork_holdings_fund(r);
             break;
         case B_CHOICE_B:
-            why = fork_holdings_refuse_help(r);
+            why = fork_holdings_refuse(r);
             break;
     }
     snprintf(data.notice, sizeof(data.notice), "%s", why ? why : "");

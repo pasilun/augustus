@@ -60,8 +60,17 @@ int fork_debug_command(const char *line)
                 why = "no such holding";
             }
             break;
-        case FORK_DEBUG_HOLDING_DO:
-            why = fork_holdings_debug_deed(cmd.index, cmd.word);
+        case FORK_DEBUG_HOLDING_MOOD:
+            if (!fork_holdings_debug_mood(cmd.index, cmd.value)) {
+                why = "no such holding";
+            }
+            break;
+        case FORK_DEBUG_HOLDING_PLAN:
+            if (cmd.index >= fork_holdings_count()) {
+                why = "no such holding";
+            } else {
+                fork_holdings_debug_plan(cmd.index);
+            }
             break;
         case FORK_DEBUG_HOLDING_AUDIT:
             fork_holdings_debug_audit();
