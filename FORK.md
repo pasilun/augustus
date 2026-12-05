@@ -326,6 +326,13 @@ Results on the cloud machine (2 cores, software drawing; a Mac is faster):
   spread, repairs are refused while enemies stay, and by month 47 five people are left. Untended, the city
   shrinks to 514 but survives (fewer buildings, enemies leave sooner). A governor needs labour priority and
   "let a district go", and a holding needs an answer to invasions.
+- **Without invasions (design A, Patrik 5 December; `FORK_SIM_NO_INVASIONS=1`) cities barely decay:** the grown
+  save untended goes 1,202 to 1,899 people in five years, treasury 6,980 to 11,077, one ruin; 21-30 holds steady
+  (1,330 to 1,692, 6 ruins). The small early save (93 people) still loses 18 of 51 buildings untended; the rule
+  governor (`FORK_SIM_GOVERNOR=1`: labour to prefects, food, engineers, water; rebuild houses, other ruins only
+  when idle workers can staff them) keeps 45 and grows it to 316 people for 428 denarii. Unemployment sits at
+  25-38% in every run: these cities have people but no new jobs, so "improve output" is where a governor could
+  matter, and the threats the empire raises are where a holding is won or lost.
 - **A background city is Caesar III alone:** `fork_on_month_end()` returns at once under `FORK_SIMULATE`, so
   no Emperor, citizens or holdings run inside it.
 - **The main game:** a background copy simulating nonstop cost the main game about 15% of its frames (40 to

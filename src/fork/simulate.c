@@ -2,6 +2,7 @@
 
 #include "building/building.h"
 #include "building/type.h"
+#include "building/properties.h"
 #include "city/figures.h"
 #include "city/finance.h"
 #include "city/labor.h"
@@ -17,6 +18,7 @@
 #include "game/tick.h"
 #include "game/time.h"
 #include "graphics/window.h"
+#include "scenario/invasion.h"
 #include "window/city.h"
 
 #include <stdio.h>
@@ -141,6 +143,51 @@ static void repair_all_ruins(void)
         asked, repaired, cost, treasury, city_finance_treasury());
 }
 
+// Experiment for holdings v3: a governor by rule, the floor Haiku must beat (FORK_SIM_GOVERNOR=1, each quarter).
+// Labour: prefects, food, engineers, water first. Rebuild every ruined house (houses bring workers back); any
+// other ruin only while idle workers can staff it; the rest is let go. The game does and charges everything.
+enum { SIM_LABOR_FOOD = 2, SIM_LABOR_ENGINEERING = 3, SIM_LABOR_WATER = 4, SIM_LABOR_PREFECTURES = 5 }; // labor.c
+
+static void rule_governor_quarter(void)
+{
+    city_labor_set_priority(SIM_LABOR_PREFECTURES, 1);
+    city_labor_set_priority(SIM_LABOR_FOOD, 2);
+    city_labor_set_priority(SIM_LABOR_ENGINEERING, 3);
+    city_labor_set_priority(SIM_LABOR_WATER, 4);
+    int spare = city_labor_workers_unemployed();
+    int houses = 0, others = 0, let_go = 0, cost = 0;
+    for (int pass = 0; pass < 2; pass++) { // houses first
+        for (int i = 1; i < building_count(); i++) {
+            building *b = building_get(i);
+            if (b->state != BUILDING_STATE_RUBBLE || !b->grid_offset) {
+                continue;
+            }
+            building_type type = b->data.rubble.og_type ? b->data.rubble.og_type : b->type;
+            int is_house = building_is_house(type) || type == BUILDING_HOUSE_VACANT_LOT;
+            if (is_house != (pass == 0)) {
+                continue;
+            }
+            int needs = is_house ? 0 : model_get_building(type)->laborers;
+            if (needs > spare) {
+                let_go++;
+                continue;
+            }
+            int spent = building_repair_at(b->grid_offset);
+            if (spent > 0) {
+                spare -= needs;
+                cost += spent;
+                if (is_house) {
+                    houses++;
+                } else {
+                    others++;
+                }
+            }
+        }
+    }
+    printf("{\"governor\":true,\"houses\":%d,\"others\":%d,\"let_go\":%d,\"cost\":%d}\n",
+        houses, others, let_go, cost);
+}
+
 int fork_simulate_run(void (*pump_window_events)(void))
 {
     const char *save = getenv("FORK_SIMULATE");
@@ -159,17 +206,25 @@ int fork_simulate_run(void (*pump_window_events)(void))
     random_fix_stdlib_seed(1);
     time_millis clock = 1;
     time_set_millis(clock);
+    int no_invasions = getenv("FORK_SIM_NO_INVASIONS") != 0; // design A: the empire raises a holding's threats
+    int rule_governor = getenv("FORK_SIM_GOVERNOR") != 0;
     if (game_file_load_saved_game(dir_get_file_at_location(save, PATH_LOCATION_SAVEGAME)) != FILE_LOAD_SUCCESS) {
         printf("{\"error\":\"cannot load %s\"}\n", save);
         return 1;
     }
     printf("{\"loaded\":\"%s\",\"ms\":%.1f,\"peak_kb\":%ld}\n", save, now_ms() - start, peak_kb());
+    if (no_invasions) {
+        scenario_invasion_clear();
+    }
     print_month(0, 0);
     const char *repair_text = getenv("FORK_SIM_REPAIR_AT");
     int repair_at = repair_text ? atoi(repair_text) : -1;
     const char *every_text = getenv("FORK_SIM_REPAIR_EVERY"); // months between repairs: a governor's quarter
     int repair_every = every_text ? atoi(every_text) : 0;
     for (int m = 1; m <= months; m++) {
+        if (rule_governor && (m - 1) % 3 == 0) {
+            rule_governor_quarter();
+        }
         if (m - 1 == repair_at || (repair_every > 0 && (m - 1) % repair_every == 0)) {
             repair_all_ruins();
         }
