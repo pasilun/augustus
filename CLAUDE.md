@@ -78,3 +78,30 @@ and 5 can.
 - Unit tests in `test/fork/` under ASan and UBSan; `FORK_SELFTEST` for anything needing the game.
 - Keep answers to Patrik concise. Update the plan and FORK.md with findings, and say plainly what is
   verified and what is not.
+
+## Working efficiently (Patrik, 5 December)
+
+Most tokens go to context re-read on every step, not to writing code: each tool call re-reads the instructions
+and the whole conversation so far. So cost grows with the number of steps and the length of the session.
+
+- **One session per slice.** Start a new session at a slice boundary instead of compacting; FORK.md, the plan
+  and the "Next session" note below carry what matters. Update them before ending a session.
+- **Fewer, bigger steps.** Batch related edits in one script and related checks in one command. Don't re-read
+  a file you just edited, and read only the lines you need (grep first, then a narrow range).
+- **Short tool output.** Pipe builds and tests through `tail`/`grep` for errors and the summary line; tools
+  print one line per result (like `FORK_SIMULATE`'s monthly JSON), never whole logs.
+- **Measure in code, not in chat.** Experiments become an env switch plus a short JSON summary, not many
+  manual runs.
+- **Consult the team only at the gates** in the table above, with a pointer to the files rather than pasted
+  context, and ask for answers under ~400 words.
+- **Docs:** edit the plan by inserting a section after a known block id; don't read the whole doc.
+- **Replies to Patrik:** short; results and the one decision he needs to make.
+
+## Next session
+
+Holdings v3 ("your old cities live on") is planned, not built: brief in the plan (section "Holdings v3 brief"),
+findings in FORK.md ("Experiment: old cities as holdings"). Decided: design A (no scenario invasions in a
+holding; the empire raises threats). Open for Patrik: build v3 now or after playing M1 + holdings v2; and
+whether to take the no-invasion finding (cities barely decay; idle workers 25-38%) back to the game designer,
+which shifts v3 towards threats and growth rather than repair. Prototype 2 (start the background copy from the
+Mac `.app`) needs Patrik's Mac.
