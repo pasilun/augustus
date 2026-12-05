@@ -214,7 +214,7 @@ Keep this list short; every line here is a potential merge conflict.
 | `src/scenario/emperor_change.c` | `fork_on_emperor_change()` when the scenario's emperor change happens |
 | `src/window/message_dialog.c` | `fork_message_text()` around `lang_get_message()` in `get_custom_or_standard_lang_message()`; `fork_reply_draw_button()` in `draw_foreground_normal()`; `fork_reply_handle_button()` first in `handle_input_normal()` |
 | `src/city/message.c` | `fork_on_city_message()` in `city_message_post()`, before the pop-up opens |
-| `src/graphics/window.h` | `WINDOW_FORK_EMPEROR_REPLY`, `WINDOW_FORK_CITIZENS` and `WINDOW_FORK_HOLDINGS` at the end of `window_id` |
+| `src/graphics/window.h` | `WINDOW_FORK_EMPEROR_REPLY`, `WINDOW_FORK_CITIZENS`, `WINDOW_FORK_HOLDINGS` and `WINDOW_FORK_OLDCITY` at the end of `window_id` |
 | `src/game/file.c` | `fork_new_game()` in `clear_scenario_data()` |
 | `src/platform/SDL2/augustus.c` | after `game_init()`: run `fork_selftest_run()` if `FORK_SELFTEST` is set |
 | `src/game/file_io.c` | write the trailer after the standard save; read it after loading from file or buffer |
@@ -359,7 +359,63 @@ legal menu would not offer is refused, with the reason in the log. Both kinds la
 | `fork holding <n> mood <0-100>` | Sets its people's mood |
 | `fork holding <n> plan` | Its governor plans now (the AI if on, else his trait) |
 | `fork holding audit` | The procurator audits every holding now |
+| `fork oldcity on\|off` | Switches old cities for this session |
+| `fork oldcity keep [builder\|cautious\|greedy]` | Keeps this city as an old city and stays in it (tests the background copy) |
+| `fork oldcity quarter` | Plays a quarter now |
+| `fork oldcity threat fire\|sickness\|levy <1-3>` | Rome warns now; it strikes next quarter |
+| `fork oldcity kill` | Kills the background copy, as in a crash |
+| `fork oldcity status` | The old city to the log |
 | `fork emperor fail` | His next letter fails, with no second paid attempt: the real messenger-return path |
+
+## Holdings v3: old cities (5 December, evening)
+
+The player keeps the city he built as a holding and founds a new one; the old city's real save plays on in a
+background copy of the game, a quarter at a time, run by a governor he chose. Re-briefed the same evening towards
+threats and growth (plan: "Holdings v3 re-brief"). Switches in `features.json`: `holdings_v3`, and inside it
+`v3_threats` and `v3_growth` (all on by default). v2's town engine is untouched behind `holdings`.
+
+| File | What |
+| --- | --- |
+| `holding_sim.c` | What a governor can do to a real city, through the game's own rules: growth options (more of the industry the city already runs, food first when short, house goods before weapons; plots the game's placement accepts, near the same industry), build (charged like the player's build), repair, prepare (labour priority plus a prefecture or doctor by the most exposed houses), buy grain, tax; the threats; removing herds |
+| `holding_proto.c` | JSON-line protocol with sequence numbers; line reader; everything bounded (pure, unit-tested) |
+| `holding_child.c` | The background side: `FORK_HOLDING_CHILD=1` + `FORK_SIMULATE=holding`; reads fd 3, writes fd 4 (SDL logs to stdout); stateless: each quarter loads `in`, acts, plays 3 months, saves `out`, reports with next quarter's menu |
+| `holding_proc.c` | The game's side: `posix_spawn` of our own binary (`/proc/self/exe`, `_NSGetExecutablePath` on a Mac) with the data folder (the game's cwd) as argument, its own environment, stdio to /dev/null; nonblocking poll each frame; 60 s deadline; dead or late: kill and resend the same command, at most 3 restarts, then the city freezes with a message |
+| `oldcity_plan.c` | The governor: menu with forecasts, trait rules (builder, cautious, greedy), parsing Haiku's `{"picks":[..],"why":".."}` within his treasury, picks to actions (pure, unit-tested) |
+| `oldcity.c` | State, save section `OLDC`, the quarter cycle, Rome's threats, tribute, requests, digest, keep / replace / send money |
+| `oldcity_ui.c` | "Old city" button right of Holdings (red "!" when something needs an answer) and its window |
+
+- **Keep:** the window offers two governors; choosing saves the current city into memory and opens the map list
+  (`window_cck_selection_show`). A one-shot carry flag keeps `OLDC` across the next new game's reset; if the player
+  stays in the same city, the keep is cancelled at the next month's end. Any city can be kept (also a campaign
+  save), not only open play.
+- **Quarter:** every three main-game months the governor plans (Haiku `governor_plan`, about $0.00014 a quarter;
+  no answer within the month, or an unusable one, and his trait decides), the menu's picks plus the capital's money
+  and the tribute go to the child, and the report comes back with the city's new save. The first quarter after
+  keeping is a quiet one, to have a report to plan from.
+- **Threats** (`v3_threats`): Rome's first about six months in, then one every 9-15 months; fire season (fire risk
+  +20/30/36 a month for six months on every building but prefectures; the prefects' rounds and the game's fire
+  check decide), sickness (health -25/40/55; the game's plague below 40), grain levy (40/60/80% of the granaries).
+  Announced a quarter ahead, with the governor's reaction by trait; the player may send 500 denarii.
+- **Growth** (`v3_growth`): one or two buildings a quarter from up to three game-checked plots.
+- **Tribute:** light 20%, normal 40%, heavy 70% of the quarter's taxes, taken from the holding's treasury and booked
+  as a donation in the capital; a greedy governor keeps a tenth.
+- **Lost:** three quarters in a row in revolt (mood < 20), starving and emptying, deep in debt (< -1000) or under 50
+  people; a warning after the first. A disaster (6+ buildings lost, or 15% of people) is reported at once; a
+  yearly digest otherwise.
+- **Save:** `OLDC` v1: an i32 flag; then the state as a JSON object (bounded to 32 KB, every field clamped on
+  load, the last report as a protocol line) and the city's own save bytes (at most 8 MB; about 150 KB for
+  Syracusae). A quarter in flight when the game is saved is played again after loading.
+
+**Experiments behind it** (`FORK_SIMULATE` switches, logic only, no invasions, grown saves, 60 months):
+- `FORK_SIM_NO_HERDS=1`: herd animals search the whole map on every blocked step; in grown Syracusae months took
+  up to 5 s untended and 18 s with new buildings. Without herds 60 months take 4-6 s on this machine.
+- `FORK_SIM_BUILD=1` (rule builder, one building a quarter): idle 32% to 11% and mood 49 to 70 on 21-43; 34% to
+  17%, mood 46 to 63 on 21-40; 36% to 25% on 21-30, with 6,575 denarii instead of 942. Real placement stays; no
+  "public works" fallback needed.
+- `FORK_SIM_THREAT=<kind>:<severity>:<month>` with `FORK_SIM_PREPARE=1`: a serious fire season on the fragile
+  21-30 leaves 803 people untended and 1,244 prepared (two prefectures); a severe one 907 and 1,244. On the
+  sturdier 21-43 preparation made no clear difference (fire spread is chaotic; single seed). Sickness and the levy
+  are mild in the game's rules (health back within a year, little damage). Tune after play.
 
 ## Play log
 
@@ -375,7 +431,11 @@ Every line has `time` (wall clock), `year`, `month` and `event`. Events: `game_s
 `holding_shipment`, `holding_tribute`, `holding_built`, `holding_decayed`, `holding_lost`, `holding_tribute_set`,
 `holding_shipping_set`, `holding_order_set`, `governor_plan`, `governor_plan_ai`, `governor_plan_fallback`,
 `governor_request`, `request_funded`, `request_refused`, `governor_refused`, `governor_skimmed`,
-`procurator_finding`, `governor_pardoned`, `governor_replaced`, `holdings_panel`; `debug`,
+`procurator_finding`, `governor_pardoned`, `governor_replaced`, `holdings_panel`; `oldcity_kept`,
+`oldcity_keep_cancelled`, `oldcity_begins`, `oldcity_plan`, `oldcity_plan_ai`, `oldcity_plan_fallback`, `oldcity_quarter`,
+`oldcity_quarter_failed`, `oldcity_tribute`, `oldcity_request`, `oldcity_request_funded`, `oldcity_request_refused`,
+`oldcity_money_sent`, `oldcity_tribute_set`, `oldcity_governor_replaced`, `oldcity_threat_announced`,
+`oldcity_threat_struck`, `oldcity_danger`, `oldcity_lost`, `oldcity_frozen`, `oldcity_digest`, `oldcity_window`; `debug`,
 `debug_refused`. QA reads it to write the Playtest Log entry.
 
 ## Save format

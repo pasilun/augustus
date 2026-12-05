@@ -404,21 +404,20 @@ static void announce(void)
     const char *reaction;
     switch (city.trait) {
         case OLDCITY_TRAIT_CAUTIOUS:
-            reaction = "He means to prepare at once, if the treasury allows.";
+            reaction = "means to prepare at once, if the treasury allows.";
             break;
         case OLDCITY_TRAIT_GREEDY:
-            reaction = city.next_severity >= 3 ? "Even he will spend on this one." :
-                "He shrugs: he will spend on it only if it turns severe.";
+            reaction = city.next_severity >= 3 ? "writes that ruins pay no tax: he will prepare." :
+                "shrugs: he will spend on it only if it turns severe.";
             break;
         default:
-            reaction = city.next_severity >= 3 ? "He will prepare, grumbling at the cost to his building." :
-                "He would rather keep building than prepare.";
+            reaction = city.next_severity >= 3 ? "will prepare, grumbling at the cost to his building." :
+                "would rather keep building, and will prepare only if Rome calls it severe.";
             break;
     }
-    snprintf(text, sizeof(text), "Rome warns that %s will strike %s next quarter. Rome judges it %s. Your governor "
-        "there, %s, has been told. %s You may send him %d denarii now, from the Old city window, or trust him.",
-        oldcity_threat_words(city.next_kind), city.name, severity_word(city.next_severity), city.governor, reaction,
-        OLDCITY_FUND_AMOUNT);
+    snprintf(text, sizeof(text), "Rome warns that a %s %s will strike %s next quarter. %s, your governor there, %s "
+        "Send him %d denarii from the Old city window, or trust him.", severity_word(city.next_severity),
+        oldcity_threat_words(city.next_kind) + 2, city.name, city.governor, reaction, OLDCITY_FUND_AMOUNT);
     post_message("A warning for your old city", text);
     log_event("oldcity_threat_announced", "threat", oldcity_threat_words(city.next_kind), city.next_severity);
 }
@@ -602,9 +601,9 @@ static void plan_quarter(void)
         "You are %s, a Roman who governs %s for the player in Caesar III. The player built this city himself and "
         "left it in your care; it is a real city, and the game plays it out. Each quarter you pick one to three "
         "things from the game's menu. %s Never pick what is not on the menu, and never more than the treasury "
-        "holds. If you are resentful let it show; if loyal, sound eager. Your sentence is a Roman of your character "
-        "reporting his choice to the player: no greeting, no form of address, and no digits or figures at all. Reply "
-        "with JSON only: {\"picks\": [<numbers>], \"why\": \"<one sentence, under 25 words>\"}",
+        "holds. If you are resentful let it show; if loyal, sound eager. Speak as yourself about the one pick you care "
+        "most about, with feeling, not a list. Do not repeat Rome's warning. No greeting, no numbers or percentages "
+        "in any form. Reply with JSON only: {\"picks\": [<numbers>], \"why\": \"<one sentence, under 15 words>\"}",
         city.governor, city.name, oldcity_trait_line(city.trait));
     char threat[160];
     fork_oldcity_threat_line(threat, sizeof(threat));
@@ -661,13 +660,13 @@ static void digest(void)
     char text[900];
     const holding_report *r = &city.last;
     int change = r->population - city.year_people;
-    snprintf(text, sizeof(text), "A year in %s under %s. People: %d, %s%d since last year; %d in casae, %d in insulae "
-        "and villas. Mood %d, health %d, %d%% of workers idle. This year he built %d, rebuilt %d ruins and spent "
-        "%d denarii; %d buildings were lost. Tribute sent home: %d denarii. His words: \"%s\"%s%s",
-        city.name, city.governor, r->population, change >= 0 ? "+" : "", change, r->people[1],
-        r->people[2] + r->people[3] + r->people[4], r->mood, r->health, r->unemployed_pct, city.year_built,
-        city.year_repaired, city.year_spent, city.year_burned, city.year_tribute,
-        city.year_why[0] ? city.year_why : city.why, city.ask_amount ? " He still waits for your answer on money." : "",
+    snprintf(text, sizeof(text), "%s writes from %s: \"%s\" A year of his care: %d people (%s%d), %d new building%s, "
+        "%d ruins rebuilt, %d buildings lost, %d denarii spent. Tribute sent home: %d denarii. The people are %s, "
+        "%d%% of workers idle.%s%s", city.governor, city.name, city.year_why[0] ? city.year_why : city.why,
+        r->population, change >= 0 ? "+" : "", change, city.year_built, city.year_built == 1 ? "" : "s",
+        city.year_repaired, city.year_burned, city.year_spent, city.year_tribute,
+        r->mood >= 60 ? "content" : r->mood >= 45 ? "uneasy" : "angry", r->unemployed_pct,
+        city.ask_amount ? " He still waits for your answer on money." : "",
         city.danger_quarters ? " The city is in danger: see the Old city window." : "");
     post_message("A year in your old city", text);
     log_event("oldcity_digest", 0, 0, r->population);
@@ -742,8 +741,8 @@ static void on_report(const holding_report *r)
     // disasters come at once
     if (r->burned >= 6 || (before > 0 && r->population < before * 85 / 100)) {
         char text[500];
-        snprintf(text, sizeof(text), "Bad news from %s: %d buildings lost this quarter, and %d people where there were "
-            "%d. %s writes: \"%s\"", city.name, r->burned, r->population, before, city.governor, city.why);
+        snprintf(text, sizeof(text), "Bad news from %s: %d buildings lost this quarter, and its people fell from %d to "
+            "%d. %s writes: \"%s\"", city.name, r->burned, before, r->population, city.governor, city.why);
         post_message("Disaster in your old city", text);
     }
     // in danger: revolt, hunger or an empty chest

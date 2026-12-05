@@ -64,11 +64,17 @@ const char *oldcity_trait_line(int trait)
                 "is broken and keep a full chest; you build only when the treasury is deep. You talk of prudence.";
         case OLDCITY_TRAIT_GREEDY:
             return "You love a full purse, the city's and quietly your own: you raise taxes while the people bear it, "
-                "build what sells, and prepare only for the worst. You talk of profit.";
+                "build what sells. When Rome calls a threat severe, you always prepare first, because ruins pay no tax. You "
+                "talk of profit.";
         default:
             return "You want the city bigger and busier: idle hands put to work, new workshops and farms; you prepare "
-                "only for a severe threat and ask the capital for money without shame. You talk of stone and crews.";
+                "only when Rome calls a threat severe, and ask the capital for money without shame. You talk of stone and crews.";
     }
+}
+
+static const char *severity_word(int severity)
+{
+    return severity >= 3 ? "severe" : severity == 2 ? "serious" : "mild";
 }
 
 static void add(oldcity_menu *m, int kind, int cost, const char *format, ...)
@@ -94,19 +100,20 @@ void oldcity_plan_menu(const holding_report *r, const oldcity_forecast *f, oldci
         const holding_menu_item *item = threat == THREAT_FIRE ? &r->prepare_fire : &r->prepare_sickness;
         const char *staff = threat == THREAT_FIRE ? "prefects" : "doctors";
         if (item->type) {
-            add(m, OLDCITY_OPT_PREPARE, item->cost, "Prepare for %s: build %s by the houses most at risk "
-                "(%d denarii) and put %s first for workers.", oldcity_threat_words(threat),
+            add(m, OLDCITY_OPT_PREPARE, item->cost, "Prepare for the %s %s: build %s by the houses most at "
+                "risk (%d denarii) and put %s first for workers.", severity_word(f->severity),
+                oldcity_threat_words(threat) + 2,
                 oldcity_building_name(item->type), item->cost, staff);
             m->options[m->count - 1].item = *item;
         } else {
-            add(m, OLDCITY_OPT_PREPARE, 0, "Prepare for %s: put %s first for workers (no free plot for more).",
-                oldcity_threat_words(threat), staff);
+            add(m, OLDCITY_OPT_PREPARE, 0, "Prepare for the %s %s: put %s first for workers (no free plot "
+                "for more).", severity_word(f->severity), oldcity_threat_words(threat) + 2, staff);
         }
         m->options[m->count - 1].threat = threat;
     } else if (threat == THREAT_LEVY && r->grain_price > 0) {
         int cost = OLDCITY_GRAIN_LOADS * r->grain_price;
-        add(m, OLDCITY_OPT_PREPARE, cost, "Prepare for the grain levy: buy %d loads of food at Rome's price "
-            "(%d denarii) and put farms first for workers.", OLDCITY_GRAIN_LOADS, cost);
+        add(m, OLDCITY_OPT_PREPARE, cost, "Prepare for the %s grain levy: buy %d loads of food at Rome's price "
+            "(%d denarii) and put farms first for workers.", severity_word(f->severity), OLDCITY_GRAIN_LOADS, cost);
         m->options[m->count - 1].threat = threat;
         m->options[m->count - 1].loads = OLDCITY_GRAIN_LOADS;
     }
@@ -123,12 +130,10 @@ void oldcity_plan_menu(const holding_report *r, const oldcity_forecast *f, oldci
             r->ruins == 1 ? "" : "s", estimate);
     }
     if (r->tax < 20 && r->mood >= 45) {
-        add(m, OLDCITY_OPT_TAX_UP, 0, "Raise taxes from %d%% to %d%%: more tribute and treasury, people a little "
-            "less content (mood %d).", r->tax, r->tax + 2, r->mood);
+        add(m, OLDCITY_OPT_TAX_UP, 0, "Raise taxes: more tribute and treasury, people a little less content.");
     }
     if (r->tax >= 4 && r->mood < 60) {
-        add(m, OLDCITY_OPT_TAX_DOWN, 0, "Lower taxes from %d%% to %d%%: people happier (mood %d), less tribute.",
-            r->tax, r->tax - 2, r->mood);
+        add(m, OLDCITY_OPT_TAX_DOWN, 0, "Lower taxes: people happier, less tribute.");
     }
     if (r->treasury < OLDCITY_ASK_BELOW) {
         add(m, OLDCITY_OPT_ASK, 0, "Ask the capital for %d denarii (the treasury holds %d).", OLDCITY_ASK_AMOUNT,
@@ -347,7 +352,7 @@ void oldcity_plan_rule_why(const oldcity_menu *m, const int *picks, int n, int t
     switch (kind) {
         case OLDCITY_OPT_PREPARE:
             s = trait == OLDCITY_TRAIT_CAUTIOUS ? "Rome has warned us, and I would rather spend now than bury the city later." :
-                "This one is serious enough to spend on.";
+                trait == OLDCITY_TRAIT_GREEDY ? "Ruins pay no tax; we prepare." : "Rome's warning is too grave to ignore.";
             break;
         case OLDCITY_OPT_BUILD:
             s = trait == OLDCITY_TRAIT_GREEDY ? "Idle hands earn nothing; this will sell." :
