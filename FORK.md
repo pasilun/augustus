@@ -319,6 +319,13 @@ Results on the cloud machine (2 cores, software drawing; a Mac is faster):
   invasion it refuses every ruin (enemies nearby: the game's rule). At month 24 of the grown save it rebuilt
   32 of 55 ruins for 1,895 denarii; a year later unemployment was 0 (was 52%), food 8 months (was 0) and mood
   79 (was 30). The other 23 were not looked into yet.
+- **Repairing every quarter is not enough** (`FORK_SIM_REPAIR_EVERY=3`, 5 December; the monthly line now has
+  `enemies` and `prefects`, the workers in prefectures): the grown save holds 155 buildings to month 36, but
+  people fall from 1,350 to 820 and prefecture workers from 66 to 33, because more buildings now share fewer
+  workers. The scenario's second invasion (month 37) finds the city without soldiers; prefects drop to 0, fires
+  spread, repairs are refused while enemies stay, and by month 47 five people are left. Untended, the city
+  shrinks to 514 but survives (fewer buildings, enemies leave sooner). A governor needs labour priority and
+  "let a district go", and a holding needs an answer to invasions.
 - **A background city is Caesar III alone:** `fork_on_month_end()` returns at once under `FORK_SIMULATE`, so
   no Emperor, citizens or holdings run inside it.
 - **The main game:** a background copy simulating nonstop cost the main game about 15% of its frames (40 to

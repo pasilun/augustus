@@ -4,7 +4,6 @@
 #include "building/type.h"
 #include "city/figures.h"
 #include "city/finance.h"
-#include "map/building.h"
 #include "city/labor.h"
 #include "city/population.h"
 #include "city/resource.h"
@@ -90,16 +89,27 @@ static void census(city_census *c)
     }
 }
 
+static int city_count_prefect_workers(void)
+{
+    int workers = 0;
+    for (building *b = building_first_of_type(BUILDING_PREFECTURE); b; b = b->next_of_type) {
+        if (b->state == BUILDING_STATE_IN_USE) {
+            workers += b->num_workers;
+        }
+    }
+    return workers;
+}
+
 static void print_month(int month, double ms)
 {
     city_census c;
     census(&c);
     printf("{\"month\":%d,\"ms\":%.1f,\"peak_kb\":%ld,\"population\":%d,\"tents\":%d,\"casae\":%d,\"insulae\":%d,"
         "\"villas\":%d,\"palaces\":%d,\"houses\":%d,\"buildings\":%d,\"ruins\":%d,\"burning\":%d,\"treasury\":%d,"
-        "\"mood\":%d,\"unemployed\":%d,\"food_months\":%d}\n", month, ms, peak_kb(), city_population(), c.people[0],
+        "\"mood\":%d,\"unemployed\":%d,\"food_months\":%d,\"enemies\":%d,\"prefects\":%d}\n", month, ms, peak_kb(), city_population(), c.people[0],
         c.people[1], c.people[2], c.people[3], c.people[4], c.houses, c.buildings, c.ruins, c.burning,
         city_finance_treasury(), city_sentiment(), city_labor_unemployment_percentage(),
-        city_resource_food_supply_months());
+        city_resource_food_supply_months(), city_figures_enemies(), city_count_prefect_workers());
     fflush(stdout);
 }
 
@@ -121,11 +131,6 @@ static void repair_all_ruins(void)
             continue;
         }
         asked++;
-        building *rubble = building_get(map_building_rubble_building_id(b->grid_offset));
-        printf("{\"ruin\":%d,\"type\":%d,\"og_type\":%d,\"rubble_id\":%d,\"repairable\":%d,\"enemy_near\":%d}\n",
-            b->id, b->type, b->data.rubble.og_type, rubble ? rubble->id : 0,
-            building_can_repair_type(b->type) || building_can_repair_type(b->data.rubble.og_type),
-            city_figures_enemies() > 0);
         int spent = building_repair_at(b->grid_offset);
         if (spent > 0) {
             repaired++;
@@ -162,8 +167,10 @@ int fork_simulate_run(void (*pump_window_events)(void))
     print_month(0, 0);
     const char *repair_text = getenv("FORK_SIM_REPAIR_AT");
     int repair_at = repair_text ? atoi(repair_text) : -1;
+    const char *every_text = getenv("FORK_SIM_REPAIR_EVERY"); // months between repairs: a governor's quarter
+    int repair_every = every_text ? atoi(every_text) : 0;
     for (int m = 1; m <= months; m++) {
-        if (m - 1 == repair_at) {
+        if (m - 1 == repair_at || (repair_every > 0 && (m - 1) % repair_every == 0)) {
             repair_all_ruins();
         }
         double month_start = now_ms();
