@@ -71,6 +71,13 @@ and 5 can.
 
 ## Working rules
 
+- **Fit as if the original team built it** (Patrik, 5 December; the pitch's fifth pillar): everything new looks,
+  reads and behaves like Caesar III. News comes as dated letters in the message list; things are looked up on the
+  advisor screens and the empire map; answers use the game's own controls. No modern cards, panels or widgets
+  drawn over the city, nothing reporting on a timer. AI characters see what a player in their place would see
+  and act with the player's tools; the game invents no events for them. The game designer and writer check
+  every slice against this.
+
 - New code in `src/fork/` and `src/ai/`; one-line hooks into upstream files, listed in FORK.md.
 - Fork save data in versioned trailer sections; keep loaders for old versions.
 - The AI picks from a legal menu the game builds; the game decides every effect.

@@ -18,7 +18,6 @@
 #include "scenario/custom_messages.h"
 #include "scenario/message_media_text_blob.h"
 #include "scenario/property.h"
-#include "window/cck_selection.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -38,6 +37,15 @@ static const char *NOMINA[] = { "Fabius Rufus", "Licinius Crassus", "Valerius Fl
     "Aemilius Lepidus", "Junius Brutus", "Cassius Longinus", "Domitius Ahenobarbus" };
 
 static fork_oldcity city;
+
+#define MAX_LETTERS 12
+
+static struct {
+    int ids[MAX_LETTERS];      /**< his letters in the message list, newest last: each has a Reply */
+    int count;
+    int last_quarter;          /**< quarter of his last letter */
+} letters;
+
 
 static struct {
     int carry;                 /**< keep the old city across the next new game */
@@ -74,10 +82,20 @@ static void clear_city(void)
 {
     free(city.save);
     memset(&city, 0, sizeof(city));
+    memset(&letters, 0, sizeof(letters));
     city.kept_month = -1;
 }
 
 // ---- Messages and the play log ----
+
+static void remember_letter(int id)
+{
+    if (letters.count == MAX_LETTERS) {
+        memmove(letters.ids, letters.ids + 1, sizeof(int) * (MAX_LETTERS - 1));
+        letters.count--;
+    }
+    letters.ids[letters.count++] = id;
+}
 
 static void post_message(const char *title, const char *text)
 {
@@ -96,6 +114,16 @@ static void post_message(const char *title, const char *text)
     message->title = message_media_text_blob_add_encoded(clean_title);
     message->display_text = message_media_text_blob_add_encoded(rich);
     city_message_post(0, MESSAGE_CUSTOM_MESSAGE, message->id, 0);
+    remember_letter(message->id);
+    letters.last_quarter = city.quarters;
+}
+
+/** A letter from the governor, titled as the game titles its own: "From the governor of Syracusae" */
+static void post_letter(const char *text)
+{
+    char title[96];
+    snprintf(title, sizeof(title), "From the governor of %s", city.name);
+    post_message(title, text);
 }
 
 static void log_event(const char *event, const char *key, const char *value, int amount)
@@ -135,6 +163,8 @@ static cJSON *state_to_json(void)
         cJSON_AddStringToObject(o, "last", report);
     }
     cJSON_AddNumberToObject(o, "next_name", data.next_name);
+    cJSON_AddItemToObject(o, "letters", cJSON_CreateIntArray(letters.ids, letters.count));
+    cJSON_AddNumberToObject(o, "last_letter_quarter", letters.last_quarter);
     return o;
 }
 
@@ -155,6 +185,16 @@ static void state_from_json(const cJSON *o)
     if (cJSON_IsString(last) && last->valuestring) {
         holding_proto_parse_report(last->valuestring, &city.last);
     }
+    letters.count = 0;
+    const cJSON *ids = cJSON_GetObjectItemCaseSensitive(o, "letters");
+    const cJSON *id;
+    cJSON_ArrayForEach(id, ids) {
+        if (cJSON_IsNumber(id) && letters.count < MAX_LETTERS) {
+            letters.ids[letters.count++] = (int) id->valuedouble;
+        }
+    }
+    const cJSON *lq = cJSON_GetObjectItemCaseSensitive(o, "last_letter_quarter");
+    letters.last_quarter = cJSON_IsNumber(lq) ? (int) lq->valuedouble : 0;
     const cJSON *n = cJSON_GetObjectItemCaseSensitive(o, "next_name");
     if (cJSON_IsNumber(n)) {
         data.next_name = (int) n->valuedouble;
@@ -457,10 +497,10 @@ static void dispatch(const oldcity_menu *m, const int *picks, int n, const char 
         city.ask_amount = ask;
         city.ask_month = now_month();
         char text[600];
-        snprintf(text, sizeof(text), "%s writes from %s: \"%s\" He asks the capital for %d denarii. Fund or refuse it "
-            "in the Old city window; unanswered in three months, it counts as a refusal.", city.governor, city.name,
-            why, ask);
-        post_message("Your old city asks for money", text);
+        snprintf(text, sizeof(text), "The treasury of %s runs low, and I must ask you for %d denarii. \"%s\" "
+            "Answer me with Reply. If I hear nothing in three months, I will take it as a refusal. %s, governor.",
+            city.name, ask, why, city.governor);
+        post_letter(text);
         log_event("oldcity_request", "why", why, ask);
     }
     snprintf(city.why, sizeof(city.why), "%s", why);
@@ -607,21 +647,22 @@ static void start_quarter(void)
 
 // ---- A quarter's report ----
 
-static void digest(void)
+/** A routine letter, every two or three game years when nothing else made him write */
+static void routine_letter(void)
 {
-    char text[900];
+    char text[900], events[300];
     const holding_report *r = &city.last;
-    int change = r->population - city.year_people;
-    snprintf(text, sizeof(text), "%s writes from %s: \"%s\" A year of his care: %d people (%s%d), %d new building%s, "
-        "%d ruins rebuilt, %d buildings lost, %d denarii spent. Tribute sent home: %d denarii. The people are %s, "
-        "%d%% of workers idle.%s%s", city.governor, city.name, city.year_why[0] ? city.year_why : city.why,
-        r->population, change >= 0 ? "+" : "", change, city.year_built, city.year_built == 1 ? "" : "s",
-        city.year_repaired, city.year_burned, city.year_spent, city.year_tribute,
-        r->mood >= 60 ? "content" : r->mood >= 45 ? "uneasy" : "angry", r->unemployed_pct,
-        city.ask_amount ? " He still waits for your answer on money." : "",
-        city.danger_quarters ? " The city is in danger: see the Old city window." : "");
-    post_message("A year in your old city", text);
-    log_event("oldcity_digest", 0, 0, r->population);
+    oldcity_plan_events(r, events, sizeof(events));
+    char skim[80] = "";
+    if (city.total_skimmed) {
+        snprintf(skim, sizeof(skim), " (and, between us, %d for my own trouble)", city.total_skimmed);
+    }
+    snprintf(text, sizeof(text), "All is in order in %s. \"%s\" %s%s The city has %d people, against %d when you "
+        "left it, and has sent %d denarii home%s. %s, governor.", city.name,
+        city.year_why[0] ? city.year_why : city.why, city.outcome[0] ? city.outcome : "", city.outcome[0] ? " " : "",
+        r->population, city.kept_population, city.total_tribute, skim, city.governor);
+    post_letter(text);
+    log_event("oldcity_letter", 0, 0, r->population);
     city.year_people = r->population;
     city.year_built = city.year_spent = city.year_repaired = city.year_burned = city.year_tribute = 0;
     city.year_why[0] = 0;
@@ -631,7 +672,7 @@ static void lose(const char *why)
 {
     char text[500];
     snprintf(text, sizeof(text), "%s is lost to you: %s. %s goes home in disgrace.", city.name, why, city.governor);
-    post_message("Your old city is lost", text);
+    post_message("A city is lost", text);
     log_event("oldcity_lost", "why", why, 0);
     clear_city();
 }
@@ -712,12 +753,17 @@ static void on_report(const holding_report *r)
         snprintf(city.year_why, sizeof(city.year_why), "%s", city.why);
     }
     log_event("oldcity_quarter", "did", city.last_did, r->population);
+    int wrote = 0;
     // disasters come at once
     if (r->burned >= 6 || (before > 0 && r->population < before * 85 / 100)) {
         char text[500];
-        snprintf(text, sizeof(text), "Bad news from %s: %d buildings lost this quarter, and its people fell from %d to "
-            "%d. %s writes: \"%s\"", city.name, r->burned, before, r->population, city.governor, city.why);
-        post_message("Disaster in your old city", text);
+        char events[300];
+        oldcity_plan_events(r, events, sizeof(events));
+        snprintf(text, sizeof(text), "I write with bad news. %s %d buildings are lost, and the people have fallen from "
+            "%d to %d. %s%s\"%s\" %s, governor.", events, r->burned, before, r->population, city.outcome,
+            city.outcome[0] ? " " : "", city.why, city.governor);
+        post_letter(text);
+        wrote = 1;
     }
     // in danger: revolt, hunger or an empty chest
     int danger = r->mood < 20 || (r->food_months == 0 && r->population < before * 90 / 100) || r->treasury < -1000 ||
@@ -725,18 +771,38 @@ static void on_report(const holding_report *r)
     city.danger_quarters = danger ? city.danger_quarters + 1 : 0;
     if (city.danger_quarters == 1) {
         char text[400];
-        snprintf(text, sizeof(text), "%s is in danger: %s. If nothing changes in two quarters it is lost. Send money or "
-            "a new governor from the Old city window.", city.name, r->mood < 20 ? "its people are close to revolt" :
-            r->treasury < -1000 ? "its treasury is deep in debt" : "it is starving and emptying");
-        post_message("Your old city is in danger", text);
+        snprintf(text, sizeof(text), "%s is in danger: %s. If nothing changes, it will be lost within two quarters. "
+            "Send money, or a governor who can do better, with Reply. %s, governor.", city.name,
+            r->mood < 20 ? "the people are close to revolt" : r->treasury < -1000 ? "the treasury is deep in debt" :
+            "it is starving and emptying", city.governor);
+        post_letter(text);
+        wrote = 1;
         log_event("oldcity_danger", 0, 0, city.danger_quarters);
     } else if (city.danger_quarters >= 3) {
         lose(r->mood < 20 ? "its people rose against the governor" : r->treasury < -1000 ? "it went bankrupt" :
             "it starved and emptied");
         return;
     }
-    if (city.quarters % 4 == 0) {
-        digest();
+    if (first) {
+        char text[700];
+        snprintf(text, sizeof(text), "I have taken charge of %s in your name, as you commanded. It has %d people, "
+            "and its treasury holds %d denarii. I will send the tribute each quarter and write when there is news. "
+            "Should you wish to change the tribute, send money, or replace me, answer any of my letters with Reply. "
+            "%s, governor.", city.name, r->population, r->treasury, city.governor);
+        post_letter(text);
+        wrote = 1;
+    }
+    // a bet clearly lost: he left a worry and it struck (at most every other quarter)
+    int struck = r->ev_fires || r->ev_god_wrath || r->ev_sickness || r->ev_caesar_wrath;
+    if (!wrote && struck && city.outcome[0] && city.quarters - letters.last_quarter >= 2) {
+        char text[600];
+        snprintf(text, sizeof(text), "News from %s. %s \"%s\" %s, governor.", city.name, city.outcome, city.why,
+            city.governor);
+        post_letter(text);
+        wrote = 1;
+    }
+    if (!wrote && city.quarters - letters.last_quarter >= 10) {
+        routine_letter();
     }
 }
 
@@ -752,9 +818,9 @@ void fork_oldcity_on_frame(void)
         city.in_flight = 0;
         city.frozen = 1;
         char text[400];
-        snprintf(text, sizeof(text), "The messengers from %s have stopped coming: the background copy of the city failed "
-            "three times. The city waits, unchanged, until you load this save again.", city.name);
-        post_message("Your old city is silent", text);
+        snprintf(text, sizeof(text), "No messenger has come from %s for many months. (The background copy of the city "
+            "failed three times; the city waits, unchanged, until you load this save again.)", city.name);
+        post_message("Silence from a city", text);
         log_event("oldcity_frozen", 0, 0, holding_proc_restarts());
     }
 }
@@ -875,7 +941,6 @@ const char *fork_oldcity_keep(int candidate_index)
     city.kept_month = -1;
     data.carry = 1;
     log_event("oldcity_kept", "governor", names[c], 0);
-    window_cck_selection_show();
     return 0;
 }
 
@@ -1021,4 +1086,97 @@ int fork_oldcity_debug_carried(void)
 int fork_oldcity_debug_busy(void)
 {
     return city.in_flight || city.planning;
+}
+
+// ---- Answers: Reply on any of his letters ----
+
+enum { REPLY_FUND, REPLY_REFUSE, REPLY_SEND, REPLY_LIGHTER, REPLY_HEAVIER, REPLY_REPLACE };
+
+int fork_oldcity_owns_letter(int custom_message_id)
+{
+    if (!city.active || custom_message_id <= 0) {
+        return 0;
+    }
+    for (int i = 0; i < letters.count; i++) {
+        if (letters.ids[i] == custom_message_id) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int reply_kinds(int *kinds)
+{
+    int n = 0;
+    if (city.ask_amount) {
+        kinds[n++] = REPLY_FUND;
+        kinds[n++] = REPLY_REFUSE;
+    }
+    kinds[n++] = REPLY_SEND;
+    if (!city.ask_amount && city.tribute > OLDCITY_TRIBUTE_LIGHT) {
+        kinds[n++] = REPLY_LIGHTER;
+    }
+    if (!city.ask_amount && city.tribute < OLDCITY_TRIBUTE_HEAVY) {
+        kinds[n++] = REPLY_HEAVIER;
+    }
+    kinds[n++] = REPLY_REPLACE;
+    return n > 4 ? 4 : n; // the window holds four
+}
+
+int fork_oldcity_reply_count(void)
+{
+    int kinds[6];
+    return city.active ? reply_kinds(kinds) : 0;
+}
+
+const char *fork_oldcity_reply_label(int index)
+{
+    static char label[96];
+    int kinds[6];
+    int n = reply_kinds(kinds);
+    if (index < 0 || index >= n) {
+        return "";
+    }
+    switch (kinds[index]) {
+        case REPLY_FUND: snprintf(label, sizeof(label), "Send the %d denarii he asks for", city.ask_amount); break;
+        case REPLY_REFUSE: snprintf(label, sizeof(label), "Refuse him the money"); break;
+        case REPLY_SEND: snprintf(label, sizeof(label), "Send him %d denarii", OLDCITY_FUND_AMOUNT); break;
+        case REPLY_LIGHTER: snprintf(label, sizeof(label), "Ask a lighter tribute (now %s)", TRIBUTE_NAMES[city.tribute]); break;
+        case REPLY_HEAVIER: snprintf(label, sizeof(label), "Ask a heavier tribute (now %s)", TRIBUTE_NAMES[city.tribute]); break;
+        default: snprintf(label, sizeof(label), "Replace him (%d denarii)", OLDCITY_REPLACE_COST); break;
+    }
+    return label;
+}
+
+const char *fork_oldcity_reply(int index)
+{
+    int kinds[6];
+    int n = reply_kinds(kinds);
+    if (!city.active || index < 0 || index >= n) {
+        return "no such answer";
+    }
+    switch (kinds[index]) {
+        case REPLY_FUND: return fork_oldcity_fund_request();
+        case REPLY_REFUSE: return fork_oldcity_refuse_request();
+        case REPLY_SEND: return fork_oldcity_send_money();
+        case REPLY_LIGHTER:
+            city.tribute--;
+            log_event("oldcity_tribute_set", "tribute", TRIBUTE_NAMES[city.tribute], 0);
+            return 0;
+        case REPLY_HEAVIER:
+            city.tribute++;
+            log_event("oldcity_tribute_set", "tribute", TRIBUTE_NAMES[city.tribute], 0);
+            return 0;
+        default: return fork_oldcity_replace_governor();
+    }
+}
+
+const char *fork_oldcity_governor_name(void)
+{
+    return city.active ? city.governor : "";
+}
+
+int fork_oldcity_debug_last_letter(void)
+{
+    return letters.count ? letters.ids[letters.count - 1] : 0;
 }

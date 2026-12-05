@@ -1,0 +1,175 @@
+#include "fork/oldcity_victory.h"
+
+#include "city/victory.h"
+#include "core/string.h"
+#include "fork/oldcity.h"
+#include "fork/playlog.h"
+#include "fork/text.h"
+#include "game/campaign.h"
+#include "graphics/graphics.h"
+#include "graphics/panel.h"
+#include "graphics/text.h"
+#include "graphics/window.h"
+#include "input/input.h"
+#include "scenario/property.h"
+#include "window/city.h"
+
+#include <stdio.h>
+
+#define LABEL_X 80
+#define LABEL_WIDTH_BLOCKS 30
+#define LABEL_WIDTH (LABEL_WIDTH_BLOCKS * 16)
+#define LABEL_HEIGHT 20
+
+static struct {
+    int focused;
+    int choice_focus;      /**< 1, 2: a governor; 3: back */
+} data;
+
+static const uint8_t *ascii(const char *text)
+{
+    const uint8_t *converted = string_from_ascii(text);
+    return converted ? converted : string_from_ascii("?");
+}
+
+static int shown(void)
+{
+    return city_victory_state() == VICTORY_STATE_WON && fork_oldcity_can_keep(0);
+}
+
+/** Below the dialog's own choices: under "Continue governing" when it offers them, else under "Accept" */
+static int label_y(void)
+{
+    return (!game_campaign_is_original() || scenario_campaign_rank() >= 2) ? 336 : 272;
+}
+
+void fork_victory_draw(void)
+{
+    if (!shown()) {
+        data.focused = 0;
+        return;
+    }
+    graphics_in_dialog();
+    large_label_draw(LABEL_X, label_y(), LABEL_WIDTH_BLOCKS, data.focused);
+    text_draw_centered(ascii("Accept promotion, and leave this city to a governor"), LABEL_X, label_y() + 6,
+        LABEL_WIDTH, FONT_NORMAL_GREEN, 0);
+    graphics_reset_dialog();
+}
+
+static int inside(const mouse *m, int x, int y, int w, int h)
+{
+    return m->x >= x && m->x < x + w && m->y >= y && m->y < y + h;
+}
+
+// ---- Choosing the governor, in the victory dialog's own style ----
+
+// Exactly over the victory dialog's own panel
+#define PANEL_X 48
+#define PANEL_Y 128
+#define PANEL_W_BLOCKS 34
+#define PANEL_H_BLOCKS 15
+
+static int choice_y(int i)
+{
+    return PANEL_Y + 80 + i * 64;
+}
+
+static void draw_choice_background(void)
+{
+    window_draw_underlying_window();
+    graphics_in_dialog();
+    outer_panel_draw(PANEL_X, PANEL_Y, PANEL_W_BLOCKS, PANEL_H_BLOCKS);
+    char line[160];
+    char name[64];
+    snprintf(name, sizeof(name), "%s", "this city");
+    text_draw_centered(ascii("A governor for the city"), PANEL_X, PANEL_Y + 16, PANEL_W_BLOCKS * 16,
+        FONT_LARGE_BLACK, 0);
+    snprintf(line, sizeof(line), "Who shall govern it while you serve Caesar elsewhere?");
+    text_draw_centered(ascii(line), PANEL_X, PANEL_Y + 50, PANEL_W_BLOCKS * 16, FONT_NORMAL_BLACK, 0);
+    char names[2][OLDCITY_GOVERNOR_LENGTH];
+    int traits[2];
+    fork_oldcity_candidates(names, traits);
+    for (int i = 0; i < 2; i++) {
+        static const char *SAYS[OLDCITY_TRAITS] = {
+            "A builder: he puts idle hands to work, and gambles with fire.",
+            "Cautious: he guards against every risk, and builds little.",
+            "Greedy: he taxes, pleases Caesar, and keeps a tenth."
+        };
+        snprintf(line, sizeof(line), "%s", SAYS[traits[i]]);
+        fork_text_clean(line);
+        text_draw_centered(ascii(line), PANEL_X, choice_y(i) + 26, PANEL_W_BLOCKS * 16, FONT_NORMAL_BLACK, 0);
+    }
+    graphics_reset_dialog();
+}
+
+static void draw_choice_foreground(void)
+{
+    graphics_in_dialog();
+    char names[2][OLDCITY_GOVERNOR_LENGTH];
+    int traits[2];
+    fork_oldcity_candidates(names, traits);
+    for (int i = 0; i < 2; i++) {
+        large_label_draw(LABEL_X, choice_y(i), LABEL_WIDTH_BLOCKS, data.choice_focus == i + 1);
+        char label[96];
+        snprintf(label, sizeof(label), "%s", names[i]);
+        fork_text_clean(label);
+        text_draw_centered(ascii(label), LABEL_X, choice_y(i) + 6, LABEL_WIDTH, FONT_NORMAL_GREEN, 0);
+    }
+    large_label_draw(LABEL_X, choice_y(2), LABEL_WIDTH_BLOCKS, data.choice_focus == 3);
+    text_draw_centered(ascii("Back"), LABEL_X, choice_y(2) + 6, LABEL_WIDTH, FONT_NORMAL_GREEN, 0);
+    graphics_reset_dialog();
+}
+
+static void handle_choice_input(const mouse *m, const hotkeys *h)
+{
+    const mouse *md = mouse_in_dialog(m);
+    data.choice_focus = 0;
+    for (int i = 0; i < 3; i++) {
+        if (inside(md, LABEL_X, choice_y(i), LABEL_WIDTH, LABEL_HEIGHT)) {
+            data.choice_focus = i + 1;
+        }
+    }
+    if (md->left.went_up && data.choice_focus) {
+        if (data.choice_focus == 3) {
+            window_go_back();
+            return;
+        }
+        const char *why = fork_oldcity_keep(data.choice_focus - 1);
+        if (why) {
+            window_go_back();
+            return;
+        }
+        window_city_show(); // as the dialog's own "Accept promotion" does: the mission ends from here
+        return;
+    }
+    if (input_go_back_requested(m, h)) {
+        window_go_back();
+    }
+}
+
+void fork_victory_show_choice(void)
+{
+    data.choice_focus = 0;
+    window_type window = {
+        WINDOW_FORK_OLDCITY,
+        draw_choice_background,
+        draw_choice_foreground,
+        handle_choice_input
+    };
+    window_show(&window);
+    fork_playlog_note("oldcity_choose_governor", 0, 0);
+}
+
+int fork_victory_handle_input(const mouse *m_dialog)
+{
+    if (!shown()) {
+        data.focused = 0;
+        return 0;
+    }
+    data.focused = inside(m_dialog, LABEL_X, label_y(), LABEL_WIDTH, LABEL_HEIGHT);
+    if (data.focused && m_dialog->left.went_up) {
+        fork_victory_show_choice();
+        return 1;
+    }
+    return data.focused && m_dialog->left.went_down;
+}

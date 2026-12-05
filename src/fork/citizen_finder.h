@@ -2,8 +2,6 @@
 #define FORK_CITIZEN_FINDER_H
 
 #include "fork/citizens.h"
-#include "input/hotkey.h"
-#include "input/mouse.h"
 
 /**
  * @file
@@ -18,23 +16,13 @@
 /** The walker carrying this citizen's name, 0 if none is out (they are at home) */
 int fork_finder_walker(const fork_citizen *c);
 
-/** Draws the Citizens button in the city view (screen coordinates) */
-void fork_finder_draw_button(void);
-
-/** First in the city window's input handling. Returns 1 if the input was used. */
-int fork_finder_handle_city_input(const mouse *m, const hotkeys *h);
-
-/** Every frame in the city view: keeps the camera on a followed citizen */
-void fork_finder_on_frame(void);
-
-void fork_finder_show_panel(void);
-
-/** Serial of the citizen being followed, 0 if none */
-int fork_finder_following(void);
-
-void fork_finder_follow(int serial);
-void fork_finder_stop_following(void);
-
+/** The notable citizen a walker carries, 0 if none */
+const fork_citizen *fork_finder_citizen_for_walker(int figure_id);
+/**
+ * In the game's own walker info window (hook at the end of draw_normal_figure() in window/building/figures.c):
+ * who this walker is, if a notable citizen, and what troubles him. Plain ints, no building_info_context.
+ */
+void fork_figure_info_draw(int figure_id, int x_offset, int y_offset, int width_blocks);
 /** New game or load: stops following and forgets every walker tag */
 void fork_finder_reset(void);
 

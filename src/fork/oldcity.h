@@ -69,9 +69,15 @@ const fork_oldcity *fork_oldcity_get(void);  /**< 0 when there is none */
 int fork_oldcity_can_keep(const char **why);
 /** The two governors offered when keeping a city: names and traits for the window's buttons */
 void fork_oldcity_candidates(char names[2][OLDCITY_GOVERNOR_LENGTH], int traits[2]);
-/** Keeps the city as a holding with candidate 0 or 1 and opens the scenario list for a new one. */
+/** Keeps the city as a holding with candidate 0 or 1; it comes along into the next new game (the next mission). */
 const char *fork_oldcity_keep(int candidate);
 const char *fork_oldcity_cycle_tribute(void);
+/** His letters carry a Reply: up to four answers (fund, refuse, send money, tribute, replace him) */
+int fork_oldcity_owns_letter(int custom_message_id);
+int fork_oldcity_reply_count(void);
+const char *fork_oldcity_reply_label(int index);
+const char *fork_oldcity_reply(int index);
+const char *fork_oldcity_governor_name(void);
 const char *fork_oldcity_send_money(void);
 const char *fork_oldcity_fund_request(void);
 const char *fork_oldcity_refuse_request(void);
@@ -88,5 +94,6 @@ void fork_oldcity_debug_status(void);
 int fork_oldcity_debug_busy(void);
 void fork_oldcity_debug_forget(void);
 int fork_oldcity_debug_carried(void);
+int fork_oldcity_debug_last_letter(void);
 
 #endif // FORK_OLDCITY_H

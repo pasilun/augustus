@@ -4,6 +4,8 @@
 #include "core/string.h"
 #include "fork/emperor.h"
 #include "fork/letter.h"
+#include "fork/oldcity.h"
+#include "fork/text.h"
 #include "graphics/button.h"
 #include "graphics/color.h"
 #include "graphics/generic_button.h"
@@ -44,6 +46,7 @@ static struct {
         int focused;
     } reply_button;
     int letter;               /**< The letter in the open message window, -1 if none */
+    int governor;             /**< The open letter is from the old city's governor: his answers, no fee */
     unsigned int focus_option;
 } data;
 
@@ -58,7 +61,8 @@ void fork_reply_draw_button(int custom_message_id, int text_id, int year, int mo
     int x, int y, int width, int height)
 {
     data.letter = fork_emperor_letter_for_message(custom_message_id, text_id, year, month, param1);
-    data.reply_button.visible = fork_emperor_can_reply(data.letter);
+    data.governor = !fork_emperor_can_reply(data.letter) && fork_oldcity_owns_letter(custom_message_id);
+    data.reply_button.visible = fork_emperor_can_reply(data.letter) || data.governor;
     if (!data.reply_button.visible) {
         return;
     }
@@ -90,11 +94,24 @@ static void own_text_entered(const uint8_t *text)
     send(utf8);
 }
 
+/** The governor's answers fill the three option slots, then the "own" slot: up to four */
+static int governor_answer(int option)
+{
+    return option == OWN_OPTION ? FORK_LETTER_MAX_REPLIES : option;
+}
+
 static void button_option(const generic_button *button)
 {
     int option = button->parameter1;
     if (option == CANCEL_OPTION) {
         window_go_back();
+        return;
+    }
+    if (data.governor) {
+        int answer = governor_answer(option);
+        if (answer < fork_oldcity_reply_count() && !fork_oldcity_reply(answer)) {
+            window_go_back();
+        }
         return;
     }
     if (!fork_emperor_can_afford_reply()) {
@@ -129,6 +146,9 @@ static void layout(void)
 
 static int option_visible(int option)
 {
+    if (data.governor) {
+        return option == CANCEL_OPTION || governor_answer(option) < fork_oldcity_reply_count();
+    }
     return option >= fork_emperor_num_reply_options(data.letter) ? option >= OWN_OPTION : 1;
 }
 
@@ -137,6 +157,14 @@ static void draw_background(void)
     window_draw_underlying_window();
     graphics_in_dialog();
     outer_panel_draw(WINDOW_X, WINDOW_Y, WINDOW_WIDTH_BLOCKS, WINDOW_HEIGHT_BLOCKS);
+    if (data.governor) {
+        char title[96];
+        snprintf(title, sizeof(title), "Reply to %s", fork_oldcity_governor_name());
+        fork_text_clean(title);
+        text_draw_centered(ascii(title), WINDOW_X, WINDOW_Y + 20, WINDOW_WIDTH_BLOCKS * BLOCK_SIZE, FONT_LARGE_BLACK, 0);
+        graphics_reset_dialog();
+        return; // his messengers cost nothing: the city's own riders
+    }
     text_draw_centered(ascii("Reply to the Emperor"), WINDOW_X, WINDOW_Y + 20, WINDOW_WIDTH_BLOCKS * BLOCK_SIZE,
         FONT_LARGE_BLACK, 0);
     char fee[96];
@@ -160,8 +188,9 @@ static void draw_foreground(void)
         int x = WINDOW_X + button->x;
         int y = WINDOW_Y + button->y;
         button_border_draw(x, y, button->width, button->height, data.focus_option == (unsigned int) i + 1);
-        const char *label = i == OWN_OPTION ? "Write your own..." : i == CANCEL_OPTION ? "Cancel" :
-            fork_emperor_reply_option(data.letter, i);
+        const char *label = data.governor ? (i == CANCEL_OPTION ? "Cancel" :
+            fork_oldcity_reply_label(governor_answer(i))) : i == OWN_OPTION ? "Write your own..." :
+            i == CANCEL_OPTION ? "Cancel" : fork_emperor_reply_option(data.letter, i);
         text_draw_centered(ascii(label), x, y + 9, button->width, FONT_NORMAL_BLACK, 0);
     }
     graphics_reset_dialog();
@@ -170,6 +199,24 @@ static void draw_foreground(void)
 static void handle_input(const mouse *m, const hotkeys *h)
 {
     const mouse *m_dialog = mouse_in_dialog(m);
+    if (data.governor) {
+        unsigned int focus = 0;
+        data.focus_option = 0;
+        for (int i = 0; i <= CANCEL_OPTION; i++) {
+            if (option_visible(i) &&
+                generic_buttons_handle_mouse(m_dialog, WINDOW_X, WINDOW_Y, &options[i], 1, &focus)) {
+                return;
+            }
+            if (focus) {
+                data.focus_option = i + 1;
+                focus = 0;
+            }
+        }
+        if (input_go_back_requested(m, h)) {
+            window_go_back();
+        }
+        return;
+    }
     // Hidden guided options have no button: hand only the visible ones to the mouse
     int num_options = fork_emperor_num_reply_options(data.letter);
     int first = num_options < FORK_LETTER_MAX_REPLIES ? OWN_OPTION : 0;
@@ -207,7 +254,7 @@ void fork_reply_show(void)
 
 int fork_reply_handle_button(const mouse *m)
 {
-    if (!data.reply_button.visible || !fork_emperor_can_reply(data.letter)) {
+    if (!data.reply_button.visible || (!data.governor && !fork_emperor_can_reply(data.letter))) {
         data.reply_button.focused = 0;
         return 0;
     }

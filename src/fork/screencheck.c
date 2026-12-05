@@ -10,8 +10,13 @@
 #include "fork/reply.h"
 #include "fork/holdings.h"
 #include "fork/oldcity.h"
-#include "fork/oldcity_ui.h"
-#include "fork/holdings_ui.h"
+#include "fork/features.h"
+#include "fork/oldcity_victory.h"
+#include "city/victory.h"
+#include "figure/figure.h"
+#include "window/building_info.h"
+#include "window/message_dialog.h"
+#include "window/victory_dialog.h"
 #include "empire/city.h"
 #include "empire/empire.h"
 #include "empire/object.h"
@@ -34,18 +39,16 @@
 typedef enum {
     STEP_START = 0,
     STEP_CITY,
-    STEP_PANEL,
-    STEP_FOLLOW,
+    STEP_WALKER,
     STEP_REQUEST_CANNED,
     STEP_REQUEST_LETTER,
     STEP_REPLY,
-    STEP_HOLDINGS,
     STEP_EMPIRE,
-    STEP_OLDCITY_EMPTY,
+    STEP_VICTORY,
+    STEP_CHOOSE,
     STEP_OLDCITY_WAIT,
-    STEP_OLDCITY_WAIT2,
-    STEP_OLDCITY_FULL,
-    STEP_OLDCITY_BUTTON,
+    STEP_LETTER,
+    STEP_GOVERNOR_REPLY,
     STEP_DONE
 } step;
 
@@ -56,6 +59,7 @@ static struct {
     long step_started;
     int frames;
     int request_id;
+    int walker;
     int failures;
 } data;
 
@@ -92,22 +96,6 @@ static void fail(const char *what)
     printf("[fork screencheck] FAIL: %s\n", what);
     fflush(stdout);
     data.failures++;
-}
-
-static int most_urgent_serial(void)
-{
-    int best = 0;
-    int best_urgency = -1;
-    for (int i = 0; i < fork_citizens_count(); i++) {
-        const fork_citizen *c = fork_citizens_get(i);
-        fork_finder_row row;
-        fork_citizens_explain(c, &row);
-        if (row.urgency > best_urgency) {
-            best_urgency = row.urgency;
-            best = c->serial;
-        }
-    }
-    return best;
 }
 
 static int start_request(void)
@@ -163,26 +151,23 @@ void fork_screencheck_on_frame(void)
             break;
         case STEP_CITY:
             if (ready()) {
-                shot("01 city view with the Citizens button");
-                fork_finder_show_panel();
-                next(STEP_PANEL);
-            }
-            break;
-        case STEP_PANEL:
-            if (ready()) {
-                shot("02 Citizens panel");
-                window_city_show();
-                fork_finder_follow(most_urgent_serial());
-                next(STEP_FOLLOW);
-            }
-            break;
-        case STEP_FOLLOW:
-            if (ready() && elapsed_ms() >= 3 * WAIT_MS) {
-                if (!fork_finder_following()) {
-                    fail("following stopped by itself");
+                shot("01 city view: nothing drawn over the city");
+                int walker = 0;
+                for (int i = 0; i < fork_citizens_count() && !walker; i++) {
+                    walker = fork_finder_walker(fork_citizens_get(i));
                 }
-                shot("03 following the most urgent citizen");
-                fork_finder_stop_following();
+                if (walker) {
+                    window_building_info_show(figure_get(walker)->grid_offset);
+                    data.walker = walker;
+                } else {
+                    fail("no notable citizen is out walking");
+                }
+                next(STEP_WALKER);
+            }
+            break;
+        case STEP_WALKER:
+            if (ready()) {
+                shot("02 the game's walker info window, for a notable citizen");
                 window_city_show();
                 data.request_id = start_request();
                 if (data.request_id < 0) {
@@ -196,44 +181,30 @@ void fork_screencheck_on_frame(void)
                 if (!window_is(WINDOW_MESSAGE_DIALOG)) {
                     fail("the request did not open as a pop-up");
                 }
-                shot("04 request pop-up (the game's text until his words arrive)");
+                shot("03 request pop-up (the game's text until his words arrive)");
                 next(STEP_REQUEST_LETTER);
             }
             break;
         case STEP_REQUEST_LETTER:
             if (request_letter_ready() && ready()) {
-                shot("05 request pop-up with his words and the Reply button");
+                shot("04 request pop-up with his words and the Reply button");
                 fork_reply_show();
                 next(STEP_REPLY);
             } else if (elapsed_ms() > AI_TIMEOUT_MS) {
                 fail("his words never reached the open pop-up");
-                shot("05 request pop-up after waiting for his words");
+                shot("04 request pop-up after waiting for his words");
                 next(STEP_REPLY);
             }
             break;
         case STEP_REPLY:
             if (ready()) {
-                shot("06 reply window");
-                // Two holdings, the second in revolt, so the panel shows its warning line
+                shot("05 reply to the Emperor");
+                // Holdings v2 (off by default): one granted town, seen on the empire map
+                fork_features_set_holdings(1);
                 window_city_show();
-                while (fork_holdings_count() < 2 && !fork_holdings_debug_grant()) {
+                if (!fork_holdings_count() && fork_holdings_debug_grant()) {
+                    fail("grant a holding");
                 }
-                if (fork_holdings_count() < 2) {
-                    fail("grant two holdings");
-                } else {
-                    fork_holdings_debug_mood(1, 10); // the second close to revolt, so its warning shows
-                    fork_holdings_debug_plan(0);     // the first with a plan and its reason
-                }
-                fork_holdings_show_panel();
-                next(STEP_HOLDINGS);
-            }
-            break;
-        case STEP_HOLDINGS:
-            if (ready()) {
-                if (!window_is(WINDOW_FORK_HOLDINGS)) {
-                    fail("the holdings panel did not open");
-                }
-                shot("07 holdings panel");
                 window_empire_show();
                 if (fork_holdings_count()) {
                     const empire_city *city = empire_city_get(fork_holdings_get(0)->city_id);
@@ -241,7 +212,7 @@ void fork_screencheck_on_frame(void)
                     const empire_object *obj = empire_object_get(city->empire_object_id);
                     empire_scroll_map(-100000, -100000);
                     if (obj) {
-                        empire_scroll_map(obj->x - 300, obj->y - 300); // the holding and its pennant in view
+                        empire_scroll_map(obj->x - 300, obj->y - 300);
                     }
                 }
                 next(STEP_EMPIRE);
@@ -249,18 +220,28 @@ void fork_screencheck_on_frame(void)
             break;
         case STEP_EMPIRE:
             if (ready()) {
-                shot("08 empire map with a holding selected");
+                shot("06 empire map with a holding (v2, off by default)");
                 window_city_show();
-                fork_oldcity_show_window();
-                next(STEP_OLDCITY_EMPTY);
+                city_victory_force_win();
+                city_victory_check(); // the game's own check turns the forced win into a won state
+                window_victory_dialog_show();
+                next(STEP_VICTORY);
             }
             break;
-        case STEP_OLDCITY_EMPTY:
+        case STEP_VICTORY:
+            if (ready()) {
+                shot("07 the victory dialog with 'leave this city to a governor'");
+                fork_victory_show_choice();
+                next(STEP_CHOOSE);
+            }
+            break;
+        case STEP_CHOOSE:
             if (ready()) {
                 if (!window_is(WINDOW_FORK_OLDCITY)) {
-                    fail("the old city window did not open");
+                    fail("the governor choice did not open");
                 }
-                shot("09 old city window, none kept yet");
+                shot("08 choosing a governor");
+                city_victory_reset();
                 window_city_show();
                 if (fork_oldcity_debug_keep_here(OLDCITY_TRAIT_BUILDER) || fork_oldcity_debug_quarter()) {
                     fail("the city could not be kept as an old city");
@@ -268,37 +249,36 @@ void fork_screencheck_on_frame(void)
                 next(STEP_OLDCITY_WAIT);
             }
             break;
-        case STEP_OLDCITY_WAIT:
-        case STEP_OLDCITY_WAIT2: {
+        case STEP_OLDCITY_WAIT: {
             const fork_oldcity *c = fork_oldcity_get();
-            int want = data.step == STEP_OLDCITY_WAIT ? 1 : 2;
-            if (c && !fork_oldcity_debug_busy() && c->quarters >= want) {
-                if (want == 1) {
-                    fork_oldcity_debug_quarter();
-                    next(STEP_OLDCITY_WAIT2);
+            if (c && !fork_oldcity_debug_busy() && c->quarters >= 1) {
+                int letter = fork_oldcity_debug_last_letter();
+                if (letter <= 0) {
+                    fail("the governor wrote no letter");
+                    next(STEP_GOVERNOR_REPLY);
                 } else {
-                    fork_oldcity_show_window();
-                    next(STEP_OLDCITY_FULL);
+                    window_message_dialog_show_custom_message(letter, game_time_year(), game_time_month());
+                    next(STEP_LETTER);
                 }
             } else if (elapsed_ms() > 90000 || !c || c->frozen) {
-                fail("the old city's quarters did not come back");
-                next(STEP_OLDCITY_BUTTON);
+                fail("the old city's first quarter did not come back");
+                next(STEP_GOVERNOR_REPLY);
             }
             break;
         }
-        case STEP_OLDCITY_FULL:
+        case STEP_LETTER:
             if (ready()) {
-                shot("10 old city window after two quarters: his letter");
-                window_city_show();
-                next(STEP_OLDCITY_BUTTON);
+                shot("09 the governor's first letter, with Reply");
+                fork_reply_show();
+                next(STEP_GOVERNOR_REPLY);
             }
             break;
-        case STEP_OLDCITY_BUTTON:
+        case STEP_GOVERNOR_REPLY:
             if (ready()) {
-                shot("11 city view with the Old city button");
+                shot("10 reply to the governor");
                 printf("[fork screencheck] %s\n", data.failures ? "FAILED" : "DONE");
                 fflush(stdout);
-                fork_shutdown(); // flushes the AI request log
+                fork_shutdown(); // flushes the AI request log, stops the background copy
                 exit(data.failures ? 1 : 0);
             }
             break;

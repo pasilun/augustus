@@ -14,7 +14,6 @@
 #include "fork/holdings_ui.h"
 #include "fork/holding_child.h"
 #include "fork/oldcity.h"
-#include "fork/oldcity_ui.h"
 #include "city/finance.h"
 #include "city/population.h"
 #include "city/ratings.h"
@@ -75,6 +74,7 @@ void fork_on_month_end(void)
     fork_citizens_month_end();
     fork_holdings_month_end();
     fork_oldcity_month_end();
+    fork_spend_meter_month_end();
 }
 
 void fork_on_frame(void)
@@ -86,15 +86,8 @@ void fork_on_frame(void)
         fork_ai_poll();
     }
     fork_screencheck_on_frame();
-    fork_finder_on_frame();
     fork_framelog_on_frame();
     fork_oldcity_on_frame();
-}
-
-int fork_city_handle_input(const mouse *m, const hotkeys *h)
-{
-    return fork_finder_handle_city_input(m, h) || fork_holdings_handle_city_input(m, h) ||
-        fork_oldcity_handle_city_input(m, h);
 }
 
 void fork_on_city_message(int message_type, int param1, int param2)
@@ -123,10 +116,7 @@ void fork_on_emperor_change(void)
 
 void fork_draw_city_overlay(void)
 {
-    fork_spend_meter_draw();
-    fork_finder_draw_button();
-    fork_holdings_draw_city_button();
-    fork_oldcity_draw_city_button();
+    fork_spend_meter_draw(); // only with FORK_SPEND_METER=1: a developer's display
 }
 
 int fork_empire_handle_input(const mouse *m, const hotkeys *h)

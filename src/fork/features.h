@@ -7,7 +7,7 @@
  *
  *   {"holdings": true, "holdings_v3": true, "v3_invasions": false, "v3_growth": true}
  *
- * A missing file or key means on. A switched-off feature keeps its save data untouched, so switching
+ * A missing file or key means on, except "holdings" (v2, off until Patrik decides v2 or v3) and "v3_invasions". A switched-off feature keeps its save data untouched, so switching
  * it back on later finds everything as it was.
  */
 

@@ -24,7 +24,7 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/holding_proc.c
     ${PROJECT_SOURCE_DIR}/src/fork/oldcity.c
     ${PROJECT_SOURCE_DIR}/src/fork/oldcity_plan.c
-    ${PROJECT_SOURCE_DIR}/src/fork/oldcity_ui.c
+    ${PROJECT_SOURCE_DIR}/src/fork/oldcity_victory.c
     ${PROJECT_SOURCE_DIR}/src/fork/citizens_record.c
     ${PROJECT_SOURCE_DIR}/src/fork/citizens_rules.c
     ${PROJECT_SOURCE_DIR}/src/fork/emperor.c

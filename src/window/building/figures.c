@@ -1,5 +1,7 @@
 #include "figures.h"
 
+#include "fork/citizen_finder.h" // empire fork
+
 #include "assets/assets.h"
 #include "building/building.h"
 #include "building/caravanserai.h"
@@ -716,6 +718,7 @@ static void draw_normal_figure(building_info_context *c, figure *f)
         int width = text_draw(translation_for(TR_WINDOW_FIGURE_TOURIST), c->x_offset + 92, c->y_offset + 180, FONT_NORMAL_BROWN, 0);
         text_draw_money(f->tourist.tourist_money_spent, c->x_offset + 92 + width, c->y_offset + 180, FONT_NORMAL_BROWN);
     }
+    fork_figure_info_draw(f->id, c->x_offset, c->y_offset, c->width_blocks); // empire fork: a notable citizen
 }
 
 static void draw_figure_info(building_info_context *c, int figure_id)

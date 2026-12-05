@@ -9,5 +9,7 @@
  */
 
 void fork_spend_meter_draw(void);
+/** Once an hour at most: a message when the AI spending limit is reached */
+void fork_spend_meter_month_end(void);
 
 #endif // FORK_SPEND_METER_H

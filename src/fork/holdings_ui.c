@@ -98,52 +98,6 @@ static int panel_width(void)
     return data.width_blocks * BLOCK_SIZE;
 }
 
-// ---- The city view's button ----
-
-static int city_button_y(void)
-{
-    return screen_height() - MARGIN - SPEND_METER_SPACE - CITY_BUTTON_HEIGHT;
-}
-
-void fork_holdings_draw_city_button(void)
-{
-    data.city_button.visible = fork_feature_holdings();
-    if (!data.city_button.visible) {
-        return;
-    }
-    char label[48];
-    int attention = 0;
-    for (int i = 0; i < fork_holdings_count(); i++) {
-        const fork_holding *h = fork_holdings_get(i);
-        attention |= h->finding || h->request_building >= 0 || h->town.mood < 30;
-    }
-    snprintf(label, sizeof(label), "Holdings (%d)%s", fork_holdings_count(), attention ? " !" : "");
-    button_border_draw(CITY_BUTTON_X, city_button_y(), CITY_BUTTON_WIDTH, CITY_BUTTON_HEIGHT, data.city_button.focused);
-    graphics_fill_rect(CITY_BUTTON_X + 1, city_button_y() + 1, CITY_BUTTON_WIDTH - 2, CITY_BUTTON_HEIGHT - 2,
-        COLOR_BLACK);
-    text_draw_centered_ellipsized(ascii(label), CITY_BUTTON_X + 4, city_button_y() + 7, CITY_BUTTON_WIDTH - 8,
-        attention ? FONT_NORMAL_RED : FONT_NORMAL_WHITE, 0);
-}
-
-int fork_holdings_handle_city_input(const mouse *m, const hotkeys *h)
-{
-    (void) h;
-    if (!data.city_button.visible || building_construction_in_progress()) {
-        data.city_button.focused = 0;
-        return 0;
-    }
-    data.city_button.focused = m->x >= CITY_BUTTON_X && m->x < CITY_BUTTON_X + CITY_BUTTON_WIDTH &&
-        m->y >= city_button_y() && m->y < city_button_y() + CITY_BUTTON_HEIGHT;
-    if (data.city_button.focused && m->left.went_down) {
-        return 1;
-    }
-    if (data.city_button.focused && m->left.went_up) {
-        fork_holdings_show_panel();
-        return 1;
-    }
-    return 0;
-}
-
 // ---- The panel ----
 
 static void place(generic_button *b, int x, int y, int width, int row, int which)

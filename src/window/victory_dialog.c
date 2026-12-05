@@ -13,6 +13,7 @@
 #include "scenario/property.h"
 #include "sound/music.h"
 #include "window/city.h"
+#include "fork/oldcity_victory.h" // empire fork
 
 #define MAX_RANK 10
 
@@ -84,10 +85,14 @@ static void draw_foreground(void)
         lang_text_draw_centered(62, 6, 80, 230, 480, FONT_NORMAL_GREEN);
     }
     graphics_reset_dialog();
+    fork_victory_draw(); // empire fork: "leave this city to a governor"
 }
 
 static void handle_input(const mouse *m, const hotkeys *h)
 {
+    if (fork_victory_handle_input(mouse_in_dialog(m))) { // empire fork
+        return;
+    }
     int num_buttons;
     if (scenario_campaign_rank() >= 2 || !game_campaign_is_original()) {
         num_buttons = 3;

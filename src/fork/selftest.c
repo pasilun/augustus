@@ -427,7 +427,8 @@ static int run_until_arrival(const fork_holding *h, int months)
  *  found and pardoned, a new governor, an order refused openly, the off switch, a revolt */
 static void run_holdings(void)
 {
-    check(fork_feature_holdings(), "holdings are on by default");
+    check(!fork_feature_holdings(), "holdings v2 are off by default (until Patrik decides v2 or v3)");
+    fork_features_set_holdings(1);
     debug("fork citizens quiet on");
     for (int tries = 0; tries < 3 && fork_holdings_count(); tries++) {
         fork_holdings_debug_mood(0, 0); // clear any the city earned by itself: revolt within three months

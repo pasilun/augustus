@@ -4,9 +4,6 @@
 #include "input/hotkey.h"
 #include "input/mouse.h"
 
-/** The Holdings button in the city view, right of the Citizens button */
-void fork_holdings_draw_city_button(void);
-int fork_holdings_handle_city_input(const mouse *m, const hotkeys *h);
 
 /** The holdings panel: each holding's loyalty, next arrival, focus, tax, governor and open choices */
 void fork_holdings_show_panel(void);

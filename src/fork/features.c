@@ -12,7 +12,7 @@ static struct {
     int holdings_v3;
     int v3_invasions;
     int v3_growth;
-} data = { 1, 1, 0, 1 };
+} data = { 0, 1, 0, 1 };
 
 static char *read_file(const char *path)
 {
@@ -37,7 +37,8 @@ static int read_switch(const cJSON *root, const char *name, int fallback)
 
 void fork_features_load(void)
 {
-    data.holdings = data.holdings_v3 = data.v3_growth = 1;
+    data.holdings = 0; // v2 off by default until Patrik decides v2 or v3
+    data.holdings_v3 = data.v3_growth = 1;
     data.v3_invasions = 0;
     char *text = read_file(dir_get_file_at_location("features.json", PATH_LOCATION_CONFIG));
     if (!text) {
@@ -45,7 +46,7 @@ void fork_features_load(void)
     }
     cJSON *root = cJSON_Parse(text);
     if (cJSON_IsObject(root)) {
-        data.holdings = read_switch(root, "holdings", 1);
+        data.holdings = read_switch(root, "holdings", 0);
         data.holdings_v3 = read_switch(root, "holdings_v3", 1);
         data.v3_invasions = read_switch(root, "v3_invasions", 0);
         data.v3_growth = read_switch(root, "v3_growth", 1);

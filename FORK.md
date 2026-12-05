@@ -54,7 +54,7 @@ Caesar III assets and no network. CI runs them on Linux and macOS
 | `src/fork/citizens_rules.c`, `citizens_record.c` | Their rules as pure functions (grievances, mood, legal deeds, caps) and their save records |
 | `src/fork/citizen_finder.c` | Finding them: the walker that carries each name, the Citizens button and panel, Go to and Follow |
 | `src/fork/citizen_finder_rules.c` | Its pure rules: urgency, grievance facts, next risk, sticky walker pick, camera-moved check |
-| `src/fork/spend_meter.c` | The spend meter in the city view |
+| `src/fork/spend_meter.c` | The spend meter: a developer's display only (`FORK_SPEND_METER=1`); one message when the hourly AI limit is reached |
 | `src/fork/town_rules.c` | A town without tiles: tiers, needs, workers, production, money, mood, growth (pure) |
 | `src/fork/town_plan.c` | The governor's menu with forecasts, his trait's pick, and the strict JSON parser for his answer (pure) |
 | `src/fork/holdings.c` | Holdings: seeding from game data, grants, the quarterly plan (Haiku or trait), arrivals, requests, the procurator, the digest; `HOLD` v2 |
@@ -85,7 +85,7 @@ All optional; files go in the config directory (where Augustus keeps `augustus.i
 - **Roles built in:** `emperor` (Opus 5.5) and `citizen` (Jev, `typesafe/jev-1.14`, needs the
   OpenRouter key).
 - **`FORK_AI=0`** turns AI off; **`FORK_AI_PROVIDER=mock`** answers every role offline.
-- **`FORK_SPEND_METER=0`** hides the spend meter.
+- **`FORK_SPEND_METER=1`** shows the spend meter over the city (developers only; off by default since the fit pass).
 - Every request and response is appended to `ai_requests.jsonl` in the savegame directory.
 
 ### How the Emperor behaves
@@ -175,17 +175,12 @@ saves are unchanged. A villa sends several patricians, so the tag stays on the s
 lives, else the lowest id. With none out, the citizen is "at home". Guild heads are mostly at home:
 cart pushers only go out with goods.
 
-A **Citizens (n)** button above the spend meter opens a panel listing them by urgency: who they are,
-mood in one word (Bitter, Angry, Unhappy, Content, Pleased, Devoted), out walking or at home, their
-grievance in words with what fixes it ("Resents high taxes; lower them", "Starved of games; hold a
-festival"), the next risk ("Close to striking", "Packing to leave the city!") and an open petition
-("Petition waiting: answer it soon!" with two months or less). No numbers: the words are graded by the
-same thresholds the rules use (`fork_finder_mood_word`, `fork_finder_explain`). **Go to** centres the view on their building and opens
-its info window. **Follow** keeps the camera on their walker (on their building while they are at
-home), moving a tile at a time; it stops when the camera moves any other way (keys, edge scroll,
-dragging, minimap, zoom: the camera position differs from where follow left it), on Esc, or by clicking
-the button, which reads "Following <name> - Esc stops". Name markers, smooth following and a citizen card in
-the walker's info window are planned for M2.
+**Fit pass (5 December, late):** the Citizens button, its panel, Go to and Follow are cut (nothing is drawn over
+the city). A notable citizen is found as the game finds anyone: click the walker, and the game's own walker info
+window adds one line under the walker's thought, naming whom the walker serves and what troubles him: "Works for
+Julia Crispus, a notable merchant. Starved of games; hold a festival. Speaking against you." (hook at the end of
+`draw_normal_figure()` in `window/building/figures.c`). The words come from the same thresholds as before
+(`fork_finder_mood_word`, `fork_finder_explain`).
 
 ### Cut: walker voices (4 December)
 
@@ -196,8 +191,9 @@ checks are gone. Its lines were never saved, so no save section changed.
 
 ### Spend meter
 
-The city view's bottom-left corner shows "AI $0.42 of $5.00 this hour" whenever any role has a
-provider, in grey, then yellow ("slowing down", 70%), orange ("cheaper models", 90%) and red
+Since the fit pass a developer's display only (`FORK_SPEND_METER=1`); the player gets one message, "The voices
+fall quiet", when the hourly limit is reached. With the switch on, the city view's bottom-left corner shows
+"AI $0.42 of $5.00 this hour", in grey, then yellow ("slowing down", 70%), orange ("cheaper models", 90%) and red
 ("paused until spend falls", 100%).
 
 ## Hooks into upstream files
@@ -224,7 +220,9 @@ Keep this list short; every line here is a potential merge conflict.
 | `src/assets/image.c` | early return in `asset_image_load_all()` when `image_logic_only()`: asset ids from the XML, no pixels |
 | `src/core/random.c` | `random_fix_stdlib_seed()`: stops `random_from_stdlib()` reseeding from the wall clock (background cities) |
 | `src/platform/log.c` | under `FORK_SIMULATE` the log is `augustus-log-background.txt`, so a background city never empties the player's log |
-| `src/window/city.c` | `fork_draw_city_overlay()` in `draw_foreground()` (the spend meter and the Citizens button); `fork_city_handle_input()` first in `handle_input()` (the button, Esc to stop following) |
+| `src/window/city.c` | `fork_draw_city_overlay()` in `draw_foreground()` (only the developer's spend meter since the fit pass; the input hook is gone) |
+| `src/window/victory_dialog.c` | `fork_victory_draw()` at the end of `draw_foreground()` and `fork_victory_handle_input()` first in `handle_input()`: "Accept promotion, and leave this city to a governor" (holdings v3) |
+| `src/window/building/figures.c` | `fork_figure_info_draw()` at the end of `draw_normal_figure()`: the notable citizen a walker serves |
 
 ## Fixes to upstream code
 
@@ -383,13 +381,19 @@ the game's own rules. Switches in `features.json`: `holdings_v3` and `v3_growth`
 | `holding_child.c` | The background side: `FORK_HOLDING_CHILD=1` + `FORK_SIMULATE=holding`; reads fd 3, writes fd 4 (SDL logs to stdout); stateless: each quarter loads `in`, acts, plays 3 months, saves `out`, reports with the briefing, the quarter's city messages (counted through `fork_on_city_message`: fires, collapses, sickness, riots, gods, Caesar, prices, debt, food) and next quarter's menu |
 | `holding_proc.c` | The game's side: `posix_spawn` of our own binary (`/proc/self/exe`, `_NSGetExecutablePath` on a Mac) with the data folder (the game's cwd) as argument, its own environment, stdio to /dev/null; nonblocking poll each frame; 60 s deadline; dead or late: kill and resend the same command, at most 3 restarts, then the city freezes with a message |
 | `oldcity_plan.c` | The governor: menu from the briefing, trait rules (builder guards only against large risks, cautious against every risk and keeps gods and Caesar content, greedy taxes, pleases Caesar, builds what sells), parsing Haiku's `{"picks":[..],"why":".."}` within his treasury, picks to actions, the quarter's events and concerns in words (pure, unit-tested) |
-| `oldcity.c` | State, save section `OLDC`, the quarter cycle, tribute, requests, digest, keep / replace / send money |
-| `oldcity_ui.c` | "Old city" button right of Holdings (red "!" when something needs an answer) and its window: his letter first (his sentence, what happened, what worries him, what changed since the last report); stats behind Details |
+| `oldcity.c` | State, save section `OLDC`, the quarter cycle, tribute, his letters and their Reply answers, keep / replace / send money |
+| `oldcity_victory.c` | Keeping a city where the original would offer it: a line in the victory dialog, then a choice of two governors in the same panel |
 
-- **Keep:** the window offers two governors; choosing saves the current city into memory and opens the map list
-  (`window_cck_selection_show`). A one-shot carry flag keeps `OLDC` across the next new game's reset; if the player
-  stays in the same city, the keep is cancelled at the next month's end. Any city can be kept (also a campaign
-  save), not only open play.
+- **Keep (fit pass):** in the victory dialog, "Accept promotion, and leave this city to a governor" opens a choice
+  of two governors in the dialog's own panel; choosing saves the city into memory and accepts the promotion. A
+  one-shot carry flag keeps `OLDC` across the next new game's reset (the next mission); any load cancels it, and
+  so does staying in the same city a month. Open play has no victory, so there it is only the debug command.
+- **Letters (fit pass):** titled "From the governor of <city>", in the message list like Caesar's. He writes a first
+  letter when he takes charge (telling the player to answer with Reply), and then only for a request for money, a
+  disaster, danger, a risk he left that struck (at most every other quarter), or a routine letter after ten quiet
+  quarters (two and a half game years, about 12 real minutes). Any of his letters has Reply: up to four answers
+  (send the money he asks for, refuse, send 500 denarii, lighter or heavier tribute, replace him), no fee. The Old
+  city button and card are cut.
 - **Quarter:** every three main-game months the governor plans (Haiku `governor_plan`, about $0.00014 a quarter;
   no answer within the month, or an unusable one, and his trait decides), the menu's picks plus the capital's money
   and the tribute go to the child, and the report comes back with the city's new save. The first quarter after
@@ -402,7 +406,7 @@ the game's own rules. Switches in `features.json`: `holdings_v3` and `v3_growth`
   as a donation in the capital; a greedy governor keeps a tenth.
 - **Lost:** three quarters in a row in revolt (mood < 20), starving and emptying, deep in debt (< -1000) or under 50
   people; a warning after the first. A disaster (6+ buildings lost, or 15% of people) is reported at once; a
-  yearly digest otherwise.
+  routine letter otherwise (see Letters).
 - **Save:** `OLDC` v1: an i32 flag; then the state as a JSON object (bounded to 32 KB, every field clamped on
   load, the last report as a protocol line) and the city's own save bytes (at most 8 MB; about 150 KB for
   Syracusae). A quarter in flight when the game is saved is played again after loading.
