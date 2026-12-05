@@ -5,6 +5,7 @@
 #include "fork/emperor.h"
 #include "fork/features.h"
 #include "fork/holdings.h"
+#include "fork/oldcity.h"
 #include "fork/playlog.h"
 
 #include <stdio.h>
@@ -74,6 +75,24 @@ int fork_debug_command(const char *line)
             break;
         case FORK_DEBUG_HOLDING_AUDIT:
             fork_holdings_debug_audit();
+            break;
+        case FORK_DEBUG_OLDCITY_SWITCH:
+            fork_features_set_holdings_v3(cmd.value);
+            break;
+        case FORK_DEBUG_OLDCITY_KEEP:
+            why = fork_oldcity_debug_keep_here(cmd.value);
+            break;
+        case FORK_DEBUG_OLDCITY_QUARTER:
+            why = fork_oldcity_debug_quarter();
+            break;
+        case FORK_DEBUG_OLDCITY_THREAT:
+            why = fork_oldcity_debug_threat(cmd.value, cmd.value2);
+            break;
+        case FORK_DEBUG_OLDCITY_KILL:
+            fork_oldcity_debug_kill_child();
+            break;
+        case FORK_DEBUG_OLDCITY_STATUS:
+            fork_oldcity_debug_status();
             break;
     }
     // In the play log either way, so a session's log shows where effects were forced

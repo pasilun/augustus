@@ -1,0 +1,88 @@
+#ifndef FORK_OLDCITY_H
+#define FORK_OLDCITY_H
+
+#include "fork/holding_proto.h"
+#include "fork/oldcity_plan.h"
+
+#include <stdint.h>
+
+/*
+ * Holdings v3: "your old cities live on". The player keeps the city he built as a holding and founds a new one;
+ * the old city's real save plays on in a background copy of the game, a quarter at a time, run by the governor
+ * he chose. Rome raises threats against it (fire season, sickness, a grain levy), announced a quarter ahead; the
+ * governor picks from a menu the game builds; the game decides every effect. One holding. Switch: "holdings_v3"
+ * in features.json, with "v3_threats" and "v3_growth" inside it. Save section OLDC.
+ */
+
+#define OLDCITY_NAME_LENGTH 48
+#define OLDCITY_GOVERNOR_LENGTH 40
+#define OLDCITY_REPLACE_COST 300
+#define OLDCITY_FUND_AMOUNT 500
+#define OLDCITY_MAX_SAVE (8 * 1024 * 1024)
+
+typedef enum { OLDCITY_TRIBUTE_LIGHT = 0, OLDCITY_TRIBUTE_NORMAL, OLDCITY_TRIBUTE_HEAVY, OLDCITY_TRIBUTES } oldcity_tribute;
+
+typedef struct {
+    int active;
+    char name[OLDCITY_NAME_LENGTH];
+    char governor[OLDCITY_GOVERNOR_LENGTH];
+    int trait;
+    int loyalty;
+    int kept_month;            /**< main-game month it began, -1 until the new city's first month */
+    int quarters;
+    int in_flight;             /**< a quarter is playing in the background copy */
+    int planning;              /**< waiting for the governor's answer */
+    int frozen;                /**< the background copy failed for good */
+    int tribute;
+    // threats
+    int threat_kind, threat_severity, threat_months_left;   /**< in progress */
+    int next_kind, next_severity, next_month;               /**< Rome's next, by main-game month */
+    int announced;
+    int prepared_for_next;
+    // the capital
+    int ask_amount, ask_month; /**< his request for money, unanswered */
+    int fund_pending;          /**< denarii the capital sent, delivered with the next quarter */
+    int danger_quarters;       /**< quarters in revolt, starving or bankrupt: lost after three */
+    // what he did
+    char why[OLDCITY_WHY];
+    char last_did[OLDCITY_TEXT];
+    holding_report last;
+    // the year so far, for the digest
+    int year_people, year_built, year_spent, year_repaired, year_burned, year_tribute, year_threats;
+    char year_why[OLDCITY_WHY];
+    // the city itself, as the background copy last saved it
+    uint8_t *save;
+    int save_len;
+} fork_oldcity;
+
+void fork_oldcity_register(void);
+void fork_oldcity_month_end(void);
+void fork_oldcity_on_frame(void);
+void fork_oldcity_shutdown(void);
+
+const fork_oldcity *fork_oldcity_get(void);  /**< 0 when there is none */
+int fork_oldcity_can_keep(const char **why);
+/** The two governors offered when keeping a city: names and traits for the window's buttons */
+void fork_oldcity_candidates(char names[2][OLDCITY_GOVERNOR_LENGTH], int traits[2]);
+/** Keeps the city as a holding with candidate 0 or 1 and opens the scenario list for a new one. */
+const char *fork_oldcity_keep(int candidate);
+const char *fork_oldcity_cycle_tribute(void);
+const char *fork_oldcity_send_money(void);
+const char *fork_oldcity_fund_request(void);
+const char *fork_oldcity_refuse_request(void);
+const char *fork_oldcity_replace_governor(void);
+const char *fork_oldcity_tribute_name(int tribute);
+int fork_oldcity_needs_attention(void);
+/** A line on Rome's warning or the threat in progress, for the window */
+void fork_oldcity_threat_line(char *out, int size);
+
+// ---- Debug and self-test ----
+/** Keeps the current city as a holding and stays in it (to test the background copy without a new city) */
+const char *fork_oldcity_debug_keep_here(int trait);
+const char *fork_oldcity_debug_quarter(void);
+const char *fork_oldcity_debug_threat(int kind, int severity);
+void fork_oldcity_debug_kill_child(void);
+void fork_oldcity_debug_status(void);
+int fork_oldcity_debug_busy(void);
+
+#endif // FORK_OLDCITY_H

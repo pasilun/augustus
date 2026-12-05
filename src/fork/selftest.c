@@ -20,6 +20,8 @@
 #include "fork/simulate.h"
 #include "fork/features.h"
 #include "fork/holdings.h"
+#include "fork/holding_proc.h"
+#include "fork/oldcity.h"
 #include "city/resource.h"
 #include "building/properties.h"
 #include "game/resource.h"
@@ -49,6 +51,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #define SELFTEST_MONTHS 3
 #define SELFTEST_FILE "fork_selftest.svx"
@@ -592,6 +595,78 @@ static void run_holdings(void)
     debug("fork citizens quiet off");
 }
 
+// ---- Holdings v3: the old city in a background copy ----
+
+static int wait_for_quarter(int quarters_before)
+{
+    for (int waited = 0; waited < 120000; waited += 20) {
+        fork_ai_poll(); // the governor's answer (mock AI) arrives through the AI worker
+        fork_oldcity_on_frame();
+        const fork_oldcity *c = fork_oldcity_get();
+        if (!c || c->frozen) {
+            return 0;
+        }
+        if (!fork_oldcity_debug_busy() && c->quarters > quarters_before) {
+            return 1;
+        }
+        if (waited % 500 == 0) {
+            pump();
+        }
+        usleep(20000);
+    }
+    return 0;
+}
+
+static void run_oldcity(void)
+{
+    fork_features_set_holdings_v3(1);
+    check(fork_oldcity_get() == 0, "no old city before the test keeps one");
+    check(fork_oldcity_debug_keep_here(OLDCITY_TRAIT_CAUTIOUS) == 0, "the city can be kept as an old city");
+    const fork_oldcity *c = fork_oldcity_get();
+    check(c && c->save_len > 10000, "the old city's save is held in memory");
+    if (!c) {
+        return;
+    }
+    printf("[fork selftest] old city %s, governor %s (%s), save %d bytes\n", c->name, c->governor,
+        oldcity_trait_name(c->trait), c->save_len);
+
+    check(fork_oldcity_debug_quarter() == 0, "a first quarter starts in the background copy");
+    check(wait_for_quarter(0), "the background copy plays the first quarter");
+    check(c->last.ok && c->last.population > 0, "its report has the city's people");
+    printf("[fork selftest] old city after a quarter: %d people, mood %d, treasury %d, %d%% idle, %d growth options, "
+        "%d ms\n", c->last.population, c->last.mood, c->last.treasury, c->last.unemployed_pct, c->last.n_growth,
+        c->last.ms);
+
+    check(fork_oldcity_debug_threat(1, 2) == 0, "Rome can warn of a fire season");
+    check(fork_oldcity_needs_attention(), "a warning needs the player's attention");
+    int treasury = city_finance_treasury();
+    city_finance_process_console(1000);
+    check(fork_oldcity_send_money() == 0 && c->fund_pending == OLDCITY_FUND_AMOUNT, "the capital can send money");
+    check(city_finance_treasury() == treasury + 1000 - OLDCITY_FUND_AMOUNT, "sending money costs the capital");
+    int capital_before = city_finance_treasury();
+    check(fork_oldcity_debug_quarter() == 0, "the governor plans a second quarter");
+    check(wait_for_quarter(1), "the second quarter is played");
+    check(c->year_threats == 1 && c->threat_kind == 1 && c->threat_months_left > 0, "the fire season struck and goes on");
+    check(c->fund_pending == 0, "the money went with the quarter");
+    check(c->last_did[0] != 0 && c->why[0] != 0, "the governor did something and said why");
+    check(c->last.tribute <= 0 || city_finance_treasury() > capital_before, "tribute arrived in the capital");
+    printf("[fork selftest] old city quarter 2: %s; \"%s\"; %d buildings lost, tribute %d\n", c->last_did, c->why,
+        c->last.burned, c->last.tribute);
+
+    // A crash: the copy is killed mid-quarter and started again with the same command
+    check(fork_oldcity_debug_quarter() == 0, "a third quarter starts");
+    for (int waited = 0; waited < 30000 && !c->in_flight; waited += 20) {
+        fork_ai_poll();
+        usleep(20000);
+    }
+    check(c->in_flight, "the third quarter reaches the background copy");
+    usleep(50000);
+    fork_oldcity_debug_kill_child();
+    check(wait_for_quarter(2), "the quarter is played after the background copy was killed");
+    check(holding_proc_restarts() >= 1, "the background copy was restarted");
+    check(!c->frozen, "one crash does not freeze the old city");
+}
+
 static void check_playlog(void)
 {
     const char *path = fork_playlog_path();
@@ -880,6 +955,18 @@ int fork_selftest_run(void (*pump_window_events)(void))
     run_citizens_year();
     run_citizen_effects();
     run_holdings();
+    const char *grown = getenv("FORK_SELFTEST_CITY");
+    if (grown && *grown) {
+        run_oldcity();
+    }
+    char oldcity_name[OLDCITY_NAME_LENGTH] = "";
+    int oldcity_quarters = -1, oldcity_save_len = 0, oldcity_people = 0;
+    if (fork_oldcity_get()) {
+        snprintf(oldcity_name, sizeof(oldcity_name), "%s", fork_oldcity_get()->name);
+        oldcity_quarters = fork_oldcity_get()->quarters;
+        oldcity_save_len = fork_oldcity_get()->save_len;
+        oldcity_people = fork_oldcity_get()->last.population;
+    }
     months = game_time_total_months();
     letters = fork_emperor_letters_sent();
     chronicle = fork_chronicle_count();
@@ -908,6 +995,7 @@ int fork_selftest_run(void (*pump_window_events)(void))
     check(fork_meta_save_count() == 0, "fork state reset by new scenario");
     check(fork_chronicle_count() == 0, "chronicle reset by new scenario");
     check(fork_holdings_count() == 0, "holdings reset by new scenario");
+    check(fork_oldcity_get() == 0, "old city reset by new scenario");
 
     check(game_file_load_saved_game(filename) == FILE_LOAD_SUCCESS, "load saved game");
     check(game_time_total_months() == months, "game time restored");
@@ -920,6 +1008,12 @@ int fork_selftest_run(void (*pump_window_events)(void))
     check(fork_holdings_count() == holding_count && (holding_people < 0 ||
         (strcmp(fork_holdings_get(0)->governor, holding_governor) == 0 &&
         town_population(&fork_holdings_get(0)->town) == holding_people)), "holdings restored from file (HOLD v2)");
+    if (oldcity_quarters >= 0) {
+        const fork_oldcity *oc = fork_oldcity_get();
+        check(oc && strcmp(oc->name, oldcity_name) == 0 && oc->quarters == oldcity_quarters &&
+            oc->save_len == oldcity_save_len && oc->last.population == oldcity_people,
+            "old city restored from file (OLDC), with its own save");
+    }
     const uint8_t *text = scenario_text_get_text(text_id);
     check(text && strcmp((const char *) text, "fork selftest text") == 0, "scenario text restored from file");
     const uint8_t *formula = scenario_formula_get_string(formula_id);

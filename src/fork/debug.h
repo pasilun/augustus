@@ -39,7 +39,13 @@ typedef enum {
     FORK_DEBUG_HOLDING_LOYALTY,
     FORK_DEBUG_HOLDING_MOOD,
     FORK_DEBUG_HOLDING_PLAN,
-    FORK_DEBUG_HOLDING_AUDIT
+    FORK_DEBUG_HOLDING_AUDIT,
+    FORK_DEBUG_OLDCITY_SWITCH,      /**< fork oldcity on|off */
+    FORK_DEBUG_OLDCITY_KEEP,        /**< fork oldcity keep [builder|cautious|greedy]: keep this city, stay in it */
+    FORK_DEBUG_OLDCITY_QUARTER,     /**< fork oldcity quarter: plays a quarter now */
+    FORK_DEBUG_OLDCITY_THREAT,      /**< fork oldcity threat fire|sickness|levy <1-3>: Rome warns now */
+    FORK_DEBUG_OLDCITY_KILL,        /**< fork oldcity kill: the background copy dies, as in a crash */
+    FORK_DEBUG_OLDCITY_STATUS       /**< fork oldcity status: to the log */
 } fork_debug_kind;
 
 typedef struct {

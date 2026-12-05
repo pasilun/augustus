@@ -18,6 +18,13 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/playlog_line.c
     ${PROJECT_SOURCE_DIR}/src/fork/screencheck.c
     ${PROJECT_SOURCE_DIR}/src/fork/simulate.c
+    ${PROJECT_SOURCE_DIR}/src/fork/holding_sim.c
+    ${PROJECT_SOURCE_DIR}/src/fork/holding_proto.c
+    ${PROJECT_SOURCE_DIR}/src/fork/holding_child.c
+    ${PROJECT_SOURCE_DIR}/src/fork/holding_proc.c
+    ${PROJECT_SOURCE_DIR}/src/fork/oldcity.c
+    ${PROJECT_SOURCE_DIR}/src/fork/oldcity_plan.c
+    ${PROJECT_SOURCE_DIR}/src/fork/oldcity_ui.c
     ${PROJECT_SOURCE_DIR}/src/fork/citizens_record.c
     ${PROJECT_SOURCE_DIR}/src/fork/citizens_rules.c
     ${PROJECT_SOURCE_DIR}/src/fork/emperor.c
@@ -83,6 +90,9 @@ macro(fork_setup_targets)
         ${PROJECT_SOURCE_DIR}/test/fork/test_finder.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_tools.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_town.c
+        ${PROJECT_SOURCE_DIR}/test/fork/test_holding_v3.c
+        ${PROJECT_SOURCE_DIR}/src/fork/holding_proto.c
+        ${PROJECT_SOURCE_DIR}/src/fork/oldcity_plan.c
         ${PROJECT_SOURCE_DIR}/src/fork/town_rules.c
         ${PROJECT_SOURCE_DIR}/src/fork/town_plan.c
         ${PROJECT_SOURCE_DIR}/src/fork/debug_parse.c

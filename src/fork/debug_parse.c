@@ -89,6 +89,32 @@ fork_debug_kind fork_debug_parse(const char *line, fork_debug_command_t *out)
         } else if (count == 4 && strcmp(w[3], "plan") == 0) {
             out->kind = FORK_DEBUG_HOLDING_PLAN;
         }
+    } else if (count >= 3 && strcmp(w[1], "oldcity") == 0) {
+        if (count == 3 && (strcmp(w[2], "on") == 0 || strcmp(w[2], "off") == 0)) {
+            out->value = strcmp(w[2], "on") == 0;
+            out->kind = FORK_DEBUG_OLDCITY_SWITCH;
+        } else if ((count == 3 || count == 4) && strcmp(w[2], "keep") == 0) {
+            out->value = 0;
+            if (count == 4) {
+                out->value = strcmp(w[3], "cautious") == 0 ? 1 : strcmp(w[3], "greedy") == 0 ? 2 :
+                    strcmp(w[3], "builder") == 0 ? 0 : -1;
+            }
+            if (out->value >= 0) {
+                out->kind = FORK_DEBUG_OLDCITY_KEEP;
+            }
+        } else if (count == 3 && strcmp(w[2], "quarter") == 0) {
+            out->kind = FORK_DEBUG_OLDCITY_QUARTER;
+        } else if (count == 5 && strcmp(w[2], "threat") == 0 && number(w[4], 1, 3, &out->value2)) {
+            out->value = strcmp(w[3], "fire") == 0 ? 1 : strcmp(w[3], "sickness") == 0 ? 2 :
+                strcmp(w[3], "levy") == 0 ? 3 : 0;
+            if (out->value) {
+                out->kind = FORK_DEBUG_OLDCITY_THREAT;
+            }
+        } else if (count == 3 && strcmp(w[2], "kill") == 0) {
+            out->kind = FORK_DEBUG_OLDCITY_KILL;
+        } else if (count == 3 && strcmp(w[2], "status") == 0) {
+            out->kind = FORK_DEBUG_OLDCITY_STATUS;
+        }
     } else if (count >= 3 && strcmp(w[1], "emperor") == 0) {
         if (count == 4 && strcmp(w[2], "trust") == 0 && number(w[3], 0, 100, &out->value)) {
             out->kind = FORK_DEBUG_EMPEROR_TRUST;

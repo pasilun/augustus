@@ -9,6 +9,8 @@
 #include "fork/fork.h"
 #include "fork/reply.h"
 #include "fork/holdings.h"
+#include "fork/oldcity.h"
+#include "fork/oldcity_ui.h"
 #include "fork/holdings_ui.h"
 #include "empire/city.h"
 #include "empire/empire.h"
@@ -39,6 +41,11 @@ typedef enum {
     STEP_REPLY,
     STEP_HOLDINGS,
     STEP_EMPIRE,
+    STEP_OLDCITY_EMPTY,
+    STEP_OLDCITY_WAIT,
+    STEP_OLDCITY_WAIT2,
+    STEP_OLDCITY_FULL,
+    STEP_OLDCITY_BUTTON,
     STEP_DONE
 } step;
 
@@ -243,6 +250,54 @@ void fork_screencheck_on_frame(void)
         case STEP_EMPIRE:
             if (ready()) {
                 shot("08 empire map with a holding selected");
+                window_city_show();
+                fork_oldcity_show_window();
+                next(STEP_OLDCITY_EMPTY);
+            }
+            break;
+        case STEP_OLDCITY_EMPTY:
+            if (ready()) {
+                if (!window_is(WINDOW_FORK_OLDCITY)) {
+                    fail("the old city window did not open");
+                }
+                shot("09 old city window, none kept yet");
+                window_city_show();
+                if (fork_oldcity_debug_keep_here(OLDCITY_TRAIT_BUILDER) || fork_oldcity_debug_quarter()) {
+                    fail("the city could not be kept as an old city");
+                }
+                next(STEP_OLDCITY_WAIT);
+            }
+            break;
+        case STEP_OLDCITY_WAIT:
+        case STEP_OLDCITY_WAIT2: {
+            const fork_oldcity *c = fork_oldcity_get();
+            int want = data.step == STEP_OLDCITY_WAIT ? 1 : 2;
+            if (c && !fork_oldcity_debug_busy() && c->quarters >= want) {
+                if (want == 1) {
+                    fork_oldcity_debug_threat(1, 2);
+                    fork_oldcity_debug_quarter();
+                    next(STEP_OLDCITY_WAIT2);
+                } else {
+                    fork_oldcity_debug_threat(2, 3); // a warning to show in the window
+                    fork_oldcity_show_window();
+                    next(STEP_OLDCITY_FULL);
+                }
+            } else if (elapsed_ms() > 90000 || !c || c->frozen) {
+                fail("the old city's quarters did not come back");
+                next(STEP_OLDCITY_BUTTON);
+            }
+            break;
+        }
+        case STEP_OLDCITY_FULL:
+            if (ready()) {
+                shot("10 old city window after two quarters, a warning from Rome");
+                window_city_show();
+                next(STEP_OLDCITY_BUTTON);
+            }
+            break;
+        case STEP_OLDCITY_BUTTON:
+            if (ready()) {
+                shot("11 city view with the Old city button");
                 printf("[fork screencheck] %s\n", data.failures ? "FAILED" : "DONE");
                 fflush(stdout);
                 fork_shutdown(); // flushes the AI request log

@@ -1,10 +1,14 @@
 #include "fork/simulate.h"
 
+#include "fork/holding_child.h"
+#include "fork/holding_sim.h"
+
 #include "building/building.h"
 #include "building/type.h"
 #include "building/properties.h"
 #include "city/figures.h"
 #include "city/finance.h"
+#include "city/health.h"
 #include "city/labor.h"
 #include "city/population.h"
 #include "city/resource.h"
@@ -108,11 +112,44 @@ static void print_month(int month, double ms)
     census(&c);
     printf("{\"month\":%d,\"ms\":%.1f,\"peak_kb\":%ld,\"population\":%d,\"tents\":%d,\"casae\":%d,\"insulae\":%d,"
         "\"villas\":%d,\"palaces\":%d,\"houses\":%d,\"buildings\":%d,\"ruins\":%d,\"burning\":%d,\"treasury\":%d,"
-        "\"mood\":%d,\"unemployed\":%d,\"food_months\":%d,\"enemies\":%d,\"prefects\":%d}\n", month, ms, peak_kb(), city_population(), c.people[0],
+        "\"mood\":%d,\"unemployed\":%d,\"idle\":%d,\"food_months\":%d,\"enemies\":%d,\"prefects\":%d,"
+        "\"health\":%d}\n", month, ms, peak_kb(), city_population(), c.people[0],
         c.people[1], c.people[2], c.people[3], c.people[4], c.houses, c.buildings, c.ruins, c.burning,
         city_finance_treasury(), city_sentiment(), city_labor_unemployment_percentage(),
-        city_resource_food_supply_months(), city_figures_enemies(), city_count_prefect_workers());
+        city_labor_workers_unemployed(), city_resource_food_supply_months(), city_figures_enemies(),
+        city_count_prefect_workers(), city_health());
     fflush(stdout);
+}
+
+static time_millis background_clock = 1;
+
+void fork_background_setup(void)
+{
+    // A background city keeps its own clock and seed, so the same save always plays out the same way. The
+    // game's own clock only moves in the frame loop; frozen, it made house evolution skip every house
+    // ("already updated this millisecond") after the first tick.
+    // Never touch the player's files: no monthly autosave.svx, no yearly autosave (which also writes the
+    // config). Changed in memory only; a background run exits without saving settings.
+    if (setting_monthly_autosave()) {
+        setting_toggle_monthly_autosave();
+    }
+    config_set(CONFIG_GP_CH_YEARLY_AUTOSAVE, 0);
+    random_fix_stdlib_seed(1);
+    background_clock = 1;
+    time_set_millis(background_clock);
+}
+
+void fork_background_run_month(void (*pump_window_events)(void))
+{
+    int target = game_time_total_months() + 1;
+    for (int ticks = 0; game_time_total_months() < target && ticks < 2000; ticks++) {
+        background_clock += 10;
+        time_set_millis(background_clock);
+        game_tick_run();
+        if (ticks % 200 == 0 && pump_window_events) {
+            pump_window_events();
+        }
+    }
 }
 
 int fork_simulate_requested(void)
@@ -188,26 +225,64 @@ static void rule_governor_quarter(void)
         houses, others, let_go, cost);
 }
 
+// Holdings v3 growth test (FORK_SIM_BUILD=1): each quarter a rule governor places the most useful building from
+// the game-checked options, if the treasury allows. Prints what it chose; the monthly lines show idle workers.
+static void build_quarter(void)
+{
+    holding_growth_option options[HOLDING_SIM_MAX_OPTIONS];
+    double start = now_ms();
+    int n = holding_sim_growth_options(options, HOLDING_SIM_MAX_OPTIONS);
+    double search_ms = now_ms() - start;
+    int cost = 0;
+    building_type type = BUILDING_NONE;
+    for (int i = 0; i < n && !cost; i++) {
+        for (int p = 0; p < options[i].plots && !cost; p++) {
+            cost = holding_sim_build(&options[i], p);
+            type = options[i].type;
+        }
+    }
+    printf("{\"build\":true,\"options\":%d,\"type\":%d,\"cost\":%d,\"first\":%d,\"plots\":%d,\"search_ms\":%.0f}\n", n,
+        cost ? (int) type : 0, cost, n ? (int) options[0].type : 0, n ? options[0].plots : 0, search_ms);
+}
+
+// FORK_SIM_THREAT=<kind>:<severity>:<month>, kind fire_season, sickness or grain_levy; FORK_SIM_PREPARE=1 makes
+// the governor prepare for it the quarter before.
+static holding_threat parse_threat(const char *text, int *severity, int *month)
+{
+    *severity = 2;
+    *month = -1;
+    if (!text) {
+        return HOLDING_THREAT_NONE;
+    }
+    for (int k = 1; k < HOLDING_THREAT_COUNT; k++) {
+        size_t len = strlen(holding_threat_name(k));
+        if (strncmp(text, holding_threat_name(k), len) == 0) {
+            if (sscanf(text + len, ":%d:%d", severity, month) < 2) {
+                *month = 3;
+            }
+            return k;
+        }
+    }
+    return HOLDING_THREAT_NONE;
+}
+
 int fork_simulate_run(void (*pump_window_events)(void))
 {
     const char *save = getenv("FORK_SIMULATE");
     const char *months_text = getenv("FORK_SIM_MONTHS");
     int months = months_text ? atoi(months_text) : 12;
-    double start = now_ms();
-    // A background city keeps its own clock and seed, so the same save always plays out the same way. The
-    // game's own clock only moves in the frame loop; frozen, it made house evolution skip every house
-    // ("already updated this millisecond") after the first tick.
-    // Never touch the player's files: no monthly autosave.svx, no yearly autosave (which also writes the
-    // config). Changed in memory only; a background run exits without saving settings.
-    if (setting_monthly_autosave()) {
-        setting_toggle_monthly_autosave();
+    if (fork_holding_child_requested()) {
+        return fork_holding_child_run(pump_window_events); // holdings v3: an old city, played for the game
     }
-    config_set(CONFIG_GP_CH_YEARLY_AUTOSAVE, 0);
-    random_fix_stdlib_seed(1);
-    time_millis clock = 1;
-    time_set_millis(clock);
+    double start = now_ms();
+    fork_background_setup();
     int no_invasions = getenv("FORK_SIM_NO_INVASIONS") != 0; // design A: the empire raises a holding's threats
     int rule_governor = getenv("FORK_SIM_GOVERNOR") != 0;
+    int rule_builder = getenv("FORK_SIM_BUILD") != 0;
+    int prepare = getenv("FORK_SIM_PREPARE") != 0;
+    int threat_severity, threat_month;
+    holding_threat threat = parse_threat(getenv("FORK_SIM_THREAT"), &threat_severity, &threat_month);
+    holding_threat_state threat_state = { 0 };
     if (game_file_load_saved_game(dir_get_file_at_location(save, PATH_LOCATION_SAVEGAME)) != FILE_LOAD_SUCCESS) {
         printf("{\"error\":\"cannot load %s\"}\n", save);
         return 1;
@@ -215,6 +290,9 @@ int fork_simulate_run(void (*pump_window_events)(void))
     printf("{\"loaded\":\"%s\",\"ms\":%.1f,\"peak_kb\":%ld}\n", save, now_ms() - start, peak_kb());
     if (no_invasions) {
         scenario_invasion_clear();
+    }
+    if (getenv("FORK_SIM_NO_HERDS")) {
+        printf("{\"herds_removed\":%d}\n", holding_sim_remove_herds());
     }
     print_month(0, 0);
     const char *repair_text = getenv("FORK_SIM_REPAIR_AT");
@@ -225,19 +303,35 @@ int fork_simulate_run(void (*pump_window_events)(void))
         if (rule_governor && (m - 1) % 3 == 0) {
             rule_governor_quarter();
         }
+        if (getenv("FORK_SIM_NO_HERDS") && (m - 1) % 3 == 0) {
+            holding_sim_remove_herds(); // in case the map brings new ones
+        }
+        if (rule_builder && (m - 1) % 3 == 0) {
+            build_quarter();
+        }
+        if (threat && prepare && m - 1 == threat_month - 3) {
+            holding_sim_prepare(threat);
+            holding_growth_option o;
+            int cost = 0, grain = 0;
+            for (int k = 0; k < 2 && holding_sim_prepare_option(threat, &o); k++) { // two of them
+                cost += holding_sim_build(&o, 0);
+            }
+            if (threat == HOLDING_THREAT_GRAIN_LEVY) {
+                grain = holding_sim_buy_grain(20);
+            }
+            printf("{\"prepare\":\"%s\",\"cost\":%d,\"grain\":%d}\n", holding_threat_name(threat), cost, grain);
+        }
+        if (threat && m - 1 == threat_month) {
+            int took = holding_sim_threat_start(&threat_state, threat, threat_severity);
+            printf("{\"threat\":\"%s\",\"severity\":%d,\"took\":%d}\n", holding_threat_name(threat),
+                threat_severity, took);
+        }
+        holding_sim_threat_month(&threat_state);
         if (m - 1 == repair_at || (repair_every > 0 && (m - 1) % repair_every == 0)) {
             repair_all_ruins();
         }
         double month_start = now_ms();
-        int target = game_time_total_months() + 1;
-        for (int ticks = 0; game_time_total_months() < target && ticks < 2000; ticks++) {
-            clock += 10;
-            time_set_millis(clock);
-            game_tick_run();
-            if (ticks % 200 == 0 && pump_window_events) {
-                pump_window_events();
-            }
-        }
+        fork_background_run_month(pump_window_events);
         print_month(m, now_ms() - month_start);
     }
     printf("{\"done\":true,\"total_ms\":%.1f}\n", now_ms() - start);

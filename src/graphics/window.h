@@ -104,7 +104,8 @@ typedef enum {
     WINDOW_EDITOR_SELECT_CITY_RESOURCES_FOR_ROUTE,
     WINDOW_FORK_EMPEROR_REPLY, // empire fork
     WINDOW_FORK_CITIZENS, // empire fork
-    WINDOW_FORK_HOLDINGS // empire fork
+    WINDOW_FORK_HOLDINGS, // empire fork
+    WINDOW_FORK_OLDCITY // empire fork
 } window_id;
 
 typedef struct {

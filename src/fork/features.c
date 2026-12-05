@@ -9,7 +9,10 @@
 
 static struct {
     int holdings;
-} data = { 1 };
+    int holdings_v3;
+    int v3_threats;
+    int v3_growth;
+} data = { 1, 1, 1, 1 };
 
 static char *read_file(const char *path)
 {
@@ -34,7 +37,7 @@ static int read_switch(const cJSON *root, const char *name, int fallback)
 
 void fork_features_load(void)
 {
-    data.holdings = 1;
+    data.holdings = data.holdings_v3 = data.v3_threats = data.v3_growth = 1;
     char *text = read_file(dir_get_file_at_location("features.json", PATH_LOCATION_CONFIG));
     if (!text) {
         return;
@@ -42,7 +45,11 @@ void fork_features_load(void)
     cJSON *root = cJSON_Parse(text);
     if (cJSON_IsObject(root)) {
         data.holdings = read_switch(root, "holdings", 1);
+        data.holdings_v3 = read_switch(root, "holdings_v3", 1);
+        data.v3_threats = read_switch(root, "v3_threats", 1);
+        data.v3_growth = read_switch(root, "v3_growth", 1);
         log_info("Features: holdings", data.holdings ? "on" : "off", 0);
+        log_info("Features: holdings v3 (old cities)", data.holdings_v3 ? "on" : "off", 0);
     } else {
         log_error("Features: ignoring features.json, not a JSON object", 0, 0);
     }
@@ -58,4 +65,24 @@ int fork_feature_holdings(void)
 void fork_features_set_holdings(int on)
 {
     data.holdings = on ? 1 : 0;
+}
+
+int fork_feature_holdings_v3(void)
+{
+    return data.holdings_v3;
+}
+
+int fork_feature_v3_threats(void)
+{
+    return data.holdings_v3 && data.v3_threats;
+}
+
+int fork_feature_v3_growth(void)
+{
+    return data.holdings_v3 && data.v3_growth;
+}
+
+void fork_features_set_holdings_v3(int on)
+{
+    data.holdings_v3 = on ? 1 : 0;
 }

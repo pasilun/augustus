@@ -18,7 +18,8 @@ static struct {
 static int enabled(void)
 {
     const char *value = getenv("FORK_PLAYLOG");
-    return !(value && strcmp(value, "0") == 0);
+    const char *background = getenv("FORK_SIMULATE"); // a background copy never writes the player's log
+    return !(value && strcmp(value, "0") == 0) && !(background && *background);
 }
 
 /** FORK_PLAYLOG may name another file in the savegame directory (the self-test's own) */

@@ -12,6 +12,8 @@
 #include "fork/features.h"
 #include "fork/holdings.h"
 #include "fork/holdings_ui.h"
+#include "fork/oldcity.h"
+#include "fork/oldcity_ui.h"
 #include "city/finance.h"
 #include "city/population.h"
 #include "city/ratings.h"
@@ -38,6 +40,7 @@ void fork_init(void)
     fork_voice_register();
     fork_citizens_register();
     fork_holdings_register();
+    fork_oldcity_register();
     fork_features_load();
     fork_ai_init();
     log_info("Empire fork initialized", FORK_VERSION, 0);
@@ -69,6 +72,7 @@ void fork_on_month_end(void)
     fork_emperor_month_end();
     fork_citizens_month_end();
     fork_holdings_month_end();
+    fork_oldcity_month_end();
 }
 
 void fork_on_frame(void)
@@ -82,11 +86,13 @@ void fork_on_frame(void)
     fork_screencheck_on_frame();
     fork_finder_on_frame();
     fork_framelog_on_frame();
+    fork_oldcity_on_frame();
 }
 
 int fork_city_handle_input(const mouse *m, const hotkeys *h)
 {
-    return fork_finder_handle_city_input(m, h) || fork_holdings_handle_city_input(m, h);
+    return fork_finder_handle_city_input(m, h) || fork_holdings_handle_city_input(m, h) ||
+        fork_oldcity_handle_city_input(m, h);
 }
 
 void fork_on_city_message(int message_type, int param1, int param2)
@@ -114,6 +120,7 @@ void fork_draw_city_overlay(void)
     fork_spend_meter_draw();
     fork_finder_draw_button();
     fork_holdings_draw_city_button();
+    fork_oldcity_draw_city_button();
 }
 
 int fork_empire_handle_input(const mouse *m, const hotkeys *h)
@@ -140,5 +147,6 @@ void fork_shutdown(void)
 {
     fork_playlog_note("game_closed", 0, 0);
     fork_playlog_close();
+    fork_oldcity_shutdown();
     fork_ai_shutdown();
 }

@@ -23,5 +23,6 @@ void test_citizens(void);
 void test_finder(void);
 void test_tools(void);
 void test_town(void);
+void test_holding_v3(void);
 
 #endif // TEST_FORK_TEST_H
