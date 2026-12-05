@@ -125,8 +125,9 @@ static cJSON *state_to_json(void)
 #define S(field) cJSON_AddStringToObject(o, #field, city.field);
     I(active) I(trait) I(loyalty) I(kept_month) I(quarters) I(frozen) I(tribute) I(prev_population)
     I(ask_amount) I(ask_month) I(fund_pending) I(danger_quarters) I(year_people) I(year_built) I(year_spent)
-    I(year_repaired) I(year_burned) I(year_tribute)
-    S(name) S(governor) S(why) S(last_did) S(year_why)
+    I(year_repaired) I(year_burned) I(year_tribute) I(kept_population) I(total_tribute) I(total_skimmed)
+    I(seen_risks) I(acted_on)
+    S(name) S(governor) S(why) S(last_did) S(year_why) S(outcome)
 #undef I
 #undef S
     char report[HOLDING_PROTO_MAX_LINE];
@@ -145,8 +146,9 @@ static void state_from_json(const cJSON *o)
     if (cJSON_IsString(v) && v->valuestring) snprintf(city.field, sizeof(city.field), "%s", v->valuestring); }
     I(active) I(trait) I(loyalty) I(kept_month) I(quarters) I(frozen) I(tribute) I(prev_population)
     I(ask_amount) I(ask_month) I(fund_pending) I(danger_quarters) I(year_people) I(year_built) I(year_spent)
-    I(year_repaired) I(year_burned) I(year_tribute)
-    S(name) S(governor) S(why) S(last_did) S(year_why)
+    I(year_repaired) I(year_burned) I(year_tribute) I(kept_population) I(total_tribute) I(total_skimmed)
+    I(seen_risks) I(acted_on)
+    S(name) S(governor) S(why) S(last_did) S(year_why) S(outcome)
 #undef I
 #undef S
     const cJSON *last = cJSON_GetObjectItemCaseSensitive(o, "last");
@@ -463,6 +465,24 @@ static void dispatch(const oldcity_menu *m, const int *picks, int n, const char 
     }
     snprintf(city.why, sizeof(city.why), "%s", why);
     describe(m, picks, n);
+    const holding_report *seen = &city.last;
+    city.seen_risks = (seen->fire_risk >= OLDCITY_RISK_SHOWN ? 1 : 0) |
+        (seen->no_doctor >= OLDCITY_NO_DOCTOR_SHOWN ? 2 : 0) | (seen->angry_god >= 0 ? 4 : 0) |
+        (seen->request_amount > 0 ? 8 : 0);
+    city.acted_on = 0;
+    for (int i = 0; i < n; i++) {
+        if (picks[i] < 0 || picks[i] >= m->count) {
+            continue;
+        }
+        const oldcity_option *o = &m->options[picks[i]];
+        if (o->kind == OLDCITY_OPT_PREPARE) {
+            city.acted_on |= o->risk == 1 ? 1 : o->risk == 2 ? 2 : 0;
+        } else if (o->kind == OLDCITY_OPT_FESTIVAL) {
+            city.acted_on |= 4;
+        } else if (o->kind == OLDCITY_OPT_COMPLY) {
+            city.acted_on |= 8;
+        }
+    }
     log_event(by_ai ? "oldcity_plan_ai" : "oldcity_plan", "did", city.last_did, 0);
 
     if (!make_paths() || !write_file(data.in_path, city.save, city.save_len)) {
@@ -640,8 +660,44 @@ static void on_report(const holding_report *r)
     if (first) {
         city.year_people = r->population;
     }
+    if (first) {
+        city.kept_population = r->population;
+    }
+    city.outcome[0] = 0;
+    {
+        // the bet's result: a worry he left or answered, and what the quarter brought (the city's own messages)
+        static const struct { int bit; const char *left_hit, *left_spared, *answered_spared, *answered_hit; } BETS[] = {
+            { 1, "He left the streets no prefect walks unguarded, and fire came.",
+                "He left the streets no prefect walks unguarded; no fire came this time.",
+                "He guarded the streets no prefect walked, and no fire came.",
+                "He guarded the streets, but fire came all the same." },
+            { 4, "He let the angry god wait, and the god struck.", "He let the angry god wait; no wrath came yet.",
+                "He held a festival, and the god was quiet.", "He held a festival, but the god struck anyway." },
+            { 2, "He left the houses without a doctor, and sickness came.",
+                "He left the houses without a doctor; they stayed well this time.",
+                "He built a clinic where none reached, and the houses stayed well.",
+                "He built a clinic, but sickness came all the same." },
+            { 8, "He kept back Caesar's request, and Caesar is angry.",
+                "He kept back Caesar's request; Caesar has not noticed yet.", "He sent Caesar his request.",
+                "He sent Caesar his request." },
+        };
+        int hit[4] = { r->ev_fires > 0, r->ev_god_wrath > 0, r->ev_sickness > 0, r->ev_caesar_wrath > 0 };
+        for (int i = 0; i < 4 && !city.outcome[0]; i++) {
+            if (!(city.seen_risks & BETS[i].bit)) {
+                continue;
+            }
+            int answered = (city.acted_on & BETS[i].bit) != 0;
+            const char *text = answered ? (hit[i] ? BETS[i].answered_hit : BETS[i].answered_spared) :
+                (hit[i] ? BETS[i].left_hit : BETS[i].left_spared);
+            if (text) {
+                snprintf(city.outcome, sizeof(city.outcome), "%s", text);
+            }
+        }
+    }
     if (r->tribute > 0) {
         int home = city.trait == OLDCITY_TRAIT_GREEDY ? r->tribute * 9 / 10 : r->tribute; // a tenth stays with him
+        city.total_tribute += home;
+        city.total_skimmed += r->tribute - home;
         city_finance_process_donation(home);
         city.year_tribute += home;
         log_event("oldcity_tribute", 0, 0, home);

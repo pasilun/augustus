@@ -36,6 +36,12 @@ typedef struct {
     int frozen;                /**< the background copy failed for good */
     int tribute;
     int prev_population;       /**< before the last quarter, for "since you last looked" */
+    int kept_population;       /**< at the first report, for "since you kept it" */
+    int total_tribute;         /**< sent home since it was kept */
+    int total_skimmed;         /**< kept by a greedy governor since it was kept */
+    int seen_risks;            /**< what worried him when he planned: 1 fire, 2 health, 4 a god, 8 Caesar */
+    int acted_on;              /**< which of those he answered */
+    char outcome[OLDCITY_TEXT];/**< the bet's result: what he left or answered, and what came of it */
     // the capital
     int ask_amount, ask_month; /**< his request for money, unanswered */
     int fund_pending;          /**< denarii the capital sent, delivered with the next quarter */

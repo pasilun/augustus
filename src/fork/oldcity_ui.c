@@ -279,11 +279,22 @@ static void draw_background(void)
                 snprintf(text, sizeof(text), "What worries me: %s", concerns);
                 y += line(text, x, y, inner, FONT_NORMAL_BLACK, 0) + 8;
             }
+            if (c->outcome[0]) {
+                y += line(c->outcome, x, y, inner, FONT_NORMAL_BLACK, COLOR_FONT_RED) + 8;
+            }
             int change = c->prev_population ? r->population - c->prev_population : 0;
-            snprintf(text, sizeof(text), "Since the last report: people %s%d (now %d), %d building%s lost, %d denarii "
-                "of tribute sent home.", change >= 0 ? "+" : "", change, r->population, r->burned,
-                r->burned == 1 ? "" : "s", r->tribute);
+            snprintf(text, sizeof(text), "Since the last report: people %s%d, %d building%s lost, %d denarii of "
+                "tribute.", change >= 0 ? "+" : "", change, r->burned, r->burned == 1 ? "" : "s", r->tribute);
             y += line(text, x, y, inner, FONT_NORMAL_BLACK, 0);
+            if (c->kept_population) {
+                char skim[80] = "";
+                if (c->total_skimmed) {
+                    snprintf(skim, sizeof(skim), " (he kept %d for himself)", c->total_skimmed);
+                }
+                snprintf(text, sizeof(text), "Since you left it: %d people, now %d; %d denarii of tribute home%s.",
+                    c->kept_population, r->population, c->total_tribute, skim);
+                y += line(text, x, y, inner, FONT_NORMAL_BLACK, 0);
+            }
         } else {
             snprintf(text, sizeof(text), "%d people: %d in tents, %d in casae, %d in insulae and villas. They are %s "
                 "(mood %d); health %d.", r->population, r->people[0], r->people[1], r->people[2] + r->people[3] +
