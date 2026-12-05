@@ -6,8 +6,8 @@
  * per line, each with a sequence number; the parent drops any report whose seq is not the one it waits for.
  * Pure: no game state, so it is unit-tested.
  *
- * The child is stateless between quarters: each command names the save to load and where to write the result,
- * and carries the threat in progress. So a crashed child is restarted from the last saved quarter.
+ * The child is stateless between quarters: each command names the save to load and where to write the result.
+ * So a crashed child is restarted from the last saved quarter.
  */
 
 #define HOLDING_PROTO_MAX_LINE 8192
@@ -18,10 +18,11 @@
 typedef enum {
     HOLDING_ACT_NONE = 0,
     HOLDING_ACT_BUILD,        /**< type, x, y from the menu; the child checks the plot again */
-    HOLDING_ACT_PREPARE,      /**< arg: threat; labour priority, plus the answering building at x, y if type */
+    HOLDING_ACT_PREPARE,      /**< arg: holding_risk; labour priority, plus the answering building at x, y if type */
     HOLDING_ACT_REPAIR,       /**< rebuild ruins: houses first, others while idle hands can staff them */
     HOLDING_ACT_TAX,          /**< arg: change in tax percent + 10 (8 lowers it by two, 12 raises it by two) */
-    HOLDING_ACT_BUY_GRAIN,    /**< arg: loads */
+    HOLDING_ACT_FESTIVAL,     /**< a small festival for the least happy god */
+    HOLDING_ACT_COMPLY,       /**< arg: Caesar's request id: send what he asks for */
     HOLDING_ACT_FUND,         /**< arg: denarii the capital sends (booked as a donation in the holding) */
     HOLDING_ACT_TRIBUTE,      /**< arg: percent of the quarter's taxes sent home at its end */
     HOLDING_ACT_COUNT
@@ -43,21 +44,14 @@ typedef enum {
 } holding_command_kind;
 
 typedef struct {
-    int kind;
-    int severity;
-    int months_left;
-    int start_at;             /**< month of this quarter (0-2) a new threat starts, or -1: none starts */
-} holding_threat_wire;
-
-typedef struct {
     int seq;
     int cmd;
     char in[HOLDING_PROTO_PATH];
     char out[HOLDING_PROTO_PATH];
     int months;
+    int invasions;            /**< leave the scenario's invasions in (switch v3_invasions) */
     int n_actions;
     holding_action actions[HOLDING_PROTO_MAX_ACTIONS];
-    holding_threat_wire threat;
 } holding_command;
 
 typedef struct {
@@ -82,20 +76,25 @@ typedef struct {
     int tax;                  /**< its tax rate after the quarter */
     int taxes;                /**< taxes collected this quarter */
     int tribute;              /**< denarii it sent home */
-    int took;                 /**< grain loads or health a threat took when it started */
     int built_type;           /**< 0: nothing was built */
     int spent;
     int repaired;
-    int grain_bought;
+    int festival;             /**< a festival was held */
+    int complied;             /**< Caesar's request was met */
     int burned;               /**< buildings lost (new ruins and burning) */
     int peak_ruins;
-    holding_threat_wire threat; /**< in progress after the quarter */
+    // the game's own messages this quarter, as the player would have read them
+    int ev_fires, ev_collapses, ev_sickness, ev_riots, ev_god_wrath, ev_gods_unhappy, ev_caesar_request,
+        ev_caesar_wrath, ev_prices, ev_debt, ev_food_short, ev_wages;
+    // what the advisors and overlays show now
+    int fire_risk, collapse_risk, no_doctor, favor, request_id, request_resource, request_amount, request_months,
+        request_can_comply, angry_god, god_mood, god_bolts, festival_cost, wages, rome_wages;
     // the menu for next quarter
     int n_growth;
     holding_menu_item growth[HOLDING_PROTO_MAX_GROWTH];
     holding_menu_item prepare_fire;     /**< type 0: none */
-    holding_menu_item prepare_sickness;
-    int grain_price;
+    holding_menu_item prepare_health;
+    holding_menu_item prepare_collapse;
     int ms;
 } holding_report;
 

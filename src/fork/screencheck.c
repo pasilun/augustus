@@ -274,11 +274,9 @@ void fork_screencheck_on_frame(void)
             int want = data.step == STEP_OLDCITY_WAIT ? 1 : 2;
             if (c && !fork_oldcity_debug_busy() && c->quarters >= want) {
                 if (want == 1) {
-                    fork_oldcity_debug_threat(1, 2);
                     fork_oldcity_debug_quarter();
                     next(STEP_OLDCITY_WAIT2);
                 } else {
-                    fork_oldcity_debug_threat(2, 3); // a warning to show in the window
                     fork_oldcity_show_window();
                     next(STEP_OLDCITY_FULL);
                 }
@@ -290,7 +288,7 @@ void fork_screencheck_on_frame(void)
         }
         case STEP_OLDCITY_FULL:
             if (ready()) {
-                shot("10 old city window after two quarters, a warning from Rome");
+                shot("10 old city window after two quarters: his letter");
                 window_city_show();
                 next(STEP_OLDCITY_BUTTON);
             }

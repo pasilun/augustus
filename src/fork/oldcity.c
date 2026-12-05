@@ -30,8 +30,6 @@
 #define SAVE_VERSION 1
 #define MAX_STATE_JSON 32768
 
-enum { THREAT_NONE = 0, THREAT_FIRE = 1, THREAT_SICKNESS = 2, THREAT_LEVY = 3 };
-
 static const int TRIBUTE_PERCENT[OLDCITY_TRIBUTES] = { 20, 40, 70 };
 static const char *TRIBUTE_NAMES[OLDCITY_TRIBUTES] = { "light", "normal", "heavy" };
 
@@ -44,7 +42,6 @@ static fork_oldcity city;
 static struct {
     int carry;                 /**< keep the old city across the next new game */
     int carried;               /**< attached to a new game, which must not turn out to be a load */
-    int threat_starting;       /**< the quarter in flight starts Rome's next threat */
     int next_name;
     unsigned int seq;
     unsigned int plan_seq;
@@ -126,10 +123,9 @@ static cJSON *state_to_json(void)
     cJSON *o = cJSON_CreateObject();
 #define I(field) cJSON_AddNumberToObject(o, #field, city.field);
 #define S(field) cJSON_AddStringToObject(o, #field, city.field);
-    I(active) I(trait) I(loyalty) I(kept_month) I(quarters) I(frozen) I(tribute) I(threat_kind) I(threat_severity)
-    I(threat_months_left) I(next_kind) I(next_severity) I(next_month) I(announced) I(prepared_for_next)
+    I(active) I(trait) I(loyalty) I(kept_month) I(quarters) I(frozen) I(tribute) I(prev_population)
     I(ask_amount) I(ask_month) I(fund_pending) I(danger_quarters) I(year_people) I(year_built) I(year_spent)
-    I(year_repaired) I(year_burned) I(year_tribute) I(year_threats)
+    I(year_repaired) I(year_burned) I(year_tribute)
     S(name) S(governor) S(why) S(last_did) S(year_why)
 #undef I
 #undef S
@@ -147,10 +143,9 @@ static void state_from_json(const cJSON *o)
     if (cJSON_IsNumber(v)) city.field = (int) v->valuedouble; }
 #define S(field) { const cJSON *v = cJSON_GetObjectItemCaseSensitive(o, #field); \
     if (cJSON_IsString(v) && v->valuestring) snprintf(city.field, sizeof(city.field), "%s", v->valuestring); }
-    I(active) I(trait) I(loyalty) I(kept_month) I(quarters) I(frozen) I(tribute) I(threat_kind) I(threat_severity)
-    I(threat_months_left) I(next_kind) I(next_severity) I(next_month) I(announced) I(prepared_for_next)
+    I(active) I(trait) I(loyalty) I(kept_month) I(quarters) I(frozen) I(tribute) I(prev_population)
     I(ask_amount) I(ask_month) I(fund_pending) I(danger_quarters) I(year_people) I(year_built) I(year_spent)
-    I(year_repaired) I(year_burned) I(year_tribute) I(year_threats)
+    I(year_repaired) I(year_burned) I(year_tribute)
     S(name) S(governor) S(why) S(last_did) S(year_why)
 #undef I
 #undef S
@@ -166,11 +161,6 @@ static void state_from_json(const cJSON *o)
     city.trait = bound(city.trait, 0, OLDCITY_TRAITS - 1);
     city.loyalty = bound(city.loyalty, 0, 100);
     city.tribute = bound(city.tribute, 0, OLDCITY_TRIBUTES - 1);
-    city.threat_kind = bound(city.threat_kind, 0, 3);
-    city.next_kind = bound(city.next_kind, 0, 3);
-    city.threat_severity = bound(city.threat_severity, 1, 3);
-    city.next_severity = bound(city.next_severity, 1, 3);
-    city.threat_months_left = bound(city.threat_months_left, 0, 12);
     city.ask_amount = bound(city.ask_amount, 0, 100000);
     city.fund_pending = bound(city.fund_pending, 0, 1000000);
 }
@@ -387,102 +377,15 @@ static void appoint(const char *name, int trait)
     data.next_name += 2;
 }
 
-// ---- Threats ----
-
-/** Rome's next threat: the first about six months in, then about one a year */
-static void schedule_threat(void)
-{
-    if (!fork_feature_v3_threats()) {
-        city.next_kind = THREAT_NONE;
-        return;
-    }
-    unsigned int h = 2166136261u;
-    for (const char *c = city.name; *c; c++) {
-        h = (h ^ (unsigned char) *c) * 16777619u;
-    }
-    h ^= (unsigned int) (city.quarters * 2654435761u) ^ (unsigned int) city.year_threats * 40503u;
-    int first = city.next_month == 0 && city.year_threats == 0 && city.quarters < 2;
-    city.next_kind = 1 + (int) ((h >> 3) % 3);
-    int roll = (int) ((h >> 9) % 10);
-    city.next_severity = roll < 3 ? 1 : roll < 8 ? 2 : 3; // serious most often
-    int base = city.kept_month >= 0 ? now_month() : 0;
-    city.next_month = base + (first ? 6 : 9 + (int) ((h >> 15) % 7));
-    city.announced = 0;
-    city.prepared_for_next = 0;
-}
-
-static const char *severity_word(int severity)
-{
-    return severity >= 3 ? "severe" : severity == 2 ? "serious" : "mild";
-}
-
-void fork_oldcity_threat_line(char *out, int size)
-{
-    out[0] = 0;
-    if (!city.active) {
-        return;
-    }
-    if (city.threat_kind && city.threat_months_left > 0) {
-        snprintf(out, size, "Now: %s (%s), %d month%s left.", oldcity_threat_words(city.threat_kind),
-            severity_word(city.threat_severity), city.threat_months_left, city.threat_months_left == 1 ? "" : "s");
-    } else if (city.next_kind && city.announced) {
-        int months = city.next_month - now_month();
-        snprintf(out, size, "Rome warns: %s (%s) %s.", oldcity_threat_words(city.next_kind),
-            severity_word(city.next_severity), months <= 0 ? "now" : months <= 3 ? "next quarter" : "this year");
-    } else {
-        snprintf(out, size, "No warning from Rome.");
-    }
-}
-
-static void announce(void)
-{
-    city.announced = 1;
-    char text[700];
-    const char *reaction;
-    switch (city.trait) {
-        case OLDCITY_TRAIT_CAUTIOUS:
-            reaction = "means to prepare at once, if the treasury allows.";
-            break;
-        case OLDCITY_TRAIT_GREEDY:
-            reaction = city.next_severity >= 3 ? "writes that ruins pay no tax: he will prepare." :
-                "shrugs: he will spend on it only if it turns severe.";
-            break;
-        default:
-            reaction = city.next_severity >= 3 ? "will prepare, grumbling at the cost to his building." :
-                "would rather keep building, and will prepare only if Rome calls it severe.";
-            break;
-    }
-    snprintf(text, sizeof(text), "Rome warns that a %s %s will strike %s next quarter. %s, your governor there, %s "
-        "Send him %d denarii from the Old city window, or trust him.", severity_word(city.next_severity),
-        oldcity_threat_words(city.next_kind) + 2, city.name, city.governor, reaction, OLDCITY_FUND_AMOUNT);
-    post_message("A warning for your old city", text);
-    log_event("oldcity_threat_announced", "threat", oldcity_threat_words(city.next_kind), city.next_severity);
-}
-
 // ---- The quarter ----
-
-static void forecast_now(oldcity_forecast *f)
-{
-    memset(f, 0, sizeof(*f));
-    if (city.threat_kind && city.threat_months_left > 0) {
-        f->kind = city.threat_kind;
-        f->severity = city.threat_severity;
-        f->in_progress = 1;
-    } else if (city.next_kind && city.announced) {
-        f->kind = city.next_kind;
-        f->severity = city.next_severity;
-    }
-}
 
 static void build_menu(oldcity_menu *m)
 {
-    oldcity_forecast f;
-    forecast_now(&f);
     holding_report r = city.last;
     if (!fork_feature_v3_growth()) {
         r.n_growth = 0;
     }
-    oldcity_plan_menu(&r, &f, m);
+    oldcity_plan_menu(&r, m);
 }
 
 static void describe(const oldcity_menu *m, const int *picks, int n)
@@ -498,9 +401,11 @@ static void describe(const oldcity_menu *m, const int *picks, int n)
         char buf[80];
         switch (o->kind) {
             case OLDCITY_OPT_PREPARE:
-                snprintf(buf, sizeof(buf), "prepared for %s", oldcity_threat_words(o->threat));
+                snprintf(buf, sizeof(buf), "built %s where the city was exposed", oldcity_building_name(o->item.type));
                 what = buf;
                 break;
+            case OLDCITY_OPT_FESTIVAL: what = "held a festival"; break;
+            case OLDCITY_OPT_COMPLY: what = "sent Caesar his request"; break;
             case OLDCITY_OPT_BUILD:
                 snprintf(buf, sizeof(buf), "built %s", oldcity_building_name(o->item.type));
                 what = buf;
@@ -560,20 +465,6 @@ static void dispatch(const oldcity_menu *m, const int *picks, int n, const char 
     describe(m, picks, n);
     log_event(by_ai ? "oldcity_plan_ai" : "oldcity_plan", "did", city.last_did, 0);
 
-    // Rome's threat: one in progress carries on; a new one starts in the month it was announced for
-    c.threat.start_at = -1;
-    c.threat.kind = city.threat_kind;
-    c.threat.severity = city.threat_severity ? city.threat_severity : 1;
-    c.threat.months_left = city.threat_months_left;
-    if (city.next_kind && fork_feature_v3_threats()) {
-        int in = city.next_month - now_month();
-        if (in < 3) {
-            c.threat.kind = city.next_kind;
-            c.threat.severity = city.next_severity;
-            c.threat.start_at = in < 0 ? 0 : in;
-        }
-    }
-    int starting = c.threat.start_at >= 0;
     if (!make_paths() || !write_file(data.in_path, city.save, city.save_len)) {
         log_error("Old city: cannot write its save for the background copy", data.in_path, 0);
         return;
@@ -582,11 +473,11 @@ static void dispatch(const oldcity_menu *m, const int *picks, int n, const char 
     snprintf(c.out, sizeof(c.out), "%s", data.out_path);
     c.seq = (int) (++data.seq & 0x3fffffff);
     c.months = 3;
+    c.invasions = fork_feature_v3_invasions();
     c.cmd = HOLDING_CMD_QUARTER;
     if (holding_proc_send(&c)) {
         city.in_flight = 1;
         city.fund_pending = 0;
-        data.threat_starting = starting;
     } else {
         log_event("oldcity_quarter_failed", "error", holding_proc_status() == HOLDING_PROC_BUSY ?
             "the background copy was busy" : "the background copy could not start", 0);
@@ -598,10 +489,8 @@ static void dispatch(const oldcity_menu *m, const int *picks, int n, const char 
 
 static void plan_by_rule(const oldcity_menu *m)
 {
-    oldcity_forecast f;
-    forecast_now(&f);
     int picks[OLDCITY_MAX_PICKS];
-    int n = oldcity_plan_rule(m, &city.last, &f, city.trait, picks);
+    int n = oldcity_plan_rule(m, &city.last, city.trait, picks);
     char why[OLDCITY_WHY];
     oldcity_plan_rule_why(m, picks, n, city.trait, why, sizeof(why));
     dispatch(m, picks, n, why, 0);
@@ -641,21 +530,24 @@ static void plan_quarter(void)
         "You are %s, a Roman who governs %s for the player in Caesar III. The player built this city himself and "
         "left it in your care; it is a real city, and the game plays it out. Each quarter you pick one to three "
         "things from the game's menu. %s Never pick what is not on the menu, and never more than the treasury "
-        "holds. If you are resentful let it show; if loyal, sound eager. Speak as yourself about the one pick you care "
-        "most about, with feeling, not a list. Do not repeat Rome's warning. No greeting, no numbers or percentages "
+        "holds. You know what the player would have known here: the city's messages and what its advisors show. If "
+        "you are resentful let it show; if loyal, sound eager. Speak as yourself about the one pick you care most "
+        "about, with feeling, not a list. Do not recount the quarter; the player has read it. No greeting, no numbers or percentages "
         "in any form. Reply with JSON only: {\"picks\": [<numbers>], \"why\": \"<one sentence, under 15 words>\"}",
         city.governor, city.name, oldcity_trait_line(city.trait));
-    char threat[160];
-    fork_oldcity_threat_line(threat, sizeof(threat));
+    char events[300], concerns[300];
+    oldcity_plan_events(r, events, sizeof(events));
+    oldcity_plan_concerns(r, concerns, sizeof(concerns));
     snprintf(state, sizeof(state),
         "Old city plan %u: %s, %d people (%d in tents, %d in casae, %d in insulae, %d in villas). The people are "
         "%s (mood %d of 100), health %d of 100. %d%% of workers idle. Food for %d months. Treasury %d denarii, "
-        "tax %d%%. %d ruins. You are %s to the player (loyalty %d). Tribute is %s. %s",
+        "tax %d%%. %d ruins. Caesar's favour %d. You are %s to the player (loyalty %d). Tribute is %s. This quarter: %s "
+        "Your advisors warn: %s",
         data.plan_seq + 1, city.name, r->population, r->people[0], r->people[1], r->people[2], r->people[3],
         r->mood >= 60 ? "content" : r->mood >= 45 ? "uneasy" : "angry", r->mood, r->health, r->unemployed_pct,
-        r->food_months, r->treasury, r->tax, r->ruins,
+        r->food_months, r->treasury, r->tax, r->ruins, r->favor,
         city.loyalty >= 60 ? "loyal" : city.loyalty >= 30 ? "cool" : "resentful", city.loyalty,
-        TRIBUTE_NAMES[city.tribute], threat);
+        TRIBUTE_NAMES[city.tribute], events, concerns[0] ? concerns : "nothing pressing.");
     int n = snprintf(question, sizeof(question), "Menu:\n");
     for (int i = 0; i < m.count && n < (int) sizeof(question); i++) {
         n += snprintf(question + n, sizeof(question) - n, "%d. %s\n", i + 1, m.options[i].text);
@@ -727,8 +619,6 @@ static void lose(const char *why)
 static void on_report(const holding_report *r)
 {
     city.in_flight = 0;
-    int threat_started = data.threat_starting;
-    data.threat_starting = 0;
     if (!r->ok) {
         log_event("oldcity_quarter_failed", "error", r->error, 0);
         return; // the next month tries again from the same save
@@ -744,22 +634,12 @@ static void on_report(const holding_report *r)
     city.save_len = len;
     int first = !city.last.population;
     int before = city.last.population;
+    city.prev_population = before;
     city.last = *r;
     city.quarters++;
     if (first) {
         city.year_people = r->population;
     }
-    // a threat that started this quarter
-    if (threat_started && city.next_kind) {
-        city.year_threats++;
-        int kind = city.next_kind;
-        log_event("oldcity_threat_struck", "threat", oldcity_threat_words(kind), r->took);
-        city.next_kind = THREAT_NONE;
-        schedule_threat();
-    }
-    city.threat_kind = r->threat.months_left > 0 ? r->threat.kind : THREAT_NONE;
-    city.threat_severity = r->threat.severity;
-    city.threat_months_left = r->threat.months_left;
     if (r->tribute > 0) {
         int home = city.trait == OLDCITY_TRAIT_GREEDY ? r->tribute * 9 / 10 : r->tribute; // a tenth stays with him
         city_finance_process_donation(home);
@@ -835,8 +715,6 @@ void fork_oldcity_month_end(void)
     }
     if (city.kept_month < 0) {
         city.kept_month = now_month();
-        city.next_month = 0;
-        schedule_threat();
         log_event("oldcity_begins", 0, 0, 0);
         start_quarter(); // the first quiet quarter
         return;
@@ -849,9 +727,6 @@ void fork_oldcity_month_end(void)
         city.planning = 0;
         log_event("oldcity_plan_fallback", "why", "no answer in time", 0);
         plan_by_rule(&data.plan_menu);
-    }
-    if (city.next_kind && !city.announced && city.next_month - now_month() <= 3 && fork_feature_v3_threats()) {
-        announce();
     }
     if (city.ask_amount && now_month() - city.ask_month >= 3) {
         fork_oldcity_refuse_request();
@@ -969,9 +844,6 @@ const char *fork_oldcity_send_money(void)
     city_finance_process_sundry(OLDCITY_FUND_AMOUNT);
     city.fund_pending += OLDCITY_FUND_AMOUNT;
     city.loyalty = bound(city.loyalty + 3, 0, 100);
-    if (city.announced) {
-        city.prepared_for_next = 1;
-    }
     log_event("oldcity_money_sent", 0, 0, OLDCITY_FUND_AMOUNT);
     return 0;
 }
@@ -1025,8 +897,7 @@ const char *fork_oldcity_replace_governor(void)
 
 int fork_oldcity_needs_attention(void)
 {
-    return city.active && (city.ask_amount || city.danger_quarters || city.frozen ||
-        (city.announced && city.next_kind && !city.prepared_for_next));
+    return city.active && (city.ask_amount || city.danger_quarters || city.frozen);
 }
 
 // ---- Debug and the self-test ----
@@ -1046,8 +917,6 @@ const char *fork_oldcity_debug_keep_here(int trait)
     begin(bound(trait, 0, OLDCITY_TRAITS - 1), names[0]);
     city.active = 1;
     city.kept_month = now_month();
-    city.next_month = 0;
-    schedule_threat();
     log_event("oldcity_kept", "governor", city.governor, 0);
     return 0;
 }
@@ -1065,22 +934,6 @@ const char *fork_oldcity_debug_quarter(void)
     }
     start_quarter();
     return city.in_flight || city.planning ? 0 : "the quarter could not start";
-}
-
-const char *fork_oldcity_debug_threat(int kind, int severity)
-{
-    if (!city.active) {
-        return "no old city";
-    }
-    if (kind < 1 || kind > 3) {
-        return "no such threat";
-    }
-    city.next_kind = kind;
-    city.next_severity = bound(severity, 1, 3);
-    city.next_month = now_month() + 1;
-    city.prepared_for_next = 0;
-    announce();
-    return 0;
 }
 
 void fork_oldcity_debug_kill_child(void)

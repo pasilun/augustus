@@ -22,10 +22,7 @@ static void test_command_round_trip(void)
     c.actions[0].y = 74;
     c.actions[1].kind = HOLDING_ACT_FUND;
     c.actions[1].arg = 1500;
-    c.threat.kind = 1;
-    c.threat.severity = 2;
-    c.threat.months_left = 0;
-    c.threat.start_at = 1;
+    c.invasions = 1;
     char line[HOLDING_PROTO_MAX_LINE];
     CHECK(holding_proto_write_command(&c, line, sizeof(line)));
     CHECK(!strchr(line, '\n'));
@@ -34,7 +31,7 @@ static void test_command_round_trip(void)
     CHECK(strcmp(back.in, "/tmp/a in.svx") == 0 && strcmp(back.out, "/tmp/b.svx") == 0);
     CHECK(back.n_actions == 2 && back.actions[0].type == BUILDING_OIL_WORKSHOP && back.actions[0].x == 83);
     CHECK(back.actions[1].kind == HOLDING_ACT_FUND && back.actions[1].arg == 1500);
-    CHECK(back.threat.kind == 1 && back.threat.severity == 2 && back.threat.start_at == 1);
+    CHECK(back.invasions == 1);
 
     c.cmd = HOLDING_CMD_QUIT;
     CHECK(holding_proto_write_command(&c, line, sizeof(line)));
@@ -48,12 +45,12 @@ static void test_command_bounds(void)
     CHECK(!holding_proto_parse_command("{\"seq\":1,\"cmd\":\"dance\"}", &c));
     CHECK(!holding_proto_parse_command("{\"seq\":1,\"cmd\":\"quarter\"}", &c)); // no paths
     CHECK(holding_proto_parse_command("{\"seq\":3,\"cmd\":\"quarter\",\"in\":\"a\",\"out\":\"b\",\"months\":99,"
-        "\"actions\":[{\"kind\":99},{\"kind\":1,\"type\":-5,\"x\":99999},{\"kind\":3},{\"kind\":3},{\"kind\":3}],"
-        "\"threat\":{\"kind\":9,\"severity\":0,\"months_left\":50,\"start_at\":7}}", &c));
+        "\"actions\":[{\"kind\":99},{\"kind\":1,\"type\":-5,\"x\":99999},{\"kind\":3},{\"kind\":3},{\"kind\":3}]}",
+        &c));
     CHECK(c.months == 12);
     CHECK(c.n_actions == 3); // the unknown kind is skipped, the list is capped
     CHECK(c.actions[0].kind == HOLDING_ACT_BUILD && c.actions[0].type == 0 && c.actions[0].x == 1000);
-    CHECK(c.threat.kind == 3 && c.threat.severity == 1 && c.threat.months_left == 12 && c.threat.start_at == 2);
+    CHECK(!c.invasions);
 }
 
 static void sample_report(holding_report *r)
@@ -71,7 +68,21 @@ static void sample_report(holding_report *r)
     r->idle_workers = 101;
     r->food_months = 7;
     r->ruins = 6;
-    r->grain_price = 27;
+    r->fire_risk = 14;
+    r->collapse_risk = 1;
+    r->no_doctor = 300;
+    r->health = 60;
+    r->favor = 55;
+    r->request_id = 2;
+    r->request_resource = 3;
+    r->request_amount = 10;
+    r->request_months = 4;
+    r->request_can_comply = 1;
+    r->angry_god = 0;
+    r->god_mood = 30;
+    r->festival_cost = 40;
+    r->ev_fires = 2;
+    r->ev_sickness = 1;
     r->n_growth = 2;
     r->growth[0].type = BUILDING_OIL_WORKSHOP;
     r->growth[0].cost = 50;
@@ -85,10 +96,6 @@ static void sample_report(holding_report *r)
     r->prepare_fire.cost = 30;
     r->prepare_fire.x = 69;
     r->prepare_fire.y = 49;
-    r->threat.kind = 1;
-    r->threat.severity = 2;
-    r->threat.months_left = 3;
-    r->threat.start_at = -1;
 }
 
 static void test_report_round_trip(void)
@@ -101,8 +108,8 @@ static void test_report_round_trip(void)
     CHECK(holding_proto_parse_report(line, &back));
     CHECK(back.seq == 7 && back.ok && back.population == 1316 && back.people[1] == 1221);
     CHECK(back.n_growth == 2 && back.growth[1].is_food && back.growth[0].x == 83);
-    CHECK(back.prepare_fire.type == BUILDING_PREFECTURE && back.prepare_sickness.type == 0);
-    CHECK(back.threat.kind == 1 && back.threat.months_left == 3);
+    CHECK(back.prepare_fire.type == BUILDING_PREFECTURE && back.prepare_health.type == 0);
+    CHECK(back.fire_risk == 14 && back.request_can_comply && back.angry_god == 0 && back.ev_fires == 2);
     CHECK(holding_proto_parse_report("{\"seq\":1,\"mood\":500,\"health\":-3}", &back) && back.mood == 100 &&
         back.health == 0 && !back.ok);
     CHECK(!holding_proto_parse_report("[1,2]", &back));
@@ -146,73 +153,86 @@ static int first_kind(const oldcity_menu *m, const int *picks, int n, int kind)
     return 0;
 }
 
+static int index_of(const oldcity_menu *m, int kind)
+{
+    for (int i = 0; i < m->count; i++) {
+        if (m->options[i].kind == kind) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 static void test_menu(void)
 {
     holding_report r;
     sample_report(&r);
-    oldcity_forecast f = { 1, 2, 0 };
     oldcity_menu m;
-    oldcity_plan_menu(&r, &f, &m);
+    oldcity_plan_menu(&r, &m);
     CHECK(m.options[0].kind == OLDCITY_OPT_PREPARE && m.options[0].item.type == BUILDING_PREFECTURE);
-    CHECK(strstr(m.options[0].text, "fire season") != 0);
+    CHECK(strstr(m.options[0].text, "no prefect reaches") != 0);
+    CHECK(count_kind(&m, OLDCITY_OPT_PREPARE) == 1); // collapse risk too low, no clinic offered (none on file)
+    CHECK(count_kind(&m, OLDCITY_OPT_COMPLY) == 1 && m.options[index_of(&m, OLDCITY_OPT_COMPLY)].request == 2);
+    CHECK(count_kind(&m, OLDCITY_OPT_FESTIVAL) == 1 && strstr(m.options[index_of(&m, OLDCITY_OPT_FESTIVAL)].text,
+        "Ceres") != 0);
     CHECK(count_kind(&m, OLDCITY_OPT_BUILD) == 2);
     CHECK(count_kind(&m, OLDCITY_OPT_REPAIR) == 1);
     CHECK(count_kind(&m, OLDCITY_OPT_ASK) == 0);  // not poor
     CHECK(count_kind(&m, OLDCITY_OPT_TAX_UP) == 1);
     CHECK(m.options[m.count - 1].kind == OLDCITY_OPT_SAVE);
+    for (int i = 0; i < m.count; i++) {
+        CHECK(!strstr(m.options[i].text, "Rome warns"));
+    }
 
-    oldcity_forecast none = { 0, 0, 0 };
     r.treasury = 100;
     r.ruins = 0;
     r.mood = 40;
-    oldcity_plan_menu(&r, &none, &m);
+    r.fire_risk = 0;
+    r.request_can_comply = 0;
+    r.angry_god = -1;
+    oldcity_plan_menu(&r, &m);
     CHECK(count_kind(&m, OLDCITY_OPT_PREPARE) == 0 && count_kind(&m, OLDCITY_OPT_REPAIR) == 0);
+    CHECK(count_kind(&m, OLDCITY_OPT_COMPLY) == 0 && count_kind(&m, OLDCITY_OPT_FESTIVAL) == 0);
     CHECK(count_kind(&m, OLDCITY_OPT_ASK) == 1 && count_kind(&m, OLDCITY_OPT_TAX_UP) == 0 &&
         count_kind(&m, OLDCITY_OPT_TAX_DOWN) == 1);
-
-    oldcity_forecast levy = { 3, 3, 0 };
-    sample_report(&r);
-    oldcity_plan_menu(&r, &levy, &m);
-    CHECK(m.options[0].kind == OLDCITY_OPT_PREPARE && m.options[0].loads == OLDCITY_GRAIN_LOADS &&
-        m.options[0].cost == OLDCITY_GRAIN_LOADS * 27);
 }
 
 static void test_rules(void)
 {
     holding_report r;
     sample_report(&r);
-    oldcity_forecast f = { 1, 2, 0 };
     oldcity_menu m;
-    oldcity_plan_menu(&r, &f, &m);
+    oldcity_plan_menu(&r, &m);
     int picks[OLDCITY_MAX_PICKS];
 
-    int n = oldcity_plan_rule(&m, &r, &f, OLDCITY_TRAIT_BUILDER, picks);
+    int n = oldcity_plan_rule(&m, &r, OLDCITY_TRAIT_BUILDER, picks);
     CHECK(n >= 1 && n <= OLDCITY_MAX_PICKS);
     CHECK(first_kind(&m, picks, n, OLDCITY_OPT_BUILD));
-    CHECK(!first_kind(&m, picks, n, OLDCITY_OPT_PREPARE)); // a serious threat: the builder builds
+    CHECK(first_kind(&m, picks, n, OLDCITY_OPT_PREPARE)); // fourteen at risk is a large risk
 
-    n = oldcity_plan_rule(&m, &r, &f, OLDCITY_TRAIT_CAUTIOUS, picks);
+    n = oldcity_plan_rule(&m, &r, OLDCITY_TRAIT_CAUTIOUS, picks);
     CHECK(m.options[picks[0]].kind == OLDCITY_OPT_PREPARE);
-    CHECK(!first_kind(&m, picks, n, OLDCITY_OPT_BUILD)); // not rich enough to build
+    CHECK(first_kind(&m, picks, n, OLDCITY_OPT_COMPLY) && first_kind(&m, picks, n, OLDCITY_OPT_FESTIVAL));
+    CHECK(!first_kind(&m, picks, n, OLDCITY_OPT_BUILD)); // three picks went to risks, Caesar and the gods
 
-    n = oldcity_plan_rule(&m, &r, &f, OLDCITY_TRAIT_GREEDY, picks);
-    CHECK(first_kind(&m, picks, n, OLDCITY_OPT_TAX_UP));
+    n = oldcity_plan_rule(&m, &r, OLDCITY_TRAIT_GREEDY, picks);
+    CHECK(first_kind(&m, picks, n, OLDCITY_OPT_TAX_UP) && first_kind(&m, picks, n, OLDCITY_OPT_COMPLY));
     for (int i = 0; i < n; i++) {
         CHECK(!(m.options[picks[i]].kind == OLDCITY_OPT_BUILD && m.options[picks[i]].item.is_food));
     }
 
-    f.severity = 3; // severe: everyone prepares
-    oldcity_plan_menu(&r, &f, &m);
-    for (int t = 0; t < OLDCITY_TRAITS; t++) {
-        n = oldcity_plan_rule(&m, &r, &f, t, picks);
-        CHECK(first_kind(&m, picks, n, OLDCITY_OPT_PREPARE));
-    }
+    r.fire_risk = 4; // a small risk: the builder builds
+    oldcity_plan_menu(&r, &m);
+    n = oldcity_plan_rule(&m, &r, OLDCITY_TRAIT_BUILDER, picks);
+    CHECK(!first_kind(&m, picks, n, OLDCITY_OPT_PREPARE));
+    n = oldcity_plan_rule(&m, &r, OLDCITY_TRAIT_CAUTIOUS, picks);
+    CHECK(first_kind(&m, picks, n, OLDCITY_OPT_PREPARE));
 
     // never past the treasury, less his reserve
     r.treasury = OLDCITY_RESERVE + 45;
-    oldcity_plan_menu(&r, &f, &m);
+    oldcity_plan_menu(&r, &m);
     for (int t = 0; t < OLDCITY_TRAITS; t++) {
-        n = oldcity_plan_rule(&m, &r, &f, t, picks);
+        n = oldcity_plan_rule(&m, &r, t, picks);
         int spent = 0;
         for (int i = 0; i < n; i++) {
             spent += m.options[picks[i]].cost;
@@ -225,53 +245,64 @@ static void test_parse(void)
 {
     holding_report r;
     sample_report(&r);
-    oldcity_forecast f = { 1, 2, 0 };
     oldcity_menu m;
-    oldcity_plan_menu(&r, &f, &m);
+    oldcity_plan_menu(&r, &m);
     int picks[OLDCITY_MAX_PICKS];
     char why[OLDCITY_WHY];
-    int n = oldcity_plan_parse("Here: {\"picks\": [1, 2], \"why\": \"Fire comes; we ready the watch.\"}", &m, 2000,
-        picks, why, sizeof(why));
-    CHECK(n == 2 && picks[0] == 0 && picks[1] == 1 && strcmp(why, "Fire comes; we ready the watch.") == 0);
+    int n = oldcity_plan_parse("Here: {\"picks\": [1, 2], \"why\": \"The roofs are dry; the watch walks tonight.\"}", &m,
+        2000, picks, why, sizeof(why));
+    CHECK(n == 2 && picks[0] == 0 && picks[1] == 1 && strcmp(why, "The roofs are dry; the watch walks tonight.") == 0);
     CHECK(oldcity_plan_parse("{\"picks\": [99, 0, -1], \"why\": \"x\"}", &m, 2000, picks, why, sizeof(why)) == 0);
     CHECK(oldcity_plan_parse("{\"picks\": [1, 1, 1, 2], \"why\": \"x\"}", &m, 2000, picks, why, sizeof(why)) == 2);
     CHECK(oldcity_plan_parse("{\"picks\": [1]}", &m, 2000, picks, why, sizeof(why)) == 0); // no reason
     CHECK(oldcity_plan_parse("I choose the first.", &m, 2000, picks, why, sizeof(why)) == 0);
-    // over his treasury: what doesn't fit is dropped
-    CHECK(oldcity_plan_parse("{\"picks\": [2, 3], \"why\": \"Build!\"}", &m, 60, picks, why, sizeof(why)) == 1);
+    // over his treasury: what doesn't fit is dropped (the prefecture costs 30, the festival 40)
+    CHECK(oldcity_plan_parse("{\"picks\": [1, 3], \"why\": \"Both!\"}", &m, 60, picks, why, sizeof(why)) == 1);
 }
 
 static void test_actions(void)
 {
     holding_report r;
     sample_report(&r);
-    oldcity_forecast levy = { 3, 2, 0 };
     oldcity_menu m;
-    oldcity_plan_menu(&r, &levy, &m);
-    int picks[2] = { 0, 1 };
+    oldcity_plan_menu(&r, &m);
+    int picks[3] = { 0, index_of(&m, OLDCITY_OPT_COMPLY), index_of(&m, OLDCITY_OPT_FESTIVAL) };
     holding_action a[HOLDING_PROTO_MAX_ACTIONS];
     int ask = -1;
-    int n = oldcity_plan_actions(&m, picks, 2, a, &ask);
+    int n = oldcity_plan_actions(&m, picks, 3, a, &ask);
     CHECK(n == 3 && ask == 0);
-    CHECK(a[0].kind == HOLDING_ACT_PREPARE && a[0].arg == 3);
-    CHECK(a[1].kind == HOLDING_ACT_BUY_GRAIN && a[1].arg == OLDCITY_GRAIN_LOADS);
-    CHECK(a[2].kind == HOLDING_ACT_BUILD && a[2].type == BUILDING_OIL_WORKSHOP);
+    CHECK(a[0].kind == HOLDING_ACT_PREPARE && a[0].arg == 1 && a[0].type == BUILDING_PREFECTURE && a[0].x == 69);
+    CHECK(a[1].kind == HOLDING_ACT_COMPLY && a[1].arg == 2);
+    CHECK(a[2].kind == HOLDING_ACT_FESTIVAL);
 
     r.treasury = 100;
-    oldcity_forecast none = { 0, 0, 0 };
-    oldcity_plan_menu(&r, &none, &m);
-    int ask_index = -1;
-    for (int i = 0; i < m.count; i++) {
-        if (m.options[i].kind == OLDCITY_OPT_ASK) {
-            ask_index = i;
-        }
-    }
+    oldcity_plan_menu(&r, &m);
+    int ask_index = index_of(&m, OLDCITY_OPT_ASK);
     CHECK(ask_index >= 0);
     n = oldcity_plan_actions(&m, &ask_index, 1, a, &ask);
     CHECK(n == 0 && ask == OLDCITY_ASK_AMOUNT);
     char why[OLDCITY_WHY];
     oldcity_plan_rule_why(&m, &ask_index, 1, OLDCITY_TRAIT_BUILDER, why, sizeof(why));
     CHECK(why[0] != 0);
+}
+
+static void test_letters(void)
+{
+    holding_report r;
+    sample_report(&r);
+    char out[300];
+    oldcity_plan_events(&r, out, sizeof(out));
+    CHECK(strcmp(out, "Two fires; sickness in the houses.") == 0);
+    oldcity_plan_concerns(&r, out, sizeof(out));
+    CHECK(strstr(out, "14 buildings no prefect reaches") && strstr(out, "Ceres is unhappy") &&
+        strstr(out, "Caesar's request is due in 4 months"));
+    memset(&r, 0, sizeof(r));
+    r.angry_god = -1;
+    r.food_months = 6;
+    oldcity_plan_events(&r, out, sizeof(out));
+    CHECK(strcmp(out, "A quiet quarter.") == 0);
+    oldcity_plan_concerns(&r, out, sizeof(out));
+    CHECK(out[0] == 0);
 }
 
 void test_holding_v3(void)
@@ -284,4 +315,5 @@ void test_holding_v3(void)
     test_rules();
     test_parse();
     test_actions();
+    test_letters();
 }

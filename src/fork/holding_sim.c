@@ -12,8 +12,12 @@
 #include "city/population.h"
 #include "city/resource.h"
 #include "city/sentiment.h"
+#include "city/constants.h"
+#include "city/festival.h"
+#include "city/gods.h"
+#include "city/ratings.h"
+#include "scenario/request.h"
 #include "figure/figure.h"
-#include "empire/trade_prices.h"
 #include "game/resource.h"
 #include "map/grid.h"
 #include "map/road_access.h"
@@ -29,12 +33,8 @@ enum {
     LABOR_HEALTH = 8
 };
 
-static const char *THREAT_NAMES[HOLDING_THREAT_COUNT] = { "none", "fire_season", "sickness", "grain_levy" };
-
-const char *holding_threat_name(holding_threat kind)
-{
-    return kind >= 0 && kind < HOLDING_THREAT_COUNT ? THREAT_NAMES[kind] : "none";
-}
+#define HIGH_FIRE_RISK 50      /**< half way to burning: no prefect has passed in a while */
+#define HIGH_COLLAPSE_RISK 100 /**< half way to collapse: no engineer has passed in a while */
 
 static int is_in_use(const building *b)
 {
@@ -261,20 +261,33 @@ int holding_sim_build(const holding_growth_option *o, int plot)
     return o->cost;
 }
 
-// ---- Preparing for a threat: build the answer where the city is exposed ----
+// ---- Risks: build the answer where the city is exposed, as an overlay would show the player ----
 
-// The six houses scoring highest (fire risk the prefects don't reach; people without a doctor).
-static int exposed_houses(holding_threat kind, building **out)
+// The six buildings scoring highest for a risk: fire or collapse risk no one tends; people without a doctor.
+static int risk_score(holding_risk risk, const building *b)
+{
+    switch (risk) {
+        case HOLDING_RISK_FIRE:
+            return b->fire_risk >= HIGH_FIRE_RISK ? b->fire_risk : 0;
+        case HOLDING_RISK_COLLAPSE:
+            return b->damage_risk >= HIGH_COLLAPSE_RISK ? b->damage_risk : 0;
+        case HOLDING_RISK_HEALTH:
+            return b->house_size && b->house_population > 0 && !b->data.house.clinic ? b->house_population : 0;
+        default:
+            return 0;
+    }
+}
+
+static int exposed(holding_risk risk, building **out)
 {
     int score[6];
     int n = 0;
     for (int i = 1; i < building_count(); i++) {
         building *b = building_get(i);
-        if (!is_in_use(b) || !b->house_size || b->house_population <= 0) {
+        if (!is_in_use(b)) {
             continue;
         }
-        int v = kind == HOLDING_THREAT_FIRE_SEASON ? b->fire_risk :
-            (b->data.house.clinic ? 0 : b->house_population);
+        int v = risk_score(risk, b);
         if (v <= 0) {
             continue;
         }
@@ -293,15 +306,14 @@ static int exposed_houses(holding_threat kind, building **out)
     return n;
 }
 
-int holding_sim_prepare_option(holding_threat kind, holding_growth_option *o)
+int holding_sim_prepare_option(holding_risk risk, holding_growth_option *o)
 {
     memset(o, 0, sizeof(*o));
-    if (kind == HOLDING_THREAT_FIRE_SEASON) {
-        o->type = BUILDING_PREFECTURE;
-    } else if (kind == HOLDING_THREAT_SICKNESS) {
-        o->type = BUILDING_DOCTOR;
-    } else {
-        return 0;
+    switch (risk) {
+        case HOLDING_RISK_FIRE: o->type = BUILDING_PREFECTURE; break;
+        case HOLDING_RISK_HEALTH: o->type = BUILDING_DOCTOR; break;
+        case HOLDING_RISK_COLLAPSE: o->type = BUILDING_ENGINEERS_POST; break;
+        default: return 0;
     }
     if (!scenario_allowed_building(o->type)) {
         return 0;
@@ -309,51 +321,79 @@ int holding_sim_prepare_option(holding_threat kind, holding_growth_option *o)
     o->cost = model_get_building(o->type)->cost;
     o->workers = model_get_building(o->type)->laborers;
     building *anchors[6];
-    int n = exposed_houses(kind, anchors);
+    int n = exposed(risk, anchors);
     find_plots_near(o, anchors, n);
     return o->plots > 0;
 }
 
-static resource_type stored_food(void)
+void holding_sim_briefing(holding_briefing *b)
 {
-    resource_type best = RESOURCE_WHEAT;
-    int most = -1;
-    for (resource_type r = RESOURCE_MIN_FOOD; r < RESOURCE_MAX_FOOD; r++) {
-        int stored = 0;
-        for (building *b = building_first_of_type(BUILDING_GRANARY); b; b = b->next_of_type) {
-            if (b->state == BUILDING_STATE_IN_USE) {
-                stored += b->resources[r];
-            }
+    memset(b, 0, sizeof(*b));
+    for (int i = 1; i < building_count(); i++) {
+        building *x = building_get(i);
+        if (!is_in_use(x)) {
+            continue;
         }
-        if (stored > most) {
-            most = stored;
-            best = r;
+        b->fire_risk += risk_score(HOLDING_RISK_FIRE, x) > 0;
+        b->collapse_risk += risk_score(HOLDING_RISK_COLLAPSE, x) > 0;
+        b->no_doctor += risk_score(HOLDING_RISK_HEALTH, x);
+    }
+    b->favor = city_rating_favor();
+    for (int i = 0; i < scenario_request_count_visible(); i++) {
+        const scenario_request *r = scenario_request_get_visible(i);
+        if (!r || (r->state != REQUEST_STATE_NORMAL && r->state != REQUEST_STATE_OVERDUE)) {
+            continue;
+        }
+        b->request_id = (int) r->id;
+        b->request_resource = r->resource;
+        b->request_amount = (int) r->amount.requested;
+        b->request_months = r->months_to_comply;
+        b->request_can_comply = scenario_request_can_comply((int) r->id);
+        break;
+    }
+    b->angry_god = -1;
+    int least = city_god_least_happy();
+    if (least >= 0 && least < 5) {
+        int mood = city_god_happiness(least);
+        if (mood < 50 || city_god_wrath_bolts(least) > 0) {
+            b->angry_god = least;
+            b->god_mood = mood;
+            b->god_bolts = city_god_wrath_bolts(least);
         }
     }
-    return best;
+    city_festival_calculate_costs();
+    b->festival_cost = city_festival_small_cost();
+    b->wages = city_labor_wages();
+    b->rome_wages = city_labor_wages_rome();
 }
 
-int holding_sim_grain_price(void)
+int holding_sim_festival(void)
 {
-    return trade_price_buy(stored_food(), 1);
-}
-
-int holding_sim_buy_grain(int loads)
-{
-    resource_type r = stored_food();
-    int price = trade_price_buy(r, 1);
-    if (price <= 0 || loads <= 0) {
+    if (city_festival_is_planned()) {
         return 0;
     }
-    int affordable = city_finance_treasury() / price;
-    if (loads > affordable) {
-        loads = affordable;
+    int god = city_god_least_happy();
+    if (god < 0 || god >= 5) {
+        return 0;
     }
-    int bought = loads - building_granaries_add_resource(r, loads, 0);
-    if (bought > 0) {
-        city_finance_process_import(bought * price);
+    city_festival_calculate_costs();
+    int cost = city_festival_small_cost();
+    if (cost <= 0 || city_finance_treasury() < cost) {
+        return 0;
     }
-    return bought;
+    city_festival_select_god(god);
+    city_festival_select_size(FESTIVAL_SMALL);
+    city_festival_schedule(); // charges the treasury itself
+    return cost;
+}
+
+int holding_sim_comply(int request_id)
+{
+    if (!scenario_request_can_comply(request_id)) {
+        return 0;
+    }
+    scenario_request_dispatch(request_id);
+    return 1;
 }
 
 // ---- Repair ----
@@ -397,93 +437,20 @@ int holding_sim_repair(int *repaired, int *let_go)
 
 // ---- Threats ----
 
-void holding_sim_prepare(holding_threat kind)
+void holding_sim_prepare(holding_risk risk)
 {
-    switch (kind) {
-        case HOLDING_THREAT_FIRE_SEASON:
+    switch (risk) {
+        case HOLDING_RISK_FIRE:
             city_labor_set_priority(LABOR_PREFECTURES, 1);
-            city_labor_set_priority(LABOR_ENGINEERING, 2);
-            city_labor_set_priority(LABOR_WATER, 3);
             break;
-        case HOLDING_THREAT_SICKNESS:
+        case HOLDING_RISK_HEALTH:
             city_labor_set_priority(LABOR_HEALTH, 1);
-            city_labor_set_priority(LABOR_WATER, 2);
             break;
-        case HOLDING_THREAT_GRAIN_LEVY:
-            city_labor_set_priority(LABOR_FOOD, 1);
+        case HOLDING_RISK_COLLAPSE:
+            city_labor_set_priority(LABOR_ENGINEERING, 1);
             break;
         default:
-            city_labor_set_priority(LABOR_PREFECTURES, 1);
-            city_labor_set_priority(LABOR_FOOD, 2);
             break;
-    }
-}
-
-static const int FIRE_RISK_PER_MONTH[4] = { 0, 20, 30, 36 };
-static const int SICKNESS_HEALTH[4] = { 0, 25, 40, 55 };
-static const int LEVY_PERCENT[4] = { 0, 40, 60, 80 };
-
-static int levy_granaries(int percent)
-{
-    int taken = 0;
-    for (resource_type r = RESOURCE_MIN_FOOD; r < RESOURCE_MAX_FOOD; r++) {
-        int stored = 0;
-        for (building *b = building_first_of_type(BUILDING_GRANARY); b; b = b->next_of_type) {
-            if (b->state == BUILDING_STATE_IN_USE) {
-                stored += b->resources[r];
-            }
-        }
-        int want = stored * percent / 100;
-        if (want > 0) {
-            taken += want - building_granaries_remove_resource(r, want);
-        }
-    }
-    return taken;
-}
-
-int holding_sim_threat_start(holding_threat_state *t, holding_threat kind, int severity)
-{
-    if (severity < 1) {
-        severity = 1;
-    } else if (severity > 3) {
-        severity = 3;
-    }
-    int prepared = t->prepared;
-    memset(t, 0, sizeof(*t));
-    t->kind = kind;
-    t->severity = severity;
-    t->prepared = prepared;
-    switch (kind) {
-        case HOLDING_THREAT_FIRE_SEASON:
-            t->months_left = 6;
-            return 0;
-        case HOLDING_THREAT_SICKNESS: {
-            int cut = SICKNESS_HEALTH[severity];
-            city_health_change(-cut);
-            return cut;
-        }
-        case HOLDING_THREAT_GRAIN_LEVY:
-            return levy_granaries(LEVY_PERCENT[severity]);
-        default:
-            t->kind = HOLDING_THREAT_NONE;
-            return 0;
-    }
-}
-
-void holding_sim_threat_month(holding_threat_state *t)
-{
-    if (t->kind != HOLDING_THREAT_FIRE_SEASON || t->months_left <= 0) {
-        return;
-    }
-    int add = FIRE_RISK_PER_MONTH[t->severity];
-    for (int i = 1; i < building_count(); i++) {
-        building *b = building_get(i);
-        if (is_in_use(b) && b->type != BUILDING_PREFECTURE) {
-            b->fire_risk += add; // the prefects' rounds and the game's own fire check decide what burns
-        }
-    }
-    if (--t->months_left <= 0) {
-        t->kind = HOLDING_THREAT_NONE;
     }
 }
 

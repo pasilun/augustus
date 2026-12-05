@@ -4,9 +4,11 @@
 #include "fork/holding_proto.h"
 
 /*
- * Holdings v3: the governor of an old city. Each quarter the game builds a menu from the background copy's
- * report (with a forecast for each item), the governor picks one to three (Haiku, or his trait's rule), and
- * the picks become actions the background copy carries out. Pure: unit-tested.
+ * Holdings v3: the governor of an old city. He sees what the player would have seen there: the game's own
+ * messages of the quarter and what the advisors and overlays show (fire and collapse risk no one tends, people
+ * without a doctor, an angry god, Caesar's request). The game builds a menu of the player's own tools from it,
+ * the governor picks one to three (Haiku, or his trait's rule), and the background copy carries them out.
+ * Pure: unit-tested.
  */
 
 #define OLDCITY_MAX_OPTIONS 10
@@ -16,12 +18,13 @@
 #define OLDCITY_RESERVE 150       /**< denarii a governor keeps back for repairs */
 #define OLDCITY_ASK_BELOW 400     /**< he may ask the capital for money below this */
 #define OLDCITY_ASK_AMOUNT 600
-#define OLDCITY_GRAIN_LOADS 15
+#define OLDCITY_RISK_SHOWN 3       /**< buildings at risk before the menu offers a building against it */
+#define OLDCITY_NO_DOCTOR_SHOWN 100
 
 typedef enum {
-    OLDCITY_TRAIT_BUILDER = 0,   /**< grows the city; prepares only for a severe threat */
-    OLDCITY_TRAIT_CAUTIOUS,      /**< prepares for every threat, repairs, saves; builds only when rich */
-    OLDCITY_TRAIT_GREEDY,        /**< taxes, builds for export, keeps a tenth of the tribute */
+    OLDCITY_TRAIT_BUILDER = 0,   /**< grows the city; guards against a risk only when it is large */
+    OLDCITY_TRAIT_CAUTIOUS,      /**< guards against every risk, keeps gods and Caesar content; builds when rich */
+    OLDCITY_TRAIT_GREEDY,        /**< taxes, builds what sells, pleases Caesar; keeps a tenth of the tribute */
     OLDCITY_TRAITS
 } oldcity_trait;
 
@@ -29,6 +32,8 @@ typedef enum {
     OLDCITY_OPT_PREPARE = 0,
     OLDCITY_OPT_BUILD,
     OLDCITY_OPT_REPAIR,
+    OLDCITY_OPT_FESTIVAL,
+    OLDCITY_OPT_COMPLY,
     OLDCITY_OPT_TAX_UP,
     OLDCITY_OPT_TAX_DOWN,
     OLDCITY_OPT_ASK,
@@ -37,9 +42,9 @@ typedef enum {
 
 typedef struct {
     int kind;
-    int cost;              /**< denarii from the holding's treasury (0 for ask, tax, save) */
-    int threat;            /**< for prepare */
-    int loads;             /**< grain bought, for prepare against a levy */
+    int cost;              /**< denarii from the holding's treasury (0 for ask, tax, save, comply) */
+    int risk;              /**< for prepare: holding_risk */
+    int request;           /**< for comply: Caesar's request id */
     int amount;            /**< for ask */
     holding_menu_item item;
     char text[OLDCITY_TEXT];
@@ -50,22 +55,20 @@ typedef struct {
     oldcity_option options[OLDCITY_MAX_OPTIONS];
 } oldcity_menu;
 
-typedef struct {
-    int kind;              /**< holding_threat; 0 none */
-    int severity;
-    int in_progress;       /**< it has started (a fire season lasts six months) */
-} oldcity_forecast;
-
 const char *oldcity_building_name(int type);
-const char *oldcity_threat_words(int kind);
+const char *oldcity_god_name(int god);
 const char *oldcity_trait_name(int trait);
 const char *oldcity_trait_line(int trait);
 
-void oldcity_plan_menu(const holding_report *r, const oldcity_forecast *f, oldcity_menu *m);
+void oldcity_plan_menu(const holding_report *r, oldcity_menu *m);
 
 /** The trait's picks (indexes into the menu), at most OLDCITY_MAX_PICKS, within the treasury. */
-int oldcity_plan_rule(const oldcity_menu *m, const holding_report *r, const oldcity_forecast *f, int trait,
-    int *picks);
+int oldcity_plan_rule(const oldcity_menu *m, const holding_report *r, int trait, int *picks);
+
+/** What happened this quarter, from the game's messages: "Two fires and a riot; Ceres is angry." */
+void oldcity_plan_events(const holding_report *r, char *out, int size);
+/** What the advisors would warn of now: "14 buildings no prefect reaches; Caesar's request is due in 4 months." */
+void oldcity_plan_concerns(const holding_report *r, char *out, int size);
 
 /** Haiku's answer {"picks": [n, ...], "why": "..."}, numbers from 1. Returns how many picks, 0 if unusable. */
 int oldcity_plan_parse(const char *text, const oldcity_menu *m, int treasury, int *picks, char *why, int size);

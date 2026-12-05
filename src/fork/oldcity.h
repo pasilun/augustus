@@ -9,9 +9,10 @@
 /*
  * Holdings v3: "your old cities live on". The player keeps the city he built as a holding and founds a new one;
  * the old city's real save plays on in a background copy of the game, a quarter at a time, run by the governor
- * he chose. Rome raises threats against it (fire season, sickness, a grain levy), announced a quarter ahead; the
- * governor picks from a menu the game builds; the game decides every effect. One holding. Switch: "holdings_v3"
- * in features.json, with "v3_threats" and "v3_growth" inside it. Save section OLDC.
+ * he chose. The governor knows what the player would have known there (the city's messages, its advisors and
+ * overlays) and acts with the player's own tools, picked from a menu the game builds; the game decides every
+ * effect. One holding. Switch: "holdings_v3" in features.json, with "v3_growth" and "v3_invasions" inside it.
+ * Save section OLDC.
  */
 
 #define OLDCITY_NAME_LENGTH 48
@@ -34,11 +35,7 @@ typedef struct {
     int planning;              /**< waiting for the governor's answer */
     int frozen;                /**< the background copy failed for good */
     int tribute;
-    // threats
-    int threat_kind, threat_severity, threat_months_left;   /**< in progress */
-    int next_kind, next_severity, next_month;               /**< Rome's next, by main-game month */
-    int announced;
-    int prepared_for_next;
+    int prev_population;       /**< before the last quarter, for "since you last looked" */
     // the capital
     int ask_amount, ask_month; /**< his request for money, unanswered */
     int fund_pending;          /**< denarii the capital sent, delivered with the next quarter */
@@ -48,7 +45,7 @@ typedef struct {
     char last_did[OLDCITY_TEXT];
     holding_report last;
     // the year so far, for the digest
-    int year_people, year_built, year_spent, year_repaired, year_burned, year_tribute, year_threats;
+    int year_people, year_built, year_spent, year_repaired, year_burned, year_tribute;
     char year_why[OLDCITY_WHY];
     // the city itself, as the background copy last saved it
     uint8_t *save;
@@ -75,14 +72,11 @@ const char *fork_oldcity_refuse_request(void);
 const char *fork_oldcity_replace_governor(void);
 const char *fork_oldcity_tribute_name(int tribute);
 int fork_oldcity_needs_attention(void);
-/** A line on Rome's warning or the threat in progress, for the window */
-void fork_oldcity_threat_line(char *out, int size);
 
 // ---- Debug and self-test ----
 /** Keeps the current city as a holding and stays in it (to test the background copy without a new city) */
 const char *fork_oldcity_debug_keep_here(int trait);
 const char *fork_oldcity_debug_quarter(void);
-const char *fork_oldcity_debug_threat(int kind, int severity);
 void fork_oldcity_debug_kill_child(void);
 void fork_oldcity_debug_status(void);
 int fork_oldcity_debug_busy(void);

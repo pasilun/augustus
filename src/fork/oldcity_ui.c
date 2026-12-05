@@ -29,7 +29,7 @@
 #define PANEL_HEIGHT_BLOCKS 26
 #define BUTTON_HEIGHT 24
 
-enum { B_KEEP_A, B_KEEP_B, B_TRIBUTE, B_SEND, B_REPLACE, B_FUND, B_REFUSE, B_CLOSE, BUTTON_COUNT };
+enum { B_KEEP_A, B_KEEP_B, B_TRIBUTE, B_SEND, B_REPLACE, B_FUND, B_REFUSE, B_DETAILS, B_CLOSE, BUTTON_COUNT };
 
 static void button_click(const generic_button *button);
 
@@ -42,6 +42,7 @@ static struct {
     int x;
     int y;
     unsigned int focus;
+    int details;
     char notice[120];
 } data;
 
@@ -158,6 +159,7 @@ static void layout(void)
     place(B_REPLACE, 24 + 2 * (third + 8), bottom - 34, third);
     place(B_FUND, 24, bottom - 68, 100);
     place(B_REFUSE, 24 + 108, bottom - 68, 100);
+    place(B_DETAILS, 24, bottom, 120);
     place(B_CLOSE, panel_width() - 24 - 120, bottom, 120);
 }
 
@@ -171,6 +173,7 @@ static int shown(int which)
         case B_TRIBUTE:
         case B_SEND:
         case B_REPLACE:
+        case B_DETAILS:
             return c != 0;
         case B_FUND:
         case B_REFUSE:
@@ -212,6 +215,9 @@ static void label(int which, char *out, int size)
         case B_REFUSE:
             snprintf(out, size, "Refuse");
             break;
+        case B_DETAILS:
+            snprintf(out, size, "%s", data.details ? "His letter" : "Details");
+            break;
         default:
             snprintf(out, size, "Close");
             break;
@@ -232,12 +238,13 @@ static void draw_background(void)
         const char *why = 0;
         fork_oldcity_can_keep(&why);
         y += line("Keep this city as a holding and found a new one. The game plays this city on in the "
-            "background, a quarter at a time, run by the governor you choose. Rome will test it with fire, "
-            "sickness and levies; its tribute comes home each quarter, and a yearly letter tells you how it fares.",
+            "background, a quarter at a time, run by the governor you choose. He sees what you would have seen there "
+            "and acts as his nature bids; its tribute comes home each quarter, and he writes to you.",
             x, y, inner, FONT_NORMAL_BLACK, 0);
         y += 8;
-        y += line("A builder grows the city and prepares only for the worst. A cautious governor prepares for "
-            "everything and builds only when rich. A greedy one taxes, builds what sells and keeps a tenth.",
+        y += line("A builder grows the city and guards only against large risks. A cautious governor guards against "
+            "everything, keeps gods and Caesar content and builds when rich. A greedy one taxes, builds what sells "
+            "and keeps a tenth.",
             x, y, inner, FONT_NORMAL_BLACK, 0);
         if (why) {
             snprintf(text, sizeof(text), "Not now: %s.", why);
@@ -251,32 +258,49 @@ static void draw_background(void)
         fork_text_clean(text);
         text_draw_centered_ellipsized(ascii(text), data.x + 16, data.y + 16, panel_width() - 32, FONT_LARGE_BLACK, 0);
         const holding_report *r = &c->last;
-        snprintf(text, sizeof(text), "Governor: %s, %s, %s (loyalty %d).", c->governor, oldcity_trait_name(c->trait),
-            c->loyalty >= 60 ? "loyal" : c->loyalty >= 30 ? "cool" : "resentful", c->loyalty);
-        y += line(text, x, y, inner, FONT_NORMAL_BLACK, 0);
+        char events[300], concerns[300];
+        oldcity_plan_events(r, events, sizeof(events));
+        oldcity_plan_concerns(r, concerns, sizeof(concerns));
+        snprintf(text, sizeof(text), "From %s, your governor (%s, %s):", c->governor, oldcity_trait_name(c->trait),
+            c->loyalty >= 60 ? "loyal" : c->loyalty >= 30 ? "cool" : "resentful");
+        y += line(text, x, y, inner, FONT_NORMAL_BLACK, 0) + 6;
         if (!r->population) {
-            y += line("His first report arrives at the end of the quarter.", x, y, inner, FONT_NORMAL_BLACK, 0);
+            y += line("\"I am taking stock of the city. My first report comes at the end of the quarter.\"", x, y,
+                inner, FONT_NORMAL_BROWN, 0);
+        } else if (!data.details) {
+            // his letter: what he saw, what he did, in his words
+            if (c->why[0]) {
+                snprintf(text, sizeof(text), "\"%s\"", c->why);
+                y += line(text, x, y, inner, FONT_LARGE_BROWN, 0) + 8;
+            }
+            snprintf(text, sizeof(text), "%s This quarter I %s.", events, c->last_did[0] ? c->last_did : "waited");
+            y += line(text, x, y, inner, FONT_NORMAL_BLACK, 0) + 8;
+            if (concerns[0]) {
+                snprintf(text, sizeof(text), "What worries me: %s", concerns);
+                y += line(text, x, y, inner, FONT_NORMAL_BLACK, 0) + 8;
+            }
+            int change = c->prev_population ? r->population - c->prev_population : 0;
+            snprintf(text, sizeof(text), "Since the last report: people %s%d (now %d), %d building%s lost, %d denarii "
+                "of tribute sent home.", change >= 0 ? "+" : "", change, r->population, r->burned,
+                r->burned == 1 ? "" : "s", r->tribute);
+            y += line(text, x, y, inner, FONT_NORMAL_BLACK, 0);
         } else {
             snprintf(text, sizeof(text), "%d people: %d in tents, %d in casae, %d in insulae and villas. They are %s "
                 "(mood %d); health %d.", r->population, r->people[0], r->people[1], r->people[2] + r->people[3] +
                 r->people[4], mood_word(r->mood), r->mood, r->health);
             y += line(text, x, y, inner, FONT_NORMAL_BLACK, 0);
-            snprintf(text, sizeof(text), "%d%% of workers idle. Food for %d month%s. Treasury %d denarii, tax %d%%. "
-                "%d ruin%s.", r->unemployed_pct, r->food_months, r->food_months == 1 ? "" : "s", r->treasury, r->tax,
-                r->ruins, r->ruins == 1 ? "" : "s");
+            snprintf(text, sizeof(text), "%d%% of workers idle. Food for %d month%s. Treasury %d denarii, tax %d%%, "
+                "wages %d (Rome %d). %d ruin%s.", r->unemployed_pct, r->food_months, r->food_months == 1 ? "" : "s",
+                r->treasury, r->tax, r->wages, r->rome_wages, r->ruins, r->ruins == 1 ? "" : "s");
             y += line(text, x, y, inner, FONT_NORMAL_BLACK, 0);
-            snprintf(text, sizeof(text), "Last quarter he %s. Spent %d; %d buildings lost; tribute %d.",
-                c->last_did[0] ? c->last_did : "waited", r->spent, r->burned, r->tribute);
+            snprintf(text, sizeof(text), "At risk: %d buildings of fire, %d of collapse; %d people without a doctor. "
+                "Caesar's favour %d.", r->fire_risk, r->collapse_risk, r->no_doctor, r->favor);
             y += line(text, x, y, inner, FONT_NORMAL_BLACK, 0);
-        }
-        if (c->why[0]) {
-            snprintf(text, sizeof(text), "\"%s\"", c->why);
-            y += 4 + line(text, x, y + 4, inner, FONT_NORMAL_BROWN, 0);
+            snprintf(text, sizeof(text), "Last quarter: spent %d, rebuilt %d ruins, %d buildings lost, taxes %d, "
+                "tribute %d.", r->spent, r->repaired, r->burned, r->taxes, r->tribute);
+            y += line(text, x, y, inner, FONT_NORMAL_BLACK, 0);
         }
         y += 8;
-        fork_oldcity_threat_line(text, sizeof(text));
-        int warned = c->announced || c->threat_months_left > 0;
-        y += line(text, x, y, inner, FONT_NORMAL_BLACK, warned ? COLOR_FONT_RED : 0);
         if (c->frozen) {
             y += line("The background copy failed: the city waits, unchanged, until you load this save again.",
                 x, y, inner, FONT_NORMAL_BLACK, COLOR_FONT_RED);
@@ -345,6 +369,10 @@ static void button_click(const generic_button *button)
         case B_REFUSE:
             why = fork_oldcity_refuse_request();
             break;
+        case B_DETAILS:
+            data.details = !data.details;
+            window_request_refresh();
+            return;
         default:
             window_go_back();
             return;
@@ -367,6 +395,7 @@ void fork_oldcity_show_window(void)
 {
     data.notice[0] = 0;
     data.focus = 0;
+    data.details = 0;
     layout();
     window_type window = {
         WINDOW_FORK_OLDCITY,

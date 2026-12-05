@@ -85,9 +85,6 @@ int fork_debug_command(const char *line)
         case FORK_DEBUG_OLDCITY_QUARTER:
             why = fork_oldcity_debug_quarter();
             break;
-        case FORK_DEBUG_OLDCITY_THREAT:
-            why = fork_oldcity_debug_threat(cmd.value, cmd.value2);
-            break;
         case FORK_DEBUG_OLDCITY_KILL:
             fork_oldcity_debug_kill_child();
             break;

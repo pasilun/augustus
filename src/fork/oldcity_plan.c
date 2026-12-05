@@ -7,8 +7,8 @@
 #include <stdio.h>
 #include <string.h>
 
-// holding_sim.h's threats, repeated so this file stays free of game code
-enum { THREAT_NONE = 0, THREAT_FIRE = 1, THREAT_SICKNESS = 2, THREAT_LEVY = 3 };
+// holding_sim.h's risks, repeated so this file stays free of game code
+enum { RISK_NONE = 0, RISK_FIRE = 1, RISK_HEALTH = 2, RISK_COLLAPSE = 3 };
 
 const char *oldcity_building_name(int type)
 {
@@ -30,6 +30,7 @@ const char *oldcity_building_name(int type)
         case BUILDING_POTTERY_WORKSHOP: return "a pottery workshop";
         case BUILDING_PREFECTURE: return "a prefecture";
         case BUILDING_DOCTOR: return "a doctor's clinic";
+        case BUILDING_ENGINEERS_POST: return "an engineer's post";
         case BUILDING_GOLD_MINE: return "a gold mine";
         case BUILDING_SAND_PIT: return "a sand pit";
         case BUILDING_STONE_QUARRY: return "a stone quarry";
@@ -39,14 +40,10 @@ const char *oldcity_building_name(int type)
     }
 }
 
-const char *oldcity_threat_words(int kind)
+const char *oldcity_god_name(int god)
 {
-    switch (kind) {
-        case THREAT_FIRE: return "a fire season";
-        case THREAT_SICKNESS: return "a sickness";
-        case THREAT_LEVY: return "a grain levy";
-        default: return "nothing";
-    }
+    static const char *NAMES[5] = { "Ceres", "Neptune", "Mercury", "Mars", "Venus" };
+    return god >= 0 && god < 5 ? NAMES[god] : "the gods";
 }
 
 static const char *TRAIT_NAMES[OLDCITY_TRAITS] = { "builder", "cautious", "greedy" };
@@ -60,21 +57,17 @@ const char *oldcity_trait_line(int trait)
 {
     switch (trait) {
         case OLDCITY_TRAIT_CAUTIOUS:
-            return "You fear disaster more than you love glory: you prepare for every threat Rome warns of, mend what "
-                "is broken and keep a full chest; you build only when the treasury is deep. You talk of prudence.";
+            return "You fear disaster more than you love glory: you guard against every risk you see, keep the gods "
+                "and Caesar content, mend what is broken and keep a full chest; you build only when the treasury is "
+                "deep. You talk of prudence.";
         case OLDCITY_TRAIT_GREEDY:
             return "You love a full purse, the city's and quietly your own: you raise taxes while the people bear it, "
-                "build what sells. When Rome calls a threat severe, you always prepare first, because ruins pay no tax. You "
-                "talk of profit.";
+                "build what sells, and keep Caesar sweet, for his favour pays. You guard against a risk only when it grows "
+                "large, because ruins pay no tax. You talk of profit.";
         default:
             return "You want the city bigger and busier: idle hands put to work, new workshops and farms; you prepare "
-                "only when Rome calls a threat severe, and ask the capital for money without shame. You talk of stone and crews.";
+                "against a risk only when it grows large, and ask the capital for money without shame. You talk of stone and crews.";
     }
-}
-
-static const char *severity_word(int severity)
-{
-    return severity >= 3 ? "severe" : severity == 2 ? "serious" : "mild";
 }
 
 static void add(oldcity_menu *m, int kind, int cost, const char *format, ...)
@@ -92,30 +85,41 @@ static void add(oldcity_menu *m, int kind, int cost, const char *format, ...)
     va_end(args);
 }
 
-void oldcity_plan_menu(const holding_report *r, const oldcity_forecast *f, oldcity_menu *m)
+static void add_prepare(oldcity_menu *m, int risk, const holding_menu_item *item, const char *format, int count)
+{
+    if (!item->type) {
+        return;
+    }
+    char why[120];
+    snprintf(why, sizeof(why), format, count);
+    add(m, OLDCITY_OPT_PREPARE, item->cost, "Build %s %s, and put them first for workers (%d denarii).",
+        oldcity_building_name(item->type), why, item->cost);
+    m->options[m->count - 1].risk = risk;
+    m->options[m->count - 1].item = *item;
+}
+
+void oldcity_plan_menu(const holding_report *r, oldcity_menu *m)
 {
     memset(m, 0, sizeof(*m));
-    int threat = f ? f->kind : THREAT_NONE;
-    if (threat == THREAT_FIRE || threat == THREAT_SICKNESS) {
-        const holding_menu_item *item = threat == THREAT_FIRE ? &r->prepare_fire : &r->prepare_sickness;
-        const char *staff = threat == THREAT_FIRE ? "prefects" : "doctors";
-        if (item->type) {
-            add(m, OLDCITY_OPT_PREPARE, item->cost, "Prepare for the %s %s: build %s by the houses most at "
-                "risk (%d denarii) and put %s first for workers.", severity_word(f->severity),
-                oldcity_threat_words(threat) + 2,
-                oldcity_building_name(item->type), item->cost, staff);
-            m->options[m->count - 1].item = *item;
-        } else {
-            add(m, OLDCITY_OPT_PREPARE, 0, "Prepare for the %s %s: put %s first for workers (no free plot "
-                "for more).", severity_word(f->severity), oldcity_threat_words(threat) + 2, staff);
-        }
-        m->options[m->count - 1].threat = threat;
-    } else if (threat == THREAT_LEVY && r->grain_price > 0) {
-        int cost = OLDCITY_GRAIN_LOADS * r->grain_price;
-        add(m, OLDCITY_OPT_PREPARE, cost, "Prepare for the %s grain levy: buy %d loads of food at Rome's price "
-            "(%d denarii) and put farms first for workers.", severity_word(f->severity), OLDCITY_GRAIN_LOADS, cost);
-        m->options[m->count - 1].threat = threat;
-        m->options[m->count - 1].loads = OLDCITY_GRAIN_LOADS;
+    if (r->fire_risk >= OLDCITY_RISK_SHOWN) {
+        add_prepare(m, RISK_FIRE, &r->prepare_fire, "where no prefect reaches (%d buildings at risk of fire)",
+            r->fire_risk);
+    }
+    if (r->collapse_risk >= OLDCITY_RISK_SHOWN) {
+        add_prepare(m, RISK_COLLAPSE, &r->prepare_collapse, "where no engineer reaches (%d buildings cracking)",
+            r->collapse_risk);
+    }
+    if (r->no_doctor >= OLDCITY_NO_DOCTOR_SHOWN && (r->health < 70 || r->ev_sickness)) {
+        add_prepare(m, RISK_HEALTH, &r->prepare_health, "for the %d people no doctor reaches", r->no_doctor);
+    }
+    if (r->request_can_comply && r->request_id >= 0) {
+        add(m, OLDCITY_OPT_COMPLY, 0, "Send Caesar what he asks for now (due in %d months; his favour is %d).",
+            r->request_months, r->favor);
+        m->options[m->count - 1].request = r->request_id;
+    }
+    if (r->angry_god >= 0 && r->festival_cost > 0) {
+        add(m, OLDCITY_OPT_FESTIVAL, r->festival_cost, "Hold a small festival for %s, who is %s (%d denarii).",
+            oldcity_god_name(r->angry_god), r->god_bolts ? "wrathful" : "unhappy", r->festival_cost);
     }
     for (int i = 0; i < r->n_growth && i < 3; i++) {
         const holding_menu_item *g = &r->growth[i];
@@ -141,6 +145,107 @@ void oldcity_plan_menu(const holding_report *r, const oldcity_forecast *f, oldci
         m->options[m->count - 1].amount = OLDCITY_ASK_AMOUNT;
     }
     add(m, OLDCITY_OPT_SAVE, 0, "Do nothing more this quarter and keep the treasury (%d denarii).", r->treasury);
+}
+
+static int append(char *out, int size, int len, const char *text)
+{
+    if (len >= size - 1) {
+        return len;
+    }
+    return len + snprintf(out + len, size - len, "%s%s", len ? "; " : "", text);
+}
+
+static const char *count_words(int n, const char *one, const char *many, char *buf, int size)
+{
+    static const char *WORDS[] = { "no", "one", "two", "three", "four", "five", "six" };
+    if (n == 1) {
+        snprintf(buf, size, "%s %s", WORDS[1], one);
+    } else if (n < 7) {
+        snprintf(buf, size, "%s %s", WORDS[n], many);
+    } else {
+        snprintf(buf, size, "many %s", many);
+    }
+    return buf;
+}
+
+void oldcity_plan_events(const holding_report *r, char *out, int size)
+{
+    int len = 0;
+    char buf[64];
+    out[0] = 0;
+    if (r->ev_fires) {
+        len = append(out, size, len, count_words(r->ev_fires, "fire", "fires", buf, sizeof(buf)));
+    }
+    if (r->ev_collapses) {
+        len = append(out, size, len, count_words(r->ev_collapses, "building collapsed", "buildings collapsed", buf,
+            sizeof(buf)));
+    }
+    if (r->ev_sickness) {
+        len = append(out, size, len, "sickness in the houses");
+    }
+    if (r->ev_riots) {
+        len = append(out, size, len, "riots in the streets");
+    }
+    if (r->ev_god_wrath) {
+        len = append(out, size, len, "a god struck the city in wrath");
+    } else if (r->ev_gods_unhappy) {
+        len = append(out, size, len, "the temples grumble");
+    }
+    if (r->ev_caesar_request) {
+        len = append(out, size, len, "Caesar sent a request");
+    }
+    if (r->ev_caesar_wrath) {
+        len = append(out, size, len, "Caesar is angry with the city");
+    }
+    if (r->ev_food_short) {
+        len = append(out, size, len, "food ran short");
+    }
+    if (r->ev_debt) {
+        len = append(out, size, len, "the treasury fell into debt");
+    }
+    if (r->ev_prices || r->ev_wages) {
+        len = append(out, size, len, "Rome changed prices or wages");
+    }
+    if (!len) {
+        snprintf(out, size, "A quiet quarter.");
+    } else if (len < size - 1) {
+        out[0] = (char) (out[0] >= 'a' && out[0] <= 'z' ? out[0] - 32 : out[0]);
+        snprintf(out + len, size - len, ".");
+    }
+}
+
+void oldcity_plan_concerns(const holding_report *r, char *out, int size)
+{
+    int len = 0;
+    char buf[120];
+    out[0] = 0;
+    if (r->fire_risk >= OLDCITY_RISK_SHOWN) {
+        snprintf(buf, sizeof(buf), "%d buildings no prefect reaches", r->fire_risk);
+        len = append(out, size, len, buf);
+    }
+    if (r->collapse_risk >= OLDCITY_RISK_SHOWN) {
+        snprintf(buf, sizeof(buf), "%d buildings cracking, no engineer near", r->collapse_risk);
+        len = append(out, size, len, buf);
+    }
+    if (r->no_doctor >= OLDCITY_NO_DOCTOR_SHOWN) {
+        snprintf(buf, sizeof(buf), "%d people without a doctor", r->no_doctor);
+        len = append(out, size, len, buf);
+    }
+    if (r->angry_god >= 0) {
+        snprintf(buf, sizeof(buf), "%s is %s", oldcity_god_name(r->angry_god), r->god_bolts ? "wrathful" : "unhappy");
+        len = append(out, size, len, buf);
+    }
+    if (r->request_id >= 0 && r->request_amount > 0) {
+        snprintf(buf, sizeof(buf), "Caesar's request is due in %d months%s", r->request_months,
+            r->request_can_comply ? "" : ", and the city lacks the goods");
+        len = append(out, size, len, buf);
+    }
+    if (r->food_months < 2) {
+        len = append(out, size, len, "little food in store");
+    }
+    if (len && len < size - 1) {
+        snprintf(out + len, size - len, ".");
+    }
 }
 
 static int find(const oldcity_menu *m, int kind, int nth)
@@ -172,18 +277,32 @@ static int take(int *picks, int n, int index, const oldcity_menu *m, int *budget
     return n + 1;
 }
 
-int oldcity_plan_rule(const oldcity_menu *m, const holding_report *r, const oldcity_forecast *f, int trait,
-    int *picks)
+static int prepare_for(const oldcity_menu *m, int risk)
+{
+    for (int i = 0; i < m->count; i++) {
+        if (m->options[i].kind == OLDCITY_OPT_PREPARE && m->options[i].risk == risk) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+#define LARGE_RISK 12  /**< buildings at risk before a builder or a greedy governor guards against it */
+
+int oldcity_plan_rule(const oldcity_menu *m, const holding_report *r, int trait, int *picks)
 {
     int budget = r->treasury - OLDCITY_RESERVE;
     if (budget < 0) {
         budget = 0;
     }
     int n = 0;
-    int severe = f && f->severity >= 3;
     switch (trait) {
         case OLDCITY_TRAIT_CAUTIOUS:
-            n = take(picks, n, find(m, OLDCITY_OPT_PREPARE, 0), m, &budget);
+            n = take(picks, n, prepare_for(m, RISK_FIRE), m, &budget);
+            n = take(picks, n, prepare_for(m, RISK_COLLAPSE), m, &budget);
+            n = take(picks, n, find(m, OLDCITY_OPT_COMPLY, 0), m, &budget);
+            n = take(picks, n, find(m, OLDCITY_OPT_FESTIVAL, 0), m, &budget);
+            n = take(picks, n, prepare_for(m, RISK_HEALTH), m, &budget);
             n = take(picks, n, find(m, OLDCITY_OPT_REPAIR, 0), m, &budget);
             if (r->mood < 45) {
                 n = take(picks, n, find(m, OLDCITY_OPT_TAX_DOWN, 0), m, &budget);
@@ -199,8 +318,12 @@ int oldcity_plan_rule(const oldcity_menu *m, const holding_report *r, const oldc
             if (r->mood >= 55) {
                 n = take(picks, n, find(m, OLDCITY_OPT_TAX_UP, 0), m, &budget);
             }
-            if (severe) {
-                n = take(picks, n, find(m, OLDCITY_OPT_PREPARE, 0), m, &budget);
+            n = take(picks, n, find(m, OLDCITY_OPT_COMPLY, 0), m, &budget);
+            if (r->fire_risk >= LARGE_RISK) {
+                n = take(picks, n, prepare_for(m, RISK_FIRE), m, &budget);
+            }
+            if (r->god_bolts > 0) {
+                n = take(picks, n, find(m, OLDCITY_OPT_FESTIVAL, 0), m, &budget);
             }
             for (int i = 0; n < OLDCITY_MAX_PICKS; i++) { // what sells, not food
                 int b = find(m, OLDCITY_OPT_BUILD, i);
@@ -215,8 +338,11 @@ int oldcity_plan_rule(const oldcity_menu *m, const holding_report *r, const oldc
             n = take(picks, n, find(m, OLDCITY_OPT_ASK, 0), m, &budget);
             break;
         default: // builder
-            if (severe) {
-                n = take(picks, n, find(m, OLDCITY_OPT_PREPARE, 0), m, &budget);
+            if (r->fire_risk >= LARGE_RISK) {
+                n = take(picks, n, prepare_for(m, RISK_FIRE), m, &budget);
+            }
+            if (r->collapse_risk >= LARGE_RISK) {
+                n = take(picks, n, prepare_for(m, RISK_COLLAPSE), m, &budget);
             }
             n = take(picks, n, find(m, OLDCITY_OPT_BUILD, 0), m, &budget);
             n = take(picks, n, find(m, OLDCITY_OPT_BUILD, 1), m, &budget);
@@ -294,24 +420,18 @@ int oldcity_plan_actions(const oldcity_menu *m, const int *picks, int n, holding
         memset(&a, 0, sizeof(a));
         switch (o->kind) {
             case OLDCITY_OPT_PREPARE:
-                if (o->loads > 0) {
-                    a.kind = HOLDING_ACT_BUY_GRAIN;
-                    a.arg = o->loads;
-                    // and labour to the farms: a second action if there is room
-                    if (count < HOLDING_PROTO_MAX_ACTIONS - 1) {
-                        holding_action p;
-                        memset(&p, 0, sizeof(p));
-                        p.kind = HOLDING_ACT_PREPARE;
-                        p.arg = o->threat;
-                        out[count++] = p;
-                    }
-                } else {
-                    a.kind = HOLDING_ACT_PREPARE;
-                    a.arg = o->threat;
-                    a.type = o->item.type;
-                    a.x = o->item.x;
-                    a.y = o->item.y;
-                }
+                a.kind = HOLDING_ACT_PREPARE;
+                a.arg = o->risk;
+                a.type = o->item.type;
+                a.x = o->item.x;
+                a.y = o->item.y;
+                break;
+            case OLDCITY_OPT_FESTIVAL:
+                a.kind = HOLDING_ACT_FESTIVAL;
+                break;
+            case OLDCITY_OPT_COMPLY:
+                a.kind = HOLDING_ACT_COMPLY;
+                a.arg = o->request;
                 break;
             case OLDCITY_OPT_BUILD:
                 a.kind = HOLDING_ACT_BUILD;
@@ -351,8 +471,16 @@ void oldcity_plan_rule_why(const oldcity_menu *m, const int *picks, int n, int t
     const char *s;
     switch (kind) {
         case OLDCITY_OPT_PREPARE:
-            s = trait == OLDCITY_TRAIT_CAUTIOUS ? "Rome has warned us, and I would rather spend now than bury the city later." :
-                trait == OLDCITY_TRAIT_GREEDY ? "Ruins pay no tax; we prepare." : "Rome's warning is too grave to ignore.";
+            s = trait == OLDCITY_TRAIT_CAUTIOUS ? "I would rather spend now than bury the city later." :
+                trait == OLDCITY_TRAIT_GREEDY ? "Ruins pay no tax; we guard the streets." :
+                "Too many roofs unguarded; the crews can wait a quarter.";
+            break;
+        case OLDCITY_OPT_FESTIVAL:
+            s = "An angry god costs more than a festival.";
+            break;
+        case OLDCITY_OPT_COMPLY:
+            s = trait == OLDCITY_TRAIT_GREEDY ? "Caesar's favour pays better than these goods." :
+                "Caesar asked; the city answers.";
             break;
         case OLDCITY_OPT_BUILD:
             s = trait == OLDCITY_TRAIT_GREEDY ? "Idle hands earn nothing; this will sell." :

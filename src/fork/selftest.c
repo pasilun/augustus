@@ -637,8 +637,7 @@ static void run_oldcity(void)
         "%d ms\n", c->last.population, c->last.mood, c->last.treasury, c->last.unemployed_pct, c->last.n_growth,
         c->last.ms);
 
-    check(fork_oldcity_debug_threat(1, 2) == 0, "Rome can warn of a fire season");
-    check(fork_oldcity_needs_attention(), "a warning needs the player's attention");
+    check(c->last.favor > 0 && c->last.festival_cost > 0, "the briefing carries what the advisors show");
     int treasury = city_finance_treasury();
     city_finance_process_console(1000);
     check(fork_oldcity_send_money() == 0 && c->fund_pending == OLDCITY_FUND_AMOUNT, "the capital can send money");
@@ -646,7 +645,10 @@ static void run_oldcity(void)
     int capital_before = city_finance_treasury();
     check(fork_oldcity_debug_quarter() == 0, "the governor plans a second quarter");
     check(wait_for_quarter(1), "the second quarter is played");
-    check(c->year_threats == 1 && c->threat_kind == 1 && c->threat_months_left > 0, "the fire season struck and goes on");
+    printf("[fork selftest] old city briefing: fire risk %d, collapse risk %d, %d without a doctor, favour %d, "
+        "god %d, request %d; events: fires %d, collapses %d, sickness %d\n", c->last.fire_risk, c->last.collapse_risk,
+        c->last.no_doctor, c->last.favor, c->last.angry_god, c->last.request_amount, c->last.ev_fires,
+        c->last.ev_collapses, c->last.ev_sickness);
     check(c->fund_pending == 0, "the money went with the quarter");
     check(c->last_did[0] != 0 && c->why[0] != 0, "the governor did something and said why");
     check(c->last.tribute <= 0 || city_finance_treasury() > capital_before, "tribute arrived in the capital");

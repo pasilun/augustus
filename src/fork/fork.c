@@ -12,6 +12,7 @@
 #include "fork/features.h"
 #include "fork/holdings.h"
 #include "fork/holdings_ui.h"
+#include "fork/holding_child.h"
 #include "fork/oldcity.h"
 #include "fork/oldcity_ui.h"
 #include "city/finance.h"
@@ -98,6 +99,10 @@ int fork_city_handle_input(const mouse *m, const hotkeys *h)
 
 void fork_on_city_message(int message_type, int param1, int param2)
 {
+    if (fork_holding_child_requested()) {
+        fork_holding_child_on_message(message_type); // a background old city: counted for its governor
+        return;
+    }
     fork_emperor_on_city_message(message_type, param1, param2);
 }
 

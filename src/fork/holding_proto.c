@@ -35,24 +35,6 @@ static int finish(cJSON *root, char *out, int size)
     return ok;
 }
 
-static cJSON *threat_to_json(const holding_threat_wire *t)
-{
-    cJSON *o = cJSON_CreateObject();
-    cJSON_AddNumberToObject(o, "kind", t->kind);
-    cJSON_AddNumberToObject(o, "severity", t->severity);
-    cJSON_AddNumberToObject(o, "months_left", t->months_left);
-    cJSON_AddNumberToObject(o, "start_at", t->start_at);
-    return o;
-}
-
-static void threat_from_json(const cJSON *o, holding_threat_wire *t)
-{
-    t->kind = bounded(get_int(o, "kind", 0), 0, 3);
-    t->severity = bounded(get_int(o, "severity", 1), 1, 3);
-    t->months_left = bounded(get_int(o, "months_left", 0), 0, 12);
-    t->start_at = bounded(get_int(o, "start_at", -1), -1, 2);
-}
-
 int holding_proto_write_command(const holding_command *c, char *out, int size)
 {
     cJSON *root = cJSON_CreateObject();
@@ -62,6 +44,7 @@ int holding_proto_write_command(const holding_command *c, char *out, int size)
         cJSON_AddStringToObject(root, "in", c->in);
         cJSON_AddStringToObject(root, "out", c->out);
         cJSON_AddNumberToObject(root, "months", c->months);
+        cJSON_AddNumberToObject(root, "invasions", c->invasions);
         cJSON *acts = cJSON_AddArrayToObject(root, "actions");
         for (int i = 0; i < c->n_actions && i < HOLDING_PROTO_MAX_ACTIONS; i++) {
             const holding_action *a = &c->actions[i];
@@ -74,7 +57,6 @@ int holding_proto_write_command(const holding_command *c, char *out, int size)
             cJSON_AddNumberToObject(o, "y", a->y);
             cJSON_AddItemToArray(acts, o);
         }
-        cJSON_AddItemToObject(root, "threat", threat_to_json(&c->threat));
     }
     return finish(root, out, size);
 }
@@ -82,7 +64,6 @@ int holding_proto_write_command(const holding_command *c, char *out, int size)
 int holding_proto_parse_command(const char *line, holding_command *c)
 {
     memset(c, 0, sizeof(*c));
-    c->threat.start_at = -1;
     cJSON *root = cJSON_Parse(line);
     if (!cJSON_IsObject(root)) {
         cJSON_Delete(root);
@@ -98,6 +79,7 @@ int holding_proto_parse_command(const char *line, holding_command *c)
         get_str(root, "in", c->in, sizeof(c->in));
         get_str(root, "out", c->out, sizeof(c->out));
         c->months = bounded(get_int(root, "months", 3), 1, 12);
+        c->invasions = get_int(root, "invasions", 0) != 0;
         const cJSON *acts = cJSON_GetObjectItemCaseSensitive(root, "actions");
         const cJSON *a;
         cJSON_ArrayForEach(a, acts) {
@@ -116,7 +98,6 @@ int holding_proto_parse_command(const char *line, holding_command *c)
             x->x = bounded(get_int(a, "x", 0), 0, 1000);
             x->y = bounded(get_int(a, "y", 0), 0, 1000);
         }
-        threat_from_json(cJSON_GetObjectItemCaseSensitive(root, "threat"), &c->threat);
         if (!c->in[0] || !c->out[0]) {
             c->cmd = HOLDING_CMD_NONE;
         }
@@ -153,8 +134,11 @@ static void item_from_json(const cJSON *o, holding_menu_item *m)
 
 #define INT_FIELDS(X) X(population) X(houses) X(buildings) X(ruins) X(treasury) X(mood) X(health) \
     X(unemployed_pct) X(idle_workers) X(food_months) X(prefects) X(doctors) X(year) X(month) X(tax) X(taxes) \
-    X(tribute) X(took) \
-    X(built_type) X(spent) X(repaired) X(grain_bought) X(burned) X(peak_ruins) X(grain_price) X(ms)
+    X(tribute) X(built_type) X(spent) X(repaired) X(festival) X(complied) X(burned) X(peak_ruins) X(ms) \
+    X(ev_fires) X(ev_collapses) X(ev_sickness) X(ev_riots) X(ev_god_wrath) X(ev_gods_unhappy) X(ev_caesar_request) \
+    X(ev_caesar_wrath) X(ev_prices) X(ev_debt) X(ev_food_short) X(ev_wages) X(fire_risk) X(collapse_risk) \
+    X(no_doctor) X(favor) X(request_id) X(request_resource) X(request_amount) X(request_months) \
+    X(request_can_comply) X(angry_god) X(god_mood) X(god_bolts) X(festival_cost) X(wages) X(rome_wages)
 
 int holding_proto_write_report(const holding_report *r, char *out, int size)
 {
@@ -168,13 +152,13 @@ int holding_proto_write_report(const holding_report *r, char *out, int size)
     INT_FIELDS(ADD)
 #undef ADD
     cJSON_AddItemToObject(root, "people", cJSON_CreateIntArray(r->people, 5));
-    cJSON_AddItemToObject(root, "threat", threat_to_json(&r->threat));
     cJSON *g = cJSON_AddArrayToObject(root, "growth");
     for (int i = 0; i < r->n_growth && i < HOLDING_PROTO_MAX_GROWTH; i++) {
         cJSON_AddItemToArray(g, item_to_json(&r->growth[i]));
     }
     cJSON_AddItemToObject(root, "prepare_fire", item_to_json(&r->prepare_fire));
-    cJSON_AddItemToObject(root, "prepare_sickness", item_to_json(&r->prepare_sickness));
+    cJSON_AddItemToObject(root, "prepare_health", item_to_json(&r->prepare_health));
+    cJSON_AddItemToObject(root, "prepare_collapse", item_to_json(&r->prepare_collapse));
     return finish(root, out, size);
 }
 
@@ -200,7 +184,7 @@ int holding_proto_parse_report(const char *line, holding_report *r)
         const cJSON *p = cJSON_GetArrayItem(people, i);
         r->people[i] = cJSON_IsNumber(p) ? (int) p->valuedouble : 0;
     }
-    threat_from_json(cJSON_GetObjectItemCaseSensitive(root, "threat"), &r->threat);
+    r->angry_god = bounded(r->angry_god, -1, 4);
     const cJSON *g = cJSON_GetObjectItemCaseSensitive(root, "growth");
     const cJSON *item;
     cJSON_ArrayForEach(item, g) {
@@ -213,7 +197,8 @@ int holding_proto_parse_report(const char *line, holding_report *r)
         }
     }
     item_from_json(cJSON_GetObjectItemCaseSensitive(root, "prepare_fire"), &r->prepare_fire);
-    item_from_json(cJSON_GetObjectItemCaseSensitive(root, "prepare_sickness"), &r->prepare_sickness);
+    item_from_json(cJSON_GetObjectItemCaseSensitive(root, "prepare_health"), &r->prepare_health);
+    item_from_json(cJSON_GetObjectItemCaseSensitive(root, "prepare_collapse"), &r->prepare_collapse);
     cJSON_Delete(root);
     return r->seq >= 0;
 }

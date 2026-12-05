@@ -2,6 +2,7 @@
 
 #include "building/properties.h"
 #include "city/finance.h"
+#include "city/message.h"
 #include "fork/holding_proto.h"
 #include "fork/holding_sim.h"
 #include "fork/simulate.h"
@@ -29,6 +30,35 @@ static double now_ms(void)
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return ts.tv_sec * 1000.0 + ts.tv_nsec / 1000000.0;
+}
+
+// The game's own messages this quarter: what the player would have read (fork_on_city_message, in the child)
+static holding_report *counting;
+
+void fork_holding_child_on_message(int type)
+{
+    holding_report *r = counting;
+    if (!r) {
+        return;
+    }
+    switch (type) {
+        case MESSAGE_FIRE: r->ev_fires++; break;
+        case MESSAGE_COLLAPSED_BUILDING: r->ev_collapses++; break;
+        case MESSAGE_HEALTH_ILLNESS: case MESSAGE_HEALTH_DISEASE: case MESSAGE_HEALTH_PESTILENCE: r->ev_sickness++; break;
+        case MESSAGE_RIOT: case MESSAGE_LOCAL_UPRISING: r->ev_riots++; break;
+        case MESSAGE_WRATH_OF_CERES: case MESSAGE_WRATH_OF_NEPTUNE_NO_SEA_TRADE: case MESSAGE_WRATH_OF_MERCURY:
+        case MESSAGE_WRATH_OF_MARS_NO_MILITARY: case MESSAGE_WRATH_OF_VENUS: case MESSAGE_WRATH_OF_NEPTUNE:
+        case MESSAGE_WRATH_OF_MARS: case MESSAGE_GODS_WRATHFUL: r->ev_god_wrath++; break;
+        case MESSAGE_GODS_UNHAPPY: r->ev_gods_unhappy++; break;
+        case MESSAGE_CAESAR_REQUESTS_GOODS: case MESSAGE_CAESAR_REQUESTS_MONEY: case MESSAGE_CAESAR_REQUESTS_ARMY:
+            r->ev_caesar_request++; break;
+        case MESSAGE_CAESAR_WRATH: r->ev_caesar_wrath++; break;
+        case MESSAGE_PRICE_INCREASED: case MESSAGE_PRICE_DECREASED: r->ev_prices++; break;
+        case MESSAGE_CITY_IN_DEBT: case MESSAGE_CITY_IN_DEBT_AGAIN: r->ev_debt++; break;
+        case MESSAGE_NOT_ENOUGH_FOOD: case MESSAGE_FOOD_NOT_DELIVERED: r->ev_food_short++; break;
+        case MESSAGE_ROME_RAISES_WAGES: case MESSAGE_ROME_LOWERS_WAGES: r->ev_wages++; break;
+        default: break;
+    }
 }
 
 static int build_at(int type, int x, int y)
@@ -68,7 +98,9 @@ static void run_quarter(const holding_command *c, holding_report *r)
         snprintf(r->error, sizeof(r->error), "cannot load the holding's save");
         return;
     }
-    scenario_invasion_clear(); // design A: the empire raises a holding's threats, the scenario doesn't
+    if (!c->invasions) {
+        scenario_invasion_clear(); // design A: no scenario invasions in an old city (switch v3_invasions)
+    }
     holding_sim_remove_herds();
     holding_status before;
     holding_sim_status(&before);
@@ -111,31 +143,28 @@ static void run_quarter(const holding_command *c, holding_report *r)
             case HOLDING_ACT_TRIBUTE:
                 tribute_percent = a->arg > 100 ? 100 : a->arg;
                 break;
-            case HOLDING_ACT_BUY_GRAIN: {
-                int price = holding_sim_grain_price();
-                int bought = holding_sim_buy_grain(a->arg);
-                r->grain_bought += bought;
-                r->spent += bought * price;
+            case HOLDING_ACT_FESTIVAL: {
+                int cost = holding_sim_festival();
+                if (cost) {
+                    r->festival = 1;
+                    r->spent += cost;
+                }
                 break;
             }
+            case HOLDING_ACT_COMPLY:
+                r->complied += holding_sim_comply(a->arg);
+                break;
             default:
                 break;
         }
     }
 
-    holding_threat_state t = { 0 };
-    t.kind = c->threat.months_left > 0 ? c->threat.kind : HOLDING_THREAT_NONE;
-    t.severity = c->threat.severity;
-    t.months_left = c->threat.months_left;
     int peak = before.ruins;
     int taxes = 0;
     city_finance_estimate_taxes(); // the yearly total is only refreshed by the estimate
     int taxes_seen = city_finance_overview_this_year()->income.taxes;
+    counting = r;
     for (int m = 0; m < c->months; m++) {
-        if (c->threat.start_at == m && c->threat.kind > HOLDING_THREAT_NONE) {
-            r->took = holding_sim_threat_start(&t, c->threat.kind, c->threat.severity);
-        }
-        holding_sim_threat_month(&t);
         fork_background_run_month(0);
         city_finance_estimate_taxes();
         int now_taxes = city_finance_overview_this_year()->income.taxes;
@@ -148,10 +177,7 @@ static void run_quarter(const holding_command *c, holding_report *r)
             peak = mid.ruins + mid.burning;
         }
     }
-    r->threat.kind = t.months_left > 0 ? t.kind : HOLDING_THREAT_NONE;
-    r->threat.severity = t.severity ? t.severity : 1;
-    r->threat.months_left = t.months_left;
-    r->threat.start_at = -1;
+    counting = 0;
 
     r->taxes = taxes;
     if (tribute_percent > 0 && taxes > 0) {
@@ -198,13 +224,32 @@ static void run_quarter(const holding_command *c, holding_report *r)
         item_from_option(&r->growth[r->n_growth++], &options[i]);
     }
     holding_growth_option o;
-    if (holding_sim_prepare_option(HOLDING_THREAT_FIRE_SEASON, &o)) {
+    if (holding_sim_prepare_option(HOLDING_RISK_FIRE, &o)) {
         item_from_option(&r->prepare_fire, &o);
     }
-    if (holding_sim_prepare_option(HOLDING_THREAT_SICKNESS, &o)) {
-        item_from_option(&r->prepare_sickness, &o);
+    if (holding_sim_prepare_option(HOLDING_RISK_HEALTH, &o)) {
+        item_from_option(&r->prepare_health, &o);
     }
-    r->grain_price = holding_sim_grain_price();
+    if (holding_sim_prepare_option(HOLDING_RISK_COLLAPSE, &o)) {
+        item_from_option(&r->prepare_collapse, &o);
+    }
+    holding_briefing b;
+    holding_sim_briefing(&b);
+    r->fire_risk = b.fire_risk;
+    r->collapse_risk = b.collapse_risk;
+    r->no_doctor = b.no_doctor;
+    r->favor = b.favor;
+    r->request_id = b.request_id;
+    r->request_resource = b.request_resource;
+    r->request_amount = b.request_amount;
+    r->request_months = b.request_months;
+    r->request_can_comply = b.request_can_comply;
+    r->angry_god = b.angry_god;
+    r->god_mood = b.god_mood;
+    r->god_bolts = b.god_bolts;
+    r->festival_cost = b.festival_cost;
+    r->wages = b.wages;
+    r->rome_wages = b.rome_wages;
     r->ms = (int) (now_ms() - start);
 }
 

@@ -4,8 +4,8 @@
 #include "building/type.h"
 
 /*
- * Holdings v3: what a governor can do to a real city running in a background copy of the game, and the threats
- * the empire raises against it. Every action goes through the game's own rules (placement, repair, granaries,
+ * Holdings v3: what a governor sees in a real city running in a background copy of the game (what the advisors
+ * and overlays would show the player), and what he can do there, with the player's own tools. Every action goes through the game's own rules (placement, repair, granaries,
  * fire risk, health); this module only chooses where and charges the cost the way the player's build does.
  * Used by the background child (holding_child.c) and the FORK_SIMULATE experiment.
  */
@@ -13,13 +13,14 @@
 #define HOLDING_SIM_MAX_PLOTS 3
 #define HOLDING_SIM_MAX_OPTIONS 4
 
+/** The risks an advisor or overlay shows the player; a governor builds against one */
 typedef enum {
-    HOLDING_THREAT_NONE = 0,
-    HOLDING_THREAT_FIRE_SEASON,   /**< six months of raised fire risk; the prefects decide */
-    HOLDING_THREAT_SICKNESS,      /**< city health cut; the game's own plague follows below 40 */
-    HOLDING_THREAT_GRAIN_LEVY,    /**< Rome takes a share of the granaries */
-    HOLDING_THREAT_COUNT
-} holding_threat;
+    HOLDING_RISK_NONE = 0,
+    HOLDING_RISK_FIRE,        /**< buildings no prefect reaches: a prefecture, prefects first for labour */
+    HOLDING_RISK_HEALTH,      /**< houses without a doctor: a clinic, health first */
+    HOLDING_RISK_COLLAPSE,    /**< buildings no engineer reaches: an engineer's post, engineers first */
+    HOLDING_RISK_COUNT
+} holding_risk;
 
 typedef struct {
     building_type type;
@@ -48,12 +49,24 @@ typedef struct {
     int people[5];    /**< tents, casae, insulae, villas, palaces */
 } holding_status;
 
+/** What the advisors and overlays would tell the player */
 typedef struct {
-    holding_threat kind;
-    int severity;     /**< 1 mild, 2 serious, 3 severe */
-    int months_left;  /**< for fire season */
-    int prepared;     /**< the governor prepared for it this quarter */
-} holding_threat_state;
+    int fire_risk;         /**< buildings at high fire risk (no prefect passing) */
+    int collapse_risk;     /**< buildings at high risk of collapse (no engineer passing) */
+    int no_doctor;         /**< people in houses no doctor reaches */
+    int favor;             /**< Caesar's favour */
+    int request_resource;  /**< Caesar's oldest open request: 0 none */
+    int request_amount;
+    int request_months;    /**< months left to comply */
+    int request_can_comply;
+    int request_id;
+    int angry_god;         /**< the least happy god, or -1 when all are content */
+    int god_mood;
+    int god_bolts;         /**< wrath bolts */
+    int festival_cost;     /**< a small festival */
+    int wages;
+    int rome_wages;
+} holding_briefing;
 
 void holding_sim_status(holding_status *s);
 
@@ -63,25 +76,22 @@ int holding_sim_growth_options(holding_growth_option *out, int max);
 /** Builds option o on its plot p, charging the treasury. Returns the cost, or 0 if the game refused. */
 int holding_sim_build(const holding_growth_option *o, int plot);
 
-/** The building that answers a threat (a prefecture for fire, a doctor for sickness), on plots next to the
- * most exposed houses. Returns 0 when there is none (a levy, or no plot). */
-int holding_sim_prepare_option(holding_threat kind, holding_growth_option *o);
-
-/** Buys loads of the food the granaries hold most of, at Rome's price; returns the loads bought. */
-int holding_sim_buy_grain(int loads);
-int holding_sim_grain_price(void);
+/** The building that answers a risk, on plots next to the most exposed buildings. 0 when there is none. */
+int holding_sim_prepare_option(holding_risk risk, holding_growth_option *o);
 
 /** The game's own repair on every ruin, houses first; others only while idle workers can staff them. */
 int holding_sim_repair(int *repaired, int *let_go);
 
-/** Labour priority for the coming threat (prefects for fire, doctors for sickness, food for a levy). */
-void holding_sim_prepare(holding_threat kind);
+void holding_sim_briefing(holding_briefing *b);
 
-/** Starts a threat now. Returns what it took at once (grain for a levy, health for sickness). */
-int holding_sim_threat_start(holding_threat_state *t, holding_threat kind, int severity);
+/** Labour priority for a risk (prefects for fire, doctors for health, engineers for collapse). */
+void holding_sim_prepare(holding_risk risk);
 
-/** Called at the start of each month while a threat lasts. */
-void holding_sim_threat_month(holding_threat_state *t);
+/** A small festival for the least happy god, as the player holds one. Returns the cost, 0 if not held. */
+int holding_sim_festival(void);
+
+/** Sends Caesar what his request asks for, as the player does from the advisor. 1 if sent. */
+int holding_sim_comply(int request_id);
 
 /** Sets the city's tax rate (0-25) and, with wages >= 0, its wages. */
 void holding_sim_set_tax_wages(int tax, int wages);
@@ -92,6 +102,5 @@ void holding_sim_set_tax_wages(int tax, int wages);
  */
 int holding_sim_remove_herds(void);
 
-const char *holding_threat_name(holding_threat kind);
 
 #endif // FORK_HOLDING_SIM_H

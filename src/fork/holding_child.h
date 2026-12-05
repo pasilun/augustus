@@ -9,5 +9,7 @@
  */
 int fork_holding_child_requested(void);
 int fork_holding_child_run(void (*pump_window_events)(void));
+/** The game posted a city message (fork_on_city_message): counted for the governor's briefing */
+void fork_holding_child_on_message(int type);
 
 #endif // FORK_HOLDING_CHILD_H

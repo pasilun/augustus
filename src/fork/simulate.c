@@ -245,27 +245,6 @@ static void build_quarter(void)
         cost ? (int) type : 0, cost, n ? (int) options[0].type : 0, n ? options[0].plots : 0, search_ms);
 }
 
-// FORK_SIM_THREAT=<kind>:<severity>:<month>, kind fire_season, sickness or grain_levy; FORK_SIM_PREPARE=1 makes
-// the governor prepare for it the quarter before.
-static holding_threat parse_threat(const char *text, int *severity, int *month)
-{
-    *severity = 2;
-    *month = -1;
-    if (!text) {
-        return HOLDING_THREAT_NONE;
-    }
-    for (int k = 1; k < HOLDING_THREAT_COUNT; k++) {
-        size_t len = strlen(holding_threat_name(k));
-        if (strncmp(text, holding_threat_name(k), len) == 0) {
-            if (sscanf(text + len, ":%d:%d", severity, month) < 2) {
-                *month = 3;
-            }
-            return k;
-        }
-    }
-    return HOLDING_THREAT_NONE;
-}
-
 int fork_simulate_run(void (*pump_window_events)(void))
 {
     const char *save = getenv("FORK_SIMULATE");
@@ -276,13 +255,9 @@ int fork_simulate_run(void (*pump_window_events)(void))
     }
     double start = now_ms();
     fork_background_setup();
-    int no_invasions = getenv("FORK_SIM_NO_INVASIONS") != 0; // design A: the empire raises a holding's threats
+    int no_invasions = getenv("FORK_SIM_NO_INVASIONS") != 0; // design A: no scenario invasions in an old city
     int rule_governor = getenv("FORK_SIM_GOVERNOR") != 0;
     int rule_builder = getenv("FORK_SIM_BUILD") != 0;
-    int prepare = getenv("FORK_SIM_PREPARE") != 0;
-    int threat_severity, threat_month;
-    holding_threat threat = parse_threat(getenv("FORK_SIM_THREAT"), &threat_severity, &threat_month);
-    holding_threat_state threat_state = { 0 };
     if (game_file_load_saved_game(dir_get_file_at_location(save, PATH_LOCATION_SAVEGAME)) != FILE_LOAD_SUCCESS) {
         printf("{\"error\":\"cannot load %s\"}\n", save);
         return 1;
@@ -309,24 +284,6 @@ int fork_simulate_run(void (*pump_window_events)(void))
         if (rule_builder && (m - 1) % 3 == 0) {
             build_quarter();
         }
-        if (threat && prepare && m - 1 == threat_month - 3) {
-            holding_sim_prepare(threat);
-            holding_growth_option o;
-            int cost = 0, grain = 0;
-            for (int k = 0; k < 2 && holding_sim_prepare_option(threat, &o); k++) { // two of them
-                cost += holding_sim_build(&o, 0);
-            }
-            if (threat == HOLDING_THREAT_GRAIN_LEVY) {
-                grain = holding_sim_buy_grain(20);
-            }
-            printf("{\"prepare\":\"%s\",\"cost\":%d,\"grain\":%d}\n", holding_threat_name(threat), cost, grain);
-        }
-        if (threat && m - 1 == threat_month) {
-            int took = holding_sim_threat_start(&threat_state, threat, threat_severity);
-            printf("{\"threat\":\"%s\",\"severity\":%d,\"took\":%d}\n", holding_threat_name(threat),
-                threat_severity, took);
-        }
-        holding_sim_threat_month(&threat_state);
         if (m - 1 == repair_at || (repair_every > 0 && (m - 1) % repair_every == 0)) {
             repair_all_ruins();
         }

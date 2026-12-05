@@ -362,7 +362,6 @@ legal menu would not offer is refused, with the reason in the log. Both kinds la
 | `fork oldcity on\|off` | Switches old cities for this session |
 | `fork oldcity keep [builder\|cautious\|greedy]` | Keeps this city as an old city and stays in it (tests the background copy) |
 | `fork oldcity quarter` | Plays a quarter now |
-| `fork oldcity threat fire\|sickness\|levy <1-3>` | Rome warns now; it strikes next quarter |
 | `fork oldcity kill` | Kills the background copy, as in a crash |
 | `fork oldcity status` | The old city to the log |
 | `fork emperor fail` | His next letter fails, with no second paid attempt: the real messenger-return path |
@@ -370,19 +369,22 @@ legal menu would not offer is refused, with the reason in the log. Both kinds la
 ## Holdings v3: old cities (5 December, evening)
 
 The player keeps the city he built as a holding and founds a new one; the old city's real save plays on in a
-background copy of the game, a quarter at a time, run by a governor he chose. Re-briefed the same evening towards
-threats and growth (plan: "Holdings v3 re-brief"). Switches in `features.json`: `holdings_v3`, and inside it
-`v3_threats` and `v3_growth` (all on by default). v2's town engine is untouched behind `holdings`.
+background copy of the game, a quarter at a time, run by a governor he chose. Patrik's rule (5 December): the
+governor knows what the player would have known playing that city (its messages, advisors and overlays) and acts
+on it by his persona, with the player's own tools. No invented threats: fire, sickness, gods and Caesar come from
+the game's own rules. Switches in `features.json`: `holdings_v3` and `v3_growth` (on by default), `v3_invasions`
+(off: design A, the scenario's invasions are cleared in the old city). v2's town engine is untouched behind
+`holdings`.
 
 | File | What |
 | --- | --- |
-| `holding_sim.c` | What a governor can do to a real city, through the game's own rules: growth options (more of the industry the city already runs, food first when short, house goods before weapons; plots the game's placement accepts, near the same industry), build (charged like the player's build), repair, prepare (labour priority plus a prefecture or doctor by the most exposed houses), buy grain, tax; the threats; removing herds |
+| `holding_sim.c` | What a governor sees and does in a real city, through the game's own rules. Sees: buildings at high fire risk (>= 50, no prefect passing) or collapse risk (>= 100, no engineer), people no doctor reaches, the least happy god, Caesar's open request and favour, wages. Does: growth (more of the industry the city already runs, food first when short, house goods before weapons; plots the game's placement accepts), build (charged like the player's build), repair, guard against a risk (labour priority plus a prefecture, engineer's post or clinic next to the most exposed buildings), a small festival for the least happy god, sending Caesar his request, tax; removing herds |
 | `holding_proto.c` | JSON-line protocol with sequence numbers; line reader; everything bounded (pure, unit-tested) |
-| `holding_child.c` | The background side: `FORK_HOLDING_CHILD=1` + `FORK_SIMULATE=holding`; reads fd 3, writes fd 4 (SDL logs to stdout); stateless: each quarter loads `in`, acts, plays 3 months, saves `out`, reports with next quarter's menu |
+| `holding_child.c` | The background side: `FORK_HOLDING_CHILD=1` + `FORK_SIMULATE=holding`; reads fd 3, writes fd 4 (SDL logs to stdout); stateless: each quarter loads `in`, acts, plays 3 months, saves `out`, reports with the briefing, the quarter's city messages (counted through `fork_on_city_message`: fires, collapses, sickness, riots, gods, Caesar, prices, debt, food) and next quarter's menu |
 | `holding_proc.c` | The game's side: `posix_spawn` of our own binary (`/proc/self/exe`, `_NSGetExecutablePath` on a Mac) with the data folder (the game's cwd) as argument, its own environment, stdio to /dev/null; nonblocking poll each frame; 60 s deadline; dead or late: kill and resend the same command, at most 3 restarts, then the city freezes with a message |
-| `oldcity_plan.c` | The governor: menu with forecasts, trait rules (builder, cautious, greedy), parsing Haiku's `{"picks":[..],"why":".."}` within his treasury, picks to actions (pure, unit-tested) |
-| `oldcity.c` | State, save section `OLDC`, the quarter cycle, Rome's threats, tribute, requests, digest, keep / replace / send money |
-| `oldcity_ui.c` | "Old city" button right of Holdings (red "!" when something needs an answer) and its window |
+| `oldcity_plan.c` | The governor: menu from the briefing, trait rules (builder guards only against large risks, cautious against every risk and keeps gods and Caesar content, greedy taxes, pleases Caesar, builds what sells), parsing Haiku's `{"picks":[..],"why":".."}` within his treasury, picks to actions, the quarter's events and concerns in words (pure, unit-tested) |
+| `oldcity.c` | State, save section `OLDC`, the quarter cycle, tribute, requests, digest, keep / replace / send money |
+| `oldcity_ui.c` | "Old city" button right of Holdings (red "!" when something needs an answer) and its window: his letter first (his sentence, what happened, what worries him, what changed since the last report); stats behind Details |
 
 - **Keep:** the window offers two governors; choosing saves the current city into memory and opens the map list
   (`window_cck_selection_show`). A one-shot carry flag keeps `OLDC` across the next new game's reset; if the player
@@ -392,11 +394,10 @@ threats and growth (plan: "Holdings v3 re-brief"). Switches in `features.json`: 
   no answer within the month, or an unusable one, and his trait decides), the menu's picks plus the capital's money
   and the tribute go to the child, and the report comes back with the city's new save. The first quarter after
   keeping is a quiet one, to have a report to plan from.
-- **Threats** (`v3_threats`): Rome's first about six months in, then one every 9-15 months; fire season (fire risk
-  +20/30/36 a month for six months on every building but prefectures; the prefects' rounds and the game's fire
-  check decide), sickness (health -25/40/55; the game's plague below 40), grain levy (40/60/80% of the granaries).
-  Announced a quarter ahead, with the governor's reaction by trait; the player may send 500 denarii.
 - **Growth** (`v3_growth`): one or two buildings a quarter from up to three game-checked plots.
+- **Cut 5 December evening:** Rome's invented threats (fire season, sickness, grain levy announced a quarter ahead)
+  and buying grain, after Patrik's rule above; `v3_threats` became `v3_invasions`. OLDC v1 saves with threat keys
+  still load (unknown keys are ignored).
 - **Tribute:** light 20%, normal 40%, heavy 70% of the quarter's taxes, taken from the holding's treasury and booked
   as a donation in the capital; a greedy governor keeps a tenth.
 - **Lost:** three quarters in a row in revolt (mood < 20), starving and emptying, deep in debt (< -1000) or under 50
@@ -412,10 +413,8 @@ threats and growth (plan: "Holdings v3 re-brief"). Switches in `features.json`: 
 - `FORK_SIM_BUILD=1` (rule builder, one building a quarter): idle 32% to 11% and mood 49 to 70 on 21-43; 34% to
   17%, mood 46 to 63 on 21-40; 36% to 25% on 21-30, with 6,575 denarii instead of 942. Real placement stays; no
   "public works" fallback needed.
-- `FORK_SIM_THREAT=<kind>:<severity>:<month>` with `FORK_SIM_PREPARE=1`: a serious fire season on the fragile
-  21-30 leaves 803 people untended and 1,244 prepared (two prefectures); a severe one 907 and 1,244. On the
-  sturdier 21-43 preparation made no clear difference (fire spread is chaotic; single seed). Sickness and the levy
-  are mild in the game's rules (health back within a year, little damage). Tune after play.
+- Threats (cut since): an injected fire season on the fragile 21-30 left 803 people untended and 1,244 with two
+  prefectures; sickness and a grain levy were mild in the game's rules. The switches are gone with them.
 
 ## Play log
 
@@ -434,8 +433,7 @@ Every line has `time` (wall clock), `year`, `month` and `event`. Events: `game_s
 `procurator_finding`, `governor_pardoned`, `governor_replaced`, `holdings_panel`; `oldcity_kept`,
 `oldcity_keep_cancelled`, `oldcity_begins`, `oldcity_plan`, `oldcity_plan_ai`, `oldcity_plan_fallback`, `oldcity_quarter`,
 `oldcity_quarter_failed`, `oldcity_tribute`, `oldcity_request`, `oldcity_request_funded`, `oldcity_request_refused`,
-`oldcity_money_sent`, `oldcity_tribute_set`, `oldcity_governor_replaced`, `oldcity_threat_announced`,
-`oldcity_threat_struck`, `oldcity_danger`, `oldcity_lost`, `oldcity_frozen`, `oldcity_digest`, `oldcity_window`; `debug`,
+`oldcity_money_sent`, `oldcity_tribute_set`, `oldcity_governor_replaced`, `oldcity_danger`, `oldcity_lost`, `oldcity_frozen`, `oldcity_digest`, `oldcity_window`; `debug`,
 `debug_refused`. QA reads it to write the Playtest Log entry.
 
 ## Save format
@@ -555,6 +553,11 @@ the game window briefly and needs the real game files, so it is not part of ctes
   months; the grown save 24), and repeat identically; fork_tests 853 checks normal and ASan; self-test 218
   checks. Compared the monthly summary only, not the saved bytes; no northern or desert save.
 
+- Holdings v3 redesign (the governor sees what the player would have seen), 5 December late: fork_tests 937
+  checks normal and ASan; self-test 256 checks (the cautious governor read an unhappy Venus and 960 people without
+  a doctor from the real city and held a festival and built a clinic there); screen check of the letter window;
+  live Haiku check (cautious: prefecture, clinic, festival; builder: two workshops and repairs, ignoring a small
+  fire risk). The entry below is the first build, before the redesign.
 - Holdings v3 (old cities), 5 December evening: fork_tests 921 checks normal and ASan/UBSan (protocol round trips
   and bounds, the line reader, menu, trait rules, Haiku answer parsing, picks to actions); self-test 259 checks on
   the grown Syracusae with mock AI: keep in place, a quiet first quarter in the background copy (about 0.3 s), a
@@ -613,9 +616,9 @@ Found by these checks on 4 December:
 
 Holdings v3 (old cities): starting the background copy from the Mac `.app` (prototype 2: `_NSGetExecutablePath`,
 the data folder as its working directory, no Dock icon from a dummy-video child); the window at 800x600; real Haiku
-answers in the game (the cloud can't reach OpenRouter); threats and growth beyond one save and one seed; a year's
-digest and losing a city in play; the builder governor still prepares for serious threats in the live check, so
-builder and cautious may play alike (tune after play).
+answers in the game (the cloud can't reach OpenRouter); the briefing and growth beyond one save and one seed
+(the grown Syracusae had no fire risk the prefects missed, so the fire answer was only seen in unit tests and the
+live check); a year's digest and losing a city in play; the window at 800x600.
 
 ## Platforms
 

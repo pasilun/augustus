@@ -104,12 +104,6 @@ fork_debug_kind fork_debug_parse(const char *line, fork_debug_command_t *out)
             }
         } else if (count == 3 && strcmp(w[2], "quarter") == 0) {
             out->kind = FORK_DEBUG_OLDCITY_QUARTER;
-        } else if (count == 5 && strcmp(w[2], "threat") == 0 && number(w[4], 1, 3, &out->value2)) {
-            out->value = strcmp(w[3], "fire") == 0 ? 1 : strcmp(w[3], "sickness") == 0 ? 2 :
-                strcmp(w[3], "levy") == 0 ? 3 : 0;
-            if (out->value) {
-                out->kind = FORK_DEBUG_OLDCITY_THREAT;
-            }
         } else if (count == 3 && strcmp(w[2], "kill") == 0) {
             out->kind = FORK_DEBUG_OLDCITY_KILL;
         } else if (count == 3 && strcmp(w[2], "status") == 0) {
