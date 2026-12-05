@@ -96,10 +96,18 @@ void random_save_state(buffer *buf)
     buffer_write_u32(buf, data.iv2);
 }
 
+static int stdlib_seed_fixed; // empire fork: a background city is reproducible
+
+void random_fix_stdlib_seed(unsigned int seed)
+{
+    srand(seed);
+    stdlib_seed_fixed = 1;
+}
+
 int random_from_stdlib(void) {
     time_t t;
     t = time(&t);
-    if (data.last_seed != t) {
+    if (data.last_seed != t && !stdlib_seed_fixed) {
         srand((unsigned int) t);
         data.last_seed = t;
     }

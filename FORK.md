@@ -220,6 +220,9 @@ Keep this list short; every line here is a potential merge conflict.
 | `src/game/file_io.c` | write the trailer after the standard save; read it after loading from file or buffer |
 | `src/window/empire.c` | `fork_empire_handle_input()` first in `handle_input()`; `fork_empire_draw_markers()` after the cities in `draw_map()`; `fork_empire_draw_foreground()` at the end of `draw_foreground()` |
 | `src/game/cheats.c` | `fork_debug_command()` at the end of `game_cheat_parse_command()`: lines starting `fork` |
+| `src/core/image.c` | `image_logic_only()` (`FORK_LOGIC_ONLY`, honoured only with `FORK_SIMULATE`); in `image_load_climate()` an early return after `prepare_images()`: the index, no pixels, atlas or textures |
+| `src/assets/image.c` | early return in `asset_image_load_all()` when `image_logic_only()`: asset ids from the XML, no pixels |
+| `src/core/random.c` | `random_fix_stdlib_seed()`: stops `random_from_stdlib()` reseeding from the wall clock (background cities) |
 | `src/window/city.c` | `fork_draw_city_overlay()` in `draw_foreground()` (the spend meter and the Citizens button); `fork_city_handle_input()` first in `handle_input()` (the button, Esc to stop following) |
 
 ## Fixes to upstream code
@@ -291,11 +294,24 @@ times a normal game's frames. Both run through the self-test's entry point, so n
 `SDL_VIDEODRIVER=dummy` it needs no screen at all.
 
 Results on the cloud machine (2 cores, software drawing; a Mac is faster):
-- **Cost:** loading a save 26-450 ms; a month of Syracusae (1,200 people) 46-104 ms on average, 168 ms at
-  most; about 230 MB of memory per copy, mostly graphics it does not need.
-- **Untended cities fall apart:** early Syracusae (93 people) lost 15 of 51 buildings to fire and collapse in two
-  years; grown Syracusae lost 56 buildings to its invasion, then ran out of food, unemployment reached 55% and
-  mood fell from 64 to 27. A governor has real work.
+- **Cost:** loading a save 26-450 ms; a month of Syracusae (1,200 people) about 100 ms on average, 168 ms
+  at most. Memory: see "Logic only" below.
+- **Untended cities fall apart** (rerun 5 December with the clock fix below): early Syracusae (93 people) went
+  from 51 to 33 buildings in two years (18 ruins, 22 houses to 8); grown Syracusae lost 54 buildings, mostly to
+  its invasion, ran out of food, every casa fell back to a tent and mood fell to 30. A governor has real work.
+- **Bug found, fixed 5 December:** the first runs never moved the game's clock (only the frame loop sets it),
+  and `house_evolution.c` skips a house already updated "this millisecond", so after the first tick no house
+  evolved or devolved. The run now keeps its own clock (+10 ms a tick) and fixes the `rand()` seed, so the same
+  save always plays out the same way, to the denarius.
+- **Logic only (`FORK_LOGIC_ONLY=1`, with `FORK_SIMULATE`):** loads the image index, not the pixels, atlas or
+  textures, which only drawing uses. Peak memory 232 to 53 MB; four copies at once cost about 32 MB each
+  (29 MB their own, the rest shared program code). Every save here (8, all central climate) gives identical
+  monthly lines with and without it for 12 months, the grown save for 24. Cropped image sizes differ, which only
+  drawing reads, except custom-empire placement when a scenario starts: background copies start from saves only.
+  Four copies on 2 cores played 5 years each in 11 seconds. Memory barely grows with population (the map is at
+  most 162x162 tiles), but no city above 1,500 people has been run.
+- **A background city is Caesar III alone:** `fork_on_month_end()` returns at once under `FORK_SIMULATE`, so
+  no Emperor, citizens or holdings run inside it.
 - **The main game:** a background copy simulating nonstop cost the main game about 15% of its frames (40 to
   34 a second) and raised the worst frame from about 30 to 60 ms. In play it would run a tenth of a second
   per game month, which at normal speed is about 25 seconds: under 1% of the time.
@@ -451,6 +467,10 @@ the game window briefly and needs the real game files, so it is not part of ctes
   trip on Valentia (no citizens there: it has no buildings).
 - Opened from Finder (`/Applications`), the game finds the data folder from its saved preference,
   reads `keys.json` there and starts its AI roles on OpenRouter.
+
+- Background cities, 5 December: logic-only and full runs identical month by month on all 8 local saves (12
+  months; the grown save 24), and repeat identically; fork_tests 853 checks normal and ASan; self-test 218
+  checks. Compared the monthly summary only, not the saved bytes; no northern or desert save.
 
 ## Not yet verified
 

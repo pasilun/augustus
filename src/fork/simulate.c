@@ -9,6 +9,8 @@
 #include "city/sentiment.h"
 #include "core/dir.h"
 #include "game/file.h"
+#include "core/random.h"
+#include "core/time.h"
 #include "game/tick.h"
 #include "game/time.h"
 #include "graphics/window.h"
@@ -109,6 +111,12 @@ int fork_simulate_run(void (*pump_window_events)(void))
     const char *months_text = getenv("FORK_SIM_MONTHS");
     int months = months_text ? atoi(months_text) : 12;
     double start = now_ms();
+    // A background city keeps its own clock and seed, so the same save always plays out the same way. The
+    // game's own clock only moves in the frame loop; frozen, it made house evolution skip every house
+    // ("already updated this millisecond") after the first tick.
+    random_fix_stdlib_seed(1);
+    time_millis clock = 1;
+    time_set_millis(clock);
     if (game_file_load_saved_game(dir_get_file_at_location(save, PATH_LOCATION_SAVEGAME)) != FILE_LOAD_SUCCESS) {
         printf("{\"error\":\"cannot load %s\"}\n", save);
         return 1;
@@ -119,6 +127,8 @@ int fork_simulate_run(void (*pump_window_events)(void))
         double month_start = now_ms();
         int target = game_time_total_months() + 1;
         for (int ticks = 0; game_time_total_months() < target && ticks < 2000; ticks++) {
+            clock += 10;
+            time_set_millis(clock);
             game_tick_run();
             if (ticks % 200 == 0 && pump_window_events) {
                 pump_window_events();

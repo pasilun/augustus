@@ -894,6 +894,18 @@ static void fix_animation_offsets(void)
     data.main[image_group(GROUP_BUILDING_ENGINEERS_POST)].animation->sprite_offset_y += 1;
 }
 
+int image_logic_only(void)
+{
+    static int checked, logic_only;
+    if (!checked) {
+        const char *value = getenv("FORK_LOGIC_ONLY");
+        const char *background = getenv("FORK_SIMULATE"); // never in a game someone looks at
+        logic_only = value && *value && strcmp(value, "0") != 0 && background && *background;
+        checked = 1;
+    }
+    return logic_only;
+}
+
 int image_load_climate(int climate_id, int is_editor, int force_reload, int keep_atlas_buffers)
 {
     if (climate_id == data.current_climate && is_editor == data.is_editor && !force_reload &&
@@ -935,6 +947,22 @@ int image_load_climate(int climate_id, int is_editor, int force_reload, int keep
         free(tmp_data);
         free(draw_data);
         return 0;
+    }
+    if (image_logic_only()) { // empire fork: indexes only, see image_logic_only()
+        // keep in sync with the end of this function
+        free(tmp_data);
+        free_draw_data(draw_data, IMAGE_MAIN_ENTRIES);
+        if (!keep_atlas_buffers) {
+            assets_init(data.is_editor != is_editor, 0, 0);
+        }
+        update_native_images(data.current_climate, climate_id);
+        data.current_climate = climate_id;
+        data.is_editor = is_editor;
+        data.images_with_tops = 0;
+        if (!is_editor) {
+            fix_animation_offsets();
+        }
+        return 1;
     }
 
     int data_size = io_read_file_into_buffer(filename_bmp, MAY_BE_LOCALIZED, tmp_data, MAIN_DATA_SIZE);

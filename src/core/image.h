@@ -102,6 +102,12 @@ typedef struct {
  * @param keep_atlas_buffers Whether to keep the atlas buffers in memory after the images are created
  * @return boolean true on success, false on failure
  */
+/**
+ * empire fork: a background city (FORK_LOGIC_ONLY) loads image indexes, which the game logic uses, but no
+ * pixels, atlases or textures, which only drawing uses
+ */
+int image_logic_only(void);
+
 int image_load_climate(int climate_id, int is_editor, int force_reload, int keep_atlas_buffers);
 
 /**

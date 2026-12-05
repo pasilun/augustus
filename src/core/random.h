@@ -68,6 +68,9 @@ void random_save_state(buffer *buf);
  */
 void random_load_state(buffer *buf);
 
+/** empire fork: seed rand() once and stop reseeding it from the wall clock (background cities) */
+void random_fix_stdlib_seed(unsigned int seed);
+
 int random_from_stdlib(void);
 
 int random_between_from_stdlib(int min, int max);

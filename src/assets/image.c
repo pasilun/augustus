@@ -500,6 +500,9 @@ asset_image *asset_image_create(void)
 int asset_image_load_all(color_t **main_images, int *main_image_widths)
 {
 #ifndef BUILDING_ASSET_PACKER
+    if (image_logic_only()) { // empire fork: ids come from the XML; no pixels for a background city
+        return 1;
+    }
     image_packer packer;
     int max_width, max_height;
     graphics_renderer()->get_max_image_size(&max_width, &max_height);

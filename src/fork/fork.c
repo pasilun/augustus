@@ -52,6 +52,9 @@ void fork_new_game(void)
 
 void fork_on_month_end(void)
 {
+    if (fork_simulate_requested()) {
+        return; // a background city is played as Caesar III alone: no Emperor, citizens or holdings in it
+    }
     fork_playlog_line line;
     fork_playlog_begin(&line, "month");
     fork_playlog_line_int(&line, "treasury", city_finance_treasury());
