@@ -365,8 +365,8 @@ all need `holdings_v3`). Outside Empire mode holdings v3 works as before: one ol
 load after `clear_scenario_data()` resets OLDC); loading a save without any fork trailer while a carry is set keeps
 the list until month end; a custom campaign's mission `.sav` with a fork trailer would cancel a carry; META counts a
 capture as a save; restoring a capture abandons a quarter in flight (matters when swapping goes in); the Empire entry
-shows the original campaign's description; the self-test's mission-1 city was named "Syracusae", a stale name or the
-test data's own (check in play).
+shows the original campaign's description. (The self-test's mission-1 city named "Syracusae" was the test data's own
+name: the screen check's real path names the next mission Miletus.)
 
 ## Verified
 
@@ -375,7 +375,9 @@ test data's own (check in play).
   served in turn by one background copy without a restart, the save holding each city once, OLDC v1 loading as a list
   of one, a goods year (8 loads to the capital's warehouses, with a letter, no denarii), and the campaign path: the
   Empire entry, mission 1 in Empire mode, a keep, mission 2 with the city, a replay of mission 2 keeping it, a save
-  and load. Screen check at 1280x800: three provinces on the map, the panel with tribute and with goods, the goods
+  and load. Screen check at 1280x800, as in play: grown Syracusae (scenario 5) won in Empire mode, its governor chosen,
+  the campaign's next mission (Miletus, scenario 6) started with Syracusae carried along, its first background quarter
+  (1,470 people), Syracusae on Miletus's empire map, the panel with tribute and with goods, the goods
   letter, the Empire-mode victory dialog, the campaign list. Tech lead and writer reviewed; their must-fix items are fixed.
 
 - In-game save round trip, automated (`FORK_SELFTEST=1`) and by hand through the game's menus on

@@ -9,6 +9,10 @@
 #include "fork/empire_mode.h"
 #include "fork/empire_province.h"
 #include "fork/oldcity.h"
+#include "core/encoding.h"
+#include "game/campaign.h"
+#include "game/campaign/mission.h"
+#include "scenario/property.h"
 #include "window/select_campaign.h"
 #include "fork/features.h"
 #include "fork/oldcity_victory.h"
@@ -45,6 +49,9 @@ typedef enum {
     STEP_OLDCITY_WAIT,
     STEP_LETTER,
     STEP_GOVERNOR_REPLY,
+    STEP_E_WIN,
+    STEP_E_CHOOSE,
+    STEP_E_NEXT,
     STEP_EMPIRE_WAIT,
     STEP_PROVINCES,
     STEP_PANEL,
@@ -247,31 +254,79 @@ void fork_screencheck_on_frame(void)
         case STEP_GOVERNOR_REPLY:
             if (ready()) {
                 shot("10 reply to the governor");
-                // Empire mode step 1: two more grown saves join as old cities
-                fork_empire_mode_debug_set(1);
-                static const char *MORE[] = { "Syracusae 03-12-26 21-43.svx", "Syracusae 03-12-26 21-25.svx" };
-                for (int i = 0; i < 2; i++) {
-                    const char *path = dir_get_file_at_location(MORE[i], PATH_LOCATION_SAVEGAME);
-                    if (!path || fork_oldcity_debug_add(path, i + 1)) {
-                        fail("a grown save could not be added as an old city");
-                    }
+                next(STEP_E_WIN);
+            }
+            break;
+        // Empire mode, as in play: Syracusae is won, kept with a governor, and the campaign's next mission starts
+        case STEP_E_WIN:
+            if (data.frames == 2) {
+                fork_oldcity_debug_forget();
+                if (game_file_load_saved_game(dir_get_file_at_location(data.save, PATH_LOCATION_SAVEGAME)) !=
+                    FILE_LOAD_SUCCESS || !game_campaign_is_original()) {
+                    fail("reload the campaign save");
                 }
+                fork_empire_mode_debug_set(1);
+                window_city_show();
+                city_victory_force_win();
+                city_victory_check();
+                window_victory_dialog_show();
+            }
+            if (ready()) {
+                shot("11 Syracusae won in Empire mode");
+                next(STEP_E_CHOOSE);
+            }
+            break;
+        case STEP_E_CHOOSE:
+            if (data.frames == 2) {
+                fork_victory_show_choice(); // what Accept promotion opens in Empire mode
+            }
+            if (ready()) {
+                shot("12 choosing the governor of Syracusae");
+                next(STEP_E_NEXT);
+            }
+            break;
+        case STEP_E_NEXT:
+            if (data.frames == 2) {
+                if (fork_oldcity_keep(0)) {
+                    fail("Syracusae could not be kept");
+                }
+                city_victory_reset();
+                int current = scenario_campaign_mission();
+                const campaign_mission *m = campaign_mission_next(current);
+                int id = m ? m->first_scenario : -1;
+                const campaign_scenario *cs = id >= 0 ? campaign_mission_get_scenario(id) : 0;
+                char was[64], name[96];
+                encoding_to_utf8(scenario_name(), was, sizeof(was), 0);
+                encoding_to_utf8(cs && cs->name ? cs->name : (const uint8_t *) "", name, sizeof(name), 0);
+                printf("[fork screencheck] %s was scenario %d; the next mission is scenario %d (%s)\n", was, current,
+                    id, name);
+                scenario_set_campaign_mission(id);
+                if (id < 0 || !game_campaign_load_scenario(id)) {
+                    fail("the next mission did not start");
+                }
+                encoding_to_utf8(scenario_name(), name, sizeof(name), 0);
+                printf("[fork screencheck] now playing %s; Empire mode %d; old cities %d\n", name,
+                    fork_empire_mode_active(), fork_oldcity_count());
+                if (!fork_empire_mode_active() || fork_oldcity_count() != 1) {
+                    fail("Syracusae did not come along into the next mission");
+                }
+                window_city_show();
+            }
+            if (ready()) {
+                shot("13 the next mission, Syracusae left to its governor");
+                fork_oldcity_month_end(); // the new city's first month begins the old one
                 next(STEP_EMPIRE_WAIT);
             }
             break;
         case STEP_EMPIRE_WAIT: {
-            int placed = 1;
-            for (int i = 0; i < fork_oldcity_count(); i++) {
-                placed = placed && fork_oldcity_at(i)->home_x > 0;
-            }
-            if (data.frames == 2) {
-                window_city_show();
-            }
-            if (placed && !fork_oldcity_debug_busy() && data.frames > 2) {
+            const fork_oldcity *c = fork_oldcity_at(0);
+            if (c && c->home_x > 0 && !fork_oldcity_debug_busy()) {
+                printf("[fork screencheck] %s plays on: %d people, at %d,%d on the empire map\n", c->name,
+                    c->last.population, c->home_x, c->home_y);
                 window_empire_show();
                 next(STEP_PROVINCES);
             } else if (elapsed_ms() > 120000) {
-                fail("the old cities' first quarters did not come back");
+                fail("the old city's first quarter did not come back");
                 window_empire_show();
                 next(STEP_PROVINCES);
             }
@@ -293,7 +348,7 @@ void fork_screencheck_on_frame(void)
                 if (n != fork_oldcity_count()) {
                     fail("not every old city is on the empire map");
                 }
-                shot("11 empire map with three old cities as provinces");
+                shot("14 the next mission: its empire map, Syracusae a province");
                 next(STEP_PANEL);
             }
             break;
@@ -302,30 +357,29 @@ void fork_screencheck_on_frame(void)
                 fail("the province panel did not open");
             }
             if (ready()) {
-                shot("12 province panel: tribute in denarii");
+                shot("15 the Syracusae panel: tribute in denarii");
                 next(STEP_PANEL_GOODS);
             }
             break;
         case STEP_PANEL_GOODS:
             if (data.frames == 2) {
-                fork_oldcity_cycle_form(1);
-                fork_oldcity_cycle_form(1); // normal, then heavy, then goods
-                fork_oldcity_cycle_good(1);
-                fork_empire_province_debug_select(1);
+                fork_oldcity_cycle_form(0);
+                fork_oldcity_cycle_form(0); // normal, then heavy, then goods
+                fork_empire_province_debug_select(0);
                 window_invalidate();
             }
             if (ready()) {
-                shot("13 province panel: goods once a year");
+                shot("16 the Syracusae panel: goods once a year");
                 next(STEP_GOODS_WAIT);
             }
             break;
         case STEP_GOODS_WAIT: {
             if (data.frames == 2) {
                 window_city_show();
-                fork_oldcity_debug_goods_now(1, 90);
+                fork_oldcity_debug_goods_now(0, 90);
                 fork_oldcity_debug_quarter();
             }
-            const fork_oldcity *c = fork_oldcity_at(1);
+            const fork_oldcity *c = fork_oldcity_at(0);
             if (data.frames > 2 && c && !fork_oldcity_debug_busy() && c->quarters % 4 == 0) {
                 window_message_dialog_show_custom_message(fork_oldcity_debug_last_letter(), game_time_year(),
                     game_time_month());
@@ -338,7 +392,7 @@ void fork_screencheck_on_frame(void)
         }
         case STEP_GOODS_LETTER:
             if (ready()) {
-                shot("14 the governor's goods letter");
+                shot("17 the goods letter from Syracusae");
                 next(STEP_EMPIRE_VICTORY);
             }
             break;
@@ -350,7 +404,7 @@ void fork_screencheck_on_frame(void)
                 window_victory_dialog_show();
             }
             if (ready()) {
-                shot("15 the victory dialog in Empire mode (Accept asks for a governor)");
+                shot("18 the next mission won: the victory dialog in Empire mode");
                 next(STEP_CAMPAIGNS);
             }
             break;
@@ -360,7 +414,7 @@ void fork_screencheck_on_frame(void)
                 window_select_campaign_show();
             }
             if (ready()) {
-                shot("16 the campaign list with Caesar III: Empire");
+                shot("19 the campaign list with Caesar III: Empire");
                 printf("[fork screencheck] %s\n", data.failures ? "FAILED" : "DONE");
                 fflush(stdout);
                 fork_shutdown(); // flushes the AI request log, stops the background copy
