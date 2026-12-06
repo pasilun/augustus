@@ -20,7 +20,11 @@
 #include "scenario/request.h"
 #include "figure/figure.h"
 #include "game/resource.h"
+#include "core/image.h"
+#include "map/building.h"
+#include "map/building_tiles.h"
 #include "map/grid.h"
+#include "map/routing_terrain.h"
 #include "map/road_access.h"
 #include "map/terrain.h"
 #include "map/tiles.h"
@@ -511,4 +515,69 @@ int holding_sim_remove_herds(void)
         }
     }
     return removed;
+}
+
+// ---- Housing: vacant lots on empty land by a road, as the player drags them (Empire mode step 2) ----
+
+// A lot the game would accept: clear land, a road within two tiles (the game's own warning distance).
+static int lot_ok(int x, int y)
+{
+    if (!map_grid_is_inside(x, y, 1)) {
+        return 0;
+    }
+    int offset = map_grid_offset(x, y);
+    return !map_terrain_is(offset, TERRAIN_NOT_CLEAR) &&
+        map_terrain_exists_tile_in_radius_with_type(x, y, 1, 2, TERRAIN_ROAD);
+}
+
+// How a careful governor rates a lot: water from a fountain, and houses next door (wells, services, a street).
+static int lot_score(int x, int y)
+{
+    int offset = map_grid_offset(x, y);
+    int score = 0;
+    if (map_terrain_is(offset, TERRAIN_FOUNTAIN_RANGE)) {
+        score += 2;
+    }
+    for (int dy = -1; dy <= 1; dy++) {
+        for (int dx = -1; dx <= 1; dx++) {
+            if (!map_grid_is_inside(x + dx, y + dy, 1)) {
+                continue;
+            }
+            int id = map_building_at(map_grid_offset(x + dx, y + dy));
+            if (id && building_get(id)->house_size) {
+                return score + 1;
+            }
+        }
+    }
+    return score;
+}
+
+int holding_sim_place_housing(int lots, int best)
+{
+    int lot_cost = model_get_building(BUILDING_HOUSE_VACANT_LOT)->cost;
+    if (lot_cost <= 0) {
+        lot_cost = 10;
+    }
+    int placed = 0;
+    // best: lots with water and neighbours (3), then water alone (2); first: any lot the game accepts, map order
+    for (int want = best ? 3 : 0; want >= (best ? 2 : 0) && placed < lots; want--) {
+        for (int y = 0; y < map_grid_height() && placed < lots; y++) {
+            for (int x = 0; x < map_grid_width() && placed < lots; x++) {
+                if (city_finance_treasury() < lot_cost || !lot_ok(x, y) || (best && lot_score(x, y) < want)) {
+                    continue;
+                }
+                building *b = building_create(BUILDING_HOUSE_VACANT_LOT, x, y);
+                if (b->id <= 0) {
+                    continue;
+                }
+                map_building_tiles_add(b->id, x, y, 1, image_group(GROUP_BUILDING_HOUSE_VACANT_LOT), TERRAIN_BUILDING);
+                city_finance_process_construction(lot_cost);
+                placed++;
+            }
+        }
+    }
+    if (placed) {
+        map_routing_update_land();
+    }
+    return placed;
 }

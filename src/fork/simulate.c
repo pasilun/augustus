@@ -270,6 +270,149 @@ static void build_quarter(void)
         cost ? (int) type : 0, cost, n ? (int) options[0].type : 0, n ? options[0].plots : 0, search_ms);
 }
 
+// ---- Empire mode step 2 prototype (FORK_SIM_GOVERNANCE=able|poor, FORK_SIM_HELP=<Dn a year>) ----
+// Does who governs, and the player's help, change an old city? Rules only, no AI: an able governor takes 3 actions a
+// quarter on the best plot, repairs, guards the worst risk and keeps the gods; a poor one takes 1 on the first legal
+// plot and lets ruins lie. Both pay normal tribute (40% of the quarter's taxes). Help is an allowance from the
+// capital, paid at the start of each year. One JSON line a year.
+typedef struct {
+    int lots;
+    int built;
+    int guarded;
+    int repaired;
+    int festivals;
+    int tribute;
+    int taxes_seen;
+    int quarter_taxes;
+} governance_totals;
+
+static int sim_taxes_now(void)
+{
+    city_finance_estimate_taxes(); // the yearly total is only refreshed by the estimate
+    return city_finance_overview_this_year()->income.taxes;
+}
+
+static int build_growth(int best, int pick)
+{
+    holding_growth_option options[HOLDING_SIM_MAX_OPTIONS];
+    int n = holding_sim_growth_options(options, HOLDING_SIM_MAX_OPTIONS);
+    if (!n) {
+        return 0;
+    }
+    int i = best ? 0 : pick % n;
+    int plot = best ? 0 : options[i].plots - 1;
+    return holding_sim_build(&options[i], plot) > 0;
+}
+
+static int worst_risk(void)
+{
+    holding_briefing b;
+    holding_sim_briefing(&b);
+    if (b.fire_risk >= 3 && b.fire_risk >= b.collapse_risk) {
+        return HOLDING_RISK_FIRE;
+    }
+    if (b.collapse_risk >= 3) {
+        return HOLDING_RISK_COLLAPSE;
+    }
+    if (b.no_doctor >= 200) {
+        return HOLDING_RISK_HEALTH;
+    }
+    return HOLDING_RISK_NONE;
+}
+
+static void governance_quarter(int able, int quarter, governance_totals *t)
+{
+    if (able) {
+        int repaired = 0, let_go = 0;
+        holding_sim_repair(&repaired, &let_go);
+        t->repaired += repaired;
+        holding_briefing b;
+        holding_sim_briefing(&b);
+        if (b.angry_god >= 0 && b.god_mood < 40 && holding_sim_festival()) {
+            t->festivals++;
+        }
+        holding_sim_set_tax_wages(city_finance_tax_percentage(), b.rome_wages);
+    }
+    int actions = able ? 3 : 1;
+    for (int a = 0; a < actions; a++) {
+        int risk = able ? worst_risk() : HOLDING_RISK_NONE;
+        if (risk != HOLDING_RISK_NONE) {
+            holding_growth_option o;
+            holding_sim_prepare(risk);
+            if (holding_sim_prepare_option(risk, &o) && holding_sim_build(&o, 0)) {
+                t->guarded++;
+                continue;
+            }
+        }
+        // Housing while the city has work for newcomers, otherwise more of what it makes
+        int want_housing = able ? (getenv("FORK_SIM_HOUSING_ALWAYS") || city_labor_unemployment_percentage() < 8) :
+            (quarter + a) % 2 == 0;
+        if (want_housing) {
+            int lots = holding_sim_place_housing(able ? 16 : 8, able);
+            if (lots) {
+                t->lots += lots;
+                continue;
+            }
+        }
+        if (build_growth(able, quarter + a)) {
+            t->built++;
+        }
+    }
+}
+
+static void print_governance_year(int year, const governance_totals *t)
+{
+    holding_status s;
+    holding_sim_status(&s);
+    printf("{\"year\":%d,\"people\":%d,\"tents\":%d,\"casae\":%d,\"insulae\":%d,\"villas\":%d,\"houses\":%d,"
+        "\"buildings\":%d,\"ruins\":%d,\"treasury\":%d,\"mood\":%d,\"health\":%d,\"idle\":%d,\"unemployed\":%d,"
+        "\"food_months\":%d,\"tax\":%d,\"lots\":%d,\"built\":%d,\"guarded\":%d,\"repaired\":%d,\"festivals\":%d,"
+        "\"tribute\":%d}\n", year, s.population, s.people[0], s.people[1], s.people[2], s.people[3], s.houses,
+        s.buildings, s.ruins, s.treasury, s.mood, s.health, s.idle_workers, s.unemployed_pct, s.food_months,
+        city_finance_tax_percentage(), t->lots, t->built, t->guarded, t->repaired, t->festivals, t->tribute);
+    fflush(stdout);
+}
+
+static int governance_run(const char *mode, int months, void (*pump_window_events)(void))
+{
+    int able = strcmp(mode, "able") == 0;
+    const char *help_text = getenv("FORK_SIM_HELP");
+    int help = help_text ? atoi(help_text) : 0;
+    governance_totals t;
+    memset(&t, 0, sizeof(t));
+    printf("{\"governance\":\"%s\",\"help\":%d}\n", able ? "able" : "poor", help);
+    print_governance_year(0, &t);
+    t.taxes_seen = sim_taxes_now();
+    for (int m = 1; m <= months; m++) {
+        if ((m - 1) % 12 == 0 && help > 0) {
+            city_finance_process_donation(help);
+        }
+        if ((m - 1) % 3 == 0) {
+            holding_sim_remove_herds();
+            governance_quarter(able, (m - 1) / 3, &t);
+            t.quarter_taxes = 0;
+        }
+        fork_background_run_month(pump_window_events);
+        int now = sim_taxes_now();
+        t.quarter_taxes += now >= t.taxes_seen ? now - t.taxes_seen : now; // a new year starts from zero
+        t.taxes_seen = now;
+        if (m % 3 == 0) {
+            int tribute = t.quarter_taxes * 40 / 100;
+            if (tribute > city_finance_treasury()) {
+                tribute = city_finance_treasury() > 0 ? city_finance_treasury() : 0;
+            }
+            if (tribute > 0) {
+                city_finance_process_sundry(tribute);
+                t.tribute += tribute;
+            }
+        }
+        if (m % 12 == 0) {
+            print_governance_year(m / 12, &t);
+        }
+    }
+    return 0;
+}
+
 int fork_simulate_run(void (*pump_window_events)(void))
 {
     const char *save = getenv("FORK_SIMULATE");
@@ -293,6 +436,17 @@ int fork_simulate_run(void (*pump_window_events)(void))
     }
     if (getenv("FORK_SIM_NO_HERDS")) {
         printf("{\"herds_removed\":%d}\n", holding_sim_remove_herds());
+    }
+    const char *governance = getenv("FORK_SIM_GOVERNANCE");
+    if (governance && *governance) {
+        scenario_invasion_clear(); // as in an old city (design A)
+        holding_sim_remove_herds();
+        governance_run(governance, months, pump_window_events);
+        if (getenv("FORK_SIM_CENSUS")) {
+            print_building_census("end");
+        }
+        printf("{\"done\":true,\"total_ms\":%.1f}\n", now_ms() - start);
+        return 0;
     }
     print_month(0, 0);
     if (getenv("FORK_SIM_CENSUS")) {

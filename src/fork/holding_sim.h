@@ -102,5 +102,12 @@ void holding_sim_set_tax_wages(int tax, int wages);
  */
 int holding_sim_remove_herds(void);
 
+/**
+ * Places up to lots vacant lots by a road, charged as the player's. best: only lots in a fountain's reach, next
+ * to houses first (an able governor); otherwise the first lots the game accepts in map order (a poor one).
+ * Returns the number placed.
+ */
+int holding_sim_place_housing(int lots, int best);
+
 
 #endif // FORK_HOLDING_SIM_H

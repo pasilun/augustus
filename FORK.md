@@ -553,6 +553,28 @@ answers in the game (the cloud can't reach OpenRouter); the briefing and growth 
 (the grown Syracusae had no fire risk the prefects missed, so the fire answer was only seen in unit tests and the
 live check); a year's digest and losing a city in play; the window at 800x600.
 
+## Empire mode step 2: the governance prototype (6 December)
+
+`FORK_SIMULATE=<save> FORK_SIM_GOVERNANCE=able|poor FORK_SIM_HELP=<Dn a year> FORK_SIM_MONTHS=60` plays an old city by
+rule, one JSON line a year (`simulate.c`). Able: 3 actions a quarter, repairs, guards the worst risk, a festival for an
+angry god, Rome's wages, the best plot. Poor: 1 action on the first legal plot, no repairs or guarding. Both pay normal
+tribute. New governor tool: `holding_sim_place_housing()` (vacant lots by a road; able: only in a fountain's reach, next
+to houses first). `FORK_SIM_HOUSING_ALWAYS=1` makes the able governor place housing every quarter.
+
+People after 0-5 years (normal tribute, no invasions, no herds; about 12 s a run):
+
+| Save | Able | Able + 500 Dn/yr | Poor | Poor + 500 Dn/yr |
+| --- | --- | --- | --- | --- |
+| Syracusae 21-25 | 752 → 1,407 | 752 → 1,415 | 752 → 1,326 | 752 → 1,355 |
+| Syracusae 21-30 | 1,330 → 1,880 | 1,330 → 1,880 | 1,330 → 2,029 | 1,330 → 1,925 |
+| Syracusae 21-43 | 1,202 → 2,384 | 1,202 → 2,384 | 1,202 → 2,216 | 1,202 → 2,216 |
+
+**The stop rule triggered**: the four runs end 1-9% apart, not 30%. Housing every quarter changes little (1,463,
+2,167, 2,384). Why: (1) every run grows to the land with water and stops there (an able governor finds only 20-44
+watered lots in 5 years; a poor one's 80 dry lots stay tents); (2) money never binds: treasuries end at 1,600-12,700
+Dn, so a 500 Dn allowance buys nothing; (3) the poor governor's skipped repairs leave 3-27 ruins and mood 40-48 against
+51-75, but no decline in people. Taken back to Patrik before any screen (the brief's rule).
+
 ## Platforms
 
 The fork supports macOS and Linux only. Upstream Windows code keeps compiling so merges stay
