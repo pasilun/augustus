@@ -2,6 +2,7 @@
 
 #include "core/image.h"
 #include "core/string.h"
+#include "core/time.h"
 #include "empire/city.h"
 #include "empire/empire.h"
 #include "empire/object.h"
@@ -106,13 +107,21 @@ void fork_empire_province_draw_markers(int x_offset, int y_offset)
         return;
     }
     place();
+    // your own city's temple, with your eagle flag in green: still yours, told apart from the city you play
     int image_id = image_group(GROUP_EMPIRE_CITY);
     const image *img = image_get(image_id);
     int w = img ? img->width : 32;
     int h = img ? img->height : 32;
+    int frames = img && img->animation && img->animation->num_sprites > 0 ? img->animation->num_sprites : 0;
+    int flag = frames ? 1 + (int) (time_get_millis() / 160 % (unsigned int) frames) : 0;
     for (int i = 0; i < data.n; i++) {
-        image_draw(image_id, x_offset + data.x[i] - w / 2, y_offset + data.y[i] - h / 2, COLOR_MASK_NONE,
-            SCALE_NONE);
+        int x = x_offset + data.x[i] - w / 2;
+        int y = y_offset + data.y[i] - h / 2;
+        image_draw(image_id, x, y, COLOR_MASK_NONE, SCALE_NONE);
+        if (flag) {
+            image_draw(image_id + flag, x + img->animation->sprite_offset_x, y + img->animation->sprite_offset_y,
+                COLOR_MASK_GREEN, SCALE_NONE);
+        }
     }
 }
 
