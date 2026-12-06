@@ -111,9 +111,10 @@ Empire" on the campaign list, up to 3 old cities served in turn by one backgroun
 provinces on the empire map with a panel of standing orders, goods once a year straight to the warehouses with a
 letter. Rungs 1-3 pass; tech lead and writer reviewed. Then, after the team's review of Claude's screen review: recall
 with a choice of successor and his letter, goods kept when there is no room, the province outline, the real goods line
-with the good's picture, the entry's own description (FORK.md "After the team's review"). Patrik played the one-old-city build (6 December, Playtest Log): it works, but old cities matter too little and the
-Emperor was barely noticed; he wants old cities that do and matter more. Next: agree with him what "more" is, then a play of Empire mode (keep, tune or cut each of goods, panel, governors; the brief's cut criteria). To
-decide with him: the entry's name ("Caesar III: Empire", the writer suggests "Empire campaign") and whether it needs
-its own description. Next build, after his go: swapping into an old city (own switch; the capture/restore round trip
-is already in the self-test). Switches: `empire_mode`, `empire_goods`, `empire_provinces`, `holdings_v3`, `v3_growth`,
+with the good's picture, the entry's own description (FORK.md "After the team's review"). Patrik played the one-old-city build (6 December, Playtest Log): it works, but old cities matter too little. His
+direction: an old city gives only what it produces; finer governance; it grows or declines visibly with its governor
+and his help. **Go given (6 December) for Empire mode step 2: governance** (plan "Empire mode step 2: governance,
+slice brief"; kickoff done). Start with the FORK_SIMULATE prototype (able/poor x helped/not, 3 grown saves, 5 years);
+if the runs end less than 30% apart in people, stop and ask Patrik before building screens. Swapping waits behind it.
+Still to decide with him later: the entry's name. Switches: `empire_mode`, `empire_goods`, `empire_provinces`, `holdings_v3`, `v3_growth`,
 `v3_invasions` (off). Known gaps are listed in FORK.md.
