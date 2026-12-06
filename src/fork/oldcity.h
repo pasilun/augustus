@@ -45,6 +45,7 @@ typedef struct {
     int kept_population;       /**< at the first report, for "since you kept it" */
     int total_tribute;         /**< sent home since it was kept */
     int total_skimmed;         /**< kept by a greedy governor since it was kept */
+    int total_built;           /**< buildings he has really placed since he took charge (OLDC v2 JSON; old saves: 0) */
     int seen_risks;            /**< what worried him when he planned: 1 fire, 2 health, 4 a god, 8 Caesar */
     int acted_on;              /**< which of those he answered */
     char outcome[OLDCITY_TEXT];/**< the bet's result: what he left or answered, and what came of it */
@@ -92,6 +93,8 @@ const fork_oldcity *fork_oldcity_at(int index);
 void fork_oldcity_carry_list(void);
 /** Standing orders from the empire map's province panel */
 const char *fork_oldcity_cycle_form(int index);
+/** The Report button: his latest quarter as a letter in the message list, only when asked (no timer, no AI) */
+const char *fork_oldcity_post_report(int index);
 const char *fork_oldcity_cycle_good(int index);
 /** Recalls the governor of the index-th old city and appoints candidate 0 or 1 (fork_oldcity_candidates) */
 const char *fork_oldcity_recall(int index, int candidate);

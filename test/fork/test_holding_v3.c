@@ -114,6 +114,13 @@ static void test_report_round_trip(void)
     CHECK(holding_proto_parse_report("{\"seq\":1,\"mood\":500,\"health\":-3}", &back) && back.mood == 100 &&
         back.health == 0 && !back.ok);
     CHECK(!holding_proto_parse_report("[1,2]", &back));
+    // the count of buildings really placed travels with the report; an older report has none (0)
+    r.built = 2;
+    r.built_type = BUILDING_OIL_WORKSHOP;
+    CHECK(holding_proto_write_report(&r, line, sizeof(line)) && holding_proto_parse_report(line, &back));
+    CHECK(back.built == 2 && back.built_type == BUILDING_OIL_WORKSHOP);
+    CHECK(holding_proto_parse_report("{\"seq\":3,\"built_type\":111}", &back) && back.built == 0 &&
+        oldcity_plan_built(&back) == 1);
 }
 
 static void test_line_reader(void)
@@ -306,6 +313,87 @@ static void test_letters(void)
     CHECK(out[0] == 0);
 }
 
+static void test_supply(void)
+{
+    // Syracusae: 13 oil workshops and one olive farm: the farm comes first, not a fourteenth workshop
+    CHECK(holding_supply_short(13, 1));
+    CHECK(holding_supply_short(1, 0));    // a workshop and no raw material at all
+    CHECK(!holding_supply_short(1, 1));   // one to one is fed
+    CHECK(!holding_supply_short(2, 3));
+    CHECK(!holding_supply_short(0, 0));
+    CHECK(holding_supply_short(2, -1));   // nonsense counts count as none
+}
+
+static void test_province_report(void)
+{
+    holding_report r;
+    memset(&r, 0, sizeof(r));
+    r.population = 1966;
+    r.buildings = 168;
+    r.treasury = 6898;
+    r.mood = 59;
+    r.food_months = 5;
+    r.built_type = BUILDING_OIL_WORKSHOP;
+    r.built = 1;
+    r.tribute = 219;
+    r.no_doctor = 742;
+    r.request_id = -1;
+    r.angry_god = -1;
+    char c[OLDCITY_CLAUSES][OLDCITY_CLAUSE_LENGTH];
+    int n = oldcity_plan_summary(&r, 1957, 13, c);
+    CHECK(n == 5);
+    CHECK(strcmp(c[0], "1966 people (up 9), content.") == 0);
+    CHECK(strcmp(c[1], "Treasury 6898 Dn.") == 0);
+    CHECK(strcmp(c[2], "168 buildings, 13 built since he took charge.") == 0);
+    CHECK(strcmp(c[3], "Last quarter he built an oil workshop, sent 219 Dn home.") == 0);
+    CHECK(strstr(c[4], "742 people without a doctor") != 0);
+    // a quiet quarter says nothing of events; fewer people, debt, nothing built yet
+    r.population = 1900;
+    r.treasury = -40;
+    r.built = 0;
+    r.built_type = 0;
+    r.tribute = 0;
+    r.no_doctor = 0;
+    n = oldcity_plan_summary(&r, 1957, 0, c);
+    CHECK(n == 4);
+    CHECK(strstr(c[0], "(down 57)") != 0);
+    CHECK(strcmp(c[1], "In debt by 40 Dn.") == 0);
+    CHECK(strstr(c[2], "none built since he took charge") != 0);
+    CHECK(strstr(c[3], "kept the books and built nothing") != 0);
+    // the game's own events come in words
+    r.ev_fires = 2;
+    r.ev_riots = 1;
+    n = oldcity_plan_summary(&r, 0, 3, c);
+    CHECK(n == 5 && strstr(c[0], "1900 people, content.") == c[0]);
+    CHECK(strstr(c[4], "It brought two fires; riots in the streets.") != 0);
+    // an older report knew only the last kind built: that is one building
+    r.built = 0;
+    r.built_type = BUILDING_WEAPONS_WORKSHOP;
+    CHECK(oldcity_plan_built(&r) == 1);
+    r.built = 3;
+    r.repaired = 2;
+    r.festival = 1;
+    char did[200];
+    oldcity_plan_did(&r, did, sizeof(did));
+    CHECK(strcmp(did, "built 3 buildings, the last a weapons workshop, rebuilt 2 ruins, held a festival") == 0);
+    CHECK(strcmp(oldcity_mood_word(80), "happy") == 0 && strcmp(oldcity_mood_word(10), "on the edge of revolt") == 0);
+    CHECK(strcmp(oldcity_mood_word(55), "content") == 0 && strcmp(oldcity_mood_word(39), "unhappy") == 0);
+    // the letter: his own voice, his own reason, no AI
+    char letter[900];
+    r.built = 1;
+    r.repaired = r.festival = 0;
+    oldcity_plan_report_letter(&r, 1957, 13, "Idle hands are wasted hands.", "Syracusae", "Aulus Crassus", letter,
+        sizeof(letter));
+    CHECK(strstr(letter, "You asked how Syracusae fares.") == letter);
+    CHECK(strstr(letter, "13 built since I took charge.") != 0);
+    CHECK(strstr(letter, "Last quarter I built a weapons workshop") != 0);
+    CHECK(strstr(letter, "Idle hands are wasted hands.") != 0);
+    CHECK(strstr(letter, "Aulus Crassus, governor.") != 0);
+    char tiny[40];
+    oldcity_plan_report_letter(&r, 0, 0, "", "Syracusae", "Aulus Crassus", tiny, sizeof(tiny)); // truncates, never overruns
+    CHECK(strlen(tiny) < sizeof(tiny));
+}
+
 static void test_empire_step1(void)
 {
     // goods: one load when resentful, eight when devoted, bounded
@@ -384,6 +472,8 @@ static void test_empire_step1(void)
 
 void test_holding_v3(void)
 {
+    test_supply();
+    test_province_report();
     test_empire_step1();
     test_command_round_trip();
     test_command_bounds();

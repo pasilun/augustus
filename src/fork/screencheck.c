@@ -60,6 +60,9 @@ typedef enum {
     STEP_LIST,
     STEP_LIST_CLICK,
     STEP_PANEL_GOODS,
+    STEP_REPORT_WAIT,
+    STEP_REPORT_PANEL,
+    STEP_REPORT_LETTER,
     STEP_RECALL,
     STEP_RECALL_LETTER,
     STEP_GOODS_WAIT,
@@ -78,6 +81,7 @@ static struct {
     int request_id;
     int failures;
     int home_dx, home_dy;      /**< how far the map was scrolled to show the new home city */
+    int quarters_before;       /**< the old city's quarters before the report step's quarter */
 } data;
 
 static long elapsed_ms(void)
@@ -418,6 +422,47 @@ void fork_screencheck_on_frame(void)
             }
             if (ready()) {
                 shot("16 the Syracusae panel: goods once a year");
+                next(STEP_REPORT_WAIT);
+            }
+            break;
+        case STEP_REPORT_WAIT: {
+            // a quarter with the governor building, then the panel's report on it
+            if (data.frames == 2) {
+                window_city_show();
+                fork_oldcity_debug_quarter();
+                data.quarters_before = fork_oldcity_at(0) ? fork_oldcity_at(0)->quarters : 0;
+            }
+            const fork_oldcity *c = fork_oldcity_at(0);
+            if (data.frames > 2 && c && !fork_oldcity_debug_busy() && c->quarters > data.quarters_before) {
+                window_empire_show();
+                next(STEP_REPORT_PANEL);
+            } else if (elapsed_ms() > 120000) {
+                fail("the report quarter did not come back");
+                next(STEP_REPORT_PANEL);
+            }
+            break;
+        }
+        case STEP_REPORT_PANEL:
+            if (data.frames == 2) {
+                fork_empire_province_debug_select(0);
+                window_invalidate();
+            }
+            if (ready()) {
+                shot("16a the province panel with the governor's report on his last quarter");
+                next(STEP_REPORT_LETTER);
+            }
+            break;
+        case STEP_REPORT_LETTER:
+            if (data.frames == 2) {
+                if (fork_oldcity_post_report(0)) {
+                    fail("the Report button posted no letter");
+                }
+                window_message_dialog_show_custom_message(fork_oldcity_debug_last_letter(), game_time_year(),
+                    game_time_month());
+            }
+            if (ready()) {
+                shot("16a2 the letter the Report button posts, in his own voice");
+                window_empire_show();
                 next(STEP_RECALL);
             }
             break;

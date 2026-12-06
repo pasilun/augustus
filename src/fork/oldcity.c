@@ -243,7 +243,7 @@ static cJSON *state_to_json(void)
     I(ask_amount) I(ask_month) I(fund_pending) I(danger_quarters) I(year_people) I(year_built) I(year_spent)
     I(year_repaired) I(year_burned) I(year_tribute) I(kept_population) I(total_tribute) I(total_skimmed)
     I(seen_risks) I(acted_on) I(home_x) I(home_y) I(form) I(good) I(last_tribute) I(last_goods)
-    I(last_goods_resource) I(good_stock) I(due) I(held_goods) I(held_resource)
+    I(last_goods_resource) I(good_stock) I(due) I(held_goods) I(held_resource) I(total_built)
     S(name) S(governor) S(why) S(last_did) S(year_why) S(outcome)
 #undef I
 #undef S
@@ -267,7 +267,7 @@ static void state_from_json(const cJSON *o)
     I(ask_amount) I(ask_month) I(fund_pending) I(danger_quarters) I(year_people) I(year_built) I(year_spent)
     I(year_repaired) I(year_burned) I(year_tribute) I(kept_population) I(total_tribute) I(total_skimmed)
     I(seen_risks) I(acted_on) I(home_x) I(home_y) I(form) I(good) I(last_tribute) I(last_goods)
-    I(last_goods_resource) I(good_stock) I(due) I(held_goods) I(held_resource)
+    I(last_goods_resource) I(good_stock) I(due) I(held_goods) I(held_resource) I(total_built)
     S(name) S(governor) S(why) S(last_did) S(year_why) S(outcome)
 #undef I
 #undef S
@@ -564,6 +564,7 @@ static void appoint(const char *name, int trait)
     city.loyalty = 60;
     city.why[0] = 0;
     city.ask_amount = 0;
+    city.total_built = 0; // counted from the day he takes charge
     data.next_name += 2;
 }
 
@@ -1041,6 +1042,7 @@ static void on_report(const holding_report *r)
     if (r->built_type) {
         city.year_built++;
     }
+    city.total_built += oldcity_plan_built(r);
     city.year_spent += r->spent;
     city.year_repaired += r->repaired;
     city.year_burned += r->burned;
@@ -1390,6 +1392,28 @@ int fork_oldcity_needs_attention(void)
 // ---- Standing orders, from the province panel on the empire map ----
 
 /** Light, normal and heavy tribute in denarii, then goods once a year, then nothing so it grows */
+const char *fork_oldcity_post_report(int index)
+{
+    int i = active_index(index);
+    if (i < 0) {
+        return "no such city";
+    }
+    select_city(i);
+    const char *error = 0;
+    if (!city.last.population) {
+        error = "he has not yet reported on the city";
+    } else {
+        // his own voice, from what the copy really did last quarter and his own reason for it: no AI, no cost
+        char text[FORK_VOICE_TEXT_LENGTH > 900 ? 900 : FORK_VOICE_TEXT_LENGTH];
+        oldcity_plan_report_letter(&city.last, city.prev_population, city.total_built, city.why, city.name,
+            city.governor, text, sizeof(text));
+        post_letter(text);
+        log_event("oldcity_report", 0, 0, city.last.population);
+    }
+    select_city(0);
+    return error;
+}
+
 const char *fork_oldcity_cycle_form(int index)
 {
     int i = active_index(index);

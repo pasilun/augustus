@@ -1,4 +1,5 @@
 #include "fork/holding_sim.h"
+#include "fork/holding_proto.h"
 
 #include "building/building.h"
 #include "building/construction.h"
@@ -159,6 +160,22 @@ static void find_plots_near(holding_growth_option *o, building **anchors, int n_
     }
 }
 
+// Anywhere on the map a building of this kind can stand on a road: for the farm or mine a workshop waits for,
+// when no plot is free near the buildings it has (farms need meadow, mines need ore).
+static void find_plots_anywhere(holding_growth_option *o)
+{
+    int size = building_properties_for_type(o->type)->size;
+    for (int y = 0; y < map_grid_height() && o->plots < HOLDING_SIM_MAX_PLOTS; y++) {
+        for (int x = 0; x < map_grid_width() && o->plots < HOLDING_SIM_MAX_PLOTS; x++) {
+            if (!overlaps(o, x, y, size) && plot_ok(o->type, x, y, size)) {
+                o->x[o->plots] = x;
+                o->y[o->plots] = y;
+                o->plots++;
+            }
+        }
+    }
+}
+
 // Existing buildings of the same type: workers and the supply chain are already there.
 static void find_plots(holding_growth_option *o, building_type near_type)
 {
@@ -173,7 +190,7 @@ static void find_plots(holding_growth_option *o, building_type near_type)
 }
 
 static int add_option(holding_growth_option *out, int n, int max, building_type type, building_type near_type,
-    int is_food)
+    int is_food, int anywhere)
 {
     if (n >= max || !scenario_allowed_building(type)) {
         return n;
@@ -190,6 +207,9 @@ static int add_option(holding_growth_option *out, int n, int max, building_type 
     o->workers = model_get_building(type)->laborers;
     o->is_food = is_food;
     find_plots(o, near_type);
+    if (!o->plots && anywhere) {
+        find_plots_anywhere(o);
+    }
     return o->plots ? n + 1 : n;
 }
 
@@ -222,7 +242,7 @@ int holding_sim_growth_options(holding_growth_option *out, int max)
         }
     }
     if (food_short && !count_of(BUILDING_WHEAT_FARM)) {
-        n = add_option(out, n, max, BUILDING_WHEAT_FARM, BUILDING_GRANARY, 1);
+        n = add_option(out, n, max, BUILDING_WHEAT_FARM, BUILDING_GRANARY, 1, 0);
     }
     // Most common industry first: it has its roads, workers and buyers already.
     for (int pick = 0; pick < kinds && n < max; pick++) {
@@ -236,7 +256,23 @@ int holding_sim_growth_options(holding_growth_option *out, int max)
             break;
         }
         resource_type r = resource_get_from_industry(best_type[best]);
-        n = add_option(out, n, max, best_type[best], best_type[best], resource_is_food(r));
+        building_type type = best_type[best];
+        building_type near_type = type;
+        int anywhere = 0;
+        // A workshop with no raw material makes nothing: when the workshops already outnumber what feeds them,
+        // he builds the farm or mine instead (found on the Syracusae play: 17 oil workshops, one olive farm).
+        resource_supply_chain chain;
+        if (resource_get_supply_chain_for_good(&chain, r)) {
+            const resource_data *raw = resource_get_data(chain.raw_material);
+            if (raw && raw->industry > BUILDING_NONE && raw->industry < BUILDING_TYPE_MAX &&
+                holding_supply_short(count_of(type), count_of(raw->industry))) {
+                type = raw->industry;
+                near_type = count_of(type) > 0 ? type : best_type[best];
+                r = chain.raw_material;
+                anywhere = 1;
+            }
+        }
+        n = add_option(out, n, max, type, near_type, resource_is_food(r), anywhere);
         best_count[best] = -1;
     }
     return n;

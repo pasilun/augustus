@@ -28,6 +28,7 @@
 #include "window/empire_sidebar_sort.h"
 
 #include <stdio.h>
+#include <string.h>
 
 // Old cities as provinces on the empire map: a Roman city where the player's own city stood on that
 // mission's map, and, when clicked, a panel in the bottom bar in the shape of a city's own: its name in the
@@ -35,10 +36,14 @@
 
 #define HIT_RADIUS 16
 #define MARKER_SPACING 28
-#define BUTTON_WIDTH 176
+#define BUTTON_WIDTH 150
 #define BUTTON_HEIGHT 20
-#define BUTTON_GAP 36             /**< room for the good's picture beside "Goods" */
+#define BUTTON_GAP 34             /**< room for the good's picture beside "Goods" */
 #define BOTTOM_PANEL 120
+#define PANEL_LINES 3
+#define PANEL_LINE_LENGTH 400
+#define PANEL_CLAUSES 12
+#define LINE_PITCH 14
 
 static struct {
     int x_offset, y_offset;          /**< where the map was last drawn */
@@ -50,6 +55,7 @@ static struct {
     int hovered;                     /**< marker under the mouse, -1: none */
     int focus;                       /**< 1-3: a button under the mouse */
     char notice[120];
+    int notice_ok;                   /**< the notice is news, not a refusal */
 } data = { .selected = -1, .hovered = -1 };
 
 static const uint8_t *ascii(const char *text)
@@ -158,15 +164,30 @@ void fork_empire_province_draw_markers(int x_offset, int y_offset)
 
 // ---- The panel ----
 
-static int button_x(int i)
+/** The panel's buttons, left to right: what is shown (Goods only when goods are asked for) */
+enum { BTN_TRIBUTE = 1, BTN_GOODS, BTN_REPORT, BTN_RECALL };
+
+static int buttons_shown(const fork_oldcity *c, int *ids)
 {
-    int total = 3 * BUTTON_WIDTH + 2 * BUTTON_GAP;
-    return (data.x_min + data.x_max - total) / 2 + i * (BUTTON_WIDTH + BUTTON_GAP);
+    int n = 0;
+    ids[n++] = BTN_TRIBUTE;
+    if (c->form == OLDCITY_FORM_GOODS) {
+        ids[n++] = BTN_GOODS;
+    }
+    ids[n++] = BTN_REPORT;
+    ids[n++] = BTN_RECALL;
+    return n;
+}
+
+static int button_x(int slot, int count)
+{
+    int total = count * BUTTON_WIDTH + (count - 1) * BUTTON_GAP;
+    return (data.x_min + data.x_max - total) / 2 + slot * (BUTTON_WIDTH + BUTTON_GAP);
 }
 
 static int button_y(void)
 {
-    return data.y_max - 46;
+    return data.y_max - 42;
 }
 
 static void good_name(int resource, char *out, int size)
@@ -180,21 +201,24 @@ static void good_name(int resource, char *out, int size)
     }
 }
 
-static void button_label(const fork_oldcity *c, int i, char *out, int size)
+static void button_label(const fork_oldcity *c, int id, char *out, int size)
 {
     static const char *TRIBUTE[] = { "light", "normal", "heavy" };
     char good[48];
-    switch (i) {
-        case 0:
+    switch (id) {
+        case BTN_TRIBUTE:
             if (c->form == OLDCITY_FORM_DENARII) {
                 snprintf(out, size, "Tribute: %s", TRIBUTE[c->tribute >= 0 && c->tribute < 3 ? c->tribute : 1]);
             } else {
                 snprintf(out, size, "Tribute: %s", c->form == OLDCITY_FORM_GOODS ? "goods" : "none");
             }
             break;
-        case 1:
+        case BTN_GOODS:
             good_name(c->good, good, sizeof(good));
             snprintf(out, size, "Goods: %s", c->good ? good : "his choice");
+            break;
+        case BTN_REPORT:
+            snprintf(out, size, "Report");
             break;
         default:
             snprintf(out, size, "Recall him, %d Dn", OLDCITY_REPLACE_COST);
@@ -202,19 +226,22 @@ static void button_label(const fork_oldcity *c, int i, char *out, int size)
     }
 }
 
-static int button_shown(const fork_oldcity *c, int i)
-{
-    return i != 1 || c->form == OLDCITY_FORM_GOODS;
-}
-
-static void describe(const fork_oldcity *c, char *line1, char *line2, int size)
+/** What the panel says, as short sentences, most important first; the draw packs as many as fit in three lines */
+static int describe(const fork_oldcity *c, char clauses[PANEL_CLAUSES][OLDCITY_CLAUSE_LENGTH])
 {
     static const char *TRAITS[] = { "a builder", "cautious", "greedy" };
-    snprintf(line1, size, "Governor %s, %s, is %s towards you. %d people.", c->governor,
-        TRAITS[c->trait >= 0 && c->trait < 3 ? c->trait : 0], oldcity_loyalty_word(c->loyalty), c->last.population);
+    int n = 0;
+    snprintf(clauses[n++], OLDCITY_CLAUSE_LENGTH, "Governor %s, %s, is %s.", c->governor,
+        TRAITS[c->trait >= 0 && c->trait < 3 ? c->trait : 0], oldcity_loyalty_word(c->loyalty));
+    char summary[OLDCITY_CLAUSES][OLDCITY_CLAUSE_LENGTH];
+    int count = c->last.population ? oldcity_plan_summary(&c->last, c->prev_population, c->total_built, summary) : 0;
+    for (int i = 0; i < 3 && i < count; i++) { // people, treasury, what he has built
+        snprintf(clauses[n++], OLDCITY_CLAUSE_LENGTH, "%s", summary[i]);
+    }
+    char tribute[OLDCITY_CLAUSE_LENGTH];
     if (c->form == OLDCITY_FORM_DENARII) {
         static const int PERCENT[] = { 20, 40, 70 };
-        snprintf(line2, size, "Sends %d%% of its taxes each quarter; %d Dn last quarter, %d Dn in all.",
+        snprintf(tribute, OLDCITY_CLAUSE_LENGTH, "Sends %d%% of its taxes: %d Dn last quarter, %d Dn in all.",
             PERCENT[c->tribute >= 0 && c->tribute < 3 ? c->tribute : 1], c->last_tribute, c->total_tribute);
     } else if (c->form == OLDCITY_FORM_GOODS) {
         char good[48];
@@ -224,17 +251,62 @@ static void describe(const fork_oldcity *c, char *line1, char *line2, int size)
         int loads = fork_oldcity_goods_this_year(data.selected);
         int stock = c->good ? c->good_stock : c->last.best_good_loads;
         if (loads <= 0) {
-            snprintf(line2, size, "Sends no %s: his warehouses are empty.", good[0] ? good : "goods");
+            snprintf(tribute, OLDCITY_CLAUSE_LENGTH, "Sends no %s: his warehouses are empty.", good[0] ? good : "goods");
         } else {
-            snprintf(line2, size, "Sends %d %s of %s a year, next in about %d %s. %d in its warehouses.", loads,
-                loads == 1 ? "load" : "loads", good[0] ? good : "goods", months, months == 1 ? "month" : "months",
-                stock);
+            snprintf(tribute, OLDCITY_CLAUSE_LENGTH, "Sends %d %s of %s a year, next in about %d %s; %d in store.",
+                loads, loads == 1 ? "load" : "loads", good[0] ? good : "goods", months,
+                months == 1 ? "month" : "months", stock);
         }
     } else {
-        snprintf(line2, size, "Sends nothing; its taxes stay in the city. %d Dn in its treasury.", c->last.treasury);
+        snprintf(tribute, OLDCITY_CLAUSE_LENGTH, "Sends nothing; its taxes stay in the city.");
     }
-    fork_text_clean(line1);
-    fork_text_clean(line2);
+    for (int i = 3; i < count; i++) { // his last quarter, his concerns, what it brought
+        snprintf(clauses[n++], OLDCITY_CLAUSE_LENGTH, "%s", summary[i]);
+    }
+    snprintf(clauses[n++], OLDCITY_CLAUSE_LENGTH, "%s", tribute); // the trade list beside it shows this too: last
+    for (int i = 0; i < n; i++) {
+        fork_text_clean(clauses[i]);
+    }
+    return n;
+}
+
+/** Fits whole sentences into up to PANEL_LINES lines of `width` pixels; a sentence too long for a line is cut with "..." */
+static void pack_lines(char clauses[PANEL_CLAUSES][OLDCITY_CLAUSE_LENGTH], int n, int width,
+    char lines[PANEL_LINES][PANEL_LINE_LENGTH])
+{
+    int line = 0;
+    for (int i = 0; i < PANEL_LINES; i++) {
+        lines[i][0] = 0;
+    }
+    for (int i = 0; i < n && line < PANEL_LINES; i++) {
+        char *c = clauses[i];
+        char trial[PANEL_LINE_LENGTH];
+        for (;;) {
+            snprintf(trial, sizeof(trial), "%s%s%s", lines[line], lines[line][0] ? " " : "", c);
+            if (text_get_width(ascii(trial), FONT_NORMAL_GREEN) <= width) {
+                snprintf(lines[line], PANEL_LINE_LENGTH, "%s", trial);
+                break;
+            }
+            if (lines[line][0]) {
+                line++; // it starts the next line
+                if (line >= PANEL_LINES) {
+                    return;
+                }
+                continue;
+            }
+            // alone on a line and still too long: cut at a word
+            size_t len = strlen(c);
+            while (len > 4 && text_get_width(ascii(trial), FONT_NORMAL_GREEN) > width) {
+                while (len > 4 && c[len - 1] != ' ') {
+                    len--;
+                }
+                len = len > 4 ? len - 1 : len;
+                snprintf(trial, sizeof(trial), "%.*s...", (int) len, c);
+            }
+            snprintf(lines[line], PANEL_LINE_LENGTH, "%s", trial);
+            break;
+        }
+    }
 }
 
 int fork_empire_province_replaces_info(void)
@@ -260,27 +332,32 @@ void fork_empire_province_draw_foreground(int x_min, int x_max, int y_max)
     snprintf(name, sizeof(name), "%s", c->name);
     fork_text_clean(name);
     text_draw_centered(ascii(name), (x_min + x_max - 332) / 2 + 64, y_max - 118, 268, FONT_LARGE_BLACK, 0);
-    char line1[200], line2[200];
-    describe(c, line1, line2, sizeof(line1));
-    if (data.notice[0]) {
-        text_draw_centered(ascii(data.notice), cx - 300, y_max - 86, 600, FONT_NORMAL_GREEN, COLOR_FONT_RED);
-    } else {
-        text_draw_centered(ascii(line1), cx - 300, y_max - 86, 600, FONT_NORMAL_GREEN, 0);
-    }
-    text_draw_centered(ascii(line2), cx - 300, y_max - 69, 600, FONT_NORMAL_GREEN, 0);
-    for (int i = 0; i < 3; i++) {
-        if (!button_shown(c, i)) {
-            continue;
+    char clauses[PANEL_CLAUSES][OLDCITY_CLAUSE_LENGTH];
+    char lines[PANEL_LINES][PANEL_LINE_LENGTH];
+    int count = describe(c, clauses);
+    int width = x_max - x_min - 120;
+    pack_lines(clauses, count, width > 800 ? 800 : width, lines);
+    for (int i = 0; i < PANEL_LINES; i++) {
+        if (i == 0 && data.notice[0]) {
+            text_draw_centered(ascii(data.notice), cx - 400, y_max - 87, 800, FONT_NORMAL_GREEN,
+                data.notice_ok ? 0 : COLOR_FONT_RED);
+        } else if (lines[i][0]) {
+            text_draw_centered(ascii(lines[i]), cx - 400, y_max - 87 + i * LINE_PITCH, 800, FONT_NORMAL_GREEN, 0);
         }
+    }
+    int ids[4];
+    int shown_count = buttons_shown(c, ids);
+    for (int k = 0; k < shown_count; k++) {
         char label[64];
-        button_label(c, i, label, sizeof(label));
+        button_label(c, ids[k], label, sizeof(label));
         fork_text_clean(label);
-        button_border_draw(button_x(i), button_y(), BUTTON_WIDTH, BUTTON_HEIGHT, data.focus == i + 1);
-        text_draw_centered(ascii(label), button_x(i), button_y() + 6, BUTTON_WIDTH, FONT_NORMAL_GREEN, 0);
+        int bx = button_x(k, shown_count);
+        button_border_draw(bx, button_y(), BUTTON_WIDTH, BUTTON_HEIGHT, data.focus == ids[k]);
+        text_draw_centered(ascii(label), bx, button_y() + 6, BUTTON_WIDTH, FONT_NORMAL_GREEN, 0);
         int good = c->good ? c->good : c->last.best_good;
-        if (i == 1 && good > RESOURCE_NONE && good < RESOURCE_MAX) {
+        if (ids[k] == BTN_GOODS && good > RESOURCE_NONE && good < RESOURCE_MAX) {
             // the good's picture beside its name, as on the game's trade panels
-            int ix = button_x(i) + BUTTON_WIDTH + (BUTTON_GAP - 24) / 2;
+            int ix = bx + BUTTON_WIDTH + (BUTTON_GAP - 24) / 2;
             graphics_draw_inset_rect(ix - 1, button_y() - 3, 26, 26, COLOR_INSET_DARK, COLOR_INSET_LIGHT);
             image_draw(resource_get_data(good)->image.empire, ix, button_y() - 2, COLOR_MASK_NONE, SCALE_NONE);
         }
@@ -335,11 +412,13 @@ int fork_empire_province_handle_input(const mouse *m, const hotkeys *h)
         return 0;
     }
     const fork_oldcity *c = fork_oldcity_at(data.selected);
+    int ids[4];
+    int shown_count = buttons_shown(c, ids);
     int focus = 0;
-    for (int i = 0; i < 3; i++) {
-        if (button_shown(c, i) && m->x >= button_x(i) && m->x < button_x(i) + BUTTON_WIDTH &&
-            m->y >= button_y() && m->y < button_y() + BUTTON_HEIGHT) {
-            focus = i + 1;
+    for (int k = 0; k < shown_count; k++) {
+        int bx = button_x(k, shown_count);
+        if (m->x >= bx && m->x < bx + BUTTON_WIDTH && m->y >= button_y() && m->y < button_y() + BUTTON_HEIGHT) {
+            focus = ids[k];
         }
     }
     if (focus != data.focus) {
@@ -349,15 +428,21 @@ int fork_empire_province_handle_input(const mouse *m, const hotkeys *h)
     if (!focus || !m->left.went_up) {
         return focus && m->left.went_down;
     }
-    if (focus == 3) {
+    if (focus == BTN_RECALL) {
         fork_victory_show_recall(data.selected, 1); // the choice of his successor; back here after
         return 1;
     }
-    const char *why = focus == 1 ? fork_oldcity_cycle_form(data.selected) : fork_oldcity_cycle_good(data.selected);
+    const char *why = focus == BTN_TRIBUTE ? fork_oldcity_cycle_form(data.selected) :
+        focus == BTN_GOODS ? fork_oldcity_cycle_good(data.selected) : fork_oldcity_post_report(data.selected);
+    data.notice_ok = 0;
     if (why) {
         snprintf(data.notice, sizeof(data.notice), "It cannot be done: %s.", why);
     } else {
         data.notice[0] = 0;
+        if (focus == BTN_REPORT) {
+            data.notice_ok = 1;
+            snprintf(data.notice, sizeof(data.notice), "His letter waits in your message list.");
+        }
     }
     window_invalidate();
     return 1;

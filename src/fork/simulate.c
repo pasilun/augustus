@@ -121,6 +121,31 @@ static void print_month(int month, double ms)
     fflush(stdout);
 }
 
+/** FORK_SIM_CENSUS=1: every kind of building in use, with its count and its workers (what a quarter built). */
+static void print_building_census(const char *label)
+{
+    int count[BUILDING_TYPE_MAX] = { 0 };
+    int workers[BUILDING_TYPE_MAX] = { 0 };
+    for (int i = 1; i < building_count(); i++) {
+        building *b = building_get(i);
+        if (b->state != BUILDING_STATE_IN_USE || b->type <= 0 || b->type >= BUILDING_TYPE_MAX) {
+            continue;
+        }
+        count[b->type]++;
+        workers[b->type] += b->num_workers;
+    }
+    printf("{\"census\":\"%s\",\"types\":{", label);
+    int first = 1;
+    for (int t = 1; t < BUILDING_TYPE_MAX; t++) {
+        if (count[t]) {
+            printf("%s\"%d\":[%d,%d]", first ? "" : ",", t, count[t], workers[t]);
+            first = 0;
+        }
+    }
+    printf("}}\n");
+    fflush(stdout);
+}
+
 static time_millis background_clock = 1;
 
 void fork_background_setup(void)
@@ -270,6 +295,9 @@ int fork_simulate_run(void (*pump_window_events)(void))
         printf("{\"herds_removed\":%d}\n", holding_sim_remove_herds());
     }
     print_month(0, 0);
+    if (getenv("FORK_SIM_CENSUS")) {
+        print_building_census("start");
+    }
     const char *repair_text = getenv("FORK_SIM_REPAIR_AT");
     int repair_at = repair_text ? atoi(repair_text) : -1;
     const char *every_text = getenv("FORK_SIM_REPAIR_EVERY"); // months between repairs: a governor's quarter
@@ -290,6 +318,9 @@ int fork_simulate_run(void (*pump_window_events)(void))
         double month_start = now_ms();
         fork_background_run_month(pump_window_events);
         print_month(m, now_ms() - month_start);
+    }
+    if (getenv("FORK_SIM_CENSUS")) {
+        print_building_census("end");
     }
     printf("{\"done\":true,\"total_ms\":%.1f}\n", now_ms() - start);
     return 0;

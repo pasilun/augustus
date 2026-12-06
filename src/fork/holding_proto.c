@@ -138,7 +138,7 @@ static void item_from_json(const cJSON *o, holding_menu_item *m)
 
 #define INT_FIELDS(X) X(population) X(houses) X(buildings) X(ruins) X(treasury) X(mood) X(health) \
     X(unemployed_pct) X(idle_workers) X(food_months) X(prefects) X(doctors) X(year) X(month) X(tax) X(taxes) \
-    X(tribute) X(built_type) X(spent) X(repaired) X(festival) X(complied) X(burned) X(peak_ruins) X(ms) \
+    X(tribute) X(built_type) X(built) X(spent) X(repaired) X(festival) X(complied) X(burned) X(peak_ruins) X(ms) \
     X(ev_fires) X(ev_collapses) X(ev_sickness) X(ev_riots) X(ev_god_wrath) X(ev_gods_unhappy) X(ev_caesar_request) \
     X(ev_caesar_wrath) X(ev_prices) X(ev_debt) X(ev_food_short) X(ev_wages) X(fire_risk) X(collapse_risk) \
     X(no_doctor) X(favor) X(request_id) X(request_resource) X(request_amount) X(request_months) \
@@ -245,4 +245,9 @@ int holding_line_reader_next(holding_line_reader *r, char *out, int size)
     memmove(r->buf, nl + 1, rest);
     r->len = rest;
     return 1;
+}
+
+int holding_supply_short(int workshops, int producers)
+{
+    return workshops > (producers > 0 ? producers : 0);
 }

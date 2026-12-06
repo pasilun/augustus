@@ -93,6 +93,28 @@ const char *oldcity_loyalty_word(int loyalty);
 void oldcity_place_markers(const int *want_x, const int *want_y, int n, const int *taken_x, const int *taken_y,
     int n_taken, int radius, int *out_x, int *out_y);
 
+// ---- The province panel's report on the city (pure, unit-tested) ----
+
+#define OLDCITY_CLAUSES 8
+#define OLDCITY_CLAUSE_LENGTH 200
+
+/** Buildings really placed in a quarter's report (a report from an older save only knew the last kind built) */
+int oldcity_plan_built(const holding_report *r);
+/** Mood in the words of a Roman city's own advisors: happy, content, uneasy, unhappy, on the edge of revolt */
+const char *oldcity_mood_word(int mood);
+/** What he did last quarter, as it really happened: "built an oil workshop, rebuilt 3 ruins, sent home 219 Dn" */
+void oldcity_plan_did(const holding_report *r, char *out, int size);
+/**
+ * What a player in his place would look up, as short sentences, most important first (the panel packs as many as
+ * fit): people and mood, treasury, buildings built since he took charge, his last quarter, what the quarter brought,
+ * and the concerns he left. Returns how many.
+ */
+int oldcity_plan_summary(const holding_report *r, int prev_population, int built_total,
+    char clauses[OLDCITY_CLAUSES][OLDCITY_CLAUSE_LENGTH]);
+/** The letter the Report button posts, in his own voice: the facts above and his own reason (why, may be empty) */
+void oldcity_plan_report_letter(const holding_report *r, int prev_population, int built_total, const char *why,
+    const char *city, const char *governor, char *out, int size);
+
 // ---- Old cities in the empire window's trade list (pure, unit-tested) ----
 
 /**
