@@ -2,6 +2,10 @@
 
 #include "fork/holding_child.h"
 #include "fork/holding_sim.h"
+#include "fork/holding_play.h"
+#include "fork/ai.h"
+#include "ai/request.h"
+#include "cJSON/cJSON.h"
 
 #include "building/building.h"
 #include "building/type.h"
@@ -320,6 +324,79 @@ static int worst_risk(void)
     return HOLDING_RISK_NONE;
 }
 
+// ---- The LLM governor (FORK_SIM_GOVERNANCE=llm or llm-careless): the player's toolkit, Haiku's orders ----
+
+static struct {
+    char answer[8192];
+    int answered;
+    double cost;
+    int calls;
+    int failures;
+    char last_report[4096];
+} llm;
+
+static void llm_answered(const ai_request *req, const ai_response *resp)
+{
+    (void) req;
+    llm.answered = 1;
+    llm.calls++;
+    llm.cost += resp->cost_usd;
+    if (resp->ok && resp->text) {
+        snprintf(llm.answer, sizeof(llm.answer), "%s", resp->text);
+    } else {
+        llm.failures++;
+        llm.answer[0] = 0;
+    }
+}
+
+static void llm_quarter(int careless, int quarter, int year_month)
+{
+    holding_play_site sites[HOLDING_PLAY_MAX_SITES];
+    int n_sites = holding_play_find_sites(sites, HOLDING_PLAY_MAX_SITES);
+    static char briefing[16384];
+    holding_play_briefing(briefing, sizeof(briefing), sites, n_sites);
+    static char system_text[8192];
+    snprintf(system_text, sizeof(system_text), "%s\n%s", holding_play_rules(), careless ?
+        "Your character: you are idle and careless. You do the least you can get away with, rarely spend, and "
+        "prefer whatever is quickest." :
+        "Your character: you are able and diligent. You want this city to grow large and prosperous.");
+    static char question[8192];
+    snprintf(question, sizeof(question), "Quarter %d (month %d of the city's 5-year term).\nWhat your last "
+        "orders did:\n%s\nGive this quarter's orders as JSON.", quarter + 1, year_month,
+        llm.last_report[0] ? llm.last_report : "- (first quarter)\n");
+    ai_request req;
+    memset(&req, 0, sizeof(req));
+    req.kind = AI_REQUEST_GENERATE;
+    snprintf(req.role, sizeof(req.role), "governor_plan");
+    req.system = system_text;
+    req.state = briefing;
+    req.question = question;
+    req.max_tokens = 1200;
+    llm.answered = 0;
+    llm.answer[0] = 0;
+    if (!fork_ai_submit(&req, llm_answered)) {
+        printf("{\"quarter\":%d,\"error\":\"not submitted\"}\n", quarter + 1);
+        snprintf(llm.last_report, sizeof(llm.last_report), "- no orders reached the city.\n");
+        return;
+    }
+    fork_ai_flush(120000);
+    int done = holding_play_execute(llm.answer, sites, n_sites, llm.last_report, sizeof(llm.last_report));
+    cJSON *line = cJSON_CreateObject();
+    cJSON_AddNumberToObject(line, "quarter", quarter + 1);
+    cJSON_AddNumberToObject(line, "sites", n_sites);
+    cJSON_AddNumberToObject(line, "done", done);
+    cJSON_AddStringToObject(line, "answer", llm.answer);
+    cJSON_AddStringToObject(line, "result", llm.last_report);
+    if (getenv("FORK_SIM_SHOW_BRIEFING") && quarter == 0) {
+        cJSON_AddStringToObject(line, "briefing", briefing);
+    }
+    char *text = cJSON_PrintUnformatted(line);
+    printf("%s\n", text);
+    fflush(stdout);
+    cJSON_free(text);
+    cJSON_Delete(line);
+}
+
 static void governance_quarter(int able, int quarter, governance_totals *t)
 {
     if (able) {
@@ -376,11 +453,17 @@ static void print_governance_year(int year, const governance_totals *t)
 static int governance_run(const char *mode, int months, void (*pump_window_events)(void))
 {
     int able = strcmp(mode, "able") == 0;
+    int use_llm = strncmp(mode, "llm", 3) == 0;
+    int careless = strcmp(mode, "llm-careless") == 0;
+    int idle = strcmp(mode, "none") == 0;
+    if (use_llm) {
+        fork_ai_init();
+    }
     const char *help_text = getenv("FORK_SIM_HELP");
     int help = help_text ? atoi(help_text) : 0;
     governance_totals t;
     memset(&t, 0, sizeof(t));
-    printf("{\"governance\":\"%s\",\"help\":%d}\n", able ? "able" : "poor", help);
+    printf("{\"governance\":\"%s\",\"help\":%d}\n", mode, help);
     print_governance_year(0, &t);
     t.taxes_seen = sim_taxes_now();
     for (int m = 1; m <= months; m++) {
@@ -389,7 +472,11 @@ static int governance_run(const char *mode, int months, void (*pump_window_event
         }
         if ((m - 1) % 3 == 0) {
             holding_sim_remove_herds();
-            governance_quarter(able, (m - 1) / 3, &t);
+            if (use_llm) {
+                llm_quarter(careless, (m - 1) / 3, m);
+            } else if (!idle) {
+                governance_quarter(able, (m - 1) / 3, &t);
+            }
             t.quarter_taxes = 0;
         }
         fork_background_run_month(pump_window_events);
@@ -409,6 +496,10 @@ static int governance_run(const char *mode, int months, void (*pump_window_event
         if (m % 12 == 0) {
             print_governance_year(m / 12, &t);
         }
+    }
+    if (use_llm) {
+        printf("{\"llm_calls\":%d,\"failures\":%d,\"cost_usd\":%.4f}\n", llm.calls, llm.failures, llm.cost);
+        fork_ai_shutdown();
     }
     return 0;
 }

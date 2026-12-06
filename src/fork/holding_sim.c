@@ -581,3 +581,74 @@ int holding_sim_place_housing(int lots, int best)
     }
     return placed;
 }
+
+// ---- The player's toolkit at a place the model names (Empire mode step 2 experiment) ----
+
+int holding_sim_build_near(building_type type, int cx, int cy, int radius)
+{
+    if (!scenario_allowed_building(type)) {
+        return -1;
+    }
+    holding_growth_option o;
+    memset(&o, 0, sizeof(o));
+    o.type = type;
+    o.cost = model_get_building(type)->cost;
+    if (city_finance_treasury() < o.cost) {
+        return -2;
+    }
+    int size = building_properties_for_type(type)->size;
+    for (int r = 0; r <= radius; r++) {
+        for (int dy = -r; dy <= r; dy++) {
+            for (int dx = -r; dx <= r; dx++) {
+                if (r && dx != -r && dx != r && dy != -r && dy != r) {
+                    continue;
+                }
+                int x = cx + dx, y = cy + dy;
+                if (plot_ok(type, x, y, size)) {
+                    o.plots = 1;
+                    o.x[0] = x;
+                    o.y[0] = y;
+                    int cost = holding_sim_build(&o, 0);
+                    if (cost > 0) {
+                        return cost;
+                    }
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+int holding_sim_place_housing_in(int x0, int y0, int x1, int y1, int lots)
+{
+    int lot_cost = model_get_building(BUILDING_HOUSE_VACANT_LOT)->cost;
+    if (lot_cost <= 0) {
+        lot_cost = 10;
+    }
+    int placed = 0;
+    for (int want = 3; want >= 0 && placed < lots; want--) { // watered lots next to houses first
+        for (int y = y0; y <= y1 && placed < lots; y++) {
+            for (int x = x0; x <= x1 && placed < lots; x++) {
+                if (city_finance_treasury() < lot_cost || !lot_ok(x, y) || lot_score(x, y) < want) {
+                    continue;
+                }
+                building *b = building_create(BUILDING_HOUSE_VACANT_LOT, x, y);
+                if (b->id <= 0) {
+                    continue;
+                }
+                map_building_tiles_add(b->id, x, y, 1, image_group(GROUP_BUILDING_HOUSE_VACANT_LOT), TERRAIN_BUILDING);
+                city_finance_process_construction(lot_cost);
+                placed++;
+            }
+        }
+    }
+    if (placed) {
+        map_routing_update_land();
+    }
+    return placed;
+}
+
+int holding_sim_lot_ok(int x, int y)
+{
+    return lot_ok(x, y);
+}

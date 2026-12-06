@@ -12,6 +12,7 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/screencheck.c
     ${PROJECT_SOURCE_DIR}/src/fork/simulate.c
     ${PROJECT_SOURCE_DIR}/src/fork/holding_sim.c
+    ${PROJECT_SOURCE_DIR}/src/fork/holding_play.c
     ${PROJECT_SOURCE_DIR}/src/fork/holding_proto.c
     ${PROJECT_SOURCE_DIR}/src/fork/holding_child.c
     ${PROJECT_SOURCE_DIR}/src/fork/holding_proc.c

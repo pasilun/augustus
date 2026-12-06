@@ -110,4 +110,12 @@ int holding_sim_remove_herds(void);
 int holding_sim_place_housing(int lots, int best);
 
 
+/** Builds type on the nearest plot the game accepts within radius of (cx, cy). Cost, 0 no plot, -1 not allowed in
+ * this scenario, -2 not enough money. */
+int holding_sim_build_near(building_type type, int cx, int cy, int radius);
+/** Up to lots vacant lots inside the block, watered ones next to houses first. Returns the number placed. */
+int holding_sim_place_housing_in(int x0, int y0, int x1, int y1, int lots);
+/** Clear land within two tiles of a road: a lot the game would take. */
+int holding_sim_lot_ok(int x, int y);
+
 #endif // FORK_HOLDING_SIM_H
