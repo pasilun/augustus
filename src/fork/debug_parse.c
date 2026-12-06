@@ -68,7 +68,19 @@ fork_debug_kind fork_debug_parse(const char *line, fork_debug_command_t *out)
             out->kind = FORK_DEBUG_OLDCITY_KILL;
         } else if (count == 3 && strcmp(w[2], "status") == 0) {
             out->kind = FORK_DEBUG_OLDCITY_STATUS;
+        } else if ((count == 4 || count == 5) && strcmp(w[2], "add") == 0 && number(w[3], 1, 99, &out->value)) {
+            out->value2 = 0;
+            if (count == 5) {
+                out->value2 = strcmp(w[4], "cautious") == 0 ? 1 : strcmp(w[4], "greedy") == 0 ? 2 :
+                    strcmp(w[4], "builder") == 0 ? 0 : -1;
+            }
+            if (out->value2 >= 0) {
+                out->kind = FORK_DEBUG_OLDCITY_ADD;
+            }
         }
+    } else if (count == 3 && strcmp(w[1], "empire") == 0 && (strcmp(w[2], "on") == 0 || strcmp(w[2], "off") == 0)) {
+        out->value = strcmp(w[2], "on") == 0;
+        out->kind = FORK_DEBUG_EMPIRE_SWITCH;
     } else if (count >= 3 && strcmp(w[1], "emperor") == 0) {
         if (count == 4 && strcmp(w[2], "trust") == 0 && number(w[3], 0, 100, &out->value)) {
             out->kind = FORK_DEBUG_EMPEROR_TRUST;

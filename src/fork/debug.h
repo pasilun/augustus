@@ -34,7 +34,9 @@ typedef enum {
     FORK_DEBUG_OLDCITY_KEEP,        /**< fork oldcity keep [builder|cautious|greedy]: keep this city, stay in it */
     FORK_DEBUG_OLDCITY_QUARTER,     /**< fork oldcity quarter: plays a quarter now */
     FORK_DEBUG_OLDCITY_KILL,        /**< fork oldcity kill: the background copy dies, as in a crash */
-    FORK_DEBUG_OLDCITY_STATUS       /**< fork oldcity status: to the log */
+    FORK_DEBUG_OLDCITY_STATUS,      /**< fork oldcity status: to the log */
+    FORK_DEBUG_OLDCITY_ADD,         /**< fork oldcity add <n> [trait]: the n-th save in the saves folder as an old city */
+    FORK_DEBUG_EMPIRE_SWITCH        /**< fork empire on|off: this game in Empire mode or not */
 } fork_debug_kind;
 
 typedef struct {

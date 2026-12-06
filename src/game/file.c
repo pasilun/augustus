@@ -399,6 +399,7 @@ int game_file_start_scenario_from_buffer(uint8_t *data, int length, int is_save_
         if (game_file_io_read_save_game_from_buffer(&buf) != FILE_LOAD_SUCCESS) {
             return 0;
         }
+        fork_new_game(); // empire fork: a mission started from a save is a new game too (the original campaign)
     } else {
         clear_scenario_data();
         if (!game_file_io_read_scenario_from_buffer(&buf)) {

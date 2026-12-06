@@ -2,6 +2,7 @@
 
 #include "city/victory.h"
 #include "core/string.h"
+#include "fork/empire_mode.h"
 #include "fork/oldcity.h"
 #include "fork/playlog.h"
 #include "fork/text.h"
@@ -38,8 +39,15 @@ static const uint8_t *ascii(const char *text)
 // scenario's victory leads back to the menu, so there is nowhere for the city to go.
 static int shown(void)
 {
-    return city_victory_state() == VICTORY_STATE_WON && game_campaign_is_active() && fork_oldcity_can_keep(0);
+    return city_victory_state() == VICTORY_STATE_WON && game_campaign_is_active() && fork_oldcity_can_keep(0) &&
+        !fork_empire_mode_active(); // in Empire mode the promotion itself asks for a governor
 }
+
+// The dialog's own "Accept promotion" button, in dialog coordinates (victory_dialog.c victory_buttons[0])
+#define ACCEPT_X 80
+#define ACCEPT_Y 240
+#define ACCEPT_W 480
+#define ACCEPT_H 20
 
 /** Below the dialog's own choices: under "Continue governing" when it offers them, else under "Accept" */
 static int label_y(void)
@@ -171,8 +179,29 @@ void fork_victory_show_choice(void)
     fork_playlog_note("oldcity_choose_governor", 0, 0);
 }
 
+/** Empire mode: every city you leave stays yours, so accepting the promotion means choosing its governor */
+static int empire_accept(const mouse *m_dialog)
+{
+    if (city_victory_state() != VICTORY_STATE_WON || !game_campaign_is_active() || !fork_empire_mode_active() ||
+        !m_dialog->left.went_up || !inside(m_dialog, ACCEPT_X, ACCEPT_Y, ACCEPT_W, ACCEPT_H)) {
+        return 0;
+    }
+    if (fork_oldcity_can_keep(0)) {
+        fork_victory_show_choice();
+        return 1;
+    }
+    // as many old cities as he can govern: this one is given up, the others come along
+    fork_oldcity_carry_list();
+    fork_empire_mode_carry();
+    fork_playlog_note("empire_city_left", 0, 0);
+    return 0; // the dialog's own Accept goes on
+}
+
 int fork_victory_handle_input(const mouse *m_dialog)
 {
+    if (empire_accept(m_dialog)) {
+        return 1;
+    }
     if (!shown()) {
         data.focused = 0;
         return 0;

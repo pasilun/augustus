@@ -10,6 +10,8 @@
 #include "fork/simulate.h"
 #include "fork/features.h"
 #include "fork/holding_child.h"
+#include "fork/empire_mode.h"
+#include "fork/empire_province.h"
 #include "fork/oldcity.h"
 #include "city/finance.h"
 #include "city/population.h"
@@ -35,6 +37,7 @@ void fork_init(void)
     fork_emperor_register();
     fork_voice_register();
     fork_oldcity_register();
+    fork_empire_mode_register();
     fork_features_load();
     fork_ai_init();
     log_info("Empire fork initialized", FORK_VERSION, 0);
@@ -43,6 +46,7 @@ void fork_init(void)
 void fork_new_game(void)
 {
     fork_save_ext_reset_all();
+    fork_empire_mode_on_new_game();
     fork_oldcity_on_new_game();
     fork_playlog_note("game_started", 0, 0);
 }
@@ -64,6 +68,7 @@ void fork_on_month_end(void)
     fork_playlog_write(&line);
     fork_emperor_month_end();
     fork_oldcity_month_end();
+    fork_empire_mode_month_end();
     fork_spend_meter_month_end();
 }
 
@@ -111,22 +116,22 @@ void fork_draw_city_overlay(void)
 
 int fork_empire_handle_input(const mouse *m, const hotkeys *h)
 {
-    (void) m; // the empire map: reserved for the empire of old cities (next slice)
-    (void) h;
-    return 0;
+    return fork_empire_province_handle_input(m, h);
 }
 
 void fork_empire_draw_markers(int x_offset, int y_offset)
 {
-    (void) x_offset;
-    (void) y_offset;
+    fork_empire_province_draw_markers(x_offset, y_offset);
 }
 
 void fork_empire_draw_foreground(int x_min, int x_max, int y_max)
 {
-    (void) x_min;
-    (void) x_max;
-    (void) y_max;
+    fork_empire_province_draw_foreground(x_min, x_max, y_max);
+}
+
+int fork_empire_replaces_info(void)
+{
+    return fork_empire_province_replaces_info();
 }
 
 int fork_keeps_favour(void)

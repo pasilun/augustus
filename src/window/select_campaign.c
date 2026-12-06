@@ -6,6 +6,7 @@
 #include "core/lang.h"
 #include "core/log.h"
 #include "core/string.h"
+#include "fork/empire_mode.h"
 #include "game/campaign.h"
 #include "game/settings.h"
 #include "graphics/button.h"
@@ -92,6 +93,7 @@ static void init(void)
     }
     data.campaign_list = dir_find_all_subdirectories_at_location(PATH_LOCATION_CAMPAIGN);
     data.campaign_list = dir_append_files_with_extension("campaign");
+    data.campaign_list = fork_empire_campaign_list(data.campaign_list); // empire fork: "Caesar III: Empire"
     calculate_input_box_width();
     input_box_start(&player_name_input);
     rich_text_set_fonts(FONT_NORMAL_BLACK, FONT_NORMAL_BLACK, FONT_NORMAL_BLACK, 5);

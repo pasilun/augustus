@@ -11,6 +11,12 @@ static void test_parse(void)
     CHECK(fork_debug_parse("addmoney 500", &c) == FORK_DEBUG_NOT_FORK);
     CHECK(fork_debug_parse("", &c) == FORK_DEBUG_NOT_FORK);
     CHECK(fork_debug_parse("fork", &c) == FORK_DEBUG_INVALID);
+    CHECK(fork_debug_parse("fork oldcity add 2", &c) == FORK_DEBUG_OLDCITY_ADD && c.value == 2 && c.value2 == 0);
+    CHECK(fork_debug_parse("fork oldcity add 3 greedy", &c) == FORK_DEBUG_OLDCITY_ADD && c.value2 == 2);
+    CHECK(fork_debug_parse("fork oldcity add 0", &c) == FORK_DEBUG_INVALID);
+    CHECK(fork_debug_parse("fork oldcity add 1 lazy", &c) == FORK_DEBUG_INVALID);
+    CHECK(fork_debug_parse("fork empire on", &c) == FORK_DEBUG_EMPIRE_SWITCH && c.value == 1);
+    CHECK(fork_debug_parse("fork empire maybe", &c) == FORK_DEBUG_INVALID);
     CHECK(fork_debug_parse("fork dance", &c) == FORK_DEBUG_INVALID);
 
     CHECK(fork_debug_parse("fork citizen 2 mood 10", &c) == FORK_DEBUG_INVALID); // cut 5 December

@@ -128,8 +128,39 @@ static void test_duplicate_tag_rejected(void)
     CHECK(!fork_save_ext_register(&ALPHA));
 }
 
+static void test_bare_and_capture(void)
+{
+    register_both();
+    alpha_value = 77;
+    strcpy(beta_text, "Roma");
+    // bare: nothing after the standard bytes, so the file reads as a plain save
+    CHECK(fork_save_ext_set_bare(1) == 0);
+    FILE *fp = write_save("STANDARD", 8, 1);
+    fseek(fp, 0, SEEK_END);
+    CHECK(ftell(fp) == 8);
+    fseek(fp, 8, SEEK_SET);
+    CHECK(fork_save_ext_read(fp) == 0);
+    CHECK(alpha_value == -1);
+    fclose(fp);
+    // capture ignores bare mode and restores the empire's state after loading a bare city
+    alpha_value = 77;
+    strcpy(beta_text, "Roma");
+    uint8_t *bytes = 0;
+    size_t length = 0;
+    CHECK(fork_save_ext_capture(&bytes, &length));
+    CHECK(fork_save_ext_set_bare(0) == 1);
+    alpha_reset();
+    beta_reset();
+    CHECK(fork_save_ext_restore(bytes, length) == 1);
+    CHECK(alpha_value == 77);
+    CHECK(strcmp(beta_text, "Roma") == 0);
+    CHECK(fork_save_ext_restore(0, 0) == 0);
+    free(bytes);
+}
+
 void test_save_ext(void)
 {
+    test_bare_and_capture();
     test_round_trip();
     test_old_save_without_trailer();
     test_missing_and_unknown_sections();

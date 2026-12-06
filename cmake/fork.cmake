@@ -16,6 +16,8 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/holding_child.c
     ${PROJECT_SOURCE_DIR}/src/fork/holding_proc.c
     ${PROJECT_SOURCE_DIR}/src/fork/oldcity.c
+    ${PROJECT_SOURCE_DIR}/src/fork/empire_mode.c
+    ${PROJECT_SOURCE_DIR}/src/fork/empire_province.c
     ${PROJECT_SOURCE_DIR}/src/fork/oldcity_plan.c
     ${PROJECT_SOURCE_DIR}/src/fork/oldcity_victory.c
     ${PROJECT_SOURCE_DIR}/src/fork/emperor.c

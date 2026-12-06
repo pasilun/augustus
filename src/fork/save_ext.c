@@ -8,7 +8,15 @@ static const char MAGIC[4] = { 'C', 'E', 'F', 'K' };
 static struct {
     fork_save_section sections[FORK_SAVE_EXT_MAX_SECTIONS];
     int num_sections;
+    int bare;
 } data;
+
+int fork_save_ext_set_bare(int on)
+{
+    int was = data.bare;
+    data.bare = on ? 1 : 0;
+    return was;
+}
 
 int fork_save_ext_register(const fork_save_section *section)
 {
@@ -47,6 +55,9 @@ static void write_u32(FILE *fp, uint32_t value)
 
 int fork_save_ext_write(FILE *fp)
 {
+    if (data.bare) {
+        return 1; // a plain Augustus save: an old city's snapshot carries no fork state
+    }
     if (fwrite(MAGIC, 1, 4, fp) != 4) {
         return 0;
     }
@@ -173,4 +184,39 @@ int fork_save_ext_read(FILE *fp)
     }
     free(bytes);
     return result;
+}
+
+int fork_save_ext_capture(uint8_t **bytes, size_t *length)
+{
+    *bytes = 0;
+    *length = 0;
+    FILE *fp = tmpfile();
+    if (!fp) {
+        return 0;
+    }
+    int was = fork_save_ext_set_bare(0);
+    int ok = fork_save_ext_write(fp);
+    fork_save_ext_set_bare(was);
+    long size = ok ? ftell(fp) : -1;
+    if (size > 0 && fseek(fp, 0, SEEK_SET) == 0) {
+        *bytes = malloc((size_t) size);
+        if (*bytes && fread(*bytes, 1, (size_t) size, fp) == (size_t) size) {
+            *length = (size_t) size;
+        } else {
+            free(*bytes);
+            *bytes = 0;
+        }
+    }
+    fclose(fp);
+    return *bytes != 0;
+}
+
+int fork_save_ext_restore(const uint8_t *bytes, size_t length)
+{
+    if (!bytes || !length) {
+        return 0;
+    }
+    buffer buf;
+    buffer_init(&buf, (void *) bytes, length);
+    return read_trailer(&buf);
 }

@@ -79,4 +79,18 @@ int oldcity_plan_actions(const oldcity_menu *m, const int *picks, int n, holding
 /** A short sentence for the governor's choice when no AI wrote one. */
 void oldcity_plan_rule_why(const oldcity_menu *m, const int *picks, int n, int trait, char *why, int size);
 
+// ---- Empire mode step 1 (pure, unit-tested) ----
+
+/** Loads of goods a governor sends a year at this loyalty (0-100): 1 to 8 */
+int oldcity_goods_loads(int loyalty);
+/** Loyalty in the words a panel shows: devoted, loyal, dutiful, cool, resentful */
+const char *oldcity_loyalty_word(int loyalty);
+/**
+ * Places old cities' markers on the empire map. Each wants its own city's spot (want_x/y); a marker never sits
+ * within `radius` of a city already on the map (taken_x/y) or of a marker placed before it, so it is nudged to
+ * the nearest free spot on rings around its own.
+ */
+void oldcity_place_markers(const int *want_x, const int *want_y, int n, const int *taken_x, const int *taken_y,
+    int n_taken, int radius, int *out_x, int *out_y);
+
 #endif // FORK_OLDCITY_PLAN_H

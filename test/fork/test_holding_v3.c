@@ -4,6 +4,7 @@
 #include "fork/holding_proto.h"
 #include "fork/oldcity_plan.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 static void test_command_round_trip(void)
@@ -305,8 +306,69 @@ static void test_letters(void)
     CHECK(out[0] == 0);
 }
 
+static void test_empire_step1(void)
+{
+    // goods: one load when resentful, eight when devoted, bounded
+    CHECK(oldcity_goods_loads(0) == 1);
+    CHECK(oldcity_goods_loads(60) == 5);
+    CHECK(oldcity_goods_loads(100) == 8);
+    CHECK(oldcity_goods_loads(-5) == 1);
+    CHECK(oldcity_goods_loads(500) == 8);
+    CHECK(strcmp(oldcity_loyalty_word(80), "devoted") == 0);
+    CHECK(strcmp(oldcity_loyalty_word(60), "loyal") == 0);
+    CHECK(strcmp(oldcity_loyalty_word(10), "resentful") == 0);
+    // three old cities that all stood at 934,585 (empires 11, 19, 20), with the new home city there too
+    int wx[3] = { 934, 934, 934 }, wy[3] = { 585, 585, 585 };
+    int tx[2] = { 934, 600 }, ty[2] = { 585, 300 };
+    int ox[3], oy[3];
+    oldcity_place_markers(wx, wy, 3, tx, ty, 2, 28, ox, oy);
+    for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 2; j++) {
+            CHECK((ox[i] - tx[j]) * (ox[i] - tx[j]) + (oy[i] - ty[j]) * (oy[i] - ty[j]) >= 28 * 28);
+        }
+        for (int j = 0; j < i; j++) {
+            CHECK((ox[i] - ox[j]) * (ox[i] - ox[j]) + (oy[i] - oy[j]) * (oy[i] - oy[j]) >= 28 * 28);
+        }
+        CHECK(abs(ox[i] - 934) <= 28 && abs(oy[i] - 585) <= 28); // as close to home as it can be
+    }
+    // a free spot is kept as it is
+    int fx = 100, fy = 100;
+    oldcity_place_markers(&fx, &fy, 1, tx, ty, 2, 28, ox, oy);
+    CHECK(ox[0] == 100 && oy[0] == 100);
+    // the protocol carries the goods tribute and the empire position
+    holding_command c;
+    memset(&c, 0, sizeof(c));
+    c.seq = 5;
+    c.cmd = HOLDING_CMD_QUARTER;
+    strcpy(c.in, "/tmp/in.svx");
+    strcpy(c.out, "/tmp/out.svx");
+    c.good = 7;
+    c.goods_loads = 30;
+    char line[HOLDING_PROTO_MAX_LINE];
+    CHECK(holding_proto_write_command(&c, line, sizeof(line)));
+    holding_command back;
+    CHECK(holding_proto_parse_command(line, &back));
+    CHECK(back.good == 7);
+    CHECK(back.goods_loads == 8); // never more than a year's most
+    holding_report r, rb;
+    memset(&r, 0, sizeof(r));
+    r.ok = 1;
+    r.home_x = 934;
+    r.home_y = 585;
+    r.best_good = 9;
+    r.best_good_loads = 12;
+    r.goods_resource = 9;
+    r.goods_sent = 4;
+    r.good_stock = 8;
+    CHECK(holding_proto_write_report(&r, line, sizeof(line)));
+    CHECK(holding_proto_parse_report(line, &rb));
+    CHECK(rb.home_x == 934 && rb.home_y == 585 && rb.best_good == 9 && rb.best_good_loads == 12);
+    CHECK(rb.goods_resource == 9 && rb.goods_sent == 4 && rb.good_stock == 8);
+}
+
 void test_holding_v3(void)
 {
+    test_empire_step1();
     test_command_round_trip();
     test_command_bounds();
     test_report_round_trip();

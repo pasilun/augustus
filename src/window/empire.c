@@ -2324,7 +2324,7 @@ static void draw_map(void)
     empire_object_foreach_of_type(draw_empire_object, EMPIRE_OBJECT_LAND_TRADE_ROUTE);
     empire_object_foreach_of_type(draw_empire_object, EMPIRE_OBJECT_SEA_TRADE_ROUTE);
     empire_object_foreach_of_type(draw_empire_object, EMPIRE_OBJECT_CITY);
-    fork_empire_draw_markers(data.x_draw_offset, data.y_draw_offset); // empire fork: holdings
+    fork_empire_draw_markers(data.x_draw_offset, data.y_draw_offset); // empire fork: old cities
 
     scenario_invasion_foreach_warning(draw_invasion_warning);
     int map_width = map_clip_x_max - map_clip_x_min;
@@ -2475,10 +2475,10 @@ static void draw_foreground(void)
         grid_box_request_refresh(&sidebar_grid_box);
     }
     draw_city_name(city);
-    draw_object_info();
+    if (!fork_empire_replaces_info()) { draw_object_info(); } // empire fork: an old city's panel instead
     draw_panel_buttons();
     draw_trade_button_highlights();
-    fork_empire_draw_foreground(data.x_min, data.sidebar.x_min, data.y_max); // empire fork: holdings
+    fork_empire_draw_foreground(data.x_min, data.x_max, data.y_max); // empire fork: old cities' panel
 }
 
 static void determine_selected_object(const mouse *m)
@@ -2817,7 +2817,7 @@ static void reset_filter_click(complex_button *button)
 
 static void handle_input(const mouse *m, const hotkeys *h)
 {
-    if (fork_empire_handle_input(m, h)) { // empire fork: the holding's manage button
+    if (fork_empire_handle_input(m, h)) { // empire fork: an old city on the map, its panel's buttons
         return;
     }
     pixel_offset position;

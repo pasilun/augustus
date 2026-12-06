@@ -1,3 +1,4 @@
+#include "fork/empire_mode.h"
 #include "game/campaign.h"
 
 #include "core/file.h"
@@ -75,6 +76,7 @@ static void get_custom_campaign_data(const char *filename)
 
 int game_campaign_load(const char *filename)
 {
+    filename = fork_empire_campaign_name(filename); // empire fork: Empire mode plays the original campaign
     if (!filename || !*filename) {
         game_campaign_clear();
         return 0;

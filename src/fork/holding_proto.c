@@ -45,6 +45,8 @@ int holding_proto_write_command(const holding_command *c, char *out, int size)
         cJSON_AddStringToObject(root, "out", c->out);
         cJSON_AddNumberToObject(root, "months", c->months);
         cJSON_AddNumberToObject(root, "invasions", c->invasions);
+        cJSON_AddNumberToObject(root, "good", c->good);
+        cJSON_AddNumberToObject(root, "goods_loads", c->goods_loads);
         cJSON *acts = cJSON_AddArrayToObject(root, "actions");
         for (int i = 0; i < c->n_actions && i < HOLDING_PROTO_MAX_ACTIONS; i++) {
             const holding_action *a = &c->actions[i];
@@ -80,6 +82,8 @@ int holding_proto_parse_command(const char *line, holding_command *c)
         get_str(root, "out", c->out, sizeof(c->out));
         c->months = bounded(get_int(root, "months", 3), 1, 12);
         c->invasions = get_int(root, "invasions", 0) != 0;
+        c->good = bounded(get_int(root, "good", 0), 0, 200);
+        c->goods_loads = bounded(get_int(root, "goods_loads", 0), 0, 8);
         const cJSON *acts = cJSON_GetObjectItemCaseSensitive(root, "actions");
         const cJSON *a;
         cJSON_ArrayForEach(a, acts) {
@@ -138,7 +142,8 @@ static void item_from_json(const cJSON *o, holding_menu_item *m)
     X(ev_fires) X(ev_collapses) X(ev_sickness) X(ev_riots) X(ev_god_wrath) X(ev_gods_unhappy) X(ev_caesar_request) \
     X(ev_caesar_wrath) X(ev_prices) X(ev_debt) X(ev_food_short) X(ev_wages) X(fire_risk) X(collapse_risk) \
     X(no_doctor) X(favor) X(request_id) X(request_resource) X(request_amount) X(request_months) \
-    X(request_can_comply) X(angry_god) X(god_mood) X(god_bolts) X(festival_cost) X(wages) X(rome_wages)
+    X(request_can_comply) X(angry_god) X(god_mood) X(god_bolts) X(festival_cost) X(wages) X(rome_wages) \
+    X(home_x) X(home_y) X(best_good) X(best_good_loads) X(goods_resource) X(goods_sent) X(good_stock)
 
 int holding_proto_write_report(const holding_report *r, char *out, int size)
 {

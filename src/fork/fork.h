@@ -48,6 +48,8 @@ int fork_empire_handle_input(const mouse *m, const hotkeys *h);
 void fork_empire_draw_markers(int x_offset, int y_offset);
 /** The end of the empire window's foreground: the manage button for a selected holding */
 void fork_empire_draw_foreground(int x_min, int x_max, int y_max);
+/** In window/empire.c draw_foreground(): an old city's panel is shown, so the game's own city info is skipped */
+int fork_empire_replaces_info(void);
 
 /** 1 if open play should keep favour instead of resetting it every month */
 int fork_keeps_favour(void);

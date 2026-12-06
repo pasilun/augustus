@@ -6,13 +6,17 @@
 #include "fork/emperor.h"
 #include "fork/fork.h"
 #include "fork/reply.h"
+#include "fork/empire_mode.h"
+#include "fork/empire_province.h"
 #include "fork/oldcity.h"
+#include "window/select_campaign.h"
 #include "fork/features.h"
 #include "fork/oldcity_victory.h"
 #include "city/victory.h"
 #include "window/message_dialog.h"
 #include "window/victory_dialog.h"
 #include "empire/empire.h"
+#include "graphics/screen.h"
 #include "window/empire.h"
 #include "game/file.h"
 #include "game/resource.h"
@@ -41,6 +45,14 @@ typedef enum {
     STEP_OLDCITY_WAIT,
     STEP_LETTER,
     STEP_GOVERNOR_REPLY,
+    STEP_EMPIRE_WAIT,
+    STEP_PROVINCES,
+    STEP_PANEL,
+    STEP_PANEL_GOODS,
+    STEP_GOODS_WAIT,
+    STEP_GOODS_LETTER,
+    STEP_EMPIRE_VICTORY,
+    STEP_CAMPAIGNS,
     STEP_DONE
 } step;
 
@@ -235,6 +247,120 @@ void fork_screencheck_on_frame(void)
         case STEP_GOVERNOR_REPLY:
             if (ready()) {
                 shot("10 reply to the governor");
+                // Empire mode step 1: two more grown saves join as old cities
+                fork_empire_mode_debug_set(1);
+                static const char *MORE[] = { "Syracusae 03-12-26 21-43.svx", "Syracusae 03-12-26 21-25.svx" };
+                for (int i = 0; i < 2; i++) {
+                    const char *path = dir_get_file_at_location(MORE[i], PATH_LOCATION_SAVEGAME);
+                    if (!path || fork_oldcity_debug_add(path, i + 1)) {
+                        fail("a grown save could not be added as an old city");
+                    }
+                }
+                next(STEP_EMPIRE_WAIT);
+            }
+            break;
+        case STEP_EMPIRE_WAIT: {
+            int placed = 1;
+            for (int i = 0; i < fork_oldcity_count(); i++) {
+                placed = placed && fork_oldcity_at(i)->home_x > 0;
+            }
+            if (data.frames == 2) {
+                window_city_show();
+            }
+            if (placed && !fork_oldcity_debug_busy() && data.frames > 2) {
+                window_empire_show();
+                next(STEP_PROVINCES);
+            } else if (elapsed_ms() > 120000) {
+                fail("the old cities' first quarters did not come back");
+                window_empire_show();
+                next(STEP_PROVINCES);
+            }
+            break;
+        }
+        case STEP_PROVINCES:
+            if (data.frames == 4) {
+                // bring the first province to the middle of the map
+                int x[OLDCITY_MAX], y[OLDCITY_MAX];
+                if (fork_empire_province_debug_markers(x, y, OLDCITY_MAX) > 0) {
+                    empire_scroll_map(x[0] - screen_width() / 4, y[0] - screen_height() * 2 / 5);
+                    window_invalidate();
+                }
+            }
+            if (ready()) {
+                int x[OLDCITY_MAX], y[OLDCITY_MAX];
+                int n = fork_empire_province_debug_markers(x, y, OLDCITY_MAX);
+                printf("[fork screencheck] %d provinces on the map, the first at %d,%d\n", n, x[0], y[0]);
+                if (n != fork_oldcity_count()) {
+                    fail("not every old city is on the empire map");
+                }
+                shot("11 empire map with three old cities as provinces");
+                next(STEP_PANEL);
+            }
+            break;
+        case STEP_PANEL:
+            if (data.frames == 2 && !fork_empire_province_debug_select(0)) {
+                fail("the province panel did not open");
+            }
+            if (ready()) {
+                shot("12 province panel: tribute in denarii");
+                next(STEP_PANEL_GOODS);
+            }
+            break;
+        case STEP_PANEL_GOODS:
+            if (data.frames == 2) {
+                fork_oldcity_cycle_form(1);
+                fork_oldcity_cycle_form(1); // normal, then heavy, then goods
+                fork_oldcity_cycle_good(1);
+                fork_empire_province_debug_select(1);
+                window_invalidate();
+            }
+            if (ready()) {
+                shot("13 province panel: goods once a year");
+                next(STEP_GOODS_WAIT);
+            }
+            break;
+        case STEP_GOODS_WAIT: {
+            if (data.frames == 2) {
+                window_city_show();
+                fork_oldcity_debug_goods_now(1, 90);
+                fork_oldcity_debug_quarter();
+            }
+            const fork_oldcity *c = fork_oldcity_at(1);
+            if (data.frames > 2 && c && !fork_oldcity_debug_busy() && c->quarters % 4 == 0) {
+                window_message_dialog_show_custom_message(fork_oldcity_debug_last_letter(), game_time_year(),
+                    game_time_month());
+                next(STEP_GOODS_LETTER);
+            } else if (elapsed_ms() > 120000) {
+                fail("the goods quarter did not come back");
+                next(STEP_GOODS_LETTER);
+            }
+            break;
+        }
+        case STEP_GOODS_LETTER:
+            if (ready()) {
+                shot("14 the governor's goods letter");
+                next(STEP_EMPIRE_VICTORY);
+            }
+            break;
+        case STEP_EMPIRE_VICTORY:
+            if (data.frames == 2) {
+                window_city_show();
+                city_victory_force_win();
+                city_victory_check();
+                window_victory_dialog_show();
+            }
+            if (ready()) {
+                shot("15 the victory dialog in Empire mode (Accept asks for a governor)");
+                next(STEP_CAMPAIGNS);
+            }
+            break;
+        case STEP_CAMPAIGNS:
+            if (data.frames == 2) {
+                city_victory_reset();
+                window_select_campaign_show();
+            }
+            if (ready()) {
+                shot("16 the campaign list with Caesar III: Empire");
                 printf("[fork screencheck] %s\n", data.failures ? "FAILED" : "DONE");
                 fflush(stdout);
                 fork_shutdown(); // flushes the AI request log, stops the background copy

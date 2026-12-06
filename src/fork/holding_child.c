@@ -1,5 +1,11 @@
 #include "fork/holding_child.h"
 
+#include "building/warehouse.h"
+#include "city/resource.h"
+#include "fork/empire_mode.h"
+#include "fork/save_ext.h"
+#include "game/resource.h"
+
 #include "building/properties.h"
 #include "city/finance.h"
 #include "city/victory.h"
@@ -89,6 +95,35 @@ static void item_from_option(holding_menu_item *m, const holding_growth_option *
     m->x = o->x[0];
     m->y = o->y[0];
     m->is_food = o->is_food;
+}
+
+/** The goods tribute: up to half of what its warehouses hold of the good, as the city's own stores show it */
+static void take_goods(const holding_command *c, holding_report *r)
+{
+    city_resource_calculate_warehouse_stocks();
+    for (int res = RESOURCE_MIN; res < RESOURCE_MAX; res++) {
+        int loads = building_warehouses_count_available_resource(res, 0, 0);
+        if (loads > r->best_good_loads) {
+            r->best_good = res;
+            r->best_good_loads = loads;
+        }
+    }
+    int good = c->good > RESOURCE_NONE && c->good < RESOURCE_MAX ? c->good : r->best_good;
+    if (good <= RESOURCE_NONE) {
+        return;
+    }
+    int stock = building_warehouses_count_available_resource(good, 0, 0);
+    int send = c->goods_loads < stock / 2 ? c->goods_loads : stock / 2;
+    if (send > 0) {
+        int left = building_warehouses_remove_resource(good, send);
+        r->goods_sent = send - left;
+        r->goods_resource = good;
+        city_resource_calculate_warehouse_stocks();
+    }
+    r->good_stock = building_warehouses_count_available_resource(good, 0, 0);
+    if (!r->goods_resource) {
+        r->goods_resource = good;
+    }
 }
 
 static void run_quarter(const holding_command *c, holding_report *r)
@@ -195,6 +230,8 @@ static void run_quarter(const holding_command *c, holding_report *r)
         }
     }
     r->tax = city_finance_tax_percentage();
+    take_goods(c, r);
+    fork_empire_home_position(&r->home_x, &r->home_y);
     if (!game_file_write_saved_game(c->out)) {
         r->ok = 0;
         snprintf(r->error, sizeof(r->error), "cannot write the holding's save");
@@ -288,6 +325,7 @@ int fork_holding_child_run(void (*pump_window_events)(void))
         }
     }
     fork_background_setup();
+    fork_save_ext_set_bare(1); // its saves are plain cities: the empire's state lives in the player's save only
     int in_fd = fcntl(3, F_GETFD) != -1 ? 3 : 0;
     int out_fd = fcntl(4, F_GETFD) != -1 ? 4 : 1;
     FILE *in = fdopen(in_fd, "r");

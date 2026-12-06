@@ -3,6 +3,8 @@
 #include "core/log.h"
 #include "fork/emperor.h"
 #include "fork/features.h"
+#include "core/dir.h"
+#include "fork/empire_mode.h"
 #include "fork/oldcity.h"
 #include "fork/playlog.h"
 
@@ -48,6 +50,16 @@ int fork_debug_command(const char *line)
             break;
         case FORK_DEBUG_OLDCITY_STATUS:
             fork_oldcity_debug_status();
+            break;
+        case FORK_DEBUG_OLDCITY_ADD: {
+            const dir_listing *saves = dir_find_files_with_extension_at_location(PATH_LOCATION_SAVEGAME, "svx");
+            const char *path = cmd.value <= saves->num_files ?
+                dir_get_file_at_location(saves->files[cmd.value - 1].name, PATH_LOCATION_SAVEGAME) : 0;
+            why = path ? fork_oldcity_debug_add(path, cmd.value2) : "there is no such save";
+            break;
+        }
+        case FORK_DEBUG_EMPIRE_SWITCH:
+            fork_empire_mode_debug_set(cmd.value);
             break;
     }
     // In the play log either way, so a session's log shows where effects were forced

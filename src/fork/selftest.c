@@ -14,6 +14,8 @@
 #include "figure/figure.h"
 #include "figure/type.h"
 #include "core/buffer.h"
+#include "core/encoding.h"
+#include "scenario/property.h"
 #include "fork/debug.h"
 #include "fork/simulate.h"
 #include "fork/features.h"
@@ -37,6 +39,14 @@
 #include "game/cheats.h"
 #include "game/file.h"
 #include "game/time.h"
+#include "game/campaign.h"
+#include "building/warehouse.h"
+#include "city/population.h"
+#include "city/resource.h"
+#include "fork/empire_mode.h"
+#include "fork/meta.h"
+#include "fork/save_ext.h"
+#include "core/buffer.h"
 #include "game/tick.h"
 #include "core/lang.h"
 #include "game/resource.h"
@@ -398,6 +408,252 @@ static void run_oldcity_keep_paths(const char *saved, const uint8_t *scenario)
     check(fork_oldcity_get() == 0 && !fork_oldcity_debug_carried(), "the keep is cancelled, not attached to it");
 }
 
+
+static long file_size(const char *path)
+{
+    FILE *fp = fopen(path, "rb");
+    if (!fp) {
+        return -1;
+    }
+    fseek(fp, 0, SEEK_END);
+    long size = ftell(fp);
+    fclose(fp);
+    return size;
+}
+
+/** Waits until every old city has played at least `quarters` quarters, one at a time in the background copy */
+static int wait_for_all(int quarters)
+{
+    for (int waited = 0; waited < 300000; waited += 20) {
+        fork_ai_poll();
+        fork_oldcity_on_frame();
+        int done = 1;
+        for (int i = 0; i < fork_oldcity_count(); i++) {
+            const fork_oldcity *c = fork_oldcity_at(i);
+            if (c->frozen) {
+                return 0;
+            }
+            done = done && c->quarters >= quarters;
+        }
+        if (done && !fork_oldcity_debug_busy()) {
+            return 1;
+        }
+        if (waited % 500 == 0) {
+            pump();
+        }
+        usleep(20000);
+    }
+    return 0;
+}
+
+/** Writes a save with an OLDC v1 section (one old city, the format before Empire mode) */
+static int write_v1_save(const char *path, const char *city_save)
+{
+    int was = fork_save_ext_set_bare(1);
+    int ok = game_file_write_saved_game(path);
+    fork_save_ext_set_bare(was);
+    long city_len = file_size(city_save);
+    FILE *in = fopen(city_save, "rb");
+    if (!ok || city_len <= 0 || !in) {
+        if (in) {
+            fclose(in);
+        }
+        return 0;
+    }
+    uint8_t *city = malloc(city_len);
+    ok = city && fread(city, 1, city_len, in) == (size_t) city_len;
+    fclose(in);
+    const char *json = "{\"active\":1,\"name\":\"Tarentum\",\"governor\":\"Gaius Junius Brutus\",\"trait\":1,"
+        "\"loyalty\":55,\"kept_month\":0,\"quarters\":2,\"tribute\":1}";
+    int json_len = (int) strlen(json);
+    int payload = 4 + 4 + json_len + 4 + (int) city_len;
+    int total = 12 + 12 + payload;
+    uint8_t *bytes = ok ? malloc(total) : 0;
+    if (!bytes) {
+        free(city);
+        return 0;
+    }
+    buffer b;
+    buffer_init(&b, bytes, total);
+    buffer_write_raw(&b, "CEFK", 4);
+    buffer_write_u32(&b, 1);
+    buffer_write_u32(&b, 1);
+    buffer_write_raw(&b, "OLDC", 4);
+    buffer_write_u32(&b, 1);
+    buffer_write_u32(&b, payload);
+    buffer_write_i32(&b, 1);
+    buffer_write_i32(&b, json_len);
+    buffer_write_raw(&b, json, json_len);
+    buffer_write_i32(&b, (int) city_len);
+    buffer_write_raw(&b, city, (int) city_len);
+    FILE *out = fopen(path, "ab");
+    ok = out && fwrite(bytes, 1, total, out) == (size_t) total;
+    if (out) {
+        fclose(out);
+    }
+    free(bytes);
+    free(city);
+    return ok;
+}
+
+/** Empire mode step 1: the bare snapshot and a swap round trip, three old cities in turn, OLDC v1 to v2, goods, and
+ * the real campaign path (the Empire entry, mission 1, a promotion with a governor, mission 2) */
+static void run_empire_step1(const char *saved)
+{
+    printf("[fork selftest] -- Empire mode step 1 --\n");
+    fork_features_set_holdings_v3(1);
+    fork_oldcity_debug_forget();
+    const char *tmp = dir_append_location("fork_selftest_bare.svx", PATH_LOCATION_SAVEGAME);
+    char bare[600];
+    snprintf(bare, sizeof(bare), "%s", tmp);
+
+    // the bare snapshot: a plain Augustus save, and a swap round trip keeps the empire's state
+    check(game_file_load_saved_game(saved) == FILE_LOAD_SUCCESS, "load the grown city");
+    int people = city_population(), treasury = city_finance_treasury(), months = game_time_total_months();
+    int saves = fork_meta_save_count();
+    int was = fork_save_ext_set_bare(1);
+    check(game_file_write_saved_game(bare), "a bare snapshot is written");
+    fork_save_ext_set_bare(was);
+    check(!file_has_trailer(bare), "the bare snapshot has no fork trailer");
+    uint8_t *trailer = 0;
+    size_t trailer_len = 0;
+    check(fork_save_ext_capture(&trailer, &trailer_len), "the empire's state is captured");
+    check(game_file_load_saved_game(bare) == FILE_LOAD_SUCCESS, "the bare snapshot loads (swap in)");
+    check(fork_meta_save_count() == 0, "a bare load alone resets the fork's state");
+    check(fork_save_ext_restore(trailer, trailer_len) == 1, "the empire's state is restored after the swap");
+    free(trailer);
+    check(city_population() == people && city_finance_treasury() == treasury && game_time_total_months() == months,
+        "swap round trip: the same city, people, treasury and date");
+    check(fork_meta_save_count() == saves + 1, "swap round trip: the empire's state came through (META counts the capture)");
+
+    // three grown saves as old cities, served in turn by one background copy
+    static const char *SAVES[] = { "Syracusae 03-12-26 21-30.svx", "Syracusae 03-12-26 21-43.svx",
+        "Syracusae 03-12-26 21-25.svx" };
+    fork_empire_mode_debug_set(1);
+    for (int i = 0; i < 3; i++) {
+        const char *path = dir_get_file_at_location(SAVES[i], PATH_LOCATION_SAVEGAME);
+        check(path && fork_oldcity_debug_add(path, i) == 0, "a grown save is added as an old city");
+    }
+    check(fork_oldcity_count() == 3, "three old cities");
+    check(fork_oldcity_debug_add(dir_get_file_at_location(SAVES[0], PATH_LOCATION_SAVEGAME), 0) != 0,
+        "a fourth is refused (stop rule: three)");
+    int restarts = holding_proc_restarts_total();
+    check(wait_for_all(1), "each plays its first quarter in turn");
+    check(wait_for_all(2) || fork_oldcity_debug_quarter() == 0, "and a second");
+    fork_oldcity_debug_quarter();
+    check(wait_for_all(2), "every city reaches its second quarter");
+    check(holding_proc_restarts_total() == restarts, "one background copy served all three without a restart");
+    int max_ms = 0, sum_saves = 0;
+    for (int i = 0; i < fork_oldcity_count(); i++) {
+        const fork_oldcity *c = fork_oldcity_at(i);
+        printf("[fork selftest] old city %d: %s, %d people, %d ms a quarter, save %d bytes, at %d,%d, best good %d "
+            "(%d loads)\n", i + 1, c->name, c->last.population, c->last.ms, c->save_len, c->home_x, c->home_y,
+            c->last.best_good, c->last.best_good_loads);
+        check(c->home_x > 0 && c->home_y > 0, "its place on the empire map comes from its own save");
+        max_ms = c->last.ms > max_ms ? c->last.ms : max_ms;
+        sum_saves += c->save_len;
+    }
+    check(max_ms > 0 && max_ms < 20000, "a quarter takes under 20 s in the background");
+
+    // the empire save: no nesting, so it grows by the cities' own saves only, and stays that size
+    const char *empire_save = dir_append_location("fork_selftest_empire.svx", PATH_LOCATION_SAVEGAME);
+    char path[600];
+    snprintf(path, sizeof(path), "%s", empire_save);
+    check(game_file_write_saved_game(path), "the empire is saved");
+    long size1 = file_size(path);
+    was = fork_save_ext_set_bare(1);
+    game_file_write_saved_game(bare);
+    fork_save_ext_set_bare(was);
+    long plain = file_size(bare);
+    printf("[fork selftest] empire save %ld bytes: plain city %ld + three old cities %d\n", size1, plain, sum_saves);
+    check(size1 > plain && size1 < plain + sum_saves + 65536, "the save holds each old city once, nothing nested");
+    check(game_file_load_saved_game(path) == FILE_LOAD_SUCCESS && fork_oldcity_count() == 3, "OLDC v2 round trip");
+    fork_oldcity_debug_quarter();
+    check(wait_for_all(3), "after loading, each plays on");
+    check(game_file_write_saved_game(path), "saved again");
+    long size2 = file_size(path);
+    int sum2 = 0;
+    for (int i = 0; i < fork_oldcity_count(); i++) {
+        sum2 += fork_oldcity_at(i)->save_len;
+    }
+    check(size2 - sum2 < size1 - sum_saves + 4096, "the save does not grow beyond its cities' own saves");
+
+    // goods: the year's fourth quarter takes up to half its stock of the good and unloads it in the capital
+    const fork_oldcity *g = fork_oldcity_at(0);
+    check(g->last.best_good > 0, "the old city's warehouses hold something");
+    fork_oldcity_debug_goods_now(0, 100);
+    city_resource_calculate_warehouse_stocks();
+    int good = g->last.best_good;
+    int before = building_warehouses_count_available_resource(good, 0, 0);
+    int stock_before = g->last.best_good_loads;
+    int q = g->quarters;
+    int letters_before = custom_messages_count();
+    fork_oldcity_debug_quarter();
+    for (int waited = 0; waited < 120000 && (fork_oldcity_at(0)->quarters <= q || fork_oldcity_debug_busy());
+        waited += 20) {
+        fork_ai_poll();
+        fork_oldcity_on_frame();
+        usleep(20000);
+    }
+    check(fork_oldcity_at(0)->quarters > q, "the goods quarter is played");
+    g = fork_oldcity_at(0);
+    city_resource_calculate_warehouse_stocks();
+    int after = building_warehouses_count_available_resource(good, 0, 0);
+    printf("[fork selftest] goods: asked 8 loads of resource %d, its stores %d -> %d, sent %d, the capital's %d -> %d\n",
+        good, stock_before, g->good_stock, g->last.goods_sent, before, after);
+    (void) stock_before;
+    check(g->last.goods_sent > 0 && g->last.goods_sent <= 8 &&
+        g->last.goods_sent <= (g->good_stock + g->last.goods_sent) / 2, "goods: at most 8 loads, at most half its stock");
+    check(after - before == g->last_goods && g->last_goods <= g->last.goods_sent, "goods: unloaded in the capital's "
+        "warehouses, the rest lost");
+    check(custom_messages_count() > letters_before, "goods: with the governor's letter");
+    check(g->last.tribute == 0, "goods: no denarii that quarter");
+
+    // OLDC v1 still loads, as a list of one
+    check(write_v1_save(path, bare), "a save with OLDC v1 is written");
+    check(game_file_load_saved_game(path) == FILE_LOAD_SUCCESS && fork_oldcity_count() == 1 &&
+        strcmp(fork_oldcity_at(0)->name, "Tarentum") == 0 && fork_oldcity_at(0)->quarters == 2,
+        "OLDC v1 loads as a list of one");
+    fork_oldcity_debug_quarter();
+    check(wait_for_all(3), "and plays on");
+
+    // the campaign path: the Empire entry, mission 1, a promotion with a governor, mission 2
+    fork_oldcity_debug_forget();
+    fork_empire_mode_debug_set(0);
+    check(strcmp(fork_empire_campaign_name(FORK_EMPIRE_CAMPAIGN_NAME), CAMPAIGN_ORIGINAL_NAME) == 0,
+        "the Empire entry plays the original campaign");
+    check(game_campaign_load(FORK_EMPIRE_CAMPAIGN_NAME) && game_campaign_is_original(), "the campaign loads");
+    check(game_campaign_load_scenario(0), "mission 1 starts");
+    check(fork_empire_mode_active(), "mission 1 is in Empire mode");
+    {
+        char mission_name[64];
+        encoding_to_utf8(scenario_name(), mission_name, sizeof(mission_name), 0);
+        printf("[fork selftest] mission 1 scenario name: '%s'\n", mission_name);
+    }
+    run_months(1);
+    check(fork_empire_mode_active(), "Empire mode holds after a month");
+    city_victory_force_win();
+    city_victory_check();
+    check(fork_oldcity_keep(0) == 0, "the promotion asks for a governor and keeps the city");
+    city_victory_reset();
+    check(game_campaign_load_scenario(1), "mission 2 starts");
+    check(fork_empire_mode_active(), "mission 2 is still in Empire mode");
+    check(fork_oldcity_count() == 1 && fork_oldcity_debug_carried(), "the first city came along into mission 2");
+    run_months(1);
+    check(wait_for_all(1), "mission 1's city plays its first quarter as an old city");
+    const fork_oldcity *m1 = fork_oldcity_at(0);
+    if (m1) {
+        printf("[fork selftest] mission 1 city %s at %d,%d on the empire map, %d people\n", m1->name, m1->home_x,
+            m1->home_y, m1->last.population);
+    }
+    check(game_file_write_saved_game(path) && game_file_load_saved_game(path) == FILE_LOAD_SUCCESS &&
+        fork_empire_mode_active() && fork_oldcity_count() == 1, "Empire mode and its city survive a save and load");
+    fork_empire_mode_debug_set(0);
+    fork_oldcity_debug_forget();
+    remove(path);
+    remove(bare);
+}
+
 static void check_playlog(void)
 {
     const char *path = fork_playlog_path();
@@ -669,6 +925,9 @@ int fork_selftest_run(void (*pump_window_events)(void))
 
     if (oldcity_quarters >= 0) {
         run_oldcity_keep_paths(filename, name);
+    }
+    if (grown && *grown) {
+        run_empire_step1(dir_get_file_at_location(grown, PATH_LOCATION_SAVEGAME));
     }
     remove(filename);
     fork_oldcity_shutdown(); // the game's own exit does this; the self-test leaves through its own door

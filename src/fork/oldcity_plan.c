@@ -504,3 +504,58 @@ void oldcity_plan_rule_why(const oldcity_menu *m, const int *picks, int n, int t
     }
     snprintf(why, size, "%s", s);
 }
+
+// ---- Empire mode step 1 ----
+
+int oldcity_goods_loads(int loyalty)
+{
+    loyalty = loyalty < 0 ? 0 : loyalty > 100 ? 100 : loyalty;
+    return 1 + loyalty * 7 / 100;
+}
+
+const char *oldcity_loyalty_word(int loyalty)
+{
+    return loyalty >= 75 ? "devoted" : loyalty >= 60 ? "loyal" : loyalty >= 40 ? "dutiful" : loyalty >= 25 ? "cool" :
+        "resentful";
+}
+
+static int is_free(int x, int y, const int *tx, const int *ty, int nt, const int *px, const int *py, int np, int r)
+{
+    for (int i = 0; i < nt; i++) {
+        if ((x - tx[i]) * (x - tx[i]) + (y - ty[i]) * (y - ty[i]) < r * r) {
+            return 0;
+        }
+    }
+    for (int i = 0; i < np; i++) {
+        if ((x - px[i]) * (x - px[i]) + (y - py[i]) * (y - py[i]) < r * r) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+void oldcity_place_markers(const int *want_x, const int *want_y, int n, const int *taken_x, const int *taken_y,
+    int n_taken, int radius, int *out_x, int *out_y)
+{
+    static const int DIRS[8][2] = { { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, -1 }, { 1, 1 }, { -1, 1 }, { -1, -1 },
+        { 1, -1 } };
+    for (int i = 0; i < n; i++) {
+        out_x[i] = want_x[i];
+        out_y[i] = want_y[i];
+        if (is_free(want_x[i], want_y[i], taken_x, taken_y, n_taken, out_x, out_y, i, radius)) {
+            continue;
+        }
+        int placed = 0;
+        for (int ring = 1; ring <= 6 && !placed; ring++) {
+            for (int d = 0; d < 8 && !placed; d++) {
+                int x = want_x[i] + DIRS[d][0] * radius * ring;
+                int y = want_y[i] + DIRS[d][1] * radius * ring;
+                if (is_free(x, y, taken_x, taken_y, n_taken, out_x, out_y, i, radius)) {
+                    out_x[i] = x;
+                    out_y[i] = y;
+                    placed = 1;
+                }
+            }
+        }
+    }
+}

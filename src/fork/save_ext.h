@@ -58,6 +58,23 @@ int fork_save_ext_write(FILE *fp);
  */
 int fork_save_ext_read(FILE *fp);
 
+/**
+ * Bare mode: while on, fork_save_ext_write() writes no trailer at all, so the file is a plain Augustus save.
+ * Used for an old city's snapshot and by the background copy, so one old city's save never carries the
+ * others (the empire's own state stays in the player's save only). Returns the previous setting.
+ */
+int fork_save_ext_set_bare(int on);
+
+/**
+ * Captures every section's current state as a trailer in memory (malloc'd; free it). Used to carry the
+ * empire's state across loading a bare city save (a swap): capture, load, restore.
+ * @return 1 on success
+ */
+int fork_save_ext_capture(uint8_t **bytes, size_t *length);
+
+/** Loads a captured trailer back into the sections. @return as fork_save_ext_read */
+int fork_save_ext_restore(const uint8_t *bytes, size_t length);
+
 /** Same as fork_save_ext_read, from the remaining bytes of a buffer. */
 int fork_save_ext_read_buffer(buffer *buf);
 

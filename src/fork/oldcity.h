@@ -20,11 +20,17 @@
 #define OLDCITY_REPLACE_COST 300
 #define OLDCITY_FUND_AMOUNT 500
 #define OLDCITY_MAX_SAVE (8 * 1024 * 1024)
+#define OLDCITY_MAX 3              /**< Empire mode step 1's stop rule: at most three old cities */
+#define OLDCITY_MAX_LETTERS 12
+
+/** What the player asks of a city: denarii (light, normal, heavy tribute), goods once a year, or nothing */
+typedef enum { OLDCITY_FORM_DENARII = 0, OLDCITY_FORM_GOODS, OLDCITY_FORM_NONE, OLDCITY_FORMS } oldcity_form;
 
 typedef enum { OLDCITY_TRIBUTE_LIGHT = 0, OLDCITY_TRIBUTE_NORMAL, OLDCITY_TRIBUTE_HEAVY, OLDCITY_TRIBUTES } oldcity_tribute;
 
 typedef struct {
     int active;
+    int pending;               /**< kept from a victory: becomes active when the next mission starts */
     char name[OLDCITY_NAME_LENGTH];
     char governor[OLDCITY_GOVERNOR_LENGTH];
     int trait;
@@ -53,6 +59,19 @@ typedef struct {
     // the year so far, for the digest
     int year_people, year_built, year_spent, year_repaired, year_burned, year_tribute;
     char year_why[OLDCITY_WHY];
+    // the empire (Empire mode step 1)
+    int due;                   /**< its quarter waits for the background copy, which serves one city at a time */
+    int home_x, home_y;        /**< its own city on the empire map, from its save (-1 until the first report) */
+    int form;                  /**< oldcity_form */
+    int good;                  /**< the good asked for; 0: whatever it holds most of */
+    int last_tribute;          /**< denarii it sent home last quarter */
+    int last_goods, last_goods_resource; /**< the last goods delivery, in loads */
+    int good_stock;            /**< loads of the asked-for good in its warehouses at the last report */
+    struct {
+        int ids[OLDCITY_MAX_LETTERS]; /**< his letters in the message list, newest last: each has a Reply */
+        int count;
+        int last_quarter;      /**< quarter of his last letter */
+    } mail;
     // the city itself, as the background copy last saved it
     uint8_t *save;
     int save_len;
@@ -65,7 +84,17 @@ void fork_oldcity_month_end(void);
 void fork_oldcity_on_frame(void);
 void fork_oldcity_shutdown(void);
 
-const fork_oldcity *fork_oldcity_get(void);  /**< 0 when there is none */
+const fork_oldcity *fork_oldcity_get(void);  /**< the first old city, 0 when there is none */
+int fork_oldcity_count(void);                /**< old cities playing on (not those waiting for a new mission) */
+const fork_oldcity *fork_oldcity_at(int index);
+/** Carries the old cities into the next mission without keeping this one (Empire mode, list full) */
+void fork_oldcity_carry_list(void);
+/** Standing orders from the empire map's province panel */
+const char *fork_oldcity_cycle_form(int index);
+const char *fork_oldcity_cycle_good(int index);
+const char *fork_oldcity_recall(int index);
+/** Months until its next goods delivery (form goods), -1 if none is due */
+int fork_oldcity_months_to_goods(int index);
 int fork_oldcity_can_keep(const char **why);
 /** The two governors offered when keeping a city: names and traits for the window's buttons */
 void fork_oldcity_candidates(char names[2][OLDCITY_GOVERNOR_LENGTH], int traits[2]);
@@ -88,6 +117,10 @@ int fork_oldcity_needs_attention(void);
 // ---- Debug and self-test ----
 /** Keeps the current city as a holding and stays in it (to test the background copy without a new city) */
 const char *fork_oldcity_debug_keep_here(int trait);
+/** Adds a saved game as an old city now (the test start; Empire mode step 1) */
+const char *fork_oldcity_debug_add(const char *path, int trait);
+/** The index-th old city asks for goods, at this loyalty, and its next quarter carries them */
+void fork_oldcity_debug_goods_now(int index, int loyalty);
 const char *fork_oldcity_debug_quarter(void);
 void fork_oldcity_debug_kill_child(void);
 void fork_oldcity_debug_status(void);

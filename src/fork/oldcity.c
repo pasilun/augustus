@@ -10,10 +10,13 @@
 #include "fork/features.h"
 #include "fork/holding_proc.h"
 #include "fork/playlog.h"
-#include "fork/save_ext.h"
 #include "fork/text.h"
 #include "fork/voice.h"
 #include "game/file.h"
+#include "game/resource.h"
+#include "building/warehouse.h"
+#include "fork/empire_mode.h"
+#include "fork/save_ext.h"
 #include "game/time.h"
 #include "scenario/custom_messages.h"
 #include "scenario/message_media_text_blob.h"
@@ -26,7 +29,7 @@
 #include <unistd.h>
 
 #define ROLE_PLAN "governor_plan"
-#define SAVE_VERSION 1
+#define SAVE_VERSION 2
 #define MAX_STATE_JSON 32768
 
 static const int TRIBUTE_PERCENT[OLDCITY_TRIBUTES] = { 20, 40, 70 };
@@ -36,15 +39,13 @@ static const char *PRAENOMINA[] = { "Quintus", "Gaius", "Lucius", "Aulus", "Titu
 static const char *NOMINA[] = { "Fabius Rufus", "Licinius Crassus", "Valerius Flaccus", "Sempronius Gracchus",
     "Aemilius Lepidus", "Junius Brutus", "Cassius Longinus", "Domitius Ahenobarbus" };
 
-static fork_oldcity city;
-
-#define MAX_LETTERS 12
-
-static struct {
-    int ids[MAX_LETTERS];      /**< his letters in the message list, newest last: each has a Reply */
-    int count;
-    int last_quarter;          /**< quarter of his last letter */
-} letters;
+// Up to OLDCITY_MAX old cities, kept dense: [0, n) are in use (playing on, or pending a new mission).
+// Every function below works on `city`, the one selected with select_city(); the list functions select in turn.
+static fork_oldcity cities[OLDCITY_MAX];
+static fork_oldcity *cur = cities;
+#define city (*cur)
+#define letters (cur->mail)
+#define MAX_LETTERS OLDCITY_MAX_LETTERS
 
 
 static struct {
@@ -53,6 +54,9 @@ static struct {
     int next_name;
     unsigned int seq;
     unsigned int plan_seq;
+    int busy;                  /**< the city planning or playing a quarter in the background copy, -1: none */
+    int next_turn;             /**< round robin: the next city to look at for a due quarter */
+    int reply_city;            /**< the city whose letter is being answered */
     oldcity_menu plan_menu;    /**< the menu the governor was asked about */
     char in_path[512];
     char out_path[512];
@@ -68,10 +72,62 @@ static int bound(int v, int lo, int hi)
     return v < lo ? lo : v > hi ? hi : v;
 }
 
+static void select_city(int i)
+{
+    cur = &cities[i >= 0 && i < OLDCITY_MAX ? i : 0];
+}
+
+static int in_use(int i)
+{
+    return cities[i].active || cities[i].pending;
+}
+
+static int used_count(void)
+{
+    int n = 0;
+    while (n < OLDCITY_MAX && in_use(n)) {
+        n++;
+    }
+    return n;
+}
+
 const fork_oldcity *fork_oldcity_get(void)
 {
-    return city.active ? &city : 0;
+    for (int i = 0; i < OLDCITY_MAX; i++) {
+        if (cities[i].active) {
+            return &cities[i];
+        }
+    }
+    return 0;
 }
+
+int fork_oldcity_count(void)
+{
+    int n = 0;
+    for (int i = 0; i < OLDCITY_MAX; i++) {
+        n += cities[i].active;
+    }
+    return n;
+}
+
+const fork_oldcity *fork_oldcity_at(int index)
+{
+    for (int i = 0, k = 0; i < OLDCITY_MAX; i++) {
+        if (cities[i].active && k++ == index) {
+            return &cities[i];
+        }
+    }
+    return 0;
+}
+
+/** The list index of the index-th active city, or -1 */
+static int active_index(int index)
+{
+    const fork_oldcity *c = fork_oldcity_at(index);
+    return c ? (int) (c - cities) : -1;
+}
+
+
 
 const char *fork_oldcity_tribute_name(int tribute)
 {
@@ -82,8 +138,38 @@ static void clear_city(void)
 {
     free(city.save);
     memset(&city, 0, sizeof(city));
-    memset(&letters, 0, sizeof(letters));
     city.kept_month = -1;
+    city.home_x = city.home_y = -1;
+}
+
+static void clear_all(void)
+{
+    for (int i = 0; i < OLDCITY_MAX; i++) {
+        select_city(i);
+        clear_city();
+    }
+    select_city(0);
+    data.busy = -1;
+    data.reply_city = -1;
+}
+
+/** Removes the selected city from the list; the ones after it move up */
+static void remove_city(void)
+{
+    int i = (int) (cur - cities);
+    free(city.save);
+    memmove(&cities[i], &cities[i + 1], sizeof(fork_oldcity) * (OLDCITY_MAX - 1 - i));
+    select_city(OLDCITY_MAX - 1);
+    memset(&city, 0, sizeof(city));
+    city.kept_month = -1;
+    city.home_x = city.home_y = -1;
+    if (data.busy == i) {
+        data.busy = -1;
+    } else if (data.busy > i) {
+        data.busy--;
+    }
+    data.reply_city = -1;
+    select_city(0);
 }
 
 // ---- Messages and the play log ----
@@ -154,7 +240,8 @@ static cJSON *state_to_json(void)
     I(active) I(trait) I(loyalty) I(kept_month) I(quarters) I(frozen) I(tribute) I(prev_population)
     I(ask_amount) I(ask_month) I(fund_pending) I(danger_quarters) I(year_people) I(year_built) I(year_spent)
     I(year_repaired) I(year_burned) I(year_tribute) I(kept_population) I(total_tribute) I(total_skimmed)
-    I(seen_risks) I(acted_on)
+    I(seen_risks) I(acted_on) I(home_x) I(home_y) I(form) I(good) I(last_tribute) I(last_goods)
+    I(last_goods_resource) I(good_stock) I(due)
     S(name) S(governor) S(why) S(last_did) S(year_why) S(outcome)
 #undef I
 #undef S
@@ -177,7 +264,8 @@ static void state_from_json(const cJSON *o)
     I(active) I(trait) I(loyalty) I(kept_month) I(quarters) I(frozen) I(tribute) I(prev_population)
     I(ask_amount) I(ask_month) I(fund_pending) I(danger_quarters) I(year_people) I(year_built) I(year_spent)
     I(year_repaired) I(year_burned) I(year_tribute) I(kept_population) I(total_tribute) I(total_skimmed)
-    I(seen_risks) I(acted_on)
+    I(seen_risks) I(acted_on) I(home_x) I(home_y) I(form) I(good) I(last_tribute) I(last_goods)
+    I(last_goods_resource) I(good_stock) I(due)
     S(name) S(governor) S(why) S(last_did) S(year_why) S(outcome)
 #undef I
 #undef S
@@ -205,6 +293,9 @@ static void state_from_json(const cJSON *o)
     city.tribute = bound(city.tribute, 0, OLDCITY_TRIBUTES - 1);
     city.ask_amount = bound(city.ask_amount, 0, 100000);
     city.fund_pending = bound(city.fund_pending, 0, 1000000);
+    city.form = bound(city.form, 0, OLDCITY_FORMS - 1);
+    city.good = bound(city.good, 0, RESOURCE_MAX - 1);
+    city.due = city.due ? 1 : 0;
 }
 
 static char *state_text(void)
@@ -215,24 +306,16 @@ static char *state_text(void)
     return text;
 }
 
-static size_t section_size(void)
+static size_t city_size(void)
 {
-    if (!city.active) {
-        return 4;
-    }
     char *text = state_text();
-    size_t n = 4 + 4 + (text ? strlen(text) : 0) + 4 + (size_t) city.save_len;
+    size_t n = 4 + (text ? strlen(text) : 0) + 4 + (size_t) city.save_len;
     free(text);
     return n;
 }
 
-static void section_save(buffer *buf)
+static void city_save(buffer *buf)
 {
-    if (!city.active) {
-        buffer_write_i32(buf, 0);
-        return;
-    }
-    buffer_write_i32(buf, 1);
     char *text = state_text();
     int len = text ? (int) strlen(text) : 0;
     buffer_write_i32(buf, len);
@@ -242,24 +325,56 @@ static void section_save(buffer *buf)
     buffer_write_raw(buf, city.save, city.save_len);
 }
 
+// v2: i32 count, then per city the JSON state and its save. Only cities playing on are saved: one kept from a
+// victory joins the list when the next mission starts.
+static size_t section_size(void)
+{
+    size_t n = 4;
+    for (int i = 0; i < OLDCITY_MAX; i++) {
+        if (cities[i].active) {
+            select_city(i);
+            n += city_size();
+        }
+    }
+    select_city(0);
+    return n;
+}
+
+static void section_save(buffer *buf)
+{
+    buffer_write_i32(buf, fork_oldcity_count());
+    for (int i = 0; i < OLDCITY_MAX; i++) {
+        if (cities[i].active) {
+            select_city(i);
+            city_save(buf);
+        }
+    }
+    select_city(0);
+}
+
+/** Drops cities kept from a victory that never reached a new mission */
 static void cancel_keep(const char *why)
 {
-    log_event("oldcity_keep_cancelled", "why", why, 0);
     data.carry = 0;
     data.carried = 0;
-    clear_city();
+    for (int i = OLDCITY_MAX - 1; i >= 0; i--) {
+        if (cities[i].pending) {
+            select_city(i);
+            log_event("oldcity_keep_cancelled", "why", why, 0);
+            remove_city();
+        }
+    }
 }
 
 static void section_reset(void)
 {
     if (data.carry) {
-        return; // a new game's reset: fork_oldcity_on_new_game() attaches the kept city right after
+        return; // a new game's reset: fork_oldcity_on_new_game() attaches the kept cities right after
     }
     if (data.carried) {
         cancel_keep("a save was loaded instead of a new city"); // a save without OLDC, after the new-game reset
-        return;
     }
-    clear_city();
+    clear_all();
 }
 
 void fork_oldcity_on_new_game(void)
@@ -267,32 +382,37 @@ void fork_oldcity_on_new_game(void)
     if (!data.carry) {
         return;
     }
-    // "found a new city": the old one comes along, and starts with the new city's first month. If this
-    // new-game reset is really the start of a load, the save's trailer cancels it (section_load or _reset).
+    // "found a new city": the old ones come along, and a kept one starts with the new city's first month. If
+    // this new-game reset is really the start of a load, the save's trailer cancels it (section_load or _reset).
     data.carry = 0;
     data.carried = 1;
-    city.active = 1;
-    city.kept_month = -1;
+    for (int i = 0; i < OLDCITY_MAX; i++) {
+        if (cities[i].pending) {
+            cities[i].pending = 0;
+            cities[i].active = 1;
+            cities[i].kept_month = -1;
+        }
+    }
 }
 
-static void section_load(buffer *buf, int version)
+void fork_oldcity_carry_list(void)
 {
-    (void) version;
-    if (data.carry || data.carried) {
-        cancel_keep("a save was loaded instead of a new city");
+    if (fork_oldcity_count()) {
+        data.carry = 1;
     }
-    holding_proc_reset(); // a quarter of the city that was open is abandoned
+}
+
+/** One city: its JSON state and its save. Returns 0 if it cannot play on. */
+static int load_city(buffer *buf)
+{
     clear_city();
-    if (buffer_read_i32(buf) != 1) {
-        return;
-    }
     int len = buffer_read_i32(buf);
     if (len <= 0 || len > MAX_STATE_JSON) {
-        return;
+        return 0;
     }
     char *text = malloc(len + 1);
     if (!text) {
-        return;
+        return 0;
     }
     buffer_read_raw(buf, text, len);
     text[len] = 0;
@@ -300,33 +420,50 @@ static void section_load(buffer *buf, int version)
     free(text);
     if (!cJSON_IsObject(o)) {
         cJSON_Delete(o);
-        return;
+        return 0;
     }
     state_from_json(o);
     cJSON_Delete(o);
     int save_len = buffer_read_i32(buf);
     if (save_len <= 0 || save_len > OLDCITY_MAX_SAVE) {
         clear_city(); // an old city without its save cannot play on
-        return;
+        return 0;
     }
     city.save = malloc(save_len);
-    if (!city.save) {
+    if (!city.save || (int) buffer_read_raw(buf, city.save, save_len) != save_len) {
         clear_city();
-        return;
-    }
-    if ((int) buffer_read_raw(buf, city.save, save_len) != save_len) {
-        clear_city();
-        return;
+        return 0;
     }
     city.save_len = save_len;
     city.active = 1;
+    city.pending = 0;
     city.in_flight = 0;  // a quarter that was playing when the game was saved is played again
     city.planning = 0;
+    return 1;
+}
+
+static void section_load(buffer *buf, int version)
+{
+    if (data.carry || data.carried) {
+        cancel_keep("a save was loaded instead of a new city");
+    }
+    holding_proc_reset(); // a quarter of the city that was open is abandoned
+    clear_all();
+    int count = buffer_read_i32(buf);
+    if (version < 2) {
+        count = count == 1 ? 1 : 0; // v1: a flag, then one city
+    }
+    int n = 0;
+    for (int i = 0; i < count && i < OLDCITY_MAX && !buf->overflow; i++) {
+        select_city(n);
+        n += load_city(buf);
+    }
+    select_city(0);
 }
 
 void fork_oldcity_register(void)
 {
-    clear_city();
+    clear_all();
     static const fork_save_section section = { { 'O', 'L', 'D', 'C' }, SAVE_VERSION, section_size, section_save,
         section_load, section_reset };
     fork_save_ext_register(&section);
@@ -487,7 +624,7 @@ static void dispatch(const oldcity_menu *m, const int *picks, int n, const char 
     holding_action tribute;
     memset(&tribute, 0, sizeof(tribute));
     tribute.kind = HOLDING_ACT_TRIBUTE;
-    tribute.arg = TRIBUTE_PERCENT[city.tribute];
+    tribute.arg = city.form == OLDCITY_FORM_DENARII ? TRIBUTE_PERCENT[city.tribute] : 0; // goods or nothing instead
     if (c.n_actions < HOLDING_PROTO_MAX_ACTIONS) {
         c.actions[c.n_actions++] = tribute;
     } else {
@@ -525,6 +662,7 @@ static void dispatch(const oldcity_menu *m, const int *picks, int n, const char 
     }
     log_event(by_ai ? "oldcity_plan_ai" : "oldcity_plan", "did", city.last_did, 0);
 
+    data.busy = -1;
     if (!make_paths() || !write_file(data.in_path, city.save, city.save_len)) {
         log_error("Old city: cannot write its save for the background copy", data.in_path, 0);
         return;
@@ -534,10 +672,15 @@ static void dispatch(const oldcity_menu *m, const int *picks, int n, const char 
     c.seq = (int) (++data.seq & 0x3fffffff);
     c.months = 3;
     c.invasions = fork_feature_v3_invasions();
+    if (city.form == OLDCITY_FORM_GOODS && fork_feature_empire_goods() && city.quarters % 4 == 3) {
+        c.good = city.good;
+        c.goods_loads = oldcity_goods_loads(city.loyalty); // once a year, more the more loyal he is
+    }
     c.cmd = HOLDING_CMD_QUARTER;
     if (holding_proc_send(&c)) {
         city.in_flight = 1;
         city.fund_pending = 0;
+        data.busy = (int) (cur - cities);
     } else {
         log_event("oldcity_quarter_failed", "error", holding_proc_status() == HOLDING_PROC_BUSY ?
             "the background copy was busy" : "the background copy could not start", 0);
@@ -559,6 +702,10 @@ static void plan_by_rule(const oldcity_menu *m)
 static void on_plan(const ai_request *req, const ai_response *resp)
 {
     unsigned int seq = 0;
+    if (data.busy < 0) {
+        return;
+    }
+    select_city(data.busy);
     if (!req->state || sscanf(req->state, "Old city plan %u", &seq) != 1 || seq != data.plan_seq ||
         !city.active || !city.planning) {
         return; // late: a fallback already went, or the city is gone
@@ -623,8 +770,10 @@ static void plan_quarter(void)
     data.plan_seq++;
     data.plan_menu = m;
     city.planning = 1;
+    data.busy = (int) (cur - cities);
     if (!fork_ai_submit(&req, on_plan)) {
         city.planning = 0;
+        data.busy = -1;
         plan_by_rule(&m);
     }
     ai_request_free(&req);
@@ -632,9 +781,10 @@ static void plan_quarter(void)
 
 static void start_quarter(void)
 {
-    if (city.in_flight || city.planning || city.frozen || !city.save) {
-        return;
+    if (data.busy >= 0 || city.in_flight || city.planning || city.frozen || !city.save) {
+        return; // the background copy serves one city at a time: this one waits its turn (due)
     }
+    city.due = 0;
     if (!city.last.seq && !city.last.population) {
         // never played yet: one quiet quarter first, so the governor has a report to plan from
         oldcity_menu none;
@@ -643,6 +793,27 @@ static void start_quarter(void)
         return;
     }
     plan_quarter();
+}
+
+/** Starts the next city whose quarter is due, if the background copy is free; cities take turns */
+static void pump(void)
+{
+    if (data.busy >= 0) {
+        return;
+    }
+    int n = used_count();
+    for (int k = 0; k < n; k++) {
+        int i = (data.next_turn + k) % n;
+        if (cities[i].active && cities[i].due && !cities[i].frozen) {
+            select_city(i);
+            data.next_turn = i + 1;
+            start_quarter();
+            if (data.busy >= 0) {
+                break;
+            }
+        }
+    }
+    select_city(0);
 }
 
 // ---- A quarter's report ----
@@ -674,7 +845,60 @@ static void lose(const char *why)
     snprintf(text, sizeof(text), "%s is lost to you: %s. %s goes home in disgrace.", city.name, why, city.governor);
     post_message("A city is lost", text);
     log_event("oldcity_lost", "why", why, 0);
-    clear_city();
+    remove_city();
+}
+
+static void good_name(int resource, char *out, int size)
+{
+    out[0] = 0;
+    if (resource > RESOURCE_NONE && resource < RESOURCE_MAX) {
+        encoding_to_utf8(resource_get_data(resource)->text, out, size, 0);
+    }
+    for (char *c = out; *c; c++) {
+        *c = (char) (*c >= 'A' && *c <= 'Z' ? *c - 'A' + 'a' : *c);
+    }
+    if (!out[0]) {
+        snprintf(out, size, "goods");
+    }
+}
+
+/** The year's goods: unloaded straight into the capital's warehouses, with his letter. Returns 1 if he wrote. */
+static int deliver_goods(const holding_report *r)
+{
+    if (city.form != OLDCITY_FORM_GOODS || !fork_feature_empire_goods() || city.quarters % 4 != 0) {
+        return 0; // goods ride with every fourth quarter: the one that just ended, if this is zero
+    }
+    char good[48];
+    good_name(r->goods_resource ? r->goods_resource : city.good, good, sizeof(good));
+    char text[700];
+    city.last_goods_resource = r->goods_resource;
+    if (r->goods_sent <= 0) {
+        city.last_goods = 0;
+        snprintf(text, sizeof(text), "Our warehouses hold no %s to spare this year; the city needs what little it has. "
+            "%s, governor.", good, city.governor);
+        post_letter(text);
+        log_event("oldcity_goods", "good", good, 0);
+        return 1;
+    }
+    int lost = building_warehouses_add_resource(r->goods_resource, r->goods_sent, 1);
+    int arrived = r->goods_sent - lost;
+    city.last_goods = arrived;
+    char lost_text[200] = "";
+    if (lost > 0) {
+        snprintf(lost_text, sizeof(lost_text), " %d %s found no room in your warehouses, and were lost on the quay.",
+            lost, lost == 1 ? "load" : "loads");
+    }
+    snprintf(text, sizeof(text), "As you asked, %s sends you %d %s of %s from its own warehouses. They are in your "
+        "warehouses now.%s %s, governor.", city.name, r->goods_sent, r->goods_sent == 1 ? "load" : "loads", good,
+        lost_text, city.governor);
+    if (arrived == 0) {
+        snprintf(text, sizeof(text), "%s sent you %d %s of %s, but your warehouses had no room for them, and they "
+            "were lost on the quay. %s, governor.", city.name, r->goods_sent, r->goods_sent == 1 ? "load" : "loads",
+            good, city.governor);
+    }
+    post_letter(text);
+    log_event("oldcity_goods", "good", good, arrived);
+    return 1;
 }
 
 static void on_report(const holding_report *r)
@@ -698,6 +922,12 @@ static void on_report(const holding_report *r)
     city.prev_population = before;
     city.last = *r;
     city.quarters++;
+    if (r->home_x >= 0 && r->home_y >= 0 && (r->home_x || r->home_y)) {
+        city.home_x = r->home_x;
+        city.home_y = r->home_y;
+    }
+    city.good_stock = r->good_stock;
+    city.last_tribute = 0;
     if (first) {
         city.year_people = r->population;
     }
@@ -738,6 +968,7 @@ static void on_report(const holding_report *r)
     if (r->tribute > 0) {
         int home = city.trait == OLDCITY_TRAIT_GREEDY ? r->tribute * 9 / 10 : r->tribute; // a tenth stays with him
         city.total_tribute += home;
+        city.last_tribute = home;
         city.total_skimmed += r->tribute - home;
         city_finance_process_donation(home);
         city.year_tribute += home;
@@ -753,7 +984,7 @@ static void on_report(const holding_report *r)
         snprintf(city.year_why, sizeof(city.year_why), "%s", city.why);
     }
     log_event("oldcity_quarter", "did", city.last_did, r->population);
-    int wrote = 0;
+    int wrote = deliver_goods(r);
     // disasters come at once
     if (r->burned >= 6 || (before > 0 && r->population < before * 85 / 100)) {
         char text[500];
@@ -808,37 +1039,35 @@ static void on_report(const holding_report *r)
 
 void fork_oldcity_on_frame(void)
 {
-    if (!city.active || !city.in_flight) {
-        return;
+    if (data.busy >= 0 && cities[data.busy].in_flight) {
+        select_city(data.busy);
+        holding_report r;
+        if (holding_proc_poll(&r)) {
+            data.busy = -1;
+            on_report(&r);
+        } else if (holding_proc_status() == HOLDING_PROC_FAILED) {
+            data.busy = -1;
+            city.in_flight = 0;
+            city.frozen = 1;
+            char text[400];
+            snprintf(text, sizeof(text), "No messenger has come from %s for many months. Nothing is known of its "
+                "affairs; they will stand as they were until you next load this game.", city.name);
+            post_message("Silence from a city", text);
+            log_event("oldcity_frozen", 0, 0, holding_proc_restarts());
+            holding_proc_reset(); // the other cities get a fresh background copy
+        }
+        select_city(0);
     }
-    holding_report r;
-    if (holding_proc_poll(&r)) {
-        on_report(&r);
-    } else if (holding_proc_status() == HOLDING_PROC_FAILED) {
-        city.in_flight = 0;
-        city.frozen = 1;
-        char text[400];
-        snprintf(text, sizeof(text), "No messenger has come from %s for many months. Nothing is known of its affairs; "
-            "they will stand as they were until you next load this game.", city.name);
-        post_message("Silence from a city", text);
-        log_event("oldcity_frozen", 0, 0, holding_proc_restarts());
-    }
+    pump();
 }
 
-void fork_oldcity_month_end(void)
+/** One city's month: its first quiet quarter, an unanswered plan or request, and whether its quarter is due */
+static void city_month_end(void)
 {
-    if (data.carry && !city.active) {
-        cancel_keep("the player stayed in the same city");
-        return;
-    }
-    data.carried = 0; // a month has passed in the new city: it was a real new game
-    if (!city.active || !fork_feature_holdings_v3()) {
-        return;
-    }
     if (city.kept_month < 0) {
         city.kept_month = now_month();
         log_event("oldcity_begins", 0, 0, 0);
-        start_quarter(); // the first quiet quarter
+        city.due = 1; // the first quiet quarter
         return;
     }
     if (city.frozen) {
@@ -847,6 +1076,7 @@ void fork_oldcity_month_end(void)
     if (city.planning) {
         // no answer within the month: his trait decides
         city.planning = 0;
+        data.busy = -1;
         log_event("oldcity_plan_fallback", "why", "no answer in time", 0);
         plan_by_rule(&data.plan_menu);
     }
@@ -855,8 +1085,27 @@ void fork_oldcity_month_end(void)
     }
     int since = now_month() - city.kept_month;
     if (since > 0 && since % 3 == 0) {
-        start_quarter();
+        city.due = 1;
     }
+}
+
+void fork_oldcity_month_end(void)
+{
+    if (data.carry && !data.carried) {
+        cancel_keep("the player stayed in the same city");
+    }
+    data.carried = 0; // a month has passed in the new city: it was a real new game
+    if (!fork_feature_holdings_v3()) {
+        return;
+    }
+    for (int i = 0; i < OLDCITY_MAX; i++) {
+        if (cities[i].active) {
+            select_city(i);
+            city_month_end();
+        }
+    }
+    select_city(0);
+    pump();
 }
 
 void fork_oldcity_shutdown(void)
@@ -876,8 +1125,10 @@ int fork_oldcity_can_keep(const char **why)
     const char *reason = 0;
     if (!fork_feature_holdings_v3()) {
         reason = "old cities are switched off (holdings_v3 in features.json)";
-    } else if (city.active) {
-        reason = "you already keep an old city";
+    } else if (used_count() >= OLDCITY_MAX) {
+        reason = "you already keep as many old cities as you can govern";
+    } else if (!fork_empire_mode_active() && used_count() > 0) {
+        reason = "you already keep an old city"; // outside Empire mode, one old city as before
     }
     if (why) {
         *why = reason;
@@ -885,9 +1136,29 @@ int fork_oldcity_can_keep(const char **why)
     return reason == 0;
 }
 
+static void name_city(const char *from)
+{
+    char name[OLDCITY_NAME_LENGTH * 2];
+    snprintf(name, sizeof(name), "%s", from ? from : "");
+    int k = 0;
+    for (int i = 0; name[i] && k < OLDCITY_NAME_LENGTH - 1; i++) {
+        if ((unsigned char) name[i] < 128) {
+            city.name[k++] = name[i];
+        }
+    }
+    city.name[k] = 0;
+    if (!city.name[0]) {
+        snprintf(city.name, sizeof(city.name), "your old city");
+    }
+}
+
+/** Saves the city being played as a plain save, without the fork's trailer: the empire stays in the player's save */
 static int snapshot_current_city(void)
 {
-    if (!make_paths() || !game_file_write_saved_game(data.in_path)) {
+    int was = fork_save_ext_set_bare(1);
+    int ok = make_paths() && game_file_write_saved_game(data.in_path);
+    fork_save_ext_set_bare(was);
+    if (!ok) {
         return 0;
     }
     int len = 0;
@@ -900,27 +1171,31 @@ static int snapshot_current_city(void)
     city.save_len = len;
     char name[OLDCITY_NAME_LENGTH * 2];
     encoding_to_utf8(scenario_name(), name, sizeof(name), 0);
-    int k = 0;
-    for (int i = 0; name[i] && k < OLDCITY_NAME_LENGTH - 1; i++) {
-        if ((unsigned char) name[i] < 128) {
-            city.name[k++] = name[i];
-        }
-    }
-    city.name[k] = 0;
-    if (!city.name[0]) {
-        snprintf(city.name, sizeof(city.name), "your old city");
-    }
+    name_city(name);
+    fork_empire_home_position(&city.home_x, &city.home_y);
     return 1;
 }
 
 static void begin(int trait, const char *governor)
 {
     city.tribute = OLDCITY_TRIBUTE_NORMAL;
+    city.form = OLDCITY_FORM_DENARII;
     appoint(governor, trait);
     memset(&city.last, 0, sizeof(city.last));
     city.quarters = 0;
     city.frozen = 0;
-    holding_proc_reset();
+}
+
+/** Selects a free slot at the end of the list, or returns 0 */
+static int new_slot(void)
+{
+    int n = used_count();
+    if (n >= OLDCITY_MAX) {
+        return 0;
+    }
+    select_city(n);
+    clear_city();
+    return 1;
 }
 
 const char *fork_oldcity_keep(int candidate_index)
@@ -933,14 +1208,18 @@ const char *fork_oldcity_keep(int candidate_index)
     int traits[2];
     fork_oldcity_candidates(names, traits);
     int c = candidate_index ? 1 : 0;
-    if (!snapshot_current_city()) {
+    if (!new_slot() || !snapshot_current_city()) {
+        clear_city();
+        select_city(0);
         return "the city could not be saved for its governor";
     }
     begin(traits[c], names[c]);
-    city.active = 0;  // it becomes a holding when the new city starts
+    city.pending = 1;  // it becomes an old city when the new one starts
     city.kept_month = -1;
     data.carry = 1;
+    fork_empire_mode_carry();
     log_event("oldcity_kept", "governor", names[c], 0);
+    select_city(0);
     return 0;
 }
 
@@ -1018,7 +1297,80 @@ const char *fork_oldcity_replace_governor(void)
 
 int fork_oldcity_needs_attention(void)
 {
-    return city.active && (city.ask_amount || city.danger_quarters || city.frozen);
+    for (int i = 0; i < OLDCITY_MAX; i++) {
+        if (cities[i].active && (cities[i].ask_amount || cities[i].danger_quarters || cities[i].frozen)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// ---- Standing orders, from the province panel on the empire map ----
+
+/** Light, normal and heavy tribute in denarii, then goods once a year, then nothing so it grows */
+const char *fork_oldcity_cycle_form(int index)
+{
+    int i = active_index(index);
+    if (i < 0) {
+        return "no such city";
+    }
+    select_city(i);
+    if (city.form == OLDCITY_FORM_DENARII && city.tribute < OLDCITY_TRIBUTE_HEAVY) {
+        city.tribute++;
+    } else if (city.form == OLDCITY_FORM_DENARII) {
+        city.form = fork_feature_empire_goods() ? OLDCITY_FORM_GOODS : OLDCITY_FORM_NONE;
+    } else if (city.form == OLDCITY_FORM_GOODS) {
+        city.form = OLDCITY_FORM_NONE;
+    } else {
+        city.form = OLDCITY_FORM_DENARII;
+        city.tribute = OLDCITY_TRIBUTE_LIGHT;
+    }
+    static const char *FORMS[OLDCITY_FORMS] = { "denarii", "goods", "nothing" };
+    log_event("oldcity_order", "asks", city.form == OLDCITY_FORM_DENARII ? TRIBUTE_NAMES[city.tribute] :
+        FORMS[city.form], 0);
+    select_city(0);
+    return 0;
+}
+
+const char *fork_oldcity_cycle_good(int index)
+{
+    int i = active_index(index);
+    if (i < 0) {
+        return "no such city";
+    }
+    select_city(i);
+    int g = city.good;
+    do {
+        g = (g + 1) % RESOURCE_MAX; // 0: whatever its warehouses hold most of
+    } while (g != 0 && (g < RESOURCE_MIN || resource_is_food(g)));
+    city.good = g;
+    char name[48];
+    good_name(g, name, sizeof(name));
+    log_event("oldcity_order", "good", g ? name : "his choice", 0);
+    select_city(0);
+    return 0;
+}
+
+const char *fork_oldcity_recall(int index)
+{
+    int i = active_index(index);
+    if (i < 0) {
+        return "no such city";
+    }
+    select_city(i);
+    const char *why = fork_oldcity_replace_governor();
+    select_city(0);
+    return why;
+}
+
+int fork_oldcity_months_to_goods(int index)
+{
+    int i = index < 0 ? (int) (cur - cities) : active_index(index);
+    if (i < 0 || cities[i].form != OLDCITY_FORM_GOODS) {
+        return -1;
+    }
+    int quarters_left = (4 - cities[i].quarters % 4) % 4; // goods come with every fourth report
+    return quarters_left ? quarters_left * 3 : 12;
 }
 
 // ---- Debug and the self-test ----
@@ -1029,7 +1381,9 @@ const char *fork_oldcity_debug_keep_here(int trait)
     if (!fork_oldcity_can_keep(&why)) {
         return why;
     }
-    if (!snapshot_current_city()) {
+    if (!new_slot() || !snapshot_current_city()) {
+        clear_city();
+        select_city(0);
         return "the city could not be saved";
     }
     char names[2][OLDCITY_GOVERNOR_LENGTH];
@@ -1039,22 +1393,75 @@ const char *fork_oldcity_debug_keep_here(int trait)
     city.active = 1;
     city.kept_month = now_month();
     log_event("oldcity_kept", "governor", city.governor, 0);
+    select_city(0);
+    return 0;
+}
+
+const char *fork_oldcity_debug_add(const char *path, int trait)
+{
+    if (!fork_feature_holdings_v3()) {
+        return "old cities are switched off (holdings_v3 in features.json)";
+    }
+    int len = 0;
+    uint8_t *bytes = path ? read_file(path, &len) : 0;
+    if (!bytes) {
+        return "cannot read that save";
+    }
+    if (!new_slot()) {
+        free(bytes);
+        return "you already keep as many old cities as you can govern";
+    }
+    city.save = bytes;
+    city.save_len = len;
+    // "Syracusae 03-12-26 21-30.svx" is Syracusae
+    const char *base = strrchr(path, '/');
+    char name[OLDCITY_NAME_LENGTH];
+    snprintf(name, sizeof(name), "%s", base ? base + 1 : path);
+    for (char *c = name; *c; c++) {
+        if (*c == '.' || (*c == ' ' && c[1] >= '0' && c[1] <= '9')) {
+            *c = 0;
+            break;
+        }
+    }
+    name_city(name);
+    char names[2][OLDCITY_GOVERNOR_LENGTH];
+    int traits[2];
+    fork_oldcity_candidates(names, traits);
+    begin(bound(trait, 0, OLDCITY_TRAITS - 1), names[0]);
+    city.active = 1;
+    city.kept_month = now_month();
+    city.due = 1; // its first quiet quarter, at once
+    log_event("oldcity_kept", "governor", city.governor, 0);
+    select_city(0);
+    pump();
     return 0;
 }
 
 const char *fork_oldcity_debug_quarter(void)
 {
-    if (!city.active) {
-        return "no old city";
+    const char *why = "no old city";
+    for (int i = 0; i < OLDCITY_MAX; i++) {
+        if (cities[i].active && !cities[i].frozen) {
+            cities[i].due = 1;
+            why = 0;
+        }
     }
-    if (city.in_flight || city.planning) {
-        return "a quarter is already under way";
+    if (why) {
+        return why;
     }
-    if (city.frozen) {
-        return "the old city is frozen";
+    pump();
+    return data.busy >= 0 ? 0 : "the quarter could not start";
+}
+
+void fork_oldcity_debug_goods_now(int index, int loyalty)
+{
+    int i = active_index(index);
+    if (i < 0) {
+        return;
     }
-    start_quarter();
-    return city.in_flight || city.planning ? 0 : "the quarter could not start";
+    cities[i].form = OLDCITY_FORM_GOODS;
+    cities[i].loyalty = bound(loyalty, 0, 100);
+    cities[i].quarters += (3 - cities[i].quarters % 4 + 4) % 4; // the next quarter is the year's fourth
 }
 
 void fork_oldcity_debug_kill_child(void)
@@ -1064,18 +1471,27 @@ void fork_oldcity_debug_kill_child(void)
 
 void fork_oldcity_debug_status(void)
 {
-    char line[300];
-    snprintf(line, sizeof(line), "%s: %d people, mood %d, treasury %d, quarters %d, in flight %d, frozen %d, restarts %d",
-        city.active ? city.name : "no old city", city.last.population, city.last.mood, city.last.treasury,
-        city.quarters, city.in_flight, city.frozen, holding_proc_restarts());
-    log_info("Old city", line, 0);
+    if (!fork_oldcity_count()) {
+        log_info("Old city", "no old city", 0);
+    }
+    for (int i = 0; i < OLDCITY_MAX; i++) {
+        if (!cities[i].active) {
+            continue;
+        }
+        const fork_oldcity *c = &cities[i];
+        char line[300];
+        snprintf(line, sizeof(line), "%s: %d people, mood %d, treasury %d, quarters %d, in flight %d, due %d, "
+            "frozen %d, restarts %d, at %d,%d", c->name, c->last.population, c->last.mood, c->last.treasury,
+            c->quarters, c->in_flight, c->due, c->frozen, holding_proc_restarts(), c->home_x, c->home_y);
+        log_info("Old city", line, 0);
+    }
 }
 
 void fork_oldcity_debug_forget(void)
 {
     holding_proc_reset();
     data.carry = data.carried = 0;
-    clear_city();
+    clear_all();
 }
 
 int fork_oldcity_debug_carried(void)
@@ -1085,24 +1501,49 @@ int fork_oldcity_debug_carried(void)
 
 int fork_oldcity_debug_busy(void)
 {
-    return city.in_flight || city.planning;
+    if (data.busy >= 0) {
+        return 1;
+    }
+    for (int i = 0; i < OLDCITY_MAX; i++) {
+        if (cities[i].active && cities[i].due && !cities[i].frozen) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 // ---- Answers: Reply on any of his letters ----
 
 enum { REPLY_FUND, REPLY_REFUSE, REPLY_SEND, REPLY_LIGHTER, REPLY_HEAVIER, REPLY_REPLACE };
 
+/** Finds the city that wrote this letter, and makes it the one the Reply answers */
 int fork_oldcity_owns_letter(int custom_message_id)
 {
-    if (!city.active || custom_message_id <= 0) {
+    if (custom_message_id <= 0) {
         return 0;
     }
-    for (int i = 0; i < letters.count; i++) {
-        if (letters.ids[i] == custom_message_id) {
-            return 1;
+    for (int c = 0; c < OLDCITY_MAX; c++) {
+        if (!cities[c].active) {
+            continue;
+        }
+        for (int i = 0; i < cities[c].mail.count; i++) {
+            if (cities[c].mail.ids[i] == custom_message_id) {
+                data.reply_city = c;
+                return 1;
+            }
         }
     }
     return 0;
+}
+
+/** Selects the city being answered; 0 if there is none */
+static int select_reply_city(void)
+{
+    if (data.reply_city < 0 || !cities[data.reply_city].active) {
+        return 0;
+    }
+    select_city(data.reply_city);
+    return 1;
 }
 
 static int reply_kinds(int *kinds)
@@ -1126,13 +1567,16 @@ static int reply_kinds(int *kinds)
 int fork_oldcity_reply_count(void)
 {
     int kinds[6];
-    return city.active ? reply_kinds(kinds) : 0;
+    return select_reply_city() ? reply_kinds(kinds) : 0;
 }
 
 const char *fork_oldcity_reply_label(int index)
 {
     static char label[96];
     int kinds[6];
+    if (!select_reply_city()) {
+        return "";
+    }
     int n = reply_kinds(kinds);
     if (index < 0 || index >= n) {
         return "";
@@ -1151,8 +1595,11 @@ const char *fork_oldcity_reply_label(int index)
 const char *fork_oldcity_reply(int index)
 {
     int kinds[6];
+    if (!select_reply_city()) {
+        return "no such answer";
+    }
     int n = reply_kinds(kinds);
-    if (!city.active || index < 0 || index >= n) {
+    if (index < 0 || index >= n) {
         return "no such answer";
     }
     switch (kinds[index]) {
@@ -1173,10 +1620,16 @@ const char *fork_oldcity_reply(int index)
 
 const char *fork_oldcity_governor_name(void)
 {
-    return city.active ? city.governor : "";
+    return select_reply_city() ? city.governor : "";
 }
 
 int fork_oldcity_debug_last_letter(void)
 {
-    return letters.count ? letters.ids[letters.count - 1] : 0;
+    int best = 0;
+    for (int c = 0; c < OLDCITY_MAX; c++) {
+        if (cities[c].active && cities[c].mail.count && cities[c].mail.ids[cities[c].mail.count - 1] > best) {
+            best = cities[c].mail.ids[cities[c].mail.count - 1];
+        }
+    }
+    return best;
 }

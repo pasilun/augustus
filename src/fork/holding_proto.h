@@ -50,6 +50,8 @@ typedef struct {
     char out[HOLDING_PROTO_PATH];
     int months;
     int invasions;            /**< leave the scenario's invasions in (switch v3_invasions) */
+    int good;                 /**< goods tribute: the good asked for (0: the one it holds most of) */
+    int goods_loads;          /**< goods tribute: loads to take from its warehouses (at most half its stock) */
     int n_actions;
     holding_action actions[HOLDING_PROTO_MAX_ACTIONS];
 } holding_command;
@@ -96,6 +98,11 @@ typedef struct {
     holding_menu_item prepare_health;
     holding_menu_item prepare_collapse;
     int ms;
+    // the empire: where it sits on the empire map, and its goods
+    int home_x, home_y;       /**< centre of its own city on the empire map (-1: none) */
+    int best_good, best_good_loads; /**< the good its warehouses hold most of, in loads */
+    int goods_resource, goods_sent; /**< the goods tribute taken this quarter */
+    int good_stock;           /**< loads of the asked-for good left in its warehouses */
 } holding_report;
 
 int holding_proto_write_command(const holding_command *c, char *out, int size);
