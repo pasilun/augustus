@@ -111,8 +111,8 @@ Empire" on the campaign list, up to 3 old cities served in turn by one backgroun
 provinces on the empire map with a panel of standing orders, goods once a year straight to the warehouses with a
 letter. Rungs 1-3 pass; tech lead and writer reviewed. Then, after the team's review of Claude's screen review: recall
 with a choice of successor and his letter, goods kept when there is no room, the province outline, the real goods line
-with the good's picture, the entry's own description (FORK.md "After the team's review"). Waiting on Patrik: his report from the one-old-city build he is
-playing, then a play of Empire mode (keep, tune or cut each of goods, panel, governors; the brief's cut criteria). To
+with the good's picture, the entry's own description (FORK.md "After the team's review"). Patrik played the one-old-city build (6 December, Playtest Log): it works, but old cities matter too little and the
+Emperor was barely noticed; he wants old cities that do and matter more. Next: agree with him what "more" is, then a play of Empire mode (keep, tune or cut each of goods, panel, governors; the brief's cut criteria). To
 decide with him: the entry's name ("Caesar III: Empire", the writer suggests "Empire campaign") and whether it needs
 its own description. Next build, after his go: swapping into an old city (own switch; the capture/restore round trip
 is already in the self-test). Switches: `empire_mode`, `empire_goods`, `empire_provinces`, `holdings_v3`, `v3_growth`,
