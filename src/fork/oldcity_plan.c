@@ -581,3 +581,118 @@ int oldcity_sidebar_matches(int trade_route_filter, int by_resource, int by_sell
     }
     return selected <= 0 || selected == good;
 }
+
+// ---- The province panel's report on the city ----
+
+int oldcity_plan_built(const holding_report *r)
+{
+    if (r->built > 0) {
+        return r->built;
+    }
+    return r->built_type ? 1 : 0;
+}
+
+const char *oldcity_mood_word(int mood)
+{
+    return mood >= 75 ? "happy" : mood >= 55 ? "content" : mood >= 40 ? "uneasy" : mood >= 20 ? "unhappy" :
+        "on the edge of revolt";
+}
+
+static int put(char *out, int size, int len, const char *format, ...)
+{
+    if (len >= size - 1) {
+        return len;
+    }
+    va_list args;
+    va_start(args, format);
+    int n = vsnprintf(out + len, size - len, format, args);
+    va_end(args);
+    return n < 0 ? len : len + n;
+}
+
+void oldcity_plan_did(const holding_report *r, char *out, int size)
+{
+    int len = 0;
+    out[0] = 0;
+    int built = oldcity_plan_built(r);
+    if (built == 1) {
+        len = put(out, size, len, "built %s", oldcity_building_name(r->built_type));
+    } else if (built > 1) {
+        len = put(out, size, len, "built %d buildings, the last %s", built, oldcity_building_name(r->built_type));
+    }
+    if (r->repaired > 0) {
+        len = put(out, size, len, "%srebuilt %d ruin%s", len ? ", " : "", r->repaired, r->repaired == 1 ? "" : "s");
+    }
+    if (r->festival) {
+        len = put(out, size, len, "%sheld a festival", len ? ", " : "");
+    }
+    if (r->complied) {
+        len = put(out, size, len, "%ssent Caesar his request", len ? ", " : "");
+    }
+    if (r->tribute > 0) {
+        len = put(out, size, len, "%ssent %d Dn home", len ? ", " : "", r->tribute);
+    }
+    if (!len) {
+        snprintf(out, size, "kept the books and built nothing");
+    }
+}
+
+static int summary(const holding_report *r, int prev_population, int built_total, int me,
+    char clauses[OLDCITY_CLAUSES][OLDCITY_CLAUSE_LENGTH])
+{
+    const char *he = me ? "I" : "he";
+    int n = 0;
+    char buf[OLDCITY_CLAUSE_LENGTH];
+    int change = prev_population > 0 ? r->population - prev_population : 0;
+    if (change != 0) {
+        snprintf(clauses[n++], OLDCITY_CLAUSE_LENGTH, "%d people (%s %d), %s.", r->population,
+            change < 0 ? "down" : "up", change < 0 ? -change : change, oldcity_mood_word(r->mood));
+    } else {
+        snprintf(clauses[n++], OLDCITY_CLAUSE_LENGTH, "%d people, %s.", r->population, oldcity_mood_word(r->mood));
+    }
+    if (r->treasury >= 0) {
+        snprintf(clauses[n++], OLDCITY_CLAUSE_LENGTH, "Treasury %d Dn.", r->treasury);
+    } else {
+        snprintf(clauses[n++], OLDCITY_CLAUSE_LENGTH, "In debt by %d Dn.", -r->treasury);
+    }
+    if (built_total > 0) {
+        snprintf(clauses[n++], OLDCITY_CLAUSE_LENGTH, "%d buildings, %d built since %s took charge.", r->buildings,
+            built_total, he);
+    } else {
+        snprintf(clauses[n++], OLDCITY_CLAUSE_LENGTH, "%d buildings, none built since %s took charge.",
+            r->buildings, he);
+    }
+    oldcity_plan_did(r, buf, sizeof(buf));
+    snprintf(clauses[n++], OLDCITY_CLAUSE_LENGTH, "Last quarter %s %s.", he, buf);
+    oldcity_plan_concerns(r, buf, sizeof(buf));
+    if (buf[0]) {
+        snprintf(clauses[n++], OLDCITY_CLAUSE_LENGTH, "%s concerned: %s", me ? "I am" : "He is", buf);
+    }
+    oldcity_plan_events(r, buf, sizeof(buf));
+    if (strcmp(buf, "A quiet quarter.") != 0 && buf[0]) {
+        buf[0] = (char) (buf[0] >= 'A' && buf[0] <= 'Z' ? buf[0] + 32 : buf[0]);
+        snprintf(clauses[n++], OLDCITY_CLAUSE_LENGTH, "It brought %s", buf);
+    }
+    return n;
+}
+
+int oldcity_plan_summary(const holding_report *r, int prev_population, int built_total,
+    char clauses[OLDCITY_CLAUSES][OLDCITY_CLAUSE_LENGTH])
+{
+    return summary(r, prev_population, built_total, 0, clauses);
+}
+
+void oldcity_plan_report_letter(const holding_report *r, int prev_population, int built_total, const char *why,
+    const char *city, const char *governor, char *out, int size)
+{
+    char clauses[OLDCITY_CLAUSES][OLDCITY_CLAUSE_LENGTH];
+    int n = summary(r, prev_population, built_total, 1, clauses);
+    int len = put(out, size, 0, "You asked how %s fares. ", city);
+    for (int i = 0; i < n; i++) {
+        len = put(out, size, len, "%s ", clauses[i]);
+    }
+    if (why && why[0]) {
+        len = put(out, size, len, "%s ", why);
+    }
+    put(out, size, len, "%s, governor.", governor);
+}

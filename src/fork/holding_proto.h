@@ -78,7 +78,8 @@ typedef struct {
     int tax;                  /**< its tax rate after the quarter */
     int taxes;                /**< taxes collected this quarter */
     int tribute;              /**< denarii it sent home */
-    int built_type;           /**< 0: nothing was built */
+    int built_type;           /**< 0: nothing was built; else the last kind built */
+    int built;                /**< buildings really placed this quarter (an older report: 0, see oldcity_plan_built) */
     int spent;
     int repaired;
     int festival;             /**< a festival was held */
@@ -109,6 +110,10 @@ int holding_proto_write_command(const holding_command *c, char *out, int size);
 int holding_proto_parse_command(const char *line, holding_command *c);
 int holding_proto_write_report(const holding_report *r, char *out, int size);
 int holding_proto_parse_report(const char *line, holding_report *r);
+
+/** A workshop makes nothing without raw material: true when its workshops outnumber what feeds them (one farm or
+ * mine to a workshop), so the governor builds the farm or mine before another workshop. */
+int holding_supply_short(int workshops, int producers);
 
 /** Line assembly for a nonblocking pipe: feed bytes, take whole lines. Lines longer than the max are dropped. */
 typedef struct {

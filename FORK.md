@@ -388,8 +388,33 @@ name: the screen check's real path names the next mission Miletus.)
   good it sends (not the "buys" filter). Pure rules `oldcity_sidebar_compare/matches` in `oldcity_plan.c` (14 checks);
   drawing in `empire_province.c`. Works with one old city outside Empire mode. Screen check shots 15a/15b.
 
+- **The governor's report in the province panel** (6 December, Patrik: "no sense of how my holding is doing"; he chose a summary over a
+  new letter type). The panel (switch `empire_provinces`) now says, in up to three lines of the game's own font, what a
+  player in his place would look up: people (up/down since the quarter before) and mood in the advisors' words, the
+  treasury, buildings and how many he has **really placed since he took charge** (`total_built`, an `I()` field of the OLDC v2
+  JSON, 0 in old saves, reset when a new governor is appointed), his last quarter as it really happened (`oldcity_plan_did`: built,
+  rebuilt ruins, festival, Caesar's request, sent home), his concerns and what the quarter brought (`oldcity_plan_concerns/events`),
+  and last the tribute sentence (the trade list beside it shows that too). Whole sentences are packed into the lines by measured
+  width; what does not fit is dropped from the end, never cut. A **Report** button (beside Tribute/Goods/Recall, 150 px each)
+  posts the same facts as a letter "From the governor of X" in his own voice, with his own reason for the quarter: only when
+  pressed, no timer, no AI call. Pure text in `oldcity_plan.c` (`oldcity_plan_summary/report_letter/did`, `oldcity_mood_word`);
+  the report carries a new `built` count (`holding_report`, old reports read 0 and count `built_type` as one); no save version bump.
+  Screen check 16a/16a2; self-test: the count survives a save, Report posts one letter.
+- **Did the governor really build?** (6 December) Yes, and it is charged, placed on a new plot each time and staffed (checked on
+  Syracusae's real save by counting buildings by type, `FORK_SIM_CENSUS=1`, and by driving the background copy by hand: +1 oil
+  workshop and 50 Dn per quarter). `last_did`/the play log say "built X" from the plan at dispatch, not from the result.
+  What made it invisible: growth picked "more of what the city has most of" with a bonus for house goods, so 13 (later 17) oil
+  workshops stood beside one olive farm and made no oil, and no homes were ever offered, so the city stayed at about 1950 people.
+  **Fixed:** a workshop is offered only while workshops <= what feeds them (`holding_supply_short`); otherwise he builds the farm or
+  mine, searched on the whole map when nothing is free near the old ones (Syracusae: iron mines for its weapons workshops; no
+  olive-farm site exists, so he builds nothing more). **Not done** (own slice): housing growth (vacant lots), so a holding's
+  people can grow; cultural and service buildings.
+
 ## Verified
 
+- Old-city report (6 December): fork_tests 871 checks normal and ASan/UBSan; self-test 207 checks (204 before) on a grown
+  save, mock AI, run on the Mac without xvfb; screen check shots 15, 16a (panel after a quarter with a build, 800x600: three lines,
+  nothing overlaps) and 16a2 (the Report letter) read by Claude. Not run: a live AI quarter.
 - Empire mode step 1 fixes (6 December): self-test 204 checks (held goods through a save and to the capital once
   there is room; recall appoints the chosen successor for 300 Dn with his letter); screen check of the governor choice,
   the selected province, the goods panel with the good's picture, the successor choice, the new governor's letter, the

@@ -152,6 +152,7 @@ static void run_quarter(const holding_command *c, holding_report *r)
                 int cost = build_at(a->type, a->x, a->y);
                 if (cost) {
                     r->built_type = a->type;
+                    r->built++;
                     r->spent += cost;
                 }
                 break;
@@ -161,6 +162,7 @@ static void run_quarter(const holding_command *c, holding_report *r)
                 int cost = build_at(a->type, a->x, a->y);
                 if (cost) {
                     r->built_type = a->type;
+                    r->built++;
                     r->spent += cost;
                 }
                 break;

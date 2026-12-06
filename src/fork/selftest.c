@@ -578,6 +578,19 @@ static void run_empire_step1(const char *saved)
     }
     check(size2 - sum2 < size1 - sum_saves + 4096, "the save does not grow beyond its cities' own saves");
 
+    // the province report: what he really built since he took charge survives a save; Report posts his letter once
+    int built_before = fork_oldcity_at(0)->total_built;
+    int built_sum = 0;
+    for (int i = 0; i < fork_oldcity_count(); i++) {
+        built_sum += fork_oldcity_at(i)->total_built;
+    }
+    printf("[fork selftest] built since the governors took charge: %d (first city %d)\n", built_sum, built_before);
+    check(game_file_load_saved_game(path) == FILE_LOAD_SUCCESS && fork_oldcity_count() == 3 &&
+        fork_oldcity_at(0)->total_built == built_before, "what he has built since he took charge survives a save");
+    int posted = custom_messages_count();
+    check(fork_oldcity_post_report(0) == 0 && custom_messages_count() == posted + 1, "Report posts his letter, once");
+    check(fork_oldcity_post_report(7) != 0 && custom_messages_count() == posted + 1, "no letter from a city that is not there");
+
     // goods: the year's fourth quarter takes up to half its stock of the good and unloads it in the capital
     const fork_oldcity *g = fork_oldcity_at(0);
     check(g->last.best_good > 0, "the old city's warehouses hold something");
