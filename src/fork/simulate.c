@@ -3,6 +3,7 @@
 #include "fork/holding_child.h"
 #include "fork/holding_sim.h"
 #include "fork/holding_play.h"
+#include "fork/holding_vanilla.h"
 #include "fork/ai.h"
 #include "ai/request.h"
 #include "cJSON/cJSON.h"
@@ -332,7 +333,7 @@ static struct {
     double cost;
     int calls;
     int failures;
-    char last_report[4096];
+    char last_report[8192];
 } llm;
 
 static void llm_answered(const ai_request *req, const ai_response *resp)
@@ -349,14 +350,20 @@ static void llm_answered(const ai_request *req, const ai_response *resp)
     }
 }
 
-static void llm_quarter(int careless, int quarter, int year_month)
+static void llm_quarter(int careless, int vanilla, int quarter, int year_month)
 {
     holding_play_site sites[HOLDING_PLAY_MAX_SITES];
-    int n_sites = holding_play_find_sites(sites, HOLDING_PLAY_MAX_SITES);
-    static char briefing[16384];
-    holding_play_briefing(briefing, sizeof(briefing), sites, n_sites);
+    int n_sites = 0;
+    static char briefing[32768];
+    if (vanilla) {
+        holding_vanilla_briefing(briefing, sizeof(briefing));
+    } else {
+        n_sites = holding_play_find_sites(sites, HOLDING_PLAY_MAX_SITES);
+        holding_play_briefing(briefing, sizeof(briefing), sites, n_sites);
+    }
     static char system_text[8192];
-    snprintf(system_text, sizeof(system_text), "%s\n%s", holding_play_rules(), careless ?
+    snprintf(system_text, sizeof(system_text), "%s\n%s", vanilla ? holding_vanilla_rules() : holding_play_rules(),
+        careless ?
         "Your character: you are idle and careless. You do the least you can get away with, rarely spend, and "
         "prefer whatever is quickest." :
         "Your character: you are able and diligent. You want this city to grow large and prosperous.");
@@ -371,7 +378,7 @@ static void llm_quarter(int careless, int quarter, int year_month)
     req.system = system_text;
     req.state = briefing;
     req.question = question;
-    req.max_tokens = 1200;
+    req.max_tokens = getenv("FORK_SIM_MAX_TOKENS") ? atoi(getenv("FORK_SIM_MAX_TOKENS")) : 1200;
     llm.answered = 0;
     llm.answer[0] = 0;
     if (!fork_ai_submit(&req, llm_answered)) {
@@ -380,7 +387,8 @@ static void llm_quarter(int careless, int quarter, int year_month)
         return;
     }
     fork_ai_flush(120000);
-    int done = holding_play_execute(llm.answer, sites, n_sites, llm.last_report, sizeof(llm.last_report));
+    int done = vanilla ? holding_vanilla_execute(llm.answer, llm.last_report, sizeof(llm.last_report)) :
+        holding_play_execute(llm.answer, sites, n_sites, llm.last_report, sizeof(llm.last_report));
     cJSON *line = cJSON_CreateObject();
     cJSON_AddNumberToObject(line, "quarter", quarter + 1);
     cJSON_AddNumberToObject(line, "sites", n_sites);
@@ -453,8 +461,9 @@ static void print_governance_year(int year, const governance_totals *t)
 static int governance_run(const char *mode, int months, void (*pump_window_events)(void))
 {
     int able = strcmp(mode, "able") == 0;
-    int use_llm = strncmp(mode, "llm", 3) == 0;
-    int careless = strcmp(mode, "llm-careless") == 0;
+    int vanilla = strncmp(mode, "map", 3) == 0;
+    int use_llm = strncmp(mode, "llm", 3) == 0 || vanilla;
+    int careless = strstr(mode, "careless") != 0;
     int idle = strcmp(mode, "none") == 0;
     if (use_llm) {
         fork_ai_init();
@@ -473,7 +482,7 @@ static int governance_run(const char *mode, int months, void (*pump_window_event
         if ((m - 1) % 3 == 0) {
             holding_sim_remove_herds();
             if (use_llm) {
-                llm_quarter(careless, (m - 1) / 3, m);
+                llm_quarter(careless, vanilla, (m - 1) / 3, m);
             } else if (!idle) {
                 governance_quarter(able, (m - 1) / 3, &t);
             }

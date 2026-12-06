@@ -52,7 +52,7 @@ static const buildable BUILDABLE[] = {
 };
 #define NUM_BUILDABLE (int) (sizeof(BUILDABLE) / sizeof(BUILDABLE[0]))
 
-static building_type buildable_type(const char *name)
+building_type holding_play_buildable_type(const char *name)
 {
     for (int i = 0; i < NUM_BUILDABLE; i++) {
         if (strcmp(BUILDABLE[i].name, name) == 0) {
@@ -300,6 +300,9 @@ void holding_play_briefing(char *buf, size_t size, const holding_play_site *site
     house_needs(buf, size);
     city_buildings(buf, size);
     stocks(buf, size);
+    if (!n_sites) {
+        return;
+    }
     append(buf, size, "Sites (blocks of %dx%d tiles by a road; build orders name a site):\n", BLOCK, BLOCK);
     for (int i = 0; i < n_sites; i++) {
         const holding_play_site *s = &sites[i];
@@ -405,7 +408,7 @@ int holding_play_execute(const char *answer, const holding_play_site *sites, int
             done += placed > 0;
         } else if (strcmp(what, "build") == 0) {
             const char *name = json_string(order, "what");
-            building_type type = buildable_type(name);
+            building_type type = holding_play_buildable_type(name);
             if (type == BUILDING_NONE) {
                 append(report, size, "- build %s: not a building you can order.\n", name);
                 continue;

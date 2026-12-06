@@ -138,6 +138,18 @@ void fork_ai_init(void)
     }
     for (int i = 0; i < data.roles.num_roles; i++) {
         ai_role *role = &data.roles.roles[i];
+        // Experiments only (FORK_SIMULATE): another model or reasoning effort for the governor's role
+        const char *sim_model = getenv("FORK_SIMULATE") ? getenv("FORK_SIM_MODEL") : 0;
+        const char *sim_reasoning = getenv("FORK_SIMULATE") ? getenv("FORK_SIM_REASONING") : 0;
+        if (strcmp(role->name, "governor_plan") == 0) {
+            if (sim_model && *sim_model) {
+                snprintf(role->model, sizeof(role->model), "%s", sim_model);
+                role->cheap_model[0] = 0;
+            }
+            if (sim_reasoning && *sim_reasoning) {
+                snprintf(role->reasoning, sizeof(role->reasoning), "%s", sim_reasoning);
+            }
+        }
         data.providers[i] = create_provider(role);
         if (data.providers[i]) {
             ai_worker_set_provider(data.worker, role->name, data.providers[i]);

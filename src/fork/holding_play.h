@@ -1,6 +1,8 @@
 #ifndef FORK_HOLDING_PLAY_H
 #define FORK_HOLDING_PLAY_H
 
+#include "building/type.h"
+
 #include <stddef.h>
 
 /**
@@ -45,5 +47,8 @@ const char *holding_play_rules(void);
  * what the game did into report (fed back next quarter). Returns the number of orders the game carried out.
  */
 int holding_play_execute(const char *answer, const holding_play_site *sites, int n_sites, char *report, size_t size);
+
+/** The building a model's name stands for (well, wheat_farm, temple_ceres...), BUILDING_NONE if none. */
+building_type holding_play_buildable_type(const char *name);
 
 #endif // FORK_HOLDING_PLAY_H
