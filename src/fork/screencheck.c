@@ -54,6 +54,7 @@ typedef enum {
     STEP_E_NEXT,
     STEP_EMPIRE_WAIT,
     STEP_PROVINCES,
+    STEP_HOME,
     STEP_PANEL,
     STEP_PANEL_GOODS,
     STEP_GOODS_WAIT,
@@ -349,6 +350,22 @@ void fork_screencheck_on_frame(void)
                     fail("not every old city is on the empire map");
                 }
                 shot("14 the next mission: its empire map, Syracusae a province");
+                next(STEP_HOME);
+            }
+            break;
+        case STEP_HOME:
+            if (data.frames == 2) {
+                int hx, hy, x[OLDCITY_MAX], y[OLDCITY_MAX];
+                fork_empire_home_position(&hx, &hy);
+                fork_empire_province_debug_markers(x, y, OLDCITY_MAX);
+                const fork_oldcity *c = fork_oldcity_at(0);
+                // from the province (on screen at x[0]) to the new home city, both in empire-map coordinates
+                empire_scroll_map(hx - c->home_x - (screen_width() / 4 - x[0]) + 120, hy - c->home_y);
+                printf("[fork screencheck] the new home city is at %d,%d on the empire map\n", hx, hy);
+                window_invalidate();
+            }
+            if (ready()) {
+                shot("14b the new home city on the same map");
                 next(STEP_PANEL);
             }
             break;
