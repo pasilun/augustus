@@ -165,17 +165,19 @@ Keep this list short; every line here is a potential merge conflict.
 | `src/window/message_dialog.c` | `fork_message_text()` around `lang_get_message()` in `get_custom_or_standard_lang_message()`; `fork_reply_draw_button()` in `draw_foreground_normal()`; `fork_reply_handle_button()` first in `handle_input_normal()` |
 | `src/city/message.c` | `fork_on_city_message()` in `city_message_post()`, before the pop-up opens |
 | `src/graphics/window.h` | `WINDOW_FORK_EMPEROR_REPLY`, `WINDOW_FORK_CITIZENS`, `WINDOW_FORK_HOLDINGS` and `WINDOW_FORK_OLDCITY` at the end of `window_id` |
-| `src/game/file.c` | `fork_new_game()` in `clear_scenario_data()` |
+| `src/game/file.c` | `fork_new_game()` in `clear_scenario_data()`; and after the save-buffer load in `game_file_start_scenario_from_buffer()`: original-campaign missions start from a save and never cleared scenario data, so a kept city's carry was cancelled at the first month (Empire mode step 1) |
+| `src/game/campaign/campaign.c` | `fork_empire_campaign_name()` first in `game_campaign_load()` ("Caesar III: Empire" loads the original campaign); `fork_empire_mode_mission_starting()` first in `game_campaign_load_scenario()` (the empire comes along into the next or a replayed mission) |
+| `src/window/select_campaign.c` | `fork_empire_campaign_list()` in `init()`: the list with "Caesar III: Empire" at its end |
 | `src/platform/SDL2/augustus.c` | after `game_init()`: run `fork_selftest_run()` if `FORK_SELFTEST` is set |
 | `src/game/file_io.c` | write the trailer after the standard save; read it after loading from file or buffer |
-| `src/window/empire.c` | `fork_empire_handle_input()` first in `handle_input()`; `fork_empire_draw_markers()` after the cities in `draw_map()`; `fork_empire_draw_foreground()` at the end of `draw_foreground()` |
+| `src/window/empire.c` | `fork_empire_handle_input()` first in `handle_input()`; `fork_empire_draw_markers()` after the cities in `draw_map()`; `fork_empire_draw_foreground()` at the end of `draw_foreground()`; `draw_object_info()` wrapped in `if (!fork_empire_replaces_info())` (an old city's panel replaces the city info) |
 | `src/game/cheats.c` | `fork_debug_command()` at the end of `game_cheat_parse_command()`: lines starting `fork` |
 | `src/core/image.c` | `image_logic_only()` (`FORK_LOGIC_ONLY`, honoured only with `FORK_SIMULATE`); in `image_load_climate()` an early return after `prepare_images()`: the index, no pixels, atlas or textures |
 | `src/assets/image.c` | early return in `asset_image_load_all()` when `image_logic_only()`: asset ids from the XML, no pixels |
 | `src/core/random.c` | `random_fix_stdlib_seed()`: stops `random_from_stdlib()` reseeding from the wall clock (background cities) |
 | `src/platform/log.c` | under `FORK_SIMULATE` the log is `augustus-log-background.txt`, so a background city never empties the player's log |
 | `src/window/city.c` | `fork_draw_city_overlay()` in `draw_foreground()` (only the developer's spend meter since the fit pass; the input hook is gone) |
-| `src/window/victory_dialog.c` | `fork_victory_draw()` at the end of `draw_foreground()` and `fork_victory_handle_input()` first in `handle_input()`: "Accept, and leave a governor here" (holdings v3) |
+| `src/window/victory_dialog.c` | `fork_victory_draw()` at the end of `draw_foreground()` and `fork_victory_handle_input()` first in `handle_input()`: "Accept, and leave a governor here" (holdings v3); in Empire mode it catches a click on the dialog's own Accept, whose position (80,240 480x20) is copied from `victory_buttons[0]`: check it after upstream merges |
 | `src/window/building/figures.c` | `fork_figure_info_draw()` at the end of `draw_normal_figure()`: the notable citizen a walker serves |
 
 ## Fixes to upstream code
@@ -269,7 +271,9 @@ legal menu would not offer is refused, with the reason in the log. Both kinds la
 | `fork oldcity keep [builder\|cautious\|greedy]` | Keeps this city as an old city and stays in it (tests the background copy) |
 | `fork oldcity quarter` | Plays a quarter now |
 | `fork oldcity kill` | Kills the background copy, as in a crash |
-| `fork oldcity status` | The old city to the log |
+| `fork oldcity status` | Every old city to the log |
+| `fork oldcity add <n> [builder\|cautious\|greedy]` | Adds the n-th save in the saves folder as an old city (Empire mode test start) |
+| `fork empire on\|off` | This game in Empire mode or not |
 | `fork emperor fail` | His next letter fails, with no second paid attempt: the real messenger-return path |
 
 ## Holdings v3: old cities (5 December, evening)
@@ -315,7 +319,10 @@ the game's own rules. Switches in `features.json`: `holdings_v3` and `v3_growth`
 - **Lost:** three quarters in a row in revolt (mood < 20), starving and emptying, deep in debt (< -1000) or under 50
   people; a warning after the first. A disaster (6+ buildings lost, or 15% of people) is reported at once; a
   routine letter otherwise (see Letters).
-- **Save:** `OLDC` v1: an i32 flag; then the state as a JSON object (bounded to 32 KB, every field clamped on
+- **Save:** `OLDC` v2 (Empire mode step 1): an i32 count, then per city the state and its save as below; v1 (an
+  i32 flag and one city) loads as a list of one. Only cities playing on are saved: a city kept from a victory joins
+  the list when the next mission starts, so saving between the promotion and the next mission does not keep it.
+  `OLDC` v1 was: an i32 flag; then the state as a JSON object (bounded to 32 KB, every field clamped on
   load, the last report as a protocol line) and the city's own save bytes (at most 8 MB; about 150 KB for
   Syracusae). A quarter in flight when the game is saved is played again after loading.
 
@@ -328,108 +335,48 @@ the game's own rules. Switches in `features.json`: `holdings_v3` and `v3_growth`
 - Threats (cut since): an injected fire season on the fragile 21-30 left 803 people untended and 1,244 with two
   prefectures; sickness and a grain levy were mild in the game's rules. The switches are gone with them.
 
-**Findings for Empire mode step 1** (tech lead, 5 December; not yet built):
-- `snapshot_current_city()` (`oldcity.c`) saves through `game_file_write_saved_game`, which writes the whole fork
-  trailer, OLDC included. With one old city that is harmless; with several, each snapshot would nest all the others
-  and the save would grow without limit. Fix before several cities: a bare-save mode in `save_ext.c`.
-- `c3.emp` uses one picture and one coordinate space for every scenario (our city sits at e.g. 934,585 in empires
-  11, 19 and 20), so an old city's own `EMPIRE_CITY_OURS` position, stored at keep time, can be drawn on a later
-  mission's map through the 3 empire hooks. Positions can clash with the new home city or a trade city.
-- A free caravan would need a new `empire_city` with an open route in the upstream save and a hook in the trader's
-  sale code; delivery with `building_warehouses_add_resource()` needs neither.
-- Empire mode entry: a pseudo entry in `select_campaign.c` `init()` and a name mapping first in
-  `game_campaign_load()` (2 one-line hooks, not yet added); `game_campaign_is_original()` stays true.
+## Empire mode step 1: the empire of old cities (6 December)
 
-## Play log
+"Caesar III: Empire" on the campaign list plays the original campaign, but every city the player leaves for a
+promotion stays his: Accept promotion asks for a governor, and the old cities (at most three) play on in the
+background and appear on each later empire map. Switches: `empire_mode`, `empire_goods`, `empire_provinces` (on;
+all need `holdings_v3`). Outside Empire mode holdings v3 works as before: one old city.
 
-`fork_play.jsonl` in the savegame directory, one JSON object per line, flushed as it goes. Local only.
-`FORK_PLAYLOG=0` turns it off; `FORK_PLAYLOG=<name>` writes another file (the self-test writes
-`fork_selftest_play.jsonl`, the screen check none). AI cost is in `ai_requests.jsonl`, not here.
+| File | What |
+| --- | --- |
+| `save_ext.c` | Bare mode: no trailer, a plain Augustus save. Old-city snapshots and the background copy's saves are bare, so one city's save never carries the others (before, each snapshot nested the whole OLDC). `fork_save_ext_capture()`/`restore()`: the fork's state across loading a bare city (the swap round trip; swapping itself is the next slice) |
+| `oldcity.c` | A list of up to 3 (`OLDCITY_MAX`), dense, `pending` until the next mission. Every function works on `city`, the selected one (`#define city (*cur)`). One background copy serves them in turn: a city's quarter is `due`, `pump()` starts the next due city when nothing is `busy` (planning or in flight), round robin. A kept city's snapshot has its own temp file, never the one the copy reads |
+| `empire_mode.c` | `EMPM` v1 (`EMPR` is the Emperor's): one flag, carried into the next mission like OLDC; the campaign entry and name mapping; the empire-map position of the player's city |
+| `empire_province.c` | Old cities on the empire map: the game's Roman-city icon where the city's own home stood on its own map (from its save, reported by the copy), nudged by an icon's width clear of every city on the map and of each other (`oldcity_place_markers`). Clicked: its name in the city-name badge, two lines, and standing orders as buttons (Tribute: light/normal/heavy/goods/none; Goods: his choice or a good; Recall him) |
+| `holding_child.c` | Goods: the command names a good (0: what it holds most of) and loads; the copy takes at most half its warehouse stock and reports what it sent, its best good and its home position |
+| `oldcity_victory.c` | Empire mode: Accept promotion opens the governor choice; with three old cities the city is given up and the others come along |
 
-Every line has `time` (wall clock), `year`, `month` and `event`. Events: `game_started`, `game_loaded`,
-`game_saved`, `game_closed`; `month` (treasury, population, happiness, favour, tax, his trust, old_city);
-`emperor_letter` (purpose, action, favour change, favour, trust, his summary), `reply_sent`,
-`letter_failed`; `oldcity_kept`,
-`oldcity_keep_cancelled`, `oldcity_begins`, `oldcity_plan`, `oldcity_plan_ai`, `oldcity_plan_fallback`, `oldcity_quarter`,
-`oldcity_quarter_failed`, `oldcity_tribute`, `oldcity_request`, `oldcity_request_funded`, `oldcity_request_refused`,
-`oldcity_money_sent`, `oldcity_tribute_set`, `oldcity_governor_replaced`, `oldcity_danger`, `oldcity_lost`, `oldcity_frozen`, `oldcity_digest`, `oldcity_window`; `debug`,
-`debug_refused`. QA reads it to write the Playtest Log entry.
+- **Goods** (`empire_goods`): with tribute "goods", every fourth quarter (once a year) carries 1-8 loads by loyalty
+  (`oldcity_goods_loads`), at most half its stock; they are unloaded straight into the capital's warehouses
+  (`building_warehouses_add_resource`, loads), what finds no room is lost, and he writes a letter. No denarii those
+  quarters; tribute "none" sends nothing.
+- **Debug:** `fork oldcity add <n> [trait]` adds the n-th `.svx` in the saves folder as an old city (the test start);
+  `fork empire on|off`. `fork oldcity quarter` now makes every city's quarter due.
+- **Measured** (cloud, 2 cores): three grown Syracusae saves at 210-320 ms a quarter each in the background; an
+  empire save of 430 KB = the plain city (102 KB) + the three cities' own saves (287 KB), the same after another round
+  of quarters (no nesting). Goods: 8 loads asked of a city holding 17, 8 sent, the capital 7 to 15.
 
-## Save format
-
-The fork never touches `SAVE_GAME_CURRENT_VERSION` or Augustus's save pieces, so upstream save
-changes never collide with fork data. Fork data is appended after the standard save:
-
-```
-"CEFK" | u32 format version | u32 section count | sections
-section: 4-byte tag | u32 section version | u32 size | bytes
-```
-
-- Saves without a trailer (older saves, upstream saves) load normally; all fork sections reset.
-- Unknown sections are skipped; sections missing from a save are reset.
-- Upstream Augustus ignores the trailer, so fork saves still open there, without fork data.
-
-To add fork state: implement `size`, `save`, `load(buf, version)` and `reset`, register a
-`fork_save_section` with a new tag in `fork_init()`, and bump the section's own version when
-its layout changes.
-
-## AI providers
-
-Game code builds an `ai_request` (DECIDE with legal options, or GENERATE for text), a provider
-answers with an `ai_response`, and game code turns the answer into ordinary game actions.
-The AI never changes game state.
-
-- **Mock:** `AI_MOCK_FIRST_OPTION` for predictable tests, `AI_MOCK_HASHED_OPTION` for varied but
-  reproducible play without a network.
-- **Replay:** reads a log written by `ai_log` and answers each request with the recorded
-  response for the same request hash, including Jev's `confidence`, so a replay takes the same
-  act-or-skip branch. It is only used by the unit tests so far: the game cannot load a log for
-  replay yet (no `FORK_AI_PROVIDER=replay`), so a bug report's log cannot be replayed in the game.
-
-Network providers, the worker thread, `roles.json` and the budget governor are described under M1.
-The Jev provider sends a DECIDE request as one `choice` question keyed `d`, options keyed `o1`, `o2`,
-..., and the request's system text and state joined as `state`. The answer's `confidence` (0 to 1) is
-kept in `ai_response.confidence` and the request log; when it is missing or out of range it is -1, and
-`ai_response_confident()` treats that as low. The escalation rule uses this confidence, not the margin
-between the top two probabilities (`ai_response_margin()`, which stays as a diagnostic): at high stakes
-a pick below 0.5 goes to Haiku 5.5 in M3. Not built yet.
-
-## In-game self-test
-
-Headless, anywhere with the game files and Xvfb: `tools/test/selftest.sh [save]` (see the testing
-ladder in CLAUDE.md).
-
-## Screen check
-
-`tools/test/screencheck.sh [save] [WIDTHxHEIGHT]` sets `FORK_SCREENCHECK=<save>` (`src/fork/screencheck.c`):
-the game loads the save and steps through the city view, the Citizens panel, following the most urgent
-citizen, an Emperor's request pop-up before and after his words arrive, and the reply window, saving a
-screenshot at each step into `/tmp/fork-screencheck` (numbered), then quits. It uses the mock AI. Augustus's
-own graphics (`res/assets`) must be next to the binary or new buildings and UI draw black; the scripts link
-them into `build/`.
-
-```sh
-FORK_SELFTEST=1 build/augustus /path/to/caesar3     # optional: FORK_SELFTEST_SCENARIO=Valentia
-```
-
-Starts the scenario, runs three game months, saves, starts the scenario again (which resets fork
-state), loads the save and checks the META section, then repeats with a second save. With the
-Emperor active it also checks that he wrote a letter and that the chronicle and his state survive
-the round trip; add `FORK_AI_PROVIDER=mock` to run that part offline. It then runs a year of
-citizen decisions and checks every effect stayed within its cap and that citizens survive the save
-round trip. It prints how many citizen decisions were acted on and how many were skipped as too unsure,
-and checks that deeds only come from confident ones; with `FORK_AI_PROVIDER=mock` (which answers about
-a third of requests at confidence 0.3) it also checks both counts are above zero once 12 or more
-decisions were asked; a new scenario has no buildings, so set `FORK_SELFTEST_CITY=<save file name>` to run that
-year in a grown city from the savegame directory. In that city it also checks the citizen finder: each
-citizen's walker is alive and comes from their building, and 20 ticks later the name is still on the
-same walker while it is out; it prints each citizen's grievance, risk, urgency and whether they are
-out walking. The test pumps window events
-while it runs, so the desktop does not flag the window as hung; don't run it while you are playing,
-since it opens a second full-screen window. Exits 0 on success. It opens
-the game window briefly and needs the real game files, so it is not part of ctest.
+**Known gaps** (tech lead, 6 December): starting a scenario from a `.sav` file by name still cancels a carry (the
+load after `clear_scenario_data()` resets OLDC); loading a save without any fork trailer while a carry is set keeps
+the list until month end; a custom campaign's mission `.sav` with a fork trailer would cancel a carry; META counts a
+capture as a save; restoring a capture abandons a quarter in flight (matters when swapping goes in); the Empire entry
+shows the original campaign's description; the self-test's mission-1 city was named "Syracusae", a stale name or the
+test data's own (check in play).
 
 ## Verified
+
+- Empire mode step 1 (6 December): fork_tests 825 checks normal and ASan/UBSan; self-test 199 checks, including the
+  bare snapshot and a swap round trip (same people, treasury and date, the empire's state restored), three grown saves
+  served in turn by one background copy without a restart, the save holding each city once, OLDC v1 loading as a list
+  of one, a goods year (8 loads to the capital's warehouses, with a letter, no denarii), and the campaign path: the
+  Empire entry, mission 1 in Empire mode, a keep, mission 2 with the city, a replay of mission 2 keeping it, a save
+  and load. Screen check at 1280x800: three provinces on the map, the panel with tribute and with goods, the goods
+  letter, the Empire-mode victory dialog, the campaign list. Tech lead and writer reviewed; their must-fix items are fixed.
 
 - In-game save round trip, automated (`FORK_SELFTEST=1`) and by hand through the game's menus on
   Linux: saves carry the `CEFK` trailer with a `META` section, and load without fork errors.
@@ -495,6 +442,10 @@ the game window briefly and needs the real game files, so it is not part of ctes
   Tech lead and writer reviewed; their must-fix items are fixed.
 
 ## Not yet verified
+
+Empire mode step 1 (6 December): played by a person (Patrik plays the one-old-city build first); the campaign entry
+through the real menus (the self-test calls the same functions); 800x600; a real Haiku plan with three cities; a city
+lost while others play on; the mission-1 city's name.
 
 Checked in the game on 4 December by the self-test (Syracusae, 172 checks, twice) and the screen check (1280x800,
 800x600): the Citizens button and panel, Follow's camera, the Reply button, his words in an open pop-up,

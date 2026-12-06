@@ -22,6 +22,8 @@ int fork_empire_mode_active(void);
 /** Empire mode comes along into the next mission (with the kept city) */
 void fork_empire_mode_carry(void);
 
+/** Hook first in game_campaign_load_scenario(): any campaign mission starting (next, or replayed) */
+void fork_empire_mode_mission_starting(void);
 /** Hook in select_campaign.c init(): the campaign list with "Caesar III: Empire" added at its end */
 const dir_listing *fork_empire_campaign_list(const dir_listing *list);
 /** Hook first in game_campaign_load(): "Caesar III: Empire" loads the original campaign, in Empire mode */

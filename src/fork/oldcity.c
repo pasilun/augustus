@@ -60,6 +60,7 @@ static struct {
     oldcity_menu plan_menu;    /**< the menu the governor was asked about */
     char in_path[512];
     char out_path[512];
+    char snap_path[512];       /**< a kept city's snapshot: never the file the background copy may be reading */
 } data;
 
 static int now_month(void)
@@ -456,7 +457,11 @@ static void section_load(buffer *buf, int version)
     int n = 0;
     for (int i = 0; i < count && i < OLDCITY_MAX && !buf->overflow; i++) {
         select_city(n);
-        n += load_city(buf);
+        if (!load_city(buf)) {
+            log_error("Old cities: a city in the save cannot be read; it and those after it are dropped", 0, i);
+            break;
+        }
+        n++;
     }
     select_city(0);
 }
@@ -686,6 +691,8 @@ static void dispatch(const oldcity_menu *m, const int *picks, int n, const char 
             "the background copy was busy" : "the background copy could not start", 0);
         if (holding_proc_status() == HOLDING_PROC_FAILED) {
             city.frozen = 1;
+        } else {
+            city.due = 1; // tried again when the copy is free
         }
     }
 }
@@ -885,16 +892,15 @@ static int deliver_goods(const holding_report *r)
     city.last_goods = arrived;
     char lost_text[200] = "";
     if (lost > 0) {
-        snprintf(lost_text, sizeof(lost_text), " %d %s found no room in your warehouses, and were lost on the quay.",
-            lost, lost == 1 ? "load" : "loads");
+        snprintf(lost_text, sizeof(lost_text), " Your warehouses had no room for %d %s, and %s lost.",
+            lost, lost == 1 ? "load" : "loads", lost == 1 ? "it was" : "they were");
     }
-    snprintf(text, sizeof(text), "As you asked, %s sends you %d %s of %s from its own warehouses. They are in your "
-        "warehouses now.%s %s, governor.", city.name, r->goods_sent, r->goods_sent == 1 ? "load" : "loads", good,
-        lost_text, city.governor);
+    snprintf(text, sizeof(text), "As you asked, %s sends you %d %s of %s. They are stored in your warehouses.%s "
+        "%s, governor.", city.name, r->goods_sent, r->goods_sent == 1 ? "load" : "loads", good, lost_text,
+        city.governor);
     if (arrived == 0) {
-        snprintf(text, sizeof(text), "%s sent you %d %s of %s, but your warehouses had no room for them, and they "
-            "were lost on the quay. %s, governor.", city.name, r->goods_sent, r->goods_sent == 1 ? "load" : "loads",
-            good, city.governor);
+        snprintf(text, sizeof(text), "%s sent you %d %s of %s, but your warehouses had no room, and all were lost. "
+            "%s, governor.", city.name, r->goods_sent, r->goods_sent == 1 ? "load" : "loads", good, city.governor);
     }
     post_letter(text);
     log_event("oldcity_goods", "good", good, arrived);
@@ -1116,6 +1122,10 @@ void fork_oldcity_shutdown(void)
         remove(data.out_path);
         data.in_path[0] = data.out_path[0] = 0;
     }
+    if (data.snap_path[0]) {
+        remove(data.snap_path);
+        data.snap_path[0] = 0;
+    }
 }
 
 // ---- The player ----
@@ -1124,7 +1134,7 @@ int fork_oldcity_can_keep(const char **why)
 {
     const char *reason = 0;
     if (!fork_feature_holdings_v3()) {
-        reason = "old cities are switched off (holdings_v3 in features.json)";
+        reason = "old cities are not kept in this game"; // holdings_v3 is off in features.json
     } else if (used_count() >= OLDCITY_MAX) {
         reason = "you already keep as many old cities as you can govern";
     } else if (!fork_empire_mode_active() && used_count() > 0) {
@@ -1156,13 +1166,14 @@ static void name_city(const char *from)
 static int snapshot_current_city(void)
 {
     int was = fork_save_ext_set_bare(1);
-    int ok = make_paths() && game_file_write_saved_game(data.in_path);
+    int ok = (data.snap_path[0] || make_one(data.snap_path, sizeof(data.snap_path), "keep")) &&
+        game_file_write_saved_game(data.snap_path);
     fork_save_ext_set_bare(was);
     if (!ok) {
         return 0;
     }
     int len = 0;
-    uint8_t *bytes = read_file(data.in_path, &len);
+    uint8_t *bytes = read_file(data.snap_path, &len);
     if (!bytes) {
         return 0;
     }
@@ -1226,7 +1237,7 @@ const char *fork_oldcity_keep(int candidate_index)
 const char *fork_oldcity_cycle_tribute(void)
 {
     if (!city.active) {
-        return "no old city";
+        return "you have no old city";
     }
     city.tribute = (city.tribute + 1) % OLDCITY_TRIBUTES;
     log_event("oldcity_tribute_set", "tribute", TRIBUTE_NAMES[city.tribute], 0);
@@ -1236,7 +1247,7 @@ const char *fork_oldcity_cycle_tribute(void)
 const char *fork_oldcity_send_money(void)
 {
     if (!city.active) {
-        return "no old city";
+        return "you have no old city";
     }
     if (city_finance_treasury() < OLDCITY_FUND_AMOUNT) {
         return "the treasury cannot spare it";
@@ -1278,7 +1289,7 @@ const char *fork_oldcity_refuse_request(void)
 const char *fork_oldcity_replace_governor(void)
 {
     if (!city.active) {
-        return "no old city";
+        return "you have no old city";
     }
     if (city_finance_treasury() < OLDCITY_REPLACE_COST) {
         return "the treasury cannot spare it";
@@ -1400,12 +1411,12 @@ const char *fork_oldcity_debug_keep_here(int trait)
 const char *fork_oldcity_debug_add(const char *path, int trait)
 {
     if (!fork_feature_holdings_v3()) {
-        return "old cities are switched off (holdings_v3 in features.json)";
+        return "old cities are not kept in this game";
     }
     int len = 0;
     uint8_t *bytes = path ? read_file(path, &len) : 0;
     if (!bytes) {
-        return "cannot read that save";
+        return "that city's records cannot be read";
     }
     if (!new_slot()) {
         free(bytes);

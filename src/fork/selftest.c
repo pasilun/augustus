@@ -646,6 +646,10 @@ static void run_empire_step1(const char *saved)
         printf("[fork selftest] mission 1 city %s at %d,%d on the empire map, %d people\n", m1->name, m1->home_x,
             m1->home_y, m1->last.population);
     }
+    check(game_campaign_load_scenario(1) && fork_empire_mode_active() && fork_oldcity_count() == 1,
+        "replaying mission 2 keeps the empire and its old city");
+    run_months(1);
+    check(fork_oldcity_count() == 1 && fork_empire_mode_active(), "and they stay after its first month");
     check(game_file_write_saved_game(path) && game_file_load_saved_game(path) == FILE_LOAD_SUCCESS &&
         fork_empire_mode_active() && fork_oldcity_count() == 1, "Empire mode and its city survive a save and load");
     fork_empire_mode_debug_set(0);

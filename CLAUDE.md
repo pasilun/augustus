@@ -106,11 +106,12 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
-New direction (Patrik, 5 December, late; pitch "Direction", plan "New direction"): a growing empire of the cities
-the player built. Step 1, the empire of old cities: several kept cities running under LLM governors, worth more the
-better the relationship is managed. Step 2 rivals, step 3 conquest with an LLM-commanded defence in the city view.
-Notable citizens and holdings v2 are cut (FORK.md "Cut: notable citizens and holdings v2"). Fit pass 1 is in
-(nothing drawn over the city; keep from the victory dialog; governor letters with Reply). Step 1's slice brief is
-drafted in the plan ("Empire mode step 1: slice brief"); waiting on Patrik: play the one-old-city build first
-(recommended), and goods straight to the warehouses (recommended) or as a caravan. Build nothing before his go.
-First build item: the bare snapshot (FORK.md "Findings for Empire mode step 1"). Switches: `holdings_v3`, `v3_growth`, `v3_invasions` (off).
+Empire mode step 1 is built (6 December; FORK.md "Empire mode step 1", plan "Empire mode step 1: built"): "Caesar III:
+Empire" on the campaign list, up to 3 old cities served in turn by one background copy (OLDC v2, bare snapshots),
+provinces on the empire map with a panel of standing orders, goods once a year straight to the warehouses with a
+letter. Rungs 1-3 pass; tech lead and writer reviewed. Waiting on Patrik: his report from the one-old-city build he is
+playing, then a play of Empire mode (keep, tune or cut each of goods, panel, governors; the brief's cut criteria). To
+decide with him: the entry's name ("Caesar III: Empire", the writer suggests "Empire campaign") and whether it needs
+its own description. Next build, after his go: swapping into an old city (own switch; the capture/restore round trip
+is already in the self-test). Switches: `empire_mode`, `empire_goods`, `empire_provinces`, `holdings_v3`, `v3_growth`,
+`v3_invasions` (off). Known gaps are listed in FORK.md.

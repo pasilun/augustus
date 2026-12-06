@@ -220,6 +220,7 @@ const campaign_mission_info *game_campaign_advance_mission(int last_scenario_id)
 
 int game_campaign_load_scenario(int scenario_id)
 {
+    fork_empire_mode_mission_starting(); // empire fork: the empire comes along into the next or replayed mission
     if (!data.active) {
         return 0;
     }

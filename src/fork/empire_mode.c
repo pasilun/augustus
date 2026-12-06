@@ -4,6 +4,7 @@
 #include "empire/city.h"
 #include "empire/object.h"
 #include "fork/features.h"
+#include "fork/oldcity.h"
 #include "fork/playlog.h"
 #include "fork/save_ext.h"
 #include "game/campaign.h"
@@ -97,8 +98,19 @@ void fork_empire_mode_month_end(void)
 
 // ---- The campaign list ----
 
+void fork_empire_mode_mission_starting(void)
+{
+    if (fork_empire_mode_active()) {
+        // the next mission, or this one replayed: the empire and its old cities come along either way
+        data.carry = 1;
+        fork_oldcity_carry_list();
+    }
+}
+
 const dir_listing *fork_empire_campaign_list(const dir_listing *list)
 {
+    data.active = 0; // the campaign list: whatever starts from here starts without the last game's empire
+    data.carry = data.carried = 0;
     if (!fork_feature_empire_mode() || !list) {
         return list;
     }

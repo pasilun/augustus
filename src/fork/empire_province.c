@@ -147,14 +147,14 @@ static void button_label(const fork_oldcity *c, int i, char *out, int size)
     switch (i) {
         case 0:
             if (c->form == OLDCITY_FORM_DENARII) {
-                snprintf(out, size, "Asks: %s tribute", TRIBUTE[c->tribute >= 0 && c->tribute < 3 ? c->tribute : 1]);
+                snprintf(out, size, "Tribute: %s", TRIBUTE[c->tribute >= 0 && c->tribute < 3 ? c->tribute : 1]);
             } else {
-                snprintf(out, size, "Asks: %s", c->form == OLDCITY_FORM_GOODS ? "goods" : "nothing");
+                snprintf(out, size, "Tribute: %s", c->form == OLDCITY_FORM_GOODS ? "goods" : "none");
             }
             break;
         case 1:
             good_name(c->good, good, sizeof(good));
-            snprintf(out, size, "Good: %s", c->good ? good : "his choice");
+            snprintf(out, size, "Goods: %s", c->good ? good : "his choice");
             break;
         default:
             snprintf(out, size, "Recall him, %d Dn", OLDCITY_REPLACE_COST);
@@ -170,7 +170,7 @@ static int button_shown(const fork_oldcity *c, int i)
 static void describe(const fork_oldcity *c, char *line1, char *line2, int size)
 {
     static const char *TRAITS[] = { "a builder", "cautious", "greedy" };
-    snprintf(line1, size, "Governor %s, %s, is %s to you. %d people live here.", c->governor,
+    snprintf(line1, size, "Governor %s, %s, is %s towards you. %d people.", c->governor,
         TRAITS[c->trait >= 0 && c->trait < 3 ? c->trait : 0], oldcity_loyalty_word(c->loyalty), c->last.population);
     if (c->form == OLDCITY_FORM_DENARII) {
         static const int PERCENT[] = { 20, 40, 70 };
@@ -180,11 +180,11 @@ static void describe(const fork_oldcity *c, char *line1, char *line2, int size)
         char good[48];
         good_name(c->good ? c->good : c->last.best_good, good, sizeof(good));
         int months = fork_oldcity_months_to_goods(data.selected);
-        snprintf(line2, size, "Sends up to %d loads of %s a year, the next in about %d months. Its stores hold %d.",
+        snprintf(line2, size, "Sends up to %d loads of %s a year, the next in about %d months. It has %d in store.",
             oldcity_goods_loads(c->loyalty), good[0] ? good : "goods", months < 0 ? 12 : months,
             c->good ? c->good_stock : c->last.best_good_loads);
     } else {
-        snprintf(line2, size, "Sends nothing: it keeps its taxes to grow. %d Dn in its treasury.", c->last.treasury);
+        snprintf(line2, size, "Sends nothing; its taxes stay in the city. %d Dn in its treasury.", c->last.treasury);
     }
     fork_text_clean(line1);
     fork_text_clean(line2);
