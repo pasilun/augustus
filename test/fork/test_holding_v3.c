@@ -335,6 +335,22 @@ static void test_empire_step1(void)
     int fx = 100, fy = 100;
     oldcity_place_markers(&fx, &fy, 1, tx, ty, 2, 28, ox, oy);
     CHECK(ox[0] == 100 && oy[0] == 100);
+    // the trade list: sorted by name a province mixes in; by anything else it follows the trade cities
+    CHECK(oldcity_sidebar_compare(1, "Capua", 0, "Miletus", 1) < 0);
+    CHECK(oldcity_sidebar_compare(1, "Tarentum", 0, "Miletus", 1) > 0);
+    CHECK(oldcity_sidebar_compare(1, "Miletus", 1, "Syracusae", 1) < 0);
+    CHECK(oldcity_sidebar_compare(0, "Capua", 0, "Aaa", 1) < 0);
+    CHECK(oldcity_sidebar_compare(0, "Aaa", 1, "Capua", 0) > 0);
+    CHECK(oldcity_sidebar_compare(0, "Miletus", 1, "Syracusae", 1) < 0);
+    // filters: none lists it; trade-route filters hide it; resource filters match the good it sends
+    CHECK(oldcity_sidebar_matches(0, 0, 0, 0, 0, 0) == 1);
+    CHECK(oldcity_sidebar_matches(1, 0, 0, 0, 0, 7) == 0);
+    CHECK(oldcity_sidebar_matches(0, 1, 0, 0, 0, 7) == 1);   /* any good */
+    CHECK(oldcity_sidebar_matches(0, 1, 0, 0, 0, 0) == 0);   /* denarii: no good */
+    CHECK(oldcity_sidebar_matches(0, 1, 0, 0, 7, 7) == 1);
+    CHECK(oldcity_sidebar_matches(0, 1, 0, 0, 8, 7) == 0);
+    CHECK(oldcity_sidebar_matches(0, 0, 1, 0, 7, 7) == 1);   /* sells */
+    CHECK(oldcity_sidebar_matches(0, 0, 0, 1, 7, 7) == 0);   /* buys */
     // the protocol carries the goods tribute and the empire position
     holding_command c;
     memset(&c, 0, sizeof(c));

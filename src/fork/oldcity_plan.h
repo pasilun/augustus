@@ -93,4 +93,19 @@ const char *oldcity_loyalty_word(int loyalty);
 void oldcity_place_markers(const int *want_x, const int *want_y, int n, const int *taken_x, const int *taken_y,
     int n_taken, int radius, int *out_x, int *out_y);
 
+// ---- Old cities in the empire window's trade list (pure, unit-tested) ----
+
+/**
+ * Order of two entries of the trade list when one of them is a province (prov_a/prov_b non-zero). When sorting by
+ * name they mix with the trade cities by name; by any other order a province has no trade figures and comes after the
+ * trade cities, provinces among themselves by name. Not reversed: the caller reverses.
+ */
+int oldcity_sidebar_compare(int by_name, const char *name_a, int prov_a, const char *name_b, int prov_b);
+/**
+ * Whether a province is listed under the current filters. Open/closed/land/sea are about trade routes, so they hide it.
+ * A resource filter matches the good it sends (good 0: it sends denarii, no good); selected 0 means any good. A
+ * province sends you its good, as a trade city that sells it does, so the "buys" filter hides it.
+ */
+int oldcity_sidebar_matches(int trade_route_filter, int by_resource, int by_sells, int by_buys, int selected, int good);
+
 #endif // FORK_OLDCITY_PLAN_H

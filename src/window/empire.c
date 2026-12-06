@@ -47,6 +47,7 @@
 #include "widget/grid_picker.h"
 #include "window/advisors.h"
 #include "window/city.h"
+#include "fork/empire_province.h"
 #include "window/empire_sidebar_sort.h"
 #include "window/message_dialog.h"
 #include "window/plain_message_dialog.h"
@@ -137,6 +138,7 @@ typedef struct {
     int y;
     int width;
     int height;
+    int province; // empire fork: 1 + old city index, 0 for a trade city
 } sidebar_city_entry;
 
 typedef struct {
@@ -861,6 +863,19 @@ static void refresh_sidebar_city_entries(void)
         entry->empire_object_id = city->empire_object_id;
         entry->x = data.sidebar.x_min + data.sidebar.margin_left;
         entry->y = y; // don't rely on this value since it gets wrong when the sidebar gets sorted afterwards
+        entry->province = 0;
+        y += SIDEBAR_ENTRY_HEIGHT;
+        sidebar_city_count++;
+    }
+    for (int i = 0; i < fork_empire_sidebar_count(); i++) { // empire fork: the old cities, as entries of their own
+        if (!fork_empire_sidebar_matches(i) || sidebar_city_count >= MAX_SIDEBAR_CITIES) continue;
+        sidebar_city_entry *entry = &sidebar_cities[sidebar_city_count];
+        memset(entry, 0, sizeof(*entry));
+        entry->sidebar_item_id = sidebar_city_count;
+        entry->empire_object_id = -1;
+        entry->x = data.sidebar.x_min + data.sidebar.margin_left;
+        entry->y = y;
+        entry->province = i + 1;
         y += SIDEBAR_ENTRY_HEIGHT;
         sidebar_city_count++;
     }
@@ -1772,6 +1787,11 @@ static void draw_trade_city_info(const empire_object *object, const empire_city 
 static void draw_sidebar_city_item(const grid_box_item *item)
 {
     sidebar_city_entry *entry = &sidebar_cities[item->index];
+    if (entry->province) { // empire fork: an old city's entry
+        fork_empire_sidebar_draw(entry->province - 1, item->x, item->y,
+            grid_box_get_usable_width(&sidebar_grid_box) - SIDEBAR_MARGIN_HORIZONTAL * 2, item->height, item->is_focused);
+        return;
+    }
     empire_city *city = empire_city_get(entry->city_id);
     const uint8_t *name = empire_city_get_name(city);
     int was_city_open = trade_route_was_open(city->route_id, data.sidebar.trade_year);
@@ -2590,6 +2610,12 @@ static void on_sidebar_city_click(const grid_box_item *item)
     int index = item->index;    // Get actual index
     if (index < 0 || index >= sidebar_city_count) return;
     sidebar_city_entry *entry = &sidebar_cities[index];
+    if (entry->province) { // empire fork: select the old city on the map, its panel opens
+        data.selected_city = 0;
+        fork_empire_sidebar_click(entry->province - 1);
+        grid_box_request_refresh(&sidebar_grid_box);
+        return;
+    }
     empire_city *city = empire_city_get(entry->city_id);
 
     if (!city) return;

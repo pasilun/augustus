@@ -170,7 +170,8 @@ Keep this list short; every line here is a potential merge conflict.
 | `src/window/select_campaign.c` | `fork_empire_campaign_list()` in `init()`: the list with "Caesar III: Empire" at its end |
 | `src/platform/SDL2/augustus.c` | after `game_init()`: run `fork_selftest_run()` if `FORK_SELFTEST` is set |
 | `src/game/file_io.c` | write the trailer after the standard save; read it after loading from file or buffer |
-| `src/window/empire.c` | `fork_empire_handle_input()` first in `handle_input()`; `fork_empire_draw_markers()` after the cities in `draw_map()`; `fork_empire_draw_foreground()` at the end of `draw_foreground()`; `draw_object_info()` wrapped in `if (!fork_empire_replaces_info())` (an old city's panel replaces the city info) |
+| `src/window/empire.c` | `fork_empire_handle_input()` first in `handle_input()`; `fork_empire_draw_markers()` after the cities in `draw_map()`; `fork_empire_draw_foreground()` at the end of `draw_foreground()`; `draw_object_info()` wrapped in `if (!fork_empire_replaces_info())` (an old city's panel replaces the city info); the trade list: `refresh_sidebar_city_entries()` appends an entry per old city (`fork_empire_sidebar_count/matches`, `province` field on `sidebar_city_entry`), `draw_sidebar_city_item()` and `on_sidebar_city_click()` hand a province entry to `fork_empire_sidebar_draw/click` |
+| `src/window/empire_sidebar_sort.c` | `province` field on its copy of `sidebar_city_entry`; `sidebar_city_sorter()` hands any pair with a province to `fork_empire_sidebar_compare()` |
 | `src/game/cheats.c` | `fork_debug_command()` at the end of `game_cheat_parse_command()`: lines starting `fork` |
 | `src/core/image.c` | `image_logic_only()` (`FORK_LOGIC_ONLY`, honoured only with `FORK_SIMULATE`); in `image_load_climate()` an early return after `prepare_images()`: the index, no pixels, atlas or textures |
 | `src/assets/image.c` | early return in `asset_image_load_all()` when `image_logic_only()`: asset ids from the XML, no pixels |
@@ -377,6 +378,15 @@ the list until month end; a custom campaign's mission `.sav` with a fork trailer
 capture as a save; restoring a capture abandons a quarter in flight (matters when swapping goes in); the Empire entry
 shows the original campaign's description. (The self-test's mission-1 city named "Syracusae" was the test data's own
 name: the screen check's real path names the next mission Miletus.)
+
+- **Old cities in the empire window's trade list** (6 December, Patrik's ask): with `empire_provinces` on, each old city
+  is an entry of its own beside the trade cities: the same name banner, the player's temple under the green eagle flag
+  where the ship goes, and two rows like "Sold"/"Bought": "Tribute" (light/normal/heavy/goods/none) and "Sends" (the denarii
+  last quarter, or the good's picture and loads a year). A click selects the province and opens its panel (as a trade
+  city); the entry is outlined while its panel is open. Sorting by name mixes provinces in; any other order puts them after
+  the trade cities (they have no trade figures). Filters: open/closed/land/sea hide them; a resource filter matches the
+  good it sends (not the "buys" filter). Pure rules `oldcity_sidebar_compare/matches` in `oldcity_plan.c` (14 checks);
+  drawing in `empire_province.c`. Works with one old city outside Empire mode. Screen check shots 15a/15b.
 
 ## Verified
 

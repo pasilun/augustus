@@ -6,6 +6,7 @@
 #include "empire/object.h"
 #include "empire/trade_prices.h"
 #include "empire/trade_route.h"
+#include "fork/empire_province.h"
 #include "game/resource.h"
 #include "graphics/button.h"
 #include "graphics/graphics.h"
@@ -35,6 +36,7 @@ typedef struct {
     int x, y;
     int width;
     int height;
+    int province; // empire fork: 1 + old city index, 0 for a trade city
 } sidebar_city_entry;
 
 // Static variables for sorting and filtering state
@@ -261,6 +263,10 @@ int window_empire_sidebar_sort_sidebar_city_sorter(const void *a, const void *b)
     const sidebar_city_entry *entry_a = (const sidebar_city_entry *) a;
     const sidebar_city_entry *entry_b = (const sidebar_city_entry *) b;
 
+    if (entry_a->province || entry_b->province) { // empire fork: old cities in the list
+        return fork_empire_sidebar_compare(sort_data.current_sorting == SORT_BY_NAME, sort_data.sorting_reversed,
+            entry_a->city_id, entry_a->province, entry_b->city_id, entry_b->province);
+    }
     const empire_city *city_a = empire_city_get(entry_a->city_id);
     const empire_city *city_b = empire_city_get(entry_b->city_id);
 

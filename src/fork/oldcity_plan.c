@@ -559,3 +559,25 @@ void oldcity_place_markers(const int *want_x, const int *want_y, int n, const in
         }
     }
 }
+
+int oldcity_sidebar_compare(int by_name, const char *name_a, int prov_a, const char *name_b, int prov_b)
+{
+    if (by_name || (prov_a && prov_b)) {
+        return strcmp(name_a, name_b);
+    }
+    return (prov_a != 0) - (prov_b != 0);
+}
+
+int oldcity_sidebar_matches(int trade_route_filter, int by_resource, int by_sells, int by_buys, int selected, int good)
+{
+    if (trade_route_filter) {
+        return 0;
+    }
+    if (!by_resource && !by_sells && !by_buys) {
+        return 1;
+    }
+    if (!(by_resource || by_sells) || good <= 0) {
+        return 0;
+    }
+    return selected <= 0 || selected == good;
+}

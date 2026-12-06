@@ -57,6 +57,8 @@ typedef enum {
     STEP_PROVINCES,
     STEP_HOME,
     STEP_PANEL,
+    STEP_LIST,
+    STEP_LIST_CLICK,
     STEP_PANEL_GOODS,
     STEP_RECALL,
     STEP_RECALL_LETTER,
@@ -384,6 +386,26 @@ void fork_screencheck_on_frame(void)
             }
             if (ready()) {
                 shot("15 the Syracusae panel: tribute in denarii");
+                next(STEP_LIST);
+            }
+            break;
+        case STEP_LIST:
+            if (data.frames == 2) {
+                empire_clear_selected_object(); // no panel: the trade list alone, a province among the trade cities
+                fork_empire_province_debug_select(-1);
+                window_invalidate();
+            }
+            if (ready()) {
+                shot("15a the empire window's trade list: Syracusae an entry beside the trade cities");
+                next(STEP_LIST_CLICK);
+            }
+            break;
+        case STEP_LIST_CLICK:
+            if (data.frames == 2) {
+                fork_empire_sidebar_click(0); // a click on its entry in the list
+            }
+            if (ready()) {
+                shot("15b the province's panel, opened from the list");
                 next(STEP_PANEL_GOODS);
             }
             break;

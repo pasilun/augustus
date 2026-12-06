@@ -7,6 +7,7 @@
 #include "empire/empire.h"
 #include "empire/object.h"
 #include "fork/empire_mode.h"
+#include "assets/assets.h"
 #include "fork/features.h"
 #include "fork/oldcity.h"
 #include "fork/oldcity_plan.h"
@@ -19,9 +20,12 @@
 #include "graphics/button.h"
 #include "graphics/color.h"
 #include "graphics/image.h"
+#include "graphics/panel.h"
 #include "graphics/text.h"
 #include "graphics/window.h"
 #include "scenario/empire.h"
+
+#include "window/empire_sidebar_sort.h"
 
 #include <stdio.h>
 
@@ -361,6 +365,10 @@ int fork_empire_province_handle_input(const mouse *m, const hotkeys *h)
 
 int fork_empire_province_debug_select(int index)
 {
+    if (index < 0) {
+        data.selected = -1; // closes the panel
+        return 1;
+    }
     if (!shown() || !fork_oldcity_at(index)) {
         return 0;
     }
@@ -368,6 +376,127 @@ int fork_empire_province_debug_select(int index)
     data.selected = index;
     data.notice[0] = 0;
     return 1;
+}
+
+// ---- The trade list ----
+
+/** The good he sends you: his choice, or what he holds most of; 0 when he sends denarii or nothing */
+static int sends_good(const fork_oldcity *c)
+{
+    return c->form == OLDCITY_FORM_GOODS ? (c->good ? c->good : c->last.best_good) : 0;
+}
+
+int fork_empire_sidebar_count(void)
+{
+    return shown() ? fork_oldcity_count() : 0;
+}
+
+int fork_empire_sidebar_matches(int i)
+{
+    const fork_oldcity *c = fork_oldcity_at(i);
+    if (!c) {
+        return 0;
+    }
+    int f = window_empire_sidebar_sort_get_current_filtering();
+    return oldcity_sidebar_matches(f & (FILTER_BY_OPEN | FILTER_BY_CLOSED | FILTER_BY_LAND | FILTER_BY_SEA),
+        f & FILTER_BY_RESOURCE, f & FILTER_BY_RESOURCE_SELL, f & FILTER_BY_RESOURCE_BUY,
+        window_empire_sidebar_sort_get_selected_filter_resource(), sends_good(c));
+}
+
+int fork_empire_sidebar_compare(int by_name, int reversed, int city_a, int prov_a, int city_b, int prov_b)
+{
+    char name_a[64], name_b[64];
+    for (int k = 0; k < 2; k++) {
+        int prov = k ? prov_b : prov_a;
+        int id = k ? city_b : city_a;
+        char *out = k ? name_b : name_a;
+        const fork_oldcity *c = prov ? fork_oldcity_at(prov - 1) : 0;
+        const empire_city *t = !prov ? empire_city_get(id) : 0;
+        snprintf(out, 64, "%s", c ? c->name : t ? (const char *) empire_city_get_name(t) : "");
+    }
+    int result = oldcity_sidebar_compare(by_name, name_a, prov_a, name_b, prov_b);
+    return reversed ? -result : result;
+}
+
+#define ENTRY_HEIGHT 120
+#define ROW_FIRST 52
+#define ROW_GAP 26
+#define LABEL_X 10
+#define VALUE_GAP 8
+#define ICON_BOX 26
+#define BADGE_MARGIN 5
+#define BLOCK 16
+
+void fork_empire_sidebar_draw(int i, int x, int y, int width, int height, int focused)
+{
+    const fork_oldcity *c = fork_oldcity_at(i);
+    if (!c) {
+        return;
+    }
+    // the same panel, shade and gold outline as a trade city's entry
+    inner_panel_draw_colored(x + 3, y, width, height, COLOR_MASK_NONE);
+    if (focused) {
+        graphics_shade_rect(x, y, width, height, 2);
+    }
+    if (data.selected == i && fork_empire_province_replaces_info()) {
+        button_border_draw(x, y, width, height, 1);
+    }
+    int ex = x + 3;
+    int offset = height > ENTRY_HEIGHT ? (height - ENTRY_HEIGHT) / 2 : 0;
+    // the name banner, and in the ship's place the player's own eagle flag over the temple
+    int badge = assets_get_image_id("UI", "Empire_sidebar_city_badge");
+    int badge_width = image_get(badge)->width;
+    image_draw(badge, ex + BADGE_MARGIN, y + BADGE_MARGIN, COLOR_MASK_NONE, SCALE_NONE);
+    char name[OLDCITY_NAME_LENGTH + 4];
+    snprintf(name, sizeof(name), "%s", c->name);
+    fork_text_clean(name);
+    text_draw_centered_ellipsized(ascii(name), ex + BADGE_MARGIN + 8, y + 9, 262 - 8, FONT_LARGE_BLACK, 0);
+    int temple = image_group(GROUP_EMPIRE_CITY);
+    const image *img = image_get(temple);
+    int icon_x = ex + badge_width + BLOCK + BADGE_MARGIN;
+    if (img && icon_x + 34 <= ex + width) {
+        int percent = 80;
+        int tx = icon_x + 17 - (img->width * percent / 100) / 2;
+        int ty = y + 9 + 13 - (img->height * percent / 100) / 2;
+        draw_scaled(temple, tx, ty, COLOR_MASK_NONE, percent, 0);
+        if (img->animation && img->animation->num_sprites > 0) {
+            draw_scaled(temple + 1, tx + img->animation->sprite_offset_x * percent / 100,
+                ty + img->animation->sprite_offset_y * percent / 100, COLOR_MASK_GREEN, percent, 0);
+        }
+    }
+    // two rows like "Sold" and "Bought": the tribute level, and what it sent
+    static const char *TRIBUTE[] = { "light", "normal", "heavy" };
+    int row1 = y + ROW_FIRST + offset + 6;
+    int row2 = row1 + ROW_GAP;
+    int good = sends_good(c);
+    const char *level = c->form == OLDCITY_FORM_GOODS ? "goods" : c->form == OLDCITY_FORM_DENARII ?
+        TRIBUTE[c->tribute >= 0 && c->tribute < 3 ? c->tribute : 1] : "none";
+    int lx = ex + LABEL_X;
+    int w = text_draw(ascii("Tribute"), lx, row1, FONT_NORMAL_GREEN, 0);
+    text_draw(ascii(level), lx + w + VALUE_GAP, row1, FONT_NORMAL_GREEN, 0);
+    w = text_draw(ascii("Sends"), lx, row2, FONT_NORMAL_GREEN, 0);
+    char text[64];
+    int vx = lx + w + VALUE_GAP;
+    if (c->form == OLDCITY_FORM_GOODS && good > RESOURCE_NONE && good < RESOURCE_MAX) {
+        int loads = fork_oldcity_goods_this_year(i);
+        graphics_draw_inset_rect(vx - 1, row2 - 10, ICON_BOX, ICON_BOX, COLOR_INSET_DARK, COLOR_INSET_LIGHT);
+        image_draw(resource_get_data(good)->image.empire, vx, row2 - 9, COLOR_MASK_NONE, SCALE_NONE);
+        snprintf(text, sizeof(text), "%d %s a year", loads, loads == 1 ? "load" : "loads");
+        text_draw(ascii(text), vx + ICON_BOX + VALUE_GAP, row2, FONT_NORMAL_GREEN, 0);
+    } else if (c->form == OLDCITY_FORM_DENARII) {
+        snprintf(text, sizeof(text), "%d Dn last quarter", c->last_tribute);
+        text_draw(ascii(text), vx, row2, FONT_NORMAL_GREEN, 0);
+    } else {
+        text_draw(ascii("nothing"), vx, row2, FONT_NORMAL_GREEN, 0);
+    }
+}
+
+void fork_empire_sidebar_click(int i)
+{
+    if (fork_empire_province_debug_select(i)) {
+        fork_playlog_note("province_opened", 0, 0);
+        window_invalidate();
+    }
 }
 
 int fork_empire_province_debug_markers(int *x, int *y, int max)
