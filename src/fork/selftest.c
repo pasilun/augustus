@@ -609,6 +609,36 @@ static void run_empire_step1(const char *saved)
     check(custom_messages_count() > letters_before, "goods: with the governor's letter");
     check(g->last.tribute == 0, "goods: no denarii that quarter");
 
+    // goods your warehouses had no room for: he keeps them, through a save, and sends them once there is room
+    fork_oldcity_debug_hold(0, good, 3);
+    check(game_file_write_saved_game(path) && game_file_load_saved_game(path) == FILE_LOAD_SUCCESS &&
+        fork_oldcity_at(0)->held_goods == 3 && fork_oldcity_at(0)->held_resource == good, "held goods survive a save");
+    city_resource_calculate_warehouse_stocks();
+    before = building_warehouses_count_available_resource(good, 0, 0);
+    q = fork_oldcity_at(0)->quarters;
+    fork_oldcity_debug_quarter();
+    for (int waited = 0; waited < 120000 && (fork_oldcity_at(0)->quarters <= q || fork_oldcity_debug_busy());
+        waited += 20) {
+        fork_ai_poll();
+        fork_oldcity_on_frame();
+        usleep(20000);
+    }
+    city_resource_calculate_warehouse_stocks();
+    after = building_warehouses_count_available_resource(good, 0, 0);
+    check(fork_oldcity_at(0)->held_goods == 0 && after - before >= 3, "held goods go to the capital once there is room");
+
+    // recall: the successor chosen from the two candidates, for 300 Dn, with his letter
+    char names[2][OLDCITY_GOVERNOR_LENGTH];
+    int traits[2];
+    fork_oldcity_candidates(names, traits);
+    city_finance_process_console(1000);
+    int money = city_finance_treasury();
+    letters_before = custom_messages_count();
+    check(fork_oldcity_recall(0, 1) == 0 && strcmp(fork_oldcity_at(0)->governor, names[1]) == 0 &&
+        fork_oldcity_at(0)->trait == traits[1], "recall appoints the chosen successor");
+    check(city_finance_treasury() == money - OLDCITY_REPLACE_COST, "recall costs 300 Dn");
+    check(custom_messages_count() == letters_before + 1, "the new governor introduces himself in a letter");
+
     // OLDC v1 still loads, as a list of one
     check(write_v1_save(path, bare), "a save with OLDC v1 is written");
     check(game_file_load_saved_game(path) == FILE_LOAD_SUCCESS && fork_oldcity_count() == 1 &&

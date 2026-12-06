@@ -166,7 +166,7 @@ Keep this list short; every line here is a potential merge conflict.
 | `src/city/message.c` | `fork_on_city_message()` in `city_message_post()`, before the pop-up opens |
 | `src/graphics/window.h` | `WINDOW_FORK_EMPEROR_REPLY`, `WINDOW_FORK_CITIZENS`, `WINDOW_FORK_HOLDINGS` and `WINDOW_FORK_OLDCITY` at the end of `window_id` |
 | `src/game/file.c` | `fork_new_game()` in `clear_scenario_data()`; and after the save-buffer load in `game_file_start_scenario_from_buffer()`: original-campaign missions start from a save and never cleared scenario data, so a kept city's carry was cancelled at the first month (Empire mode step 1) |
-| `src/game/campaign/campaign.c` | `fork_empire_campaign_name()` first in `game_campaign_load()` ("Caesar III: Empire" loads the original campaign); `fork_empire_mode_mission_starting()` first in `game_campaign_load_scenario()` (the empire comes along into the next or a replayed mission) |
+| `src/game/campaign/campaign.c` | `fork_empire_campaign_name()` first in `game_campaign_load()` ("Caesar III: Empire" loads the original campaign); `fork_empire_campaign_loaded()` before its two returns (the entry's own name and description); `fork_empire_mode_mission_starting()` first in `game_campaign_load_scenario()` (the empire comes along into the next or a replayed mission) |
 | `src/window/select_campaign.c` | `fork_empire_campaign_list()` in `init()`: the list with "Caesar III: Empire" at its end |
 | `src/platform/SDL2/augustus.c` | after `game_init()`: run `fork_selftest_run()` if `FORK_SELFTEST` is set |
 | `src/game/file_io.c` | write the trailer after the standard save; read it after loading from file or buffer |
@@ -355,6 +355,16 @@ all need `holdings_v3`). Outside Empire mode holdings v3 works as before: one ol
   (`oldcity_goods_loads`), at most half its stock; they are unloaded straight into the capital's warehouses
   (`building_warehouses_add_resource`, loads), what finds no room is lost, and he writes a letter. No denarii those
   quarters; tribute "none" sends nothing.
+- **After the team's review** (6 December, game designer, producer, writer, tech lead): the governor choice names
+  the city and its lines fit; a province is drawn as the game draws its own cities (larger under the mouse, outlined in
+  gold and larger when selected); the panel shows what he will really send (by loyalty, at most half his stock) with
+  the good's picture; **recall** opens the same choice of two successors (300 Dn, from the panel or a Reply) and the new
+  governor introduces himself in a letter; **goods that find no room are kept** in his stores (one good, at most 32
+  loads, saved as `held_goods`/`held_resource` in the OLDC v2 JSON, no version bump) and sent the first quarter your
+  warehouses have room, with one letter when he starts holding and one when he sends; the Empire entry has its own
+  name and description on the campaign list (the original campaign tracks no progress, so sharing its record changes
+  nothing). Not done (team: after Patrik plays): a forecast of each candidate's tribute in the choice, goods cycling
+  only through goods in stock, the map opening with all cities in view.
 - **Debug:** `fork oldcity add <n> [trait]` adds the n-th `.svx` in the saves folder as an old city (the test start);
   `fork empire on|off`. `fork oldcity quarter` now makes every city's quarter due.
 - **Measured** (cloud, 2 cores): three grown Syracusae saves at 210-320 ms a quarter each in the background; an
@@ -370,6 +380,10 @@ name: the screen check's real path names the next mission Miletus.)
 
 ## Verified
 
+- Empire mode step 1 fixes (6 December): self-test 204 checks (held goods through a save and to the capital once
+  there is room; recall appoints the chosen successor for 300 Dn with his letter); screen check of the governor choice,
+  the selected province, the goods panel with the good's picture, the successor choice, the new governor's letter, the
+  "kept in my stores" goods letter (Miletus had no warehouse), the Empire entry's description.
 - Empire mode step 1 (6 December): fork_tests 825 checks normal and ASan/UBSan; self-test 199 checks, including the
   bare snapshot and a swap round trip (same people, treasury and date, the empire's state restored), three grown saves
   served in turn by one background copy without a restart, the save holding each city once, OLDC v1 loading as a list

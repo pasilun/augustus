@@ -9,6 +9,7 @@
 #include "fork/empire_mode.h"
 #include "fork/empire_province.h"
 #include "fork/oldcity.h"
+#include "city/finance.h"
 #include "core/encoding.h"
 #include "game/campaign.h"
 #include "game/campaign/mission.h"
@@ -57,6 +58,8 @@ typedef enum {
     STEP_HOME,
     STEP_PANEL,
     STEP_PANEL_GOODS,
+    STEP_RECALL,
+    STEP_RECALL_LETTER,
     STEP_GOODS_WAIT,
     STEP_GOODS_LETTER,
     STEP_EMPIRE_VICTORY,
@@ -72,6 +75,7 @@ static struct {
     int frames;
     int request_id;
     int failures;
+    int home_dx, home_dy;      /**< how far the map was scrolled to show the new home city */
 } data;
 
 static long elapsed_ms(void)
@@ -360,7 +364,9 @@ void fork_screencheck_on_frame(void)
                 fork_empire_province_debug_markers(x, y, OLDCITY_MAX);
                 const fork_oldcity *c = fork_oldcity_at(0);
                 // from the province (on screen at x[0]) to the new home city, both in empire-map coordinates
-                empire_scroll_map(hx - c->home_x - (screen_width() / 4 - x[0]) + 120, hy - c->home_y);
+                data.home_dx = hx - c->home_x - (screen_width() / 4 - x[0]) + 120;
+                data.home_dy = hy - c->home_y;
+                empire_scroll_map(data.home_dx, data.home_dy);
                 printf("[fork screencheck] the new home city is at %d,%d on the empire map\n", hx, hy);
                 window_invalidate();
             }
@@ -370,8 +376,11 @@ void fork_screencheck_on_frame(void)
             }
             break;
         case STEP_PANEL:
-            if (data.frames == 2 && !fork_empire_province_debug_select(0)) {
-                fail("the province panel did not open");
+            if (data.frames == 2) {
+                empire_scroll_map(-data.home_dx, -data.home_dy); // back to Syracusae
+                if (!fork_empire_province_debug_select(0)) {
+                    fail("the province panel did not open");
+                }
             }
             if (ready()) {
                 shot("15 the Syracusae panel: tribute in denarii");
@@ -387,6 +396,29 @@ void fork_screencheck_on_frame(void)
             }
             if (ready()) {
                 shot("16 the Syracusae panel: goods once a year");
+                next(STEP_RECALL);
+            }
+            break;
+        case STEP_RECALL:
+            if (data.frames == 2) {
+                city_finance_process_console(1000);
+                fork_victory_show_recall(0, 1); // what "Recall him" opens
+            }
+            if (ready()) {
+                shot("16b recalling the governor of Syracusae: the choice of his successor");
+                next(STEP_RECALL_LETTER);
+            }
+            break;
+        case STEP_RECALL_LETTER:
+            if (data.frames == 2) {
+                if (fork_oldcity_recall(0, 1)) {
+                    fail("the governor could not be recalled");
+                }
+                window_message_dialog_show_custom_message(fork_oldcity_debug_last_letter(), game_time_year(),
+                    game_time_month());
+            }
+            if (ready()) {
+                shot("16c the new governor introduces himself");
                 next(STEP_GOODS_WAIT);
             }
             break;
@@ -429,6 +461,7 @@ void fork_screencheck_on_frame(void)
             if (data.frames == 2) {
                 city_victory_reset();
                 window_select_campaign_show();
+                game_campaign_load(FORK_EMPIRE_CAMPAIGN_NAME); // as a click on the entry: its own description
             }
             if (ready()) {
                 shot("19 the campaign list with Caesar III: Empire");

@@ -1,6 +1,7 @@
 #include "fork/oldcity_victory.h"
 
 #include "city/victory.h"
+#include "core/encoding.h"
 #include "core/string.h"
 #include "fork/empire_mode.h"
 #include "fork/oldcity.h"
@@ -27,7 +28,9 @@ static struct {
     int focused;
     int choice_focus;      /**< 1, 2: a governor; 3: back */
     char notice[120];      /**< why a keep failed */
-} data;
+    int recall;            /**< -1: keeping a won city; else the old city (active index) whose governor is recalled */
+    int recall_back;       /**< after a recall: back to the window it came from (else to the city) */
+} data = { .recall = -1 };
 
 static const uint8_t *ascii(const char *text)
 {
@@ -92,18 +95,30 @@ static void draw_choice_background(void)
     graphics_in_dialog();
     outer_panel_draw(PANEL_X, PANEL_Y, PANEL_W_BLOCKS, PANEL_H_BLOCKS);
     char line[160];
-    char name[64];
-    snprintf(name, sizeof(name), "%s", "this city");
-    text_draw_centered(ascii("A governor for the city"), PANEL_X, PANEL_Y + 16, PANEL_W_BLOCKS * 16,
-        FONT_LARGE_BLACK, 0);
-    snprintf(line, sizeof(line), "Who shall govern it while you serve Caesar elsewhere?");
+    char name[OLDCITY_NAME_LENGTH * 2] = "the city";
+    const fork_oldcity *c = data.recall >= 0 ? fork_oldcity_at(data.recall) : 0;
+    if (c) {
+        snprintf(name, sizeof(name), "%s", c->name);
+    } else if (scenario_name()[0]) {
+        encoding_to_utf8(scenario_name(), name, sizeof(name), 0);
+    }
+    char title[OLDCITY_NAME_LENGTH * 2 + 20];
+    snprintf(title, sizeof(title), "A governor for %s", name);
+    fork_text_clean(title);
+    text_draw_centered(ascii(title), PANEL_X, PANEL_Y + 16, PANEL_W_BLOCKS * 16, FONT_LARGE_BLACK, 0);
+    if (c) {
+        snprintf(line, sizeof(line), "Who shall replace %s? It costs %d Dn.", c->governor, OLDCITY_REPLACE_COST);
+        fork_text_clean(line);
+    } else {
+        snprintf(line, sizeof(line), "Who shall govern it while you serve Caesar elsewhere?");
+    }
     text_draw_centered(ascii(line), PANEL_X, PANEL_Y + 50, PANEL_W_BLOCKS * 16, FONT_NORMAL_BLACK, 0);
     char names[2][OLDCITY_GOVERNOR_LENGTH];
     int traits[2];
     fork_oldcity_candidates(names, traits);
     for (int i = 0; i < 2; i++) {
         static const char *SAYS[OLDCITY_TRAITS] = {
-            "A builder: he finds work for idle hands, and trusts to luck against fire.",
+            "Builder: he builds much, and trusts to luck against fire.",
             "Cautious: he guards against every risk, and builds little.",
             "Greedy: he taxes hard, flatters Caesar, and pockets a share."
         };
@@ -150,6 +165,19 @@ static void handle_choice_input(const mouse *m, const hotkeys *h)
             window_go_back();
             return;
         }
+        if (data.recall >= 0) {
+            const char *why = fork_oldcity_recall(data.recall, data.choice_focus - 1);
+            if (why) {
+                snprintf(data.notice, sizeof(data.notice), "It cannot be done: %s.", why);
+                fork_text_clean(data.notice);
+                window_request_refresh();
+            } else if (data.recall_back) {
+                window_go_back(); // the empire map, with the new governor in its panel
+            } else {
+                window_city_show(); // from a letter: back to the city, where his letter waits
+            }
+            return;
+        }
         const char *why = fork_oldcity_keep(data.choice_focus - 1);
         if (why) {
             snprintf(data.notice, sizeof(data.notice), "It cannot be done: %s.", why);
@@ -165,8 +193,25 @@ static void handle_choice_input(const mouse *m, const hotkeys *h)
     }
 }
 
+void fork_victory_show_recall(int index, int back_to_previous)
+{
+    data.recall = index;
+    data.recall_back = back_to_previous;
+    data.choice_focus = 0;
+    data.notice[0] = 0;
+    window_type window = {
+        WINDOW_FORK_OLDCITY,
+        draw_choice_background,
+        draw_choice_foreground,
+        handle_choice_input
+    };
+    window_show(&window);
+    fork_playlog_note("oldcity_choose_successor", 0, 0);
+}
+
 void fork_victory_show_choice(void)
 {
+    data.recall = -1;
     data.choice_focus = 0;
     data.notice[0] = 0;
     window_type window = {

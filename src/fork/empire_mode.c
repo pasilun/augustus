@@ -7,6 +7,7 @@
 #include "fork/oldcity.h"
 #include "fork/playlog.h"
 #include "fork/save_ext.h"
+#include "core/string.h"
 #include "game/campaign.h"
 #include "scenario/empire.h"
 
@@ -135,6 +136,31 @@ const char *fork_empire_campaign_name(const char *filename)
     // Any other campaign picked from the list clears the choice; so does a load (its EMPM section decides)
     data.chosen = filename && strcmp(filename, FORK_EMPIRE_CAMPAIGN_NAME) == 0;
     return data.chosen ? CAMPAIGN_ORIGINAL_NAME : filename;
+}
+
+void fork_empire_campaign_loaded(void *campaign)
+{
+    static const uint8_t *original_name, *original_description;
+    static uint8_t name[64], description[300];
+    campaign_info *info = campaign;
+    if (!info || !game_campaign_is_original()) {
+        return;
+    }
+    if (!original_name || (info->name != name && info->name != original_name)) {
+        original_name = info->name; // the original campaign's own texts, from the language file
+        original_description = info->description;
+    }
+    if (data.chosen) {
+        string_copy(string_from_ascii(FORK_EMPIRE_CAMPAIGN_NAME), name, sizeof(name));
+        string_copy(string_from_ascii("Rise through the ranks as in Caesar's own campaign, but the cities you leave "
+            "stay yours. Governors rule them while you serve elsewhere, and send you their goods."), description,
+            sizeof(description));
+        info->name = name;
+        info->description = description;
+    } else {
+        info->name = original_name;
+        info->description = original_description;
+    }
 }
 
 // ---- The empire map ----

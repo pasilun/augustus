@@ -29,6 +29,9 @@ const dir_listing *fork_empire_campaign_list(const dir_listing *list);
 /** Hook first in game_campaign_load(): "Caesar III: Empire" loads the original campaign, in Empire mode */
 const char *fork_empire_campaign_name(const char *filename);
 
+/** Hook at the end of game_campaign_load(): Empire mode's own name and description on the campaign list */
+void fork_empire_campaign_loaded(void *campaign);
+
 /** Centre of the player's own city on the empire map, or -1, -1 */
 void fork_empire_home_position(int *x, int *y);
 

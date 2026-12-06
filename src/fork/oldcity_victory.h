@@ -15,4 +15,7 @@ int fork_victory_handle_input(const mouse *m_dialog);
 /** Opens the choice of governor (the screen check uses it) */
 void fork_victory_show_choice(void);
 
+/** The same choice of two governors, to replace the governor of an old city (active index) for 300 Dn */
+void fork_victory_show_recall(int index, int back_to_previous);
+
 #endif // FORK_OLDCITY_VICTORY_H

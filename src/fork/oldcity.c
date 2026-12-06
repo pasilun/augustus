@@ -31,6 +31,7 @@
 #define ROLE_PLAN "governor_plan"
 #define SAVE_VERSION 2
 #define MAX_STATE_JSON 32768
+#define OLDCITY_MAX_HELD 32
 
 static const int TRIBUTE_PERCENT[OLDCITY_TRIBUTES] = { 20, 40, 70 };
 static const char *TRIBUTE_NAMES[OLDCITY_TRIBUTES] = { "light", "normal", "heavy" };
@@ -242,7 +243,7 @@ static cJSON *state_to_json(void)
     I(ask_amount) I(ask_month) I(fund_pending) I(danger_quarters) I(year_people) I(year_built) I(year_spent)
     I(year_repaired) I(year_burned) I(year_tribute) I(kept_population) I(total_tribute) I(total_skimmed)
     I(seen_risks) I(acted_on) I(home_x) I(home_y) I(form) I(good) I(last_tribute) I(last_goods)
-    I(last_goods_resource) I(good_stock) I(due)
+    I(last_goods_resource) I(good_stock) I(due) I(held_goods) I(held_resource)
     S(name) S(governor) S(why) S(last_did) S(year_why) S(outcome)
 #undef I
 #undef S
@@ -266,7 +267,7 @@ static void state_from_json(const cJSON *o)
     I(ask_amount) I(ask_month) I(fund_pending) I(danger_quarters) I(year_people) I(year_built) I(year_spent)
     I(year_repaired) I(year_burned) I(year_tribute) I(kept_population) I(total_tribute) I(total_skimmed)
     I(seen_risks) I(acted_on) I(home_x) I(home_y) I(form) I(good) I(last_tribute) I(last_goods)
-    I(last_goods_resource) I(good_stock) I(due)
+    I(last_goods_resource) I(good_stock) I(due) I(held_goods) I(held_resource)
     S(name) S(governor) S(why) S(last_did) S(year_why) S(outcome)
 #undef I
 #undef S
@@ -297,6 +298,11 @@ static void state_from_json(const cJSON *o)
     city.form = bound(city.form, 0, OLDCITY_FORMS - 1);
     city.good = bound(city.good, 0, RESOURCE_MAX - 1);
     city.due = city.due ? 1 : 0;
+    city.held_goods = bound(city.held_goods, 0, OLDCITY_MAX_HELD);
+    city.held_resource = bound(city.held_resource, 0, RESOURCE_MAX - 1);
+    if (!city.held_resource) {
+        city.held_goods = 0;
+    }
 }
 
 static char *state_text(void)
@@ -869,6 +875,50 @@ static void good_name(int resource, char *out, int size)
     }
 }
 
+/** Keeps what found no room, up to a cap, for one good at a time. Returns the loads kept. */
+static int hold_goods(int resource, int loads)
+{
+    if (loads <= 0) {
+        return 0;
+    }
+    if (city.held_goods > 0 && city.held_resource != resource) {
+        return 0; // he holds another good already: these are lost
+    }
+    int room = OLDCITY_MAX_HELD - city.held_goods;
+    int kept = loads < room ? loads : room;
+    city.held_goods += kept;
+    city.held_resource = resource;
+    return kept;
+}
+
+/** Each quarter: the goods he held back go to your warehouses once they have room. Returns 1 if he wrote. */
+static int send_held_goods(void)
+{
+    if (city.held_goods <= 0 || city.held_resource <= RESOURCE_NONE || city.held_resource >= RESOURCE_MAX) {
+        return 0;
+    }
+    int no_room = building_warehouses_add_resource(city.held_resource, city.held_goods, 1);
+    int sent = city.held_goods - no_room;
+    if (sent <= 0) {
+        return 0;
+    }
+    city.held_goods = no_room;
+    char good[48], text[500];
+    good_name(city.held_resource, good, sizeof(good));
+    if (no_room > 0) {
+        snprintf(text, sizeof(text), "Your warehouses have room again: I send you %d %s of the %s I kept for you, and "
+            "keep %d more until there is space. %s, governor.", sent, sent == 1 ? "load" : "loads", good, no_room,
+            city.governor);
+    } else {
+        snprintf(text, sizeof(text), "Your warehouses have room again: the %d %s of %s I kept for you are stored in "
+            "them now. %s, governor.", sent, sent == 1 ? "load" : "loads", good, city.governor);
+        city.held_resource = 0;
+    }
+    post_letter(text);
+    log_event("oldcity_goods_held_sent", "good", good, sent);
+    return 1;
+}
+
 /** The year's goods: unloaded straight into the capital's warehouses, with his letter. Returns 1 if he wrote. */
 static int deliver_goods(const holding_report *r)
 {
@@ -887,20 +937,28 @@ static int deliver_goods(const holding_report *r)
         log_event("oldcity_goods", "good", good, 0);
         return 1;
     }
-    int lost = building_warehouses_add_resource(r->goods_resource, r->goods_sent, 1);
-    int arrived = r->goods_sent - lost;
+    int no_room = building_warehouses_add_resource(r->goods_resource, r->goods_sent, 1);
+    int arrived = r->goods_sent - no_room;
     city.last_goods = arrived;
-    char lost_text[200] = "";
-    if (lost > 0) {
-        snprintf(lost_text, sizeof(lost_text), " Your warehouses had no room for %d %s, and %s lost.",
-            lost, lost == 1 ? "load" : "loads", lost == 1 ? "it was" : "they were");
-    }
-    snprintf(text, sizeof(text), "As you asked, %s sends you %d %s of %s. They are stored in your warehouses.%s "
-        "%s, governor.", city.name, r->goods_sent, r->goods_sent == 1 ? "load" : "loads", good, lost_text,
-        city.governor);
-    if (arrived == 0) {
-        snprintf(text, sizeof(text), "%s sent you %d %s of %s, but your warehouses had no room, and all were lost. "
-            "%s, governor.", city.name, r->goods_sent, r->goods_sent == 1 ? "load" : "loads", good, city.governor);
+    int was_holding = city.held_goods > 0;
+    int kept = hold_goods(r->goods_resource, no_room);
+    if (arrived > 0) {
+        char kept_text[240] = "";
+        if (kept > 0 && !was_holding) {
+            snprintf(kept_text, sizeof(kept_text), " Your city had no room for %d %s more. I keep %s in my stores "
+                "at %s, and will send %s when your warehouses can take %s.", kept, kept == 1 ? "load" : "loads",
+                kept == 1 ? "it" : "them", city.name, kept == 1 ? "it" : "them", kept == 1 ? "it" : "them");
+        }
+        snprintf(text, sizeof(text), "As you asked, %s sends you %d %s of %s. They are stored in your warehouses.%s "
+            "%s, governor.", city.name, arrived, arrived == 1 ? "load" : "loads", good, kept_text, city.governor);
+    } else if (kept > 0 && !was_holding) {
+        snprintf(text, sizeof(text), "Your city had no room for %d %s of %s. I keep %s in my stores at %s, and will "
+            "send %s when your warehouses can take %s. %s, governor.", kept, kept == 1 ? "load" : "loads", good,
+            kept == 1 ? "it" : "them", city.name, kept == 1 ? "it" : "them", kept == 1 ? "it" : "them",
+            city.governor);
+    } else {
+        log_event("oldcity_goods", "good", good, 0);
+        return 0; // still no room, and he has said so already: no second letter
     }
     post_letter(text);
     log_event("oldcity_goods", "good", good, arrived);
@@ -990,7 +1048,8 @@ static void on_report(const holding_report *r)
         snprintf(city.year_why, sizeof(city.year_why), "%s", city.why);
     }
     log_event("oldcity_quarter", "did", city.last_did, r->population);
-    int wrote = deliver_goods(r);
+    int wrote = send_held_goods();
+    wrote = deliver_goods(r) || wrote;
     // disasters come at once
     if (r->burned >= 6 || (before > 0 && r->population < before * 85 / 100)) {
         char text[500];
@@ -1286,7 +1345,7 @@ const char *fork_oldcity_refuse_request(void)
     return 0;
 }
 
-const char *fork_oldcity_replace_governor(void)
+static const char *replace_governor(int candidate)
 {
     if (!city.active) {
         return "you have no old city";
@@ -1297,13 +1356,25 @@ const char *fork_oldcity_replace_governor(void)
     char names[2][OLDCITY_GOVERNOR_LENGTH];
     int traits[2];
     fork_oldcity_candidates(names, traits);
-    int c = traits[0] != city.trait ? 0 : 1; // someone of another kind
+    int c = candidate ? 1 : 0;
     city_finance_process_sundry(OLDCITY_REPLACE_COST);
     char old[OLDCITY_GOVERNOR_LENGTH];
     snprintf(old, sizeof(old), "%s", city.governor);
     appoint(names[c], traits[c]);
+    static const char *HE_IS[OLDCITY_TRAITS] = { "a man who likes to build", "a careful man",
+        "a man who knows the worth of a denarius" };
+    char text[500];
+    snprintf(text, sizeof(text), "Greetings from %s. %s is recalled, and I, %s, govern in his place. I am %s, and "
+        "will rule as I see fit until you order otherwise.", city.name, old, city.governor,
+        HE_IS[city.trait >= 0 && city.trait < OLDCITY_TRAITS ? city.trait : 0]);
+    post_letter(text);
     log_event("oldcity_governor_replaced", "previous", old, OLDCITY_REPLACE_COST);
     return 0;
+}
+
+const char *fork_oldcity_replace_governor(void)
+{
+    return replace_governor(0);
 }
 
 int fork_oldcity_needs_attention(void)
@@ -1362,16 +1433,36 @@ const char *fork_oldcity_cycle_good(int index)
     return 0;
 }
 
-const char *fork_oldcity_recall(int index)
+const char *fork_oldcity_recall(int index, int candidate)
 {
     int i = active_index(index);
     if (i < 0) {
         return "no such city";
     }
     select_city(i);
-    const char *why = fork_oldcity_replace_governor();
+    const char *why = replace_governor(candidate);
     select_city(0);
     return why;
+}
+
+int fork_oldcity_goods_this_year(int index)
+{
+    const fork_oldcity *c = fork_oldcity_at(index);
+    if (!c) {
+        return 0;
+    }
+    int stock = c->good ? c->good_stock : c->last.best_good_loads;
+    int loads = oldcity_goods_loads(c->loyalty);
+    return loads < stock / 2 ? loads : stock / 2;
+}
+
+void fork_oldcity_debug_hold(int index, int resource, int loads)
+{
+    int i = active_index(index);
+    if (i >= 0 && resource > RESOURCE_NONE && resource < RESOURCE_MAX) {
+        cities[i].held_resource = resource;
+        cities[i].held_goods = bound(loads, 0, OLDCITY_MAX_HELD);
+    }
 }
 
 int fork_oldcity_months_to_goods(int index)
@@ -1598,7 +1689,7 @@ const char *fork_oldcity_reply_label(int index)
         case REPLY_SEND: snprintf(label, sizeof(label), "Send him %d Dn", OLDCITY_FUND_AMOUNT); break;
         case REPLY_LIGHTER: snprintf(label, sizeof(label), "Lower the tribute (now %s)", TRIBUTE_NAMES[city.tribute]); break;
         case REPLY_HEAVIER: snprintf(label, sizeof(label), "Raise the tribute (now %s)", TRIBUTE_NAMES[city.tribute]); break;
-        default: snprintf(label, sizeof(label), "Recall him (%d Dn)", OLDCITY_REPLACE_COST); break;
+        default: snprintf(label, sizeof(label), "Recall him (%d Dn)...", OLDCITY_REPLACE_COST); break;
     }
     return label;
 }
@@ -1627,6 +1718,29 @@ const char *fork_oldcity_reply(int index)
             return 0;
         default: return fork_oldcity_replace_governor();
     }
+}
+
+int fork_oldcity_reply_city_index(void)
+{
+    if (!select_reply_city()) {
+        return -1;
+    }
+    int k = 0;
+    for (int i = 0; i < data.reply_city; i++) {
+        k += cities[i].active;
+    }
+    select_city(0);
+    return k;
+}
+
+int fork_oldcity_reply_is_recall(int index)
+{
+    int kinds[6];
+    if (!select_reply_city()) {
+        return 0;
+    }
+    int n = reply_kinds(kinds);
+    return index >= 0 && index < n && kinds[index] == REPLY_REPLACE;
 }
 
 const char *fork_oldcity_governor_name(void)

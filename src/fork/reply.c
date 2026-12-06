@@ -5,6 +5,7 @@
 #include "fork/emperor.h"
 #include "fork/letter.h"
 #include "fork/oldcity.h"
+#include "fork/oldcity_victory.h"
 #include "fork/text.h"
 #include "graphics/button.h"
 #include "graphics/color.h"
@@ -110,6 +111,10 @@ static void button_option(const generic_button *button)
     }
     if (data.governor) {
         int answer = governor_answer(option);
+        if (fork_oldcity_reply_is_recall(answer)) {
+            fork_victory_show_recall(fork_oldcity_reply_city_index(), 0);
+            return;
+        }
         const char *why = answer < fork_oldcity_reply_count() ? fork_oldcity_reply(answer) : "no such answer";
         if (!why) {
             window_go_back();

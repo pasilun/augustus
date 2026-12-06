@@ -10,6 +10,8 @@
 #include "fork/features.h"
 #include "fork/oldcity.h"
 #include "fork/oldcity_plan.h"
+#include "fork/oldcity_victory.h"
+#include "graphics/graphics.h"
 #include "fork/playlog.h"
 #include "fork/text.h"
 #include "game/resource.h"
@@ -31,7 +33,7 @@
 #define MARKER_SPACING 28
 #define BUTTON_WIDTH 176
 #define BUTTON_HEIGHT 20
-#define BUTTON_GAP 8
+#define BUTTON_GAP 36             /**< room for the good's picture beside "Goods" */
 #define BOTTOM_PANEL 120
 
 static struct {
@@ -41,9 +43,10 @@ static struct {
     int index[OLDCITY_MAX];          /**< old city (active index) of each marker */
     int x[OLDCITY_MAX], y[OLDCITY_MAX];
     int selected;                    /**< active index of the province shown, -1: none */
+    int hovered;                     /**< marker under the mouse, -1: none */
     int focus;                       /**< 1-3: a button under the mouse */
     char notice[120];
-} data = { .selected = -1 };
+} data = { .selected = -1, .hovered = -1 };
 
 static const uint8_t *ascii(const char *text)
 {
@@ -97,6 +100,17 @@ static void place(void)
     oldcity_place_markers(want_x, want_y, data.n, tx, ty, nt, spacing, data.x, data.y);
 }
 
+/** Draws an image with its top left at x, y on screen, at percent of its size (as the empire map does) */
+static void draw_scaled(int image_id, int x, int y, color_t mask, int percent, int silhouette)
+{
+    float scale = 100.0f / percent;
+    if (silhouette) {
+        image_draw_silhouette(image_id, x * scale, y * scale, mask, scale);
+    } else {
+        image_draw(image_id, x * scale, y * scale, mask, scale);
+    }
+}
+
 void fork_empire_province_draw_markers(int x_offset, int y_offset)
 {
     data.x_offset = x_offset;
@@ -107,7 +121,8 @@ void fork_empire_province_draw_markers(int x_offset, int y_offset)
         return;
     }
     place();
-    // your own city's temple, with your eagle flag in green: still yours, told apart from the city you play
+    // your own city's temple, with your eagle flag in green: still yours, told apart from the city you play. Like the
+    // game's own cities: larger under the mouse, and outlined in gold and larger still when selected.
     int image_id = image_group(GROUP_EMPIRE_CITY);
     const image *img = image_get(image_id);
     int w = img ? img->width : 32;
@@ -115,12 +130,24 @@ void fork_empire_province_draw_markers(int x_offset, int y_offset)
     int frames = img && img->animation && img->animation->num_sprites > 0 ? img->animation->num_sprites : 0;
     int flag = frames ? 1 + (int) (time_get_millis() / 160 % (unsigned int) frames) : 0;
     for (int i = 0; i < data.n; i++) {
-        int x = x_offset + data.x[i] - w / 2;
-        int y = y_offset + data.y[i] - h / 2;
-        image_draw(image_id, x, y, COLOR_MASK_NONE, SCALE_NONE);
+        int selected = data.index[i] == data.selected;
+        int percent = selected ? 130 : i == data.hovered ? 120 : 100;
+        int cx = x_offset + data.x[i];
+        int cy = y_offset + data.y[i];
+        int x = cx - w * percent / 200;
+        int y = cy - h * percent / 200;
+        if (selected) {
+            static const int OFFSETS[16][2] = { { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, -1 }, { 3, 0 }, { 0, 3 },
+                { -3, 0 }, { 0, -3 }, { 1, 1 }, { -1, 1 }, { -1, -1 }, { 1, -1 }, { 3, 3 }, { -3, 3 }, { -3, -3 },
+                { 3, -3 } };
+            for (int k = 0; k < 16; k++) {
+                draw_scaled(image_id, x + OFFSETS[k][0], y + OFFSETS[k][1], COLOR_MASK_ORANGE_GOLD, percent, 1);
+            }
+        }
+        draw_scaled(image_id, x, y, COLOR_MASK_NONE, percent, 0);
         if (flag) {
-            image_draw(image_id + flag, x + img->animation->sprite_offset_x, y + img->animation->sprite_offset_y,
-                COLOR_MASK_GREEN, SCALE_NONE);
+            draw_scaled(image_id + flag, x + img->animation->sprite_offset_x * percent / 100,
+                y + img->animation->sprite_offset_y * percent / 100, COLOR_MASK_GREEN, percent, 0);
         }
     }
 }
@@ -189,9 +216,16 @@ static void describe(const fork_oldcity *c, char *line1, char *line2, int size)
         char good[48];
         good_name(c->good ? c->good : c->last.best_good, good, sizeof(good));
         int months = fork_oldcity_months_to_goods(data.selected);
-        snprintf(line2, size, "Sends up to %d loads of %s a year, the next in about %d months. It has %d in store.",
-            oldcity_goods_loads(c->loyalty), good[0] ? good : "goods", months < 0 ? 12 : months,
-            c->good ? c->good_stock : c->last.best_good_loads);
+        months = months < 0 ? 12 : months;
+        int loads = fork_oldcity_goods_this_year(data.selected);
+        int stock = c->good ? c->good_stock : c->last.best_good_loads;
+        if (loads <= 0) {
+            snprintf(line2, size, "Sends no %s: his warehouses are empty.", good[0] ? good : "goods");
+        } else {
+            snprintf(line2, size, "Sends %d %s of %s a year, next in about %d %s. %d in its warehouses.", loads,
+                loads == 1 ? "load" : "loads", good[0] ? good : "goods", months, months == 1 ? "month" : "months",
+                stock);
+        }
     } else {
         snprintf(line2, size, "Sends nothing; its taxes stay in the city. %d Dn in its treasury.", c->last.treasury);
     }
@@ -239,6 +273,13 @@ void fork_empire_province_draw_foreground(int x_min, int x_max, int y_max)
         fork_text_clean(label);
         button_border_draw(button_x(i), button_y(), BUTTON_WIDTH, BUTTON_HEIGHT, data.focus == i + 1);
         text_draw_centered(ascii(label), button_x(i), button_y() + 6, BUTTON_WIDTH, FONT_NORMAL_GREEN, 0);
+        int good = c->good ? c->good : c->last.best_good;
+        if (i == 1 && good > RESOURCE_NONE && good < RESOURCE_MAX) {
+            // the good's picture beside its name, as on the game's trade panels
+            int ix = button_x(i) + BUTTON_WIDTH + (BUTTON_GAP - 24) / 2;
+            graphics_draw_inset_rect(ix - 1, button_y() - 3, 26, 26, COLOR_INSET_DARK, COLOR_INSET_LIGHT);
+            image_draw(resource_get_data(good)->image.empire, ix, button_y() - 2, COLOR_MASK_NONE, SCALE_NONE);
+        }
     }
 }
 
@@ -252,6 +293,18 @@ int fork_empire_province_handle_input(const mouse *m, const hotkeys *h)
     (void) h;
     if (!shown()) {
         return 0;
+    }
+    int hovered = -1;
+    for (int i = 0; i < data.n && on_map(m); i++) {
+        int dx = m->x - (data.x_offset + data.x[i]);
+        int dy = m->y - (data.y_offset + data.y[i]);
+        if (dx * dx + dy * dy <= HIT_RADIUS * HIT_RADIUS) {
+            hovered = i;
+        }
+    }
+    if (hovered != data.hovered) {
+        data.hovered = hovered;
+        window_invalidate();
     }
     // a click on a marker shows its panel
     if (m->left.went_up && on_map(m)) {
@@ -292,8 +345,11 @@ int fork_empire_province_handle_input(const mouse *m, const hotkeys *h)
     if (!focus || !m->left.went_up) {
         return focus && m->left.went_down;
     }
-    const char *why = focus == 1 ? fork_oldcity_cycle_form(data.selected) :
-        focus == 2 ? fork_oldcity_cycle_good(data.selected) : fork_oldcity_recall(data.selected);
+    if (focus == 3) {
+        fork_victory_show_recall(data.selected, 1); // the choice of his successor; back here after
+        return 1;
+    }
+    const char *why = focus == 1 ? fork_oldcity_cycle_form(data.selected) : fork_oldcity_cycle_good(data.selected);
     if (why) {
         snprintf(data.notice, sizeof(data.notice), "It cannot be done: %s.", why);
     } else {

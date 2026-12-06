@@ -67,6 +67,7 @@ typedef struct {
     int last_tribute;          /**< denarii it sent home last quarter */
     int last_goods, last_goods_resource; /**< the last goods delivery, in loads */
     int good_stock;            /**< loads of the asked-for good in its warehouses at the last report */
+    int held_goods, held_resource; /**< goods your warehouses had no room for: he keeps them and tries each quarter */
     struct {
         int ids[OLDCITY_MAX_LETTERS]; /**< his letters in the message list, newest last: each has a Reply */
         int count;
@@ -92,7 +93,14 @@ void fork_oldcity_carry_list(void);
 /** Standing orders from the empire map's province panel */
 const char *fork_oldcity_cycle_form(int index);
 const char *fork_oldcity_cycle_good(int index);
-const char *fork_oldcity_recall(int index);
+/** Recalls the governor of the index-th old city and appoints candidate 0 or 1 (fork_oldcity_candidates) */
+const char *fork_oldcity_recall(int index, int candidate);
+/** Index (among active cities) of the city whose letter is being answered, -1 if none */
+int fork_oldcity_reply_city_index(void);
+/** The Reply answer at index recalls the governor: the choice of successor opens instead */
+int fork_oldcity_reply_is_recall(int index);
+/** Goods he can really send this year: by loyalty, at most half his stock */
+int fork_oldcity_goods_this_year(int index);
 /** Months until its next goods delivery (form goods), -1 if none is due */
 int fork_oldcity_months_to_goods(int index);
 int fork_oldcity_can_keep(const char **why);
@@ -121,6 +129,8 @@ const char *fork_oldcity_debug_keep_here(int trait);
 const char *fork_oldcity_debug_add(const char *path, int trait);
 /** The index-th old city asks for goods, at this loyalty, and its next quarter carries them */
 void fork_oldcity_debug_goods_now(int index, int loyalty);
+/** He holds these goods back, as if your warehouses had had no room */
+void fork_oldcity_debug_hold(int index, int resource, int loads);
 const char *fork_oldcity_debug_quarter(void);
 void fork_oldcity_debug_kill_child(void);
 void fork_oldcity_debug_status(void);

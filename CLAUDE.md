@@ -109,7 +109,9 @@ and the whole conversation so far. So cost grows with the number of steps and th
 Empire mode step 1 is built (6 December; FORK.md "Empire mode step 1", plan "Empire mode step 1: built"): "Caesar III:
 Empire" on the campaign list, up to 3 old cities served in turn by one background copy (OLDC v2, bare snapshots),
 provinces on the empire map with a panel of standing orders, goods once a year straight to the warehouses with a
-letter. Rungs 1-3 pass; tech lead and writer reviewed. Waiting on Patrik: his report from the one-old-city build he is
+letter. Rungs 1-3 pass; tech lead and writer reviewed. Then, after the team's review of Claude's screen review: recall
+with a choice of successor and his letter, goods kept when there is no room, the province outline, the real goods line
+with the good's picture, the entry's own description (FORK.md "After the team's review"). Waiting on Patrik: his report from the one-old-city build he is
 playing, then a play of Empire mode (keep, tune or cut each of goods, panel, governors; the brief's cut criteria). To
 decide with him: the entry's name ("Caesar III: Empire", the writer suggests "Empire campaign") and whether it needs
 its own description. Next build, after his go: swapping into an old city (own switch; the capture/restore round trip

@@ -84,6 +84,7 @@ int game_campaign_load(const char *filename)
 
     if (strcmp(filename, data.file_name) == 0) {
         data.active = 1;
+        fork_empire_campaign_loaded(&data.campaign); // empire fork: its own name and description
         return 1;
     }
 
@@ -99,6 +100,7 @@ int game_campaign_load(const char *filename)
     if (data.active) {
         snprintf(data.file_name, FILE_NAME_MAX, "%s", filename);
     }
+    fork_empire_campaign_loaded(&data.campaign); // empire fork: its own name and description
     return data.active;
 }
 
