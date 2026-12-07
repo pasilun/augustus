@@ -363,12 +363,23 @@ static void llm_quarter(int careless, int vanilla, int quarter, int year_month)
         n_sites = holding_play_find_sites(sites, HOLDING_PLAY_MAX_SITES);
         holding_play_briefing(briefing, sizeof(briefing), sites, n_sites);
     }
-    static char system_text[8192];
-    snprintf(system_text, sizeof(system_text), "%s\n%s", vanilla ? holding_vanilla_rules() : holding_play_rules(),
+    static char system_text[12288];
+    static char goals[4096];
+    goals[0] = 0;
+    const char *goals_file = getenv("FORK_SIM_GOALS"); // the strategist's goals for the term (a text file)
+    FILE *gf = goals_file ? fopen(goals_file, "r") : 0;
+    if (gf) {
+        size_t n = fread(goals, 1, sizeof(goals) - 1, gf);
+        goals[n] = 0;
+        fclose(gf);
+    }
+    snprintf(system_text, sizeof(system_text), "%s\n%s%s%s", vanilla ? holding_vanilla_rules() : holding_play_rules(),
         careless ?
         "Your character: you are idle and careless. You do the least you can get away with, rarely spend, and "
         "prefer whatever is quickest." :
-        "Your character: you are able and diligent. You want this city to grow large and prosperous.");
+        "Your character: you are able and diligent. You want this city to grow large and prosperous.",
+        goals[0] ? "\nTHE STRATEGIST'S GOALS FOR THIS TERM (from the owner's chief strategist; follow them, in their "
+        "order, unless the city's state makes one impossible):\n" : "", goals);
     static char question[8192];
     snprintf(question, sizeof(question), "Turn %d (month %d of the city's 5-year term).\nWhat your last "
         "orders did:\n%s\nGive this quarter's orders as JSON.", quarter + 1, year_month,
@@ -468,6 +479,12 @@ static int governance_run(const char *mode, int months, void (*pump_window_event
     int use_llm = strncmp(mode, "llm", 3) == 0 || vanilla;
     int careless = strstr(mode, "careless") != 0;
     int idle = strcmp(mode, "none") == 0;
+    if (strcmp(mode, "brief") == 0) { // the briefing the governor would read now, with no model called
+        static char briefing[32768];
+        holding_vanilla_briefing(briefing, sizeof(briefing));
+        fputs(briefing, stdout);
+        return 0;
+    }
     if (use_llm) {
         fork_ai_init();
     }

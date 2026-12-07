@@ -792,3 +792,27 @@ temple runs down over months; the panel reports it only when it is gone). Next: 
 
 The fork supports macOS and Linux only. Upstream Windows code keeps compiling so merges stay
 easy, but fork features are not built or tested on Windows.
+
+### Strategist test: Claude in the session writes the goals, Haiku governs (7 December)
+
+`FORK_SIM_GOALS=<file>` appends a strategist's ordered goals to the governor's system text, and `FORK_SIM_GOVERNANCE=brief`
+prints the opening briefing and stops. To test a top level at no API cost, the Claude session itself read the opening
+briefing of the four exams Haiku failed in the first test bed pass and wrote 4-5 goals for each, from the briefing alone.
+Haiku then ran 24 months, every 3 months, no reasoning (about $0.006 per run, $0.05 for all eight).
+
+| Exam | Left alone | Haiku, first pass | Haiku now, no goals | Haiku now, with goals | Rule governor |
+|---|---|---|---|---|---|
+| 21-25 prefects | 0 | 41 | 884 | **1,559** | 1,407 |
+| 21-43 engineers | 5 | 155 | 1,901 | **2,157** | 1,924 |
+| 21-43 broke | 1,855 | 1,316 | 1,620 (mood 23) | 1,855 (did nothing) | 1,895 |
+| 21-43 temples | 810 | 1,096 | 2,063 | **2,089** | 2,309 |
+
+- The new risk lists (the DANGER line) alone fixed most of the prefects and engineers failures.
+- Goals added most where the order matters: with "fire first" Haiku built 9 prefectures across the city; without them, 4.
+- Broke: the goal "spend nothing below zero, don't raise tax" made Haiku give no orders at all, so it matched the city
+  left alone exactly. That beats its own plan (tax up, mood 23), but the treasury never passed the 500 the goal set
+  for building again, so the later goals never applied. Goals need a fallback, not just a stop.
+- Temples: the briefing does not say the city has no temples; the strategist saw it in the building counts. A
+  "DANGER: no temples" line (and the planned "service running out" warning) belongs in the briefing.
+- Caveat: the strategist here also designed the breaks, so this is an upper bound for what a strategist model reading
+  the same briefing would write. Next is the same test with a model as strategist, once a year.
