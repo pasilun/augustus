@@ -112,7 +112,8 @@ left-alone runs done; the 8 Haiku runs need the Mac. **The goal is now a model t
 with taking over a full built city** (FORK.md "The goal, restated"): test 1 is done as an inventory (FORK.md "Toolkit coverage"):
 the toolkit, not the model, is the first limit. **Decided: the governor plays through the game's own screens and
 controls, opening screens as tools when it needs them** (FORK.md "Plan: the governor plays through the game's own
-screens and controls"). Next: team kickoff, then build step 1 (screens and the look loop) in a cloud session. Older context follows.
+screens and controls"). Next: build step 1 (screens and the look loop) in a cloud session; the team kickoff is deferred (Patrik: "team will
+review later"), so the team reviews the built step instead. Older context follows.
 
 Empire mode step 1 is built (6 December; FORK.md "Empire mode step 1", plan "Empire mode step 1: built"): "Caesar III:
 Empire" on the campaign list, up to 3 old cities served in turn by one background copy (OLDC v2, bare snapshots),

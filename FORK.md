@@ -1012,4 +1012,4 @@ tables (building types, goods, advisors), so a new or modded building appears wi
 **Cost:** a turn is a short top bar plus the few screens opened, usually far below today's 30,000 characters, but with
 2-5 requests instead of 1. Measure tokens per city-year in step 1 before choosing the model.
 
-**Open:** the team kickoff (game designer, producer, tech lead) for this plan is not done yet.
+**Open:** the team kickoff is deferred by Patrik (7 December): build step 1 first, the team reviews it after.
