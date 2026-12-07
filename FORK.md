@@ -965,3 +965,51 @@ the model, is the first limit on playing like Patrik.
 gardens, plazas, statues, senate, academy, colosseum, hippodrome); (5) exact placement as an option next to "aim";
 (6) overlays on request (desirability, coverage) instead of the whole briefing every turn. Each is a menu item the
 game executes by its own rules, as now. Not done, not run: this table is from reading the code.
+
+### Plan: the governor plays through the game's own screens and controls (Patrik, 7 December)
+
+Decision: no hand-picked menu and no 30,000-character briefing every turn. The governor plays as Patrik does: it
+glances at the top bar and the messages, opens the advisor screens and overlays it needs, looks at the part of the map
+it cares about, then acts with the player's own controls. This replaces the toolkit to-do list in "Toolkit coverage":
+coverage comes from mirroring the game, not from adding items one by one. It also fits the fifth pillar exactly: the
+governor sees what a player sees and acts with the player's tools.
+
+**A turn (every quarter, or every month later):**
+
+1. The game sends a short **top bar**: date, treasury, population, ratings with the scenario's targets, and the
+   messages since last turn (the same dated messages a player gets), plus what the last orders did.
+2. The model answers either `{"look":[...]}` or `{"orders":[...]}`. A look returns the screens asked for; the game asks
+   again. At most 4 looks a turn (a setting), then it must give orders. Each step is one ordinary request, so the
+   replay cache and the answer-from-file mode work unchanged; the AI layer needs no native tool calls.
+3. Orders run through the same game functions as the player's clicks. A refusal comes back with the game's own reason.
+
+**Screens** (read from the game's data, as text; one name each):
+
+- Advisors: labour, military, imperial, ratings (with the advisor's reasons), trade, population, health, education,
+  entertainment, religion, finance (income and spending), chief.
+- Overlays, for a rectangle of the map: water, fire risk, damage, crime, desirability, tax coverage, and each service
+  (each temple, market, school, library, academy, barber, bathhouse, doctor, hospital, theater, amphitheater,
+  colosseum, hippodrome).
+- Map: a rectangle of the text map with building and terrain letters.
+- Building and house: what a player sees on right-click (workers, problems, needs, what a house lacks to upgrade).
+- Stores: a warehouse's or granary's contents and orders; the empire map's trade routes and prices.
+
+**Controls:** place any building the scenario allows at an exact tile, drag roads, aqueducts, walls, housing and
+clearing; tax, wages, labour priorities, festivals (god and size), trade routes (open, export and import with amounts),
+warehouse and granary orders, a building on or off, salary, donations, gifts to Caesar. Generated from the game's own
+tables (building types, goods, advisors), so a new or modded building appears without new code.
+
+**Build order:**
+
+1. Screens and the look loop, with today's orders. Verify in the cloud with the answer-from-file mode, the session
+   playing the governor, then a few Haiku turns through the OpenRouter tools in chat (rung 4).
+2. Controls from the game's tables; retire the hand-picked menu and the big briefing (kept behind a setting until
+   the new loop matches them on the exams).
+3. An action log of Patrik's play: what he builds and sets and **which screens he opens**, with the game date. It feeds
+   the decision-agreement test and shows how a good player looks before he acts.
+4. Tests from "The goal, restated": decision agreement on his saves, open play from his 21-13 save, the held-back set.
+
+**Cost:** a turn is a short top bar plus the few screens opened, usually far below today's 30,000 characters, but with
+2-5 requests instead of 1. Measure tokens per city-year in step 1 before choosing the model.
+
+**Open:** the team kickoff (game designer, producer, tech lead) for this plan is not done yet.
