@@ -134,6 +134,7 @@ static char tile_char(int x, int y)
     return '.';
 }
 
+static const char *why_not_clear(int x, int y, int size);
 static void map_window(int *x0, int *y0, int *x1, int *y1)
 {
     int min_x = map_grid_width(), min_y = map_grid_height(), max_x = 0, max_y = 0;
@@ -229,6 +230,41 @@ static void house_list(char *buf, size_t size, int (*test)(building *), const ch
     append(buf, size, shown ? "\n" : " none\n");
 }
 
+// Open land beside a road, where a workplace could stand: the biggest plots first, none overlapping, so the
+// governor aims at land the game will accept.
+static void open_plots(char *buf, size_t size)
+{
+    int x0, y0, x1, y1;
+    map_window(&x0, &y0, &x1, &y1);
+    int px[24], py[24], ps[24], n = 0;
+    for (int plot = 3; plot >= 2; plot--) {
+        for (int y = y0; y <= y1 && n < 24; y++) {
+            for (int x = x0; x <= x1 && n < 24; x++) {
+                int clash = 0;
+                for (int i = 0; i < n && !clash; i++) {
+                    clash = x < px[i] + ps[i] + 1 && px[i] < x + plot + 1 && y < py[i] + ps[i] + 1 &&
+                        py[i] < y + plot + 1;
+                }
+                map_point road;
+                if (clash || !map_grid_is_inside(x, y, plot) || why_not_clear(x, y, plot) ||
+                    !map_has_road_access(x, y, plot, &road)) {
+                    continue;
+                }
+                px[n] = x;
+                py[n] = y;
+                ps[n] = plot;
+                n++;
+            }
+        }
+    }
+    append(buf, size, "Open land beside a road, where a workplace can stand (x,y size; 3 fits 3x3 and smaller):");
+    for (int i = 0; i < n; i++) {
+        append(buf, size, " (%d,%d %d%s)", px[i], py[i], ps[i],
+            map_terrain_is(map_grid_offset(px[i], py[i]), TERRAIN_RESERVOIR_RANGE) ? " watered" : "");
+    }
+    append(buf, size, n ? "\n" : " none: clear trees or build a road to open land first\n");
+}
+
 static void problem_lists(char *buf, size_t size)
 {
     int fountains = 0, unstaffed = 0;
@@ -247,6 +283,7 @@ static void problem_lists(char *buf, size_t size)
     house_list(buf, size, wants_water, "Houses that are fine but cannot grow without better water (a fountain, "
         "or a well for tents) (x,y people)");
     int shown;
+    open_plots(buf, size);
     append(buf, size, "Buildings at high fire risk (x,y):");
     shown = 0;
     for (int i = 1; i < building_count() && shown < 12; i++) {
@@ -534,6 +571,13 @@ static void build_one(const char *name, int ax, int ay, char *report, size_t siz
             why_not_clear(ax, ay, building_properties_for_type(type)->size) : "off the map";
         append(report, size, "- %s near (%d,%d): no plot within %d tiles fits it with a road beside it (at the aim: %s).", name, ax, ay,
             AIM_RADIUS, blocked ? blocked : "the game's placement rules");
+        const char *land = type == BUILDING_CLAY_PIT ? "a clay pit needs open water next to it" :
+            (type == BUILDING_IRON_MINE || type == BUILDING_MARBLE_QUARRY) ? "it needs rock (^) next to it" :
+            type == BUILDING_TIMBER_YARD ? "it needs trees (t) next to it" :
+            (type >= BUILDING_WHEAT_FARM && type <= BUILDING_PIG_FARM) ? "a farm needs meadow (m)" : 0;
+        if (land) {
+            append(report, size, " Note: %s; aim at such land on the map.", land);
+        }
         report_in_the_way(ax, ay, AIM_RADIUS, report, size);
         append(report, size, "\n");
         return;

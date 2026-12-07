@@ -150,6 +150,11 @@ void fork_ai_init(void)
                 snprintf(role->reasoning, sizeof(role->reasoning), "%s", sim_reasoning);
             }
         }
+        // A governance experiment pays for the governor only: Caesar's letters and the rest stay off
+        if (getenv("FORK_SIMULATE") && getenv("FORK_SIM_GOVERNANCE") && strcmp(role->name, "governor_plan") != 0) {
+            data.providers[i] = 0;
+            continue;
+        }
         data.providers[i] = create_provider(role);
         if (data.providers[i]) {
             ai_worker_set_provider(data.worker, role->name, data.providers[i]);
