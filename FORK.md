@@ -848,3 +848,28 @@ health, treasury, ruins and cost.
 
 **Known environment quirk.** In the last session the auto-mode permission check repeatedly gave no verdict on long
 Bash commands; short commands and file tools still worked.
+
+### Cloud session (7 December, morning): the left-alone baseline by pillar
+
+Step 1 is a third done. Patrik pushed `empire-step2`; a cloud session built it on Linux (`cmake -B build`, needs
+`libsdl2-dev libsdl2-mixer-dev libcurl4-openssl-dev`) with the game data from `pasilun/c3-data`, and ran the four free
+runs (`BIN=build/augustus DATA=<c3 folder> tools/test/strategist/run.sh <save> <break> none`, about 2 s each).
+`run.sh` now takes `BIN` and `DATA`, so the same script runs on the Mac and in the cloud. 24 months, nobody governing:
+
+| Exam | People | Culture | Prosperity | Peace | Favour | Pillars | Mood | Health | Treasury | Ruins |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 21-25 prefects | 0/4000 | 0/40 | 0/20 | 7/25 | 44/20 | 26% | 70 | 50 | 4,009 | 76 |
+| 21-43 engineers | 0/4000 | 0/40 | 5/20 | 7/25 | 44/20 | 31% | 70 | 50 | 4,111 | 120 |
+| 21-43 broke | 1,859/4000 | 24/40 | 3/20 | 7/25 | 21/20 | 50% | 47 | 74 | 64 | 1 |
+| 21-43 temples | 800/4000 | 49/40 | 4/20 | 0/25 | 44/20 | 48% | 82 | 35 | 4,228 | 48 |
+
+- The Linux build is close to the Mac's earlier numbers but not identical (temples 800 vs 810 people, culture 49 vs 40;
+  broke 1,859 vs 1,855; engineers 0 vs 5). Compare Haiku runs only against a baseline from the same binary.
+- The pillar score flatters a dead city: prefects and engineers reach 26-31% with 0 people, carried by favour (capped
+  at 100%) and a little peace. Consider weighting people, or scoring 0 when the city is empty.
+- Prosperity (0-5/20) and peace (0-7/25) barely move in two years; the 5-year run is worth it.
+
+**Still to do for step 1:** the 8 Haiku runs (plain, goals; about $0.05) on the Mac with the key, plus the four
+`none` runs there for a same-binary baseline, then `score_pillars.py /tmp/strategist`. The game's own calls can't
+reach OpenRouter from the cloud. A cloud alternative not tried: play Haiku's turns through the OpenRouter tools in
+chat, feeding each quarter's briefing (`brief` mode) by hand. Steps 2-5 of the handover are unchanged.
