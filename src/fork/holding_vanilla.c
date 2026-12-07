@@ -27,6 +27,8 @@
 
 #define MAP_MAX 72
 #define MAX_ORDERS 12
+#define FIRE_WATCH 30
+#define COLLAPSE_WATCH 60
 #define AIM_RADIUS 3
 #define WATER_RADIUS 6
 
@@ -265,6 +267,59 @@ static void open_plots(char *buf, size_t size)
     append(buf, size, n ? "\n" : " none: clear trees or build a road to open land first\n");
 }
 
+// Risk building up, as the player's fire and damage overlays show it: a building catches fire at 100 and
+// collapses at 200 unless a prefect or engineer passes. Listed early enough to act on.
+int holding_vanilla_fire_watch(const building *b)
+{
+    return b->state == BUILDING_STATE_IN_USE && b->fire_risk >= FIRE_WATCH;
+}
+
+int holding_vanilla_collapse_watch(const building *b)
+{
+    return b->state == BUILDING_STATE_IN_USE && b->damage_risk >= COLLAPSE_WATCH;
+}
+
+static void risk_list(char *buf, size_t size, int collapse)
+{
+    building_type guard = collapse ? BUILDING_ENGINEERS_POST : BUILDING_PREFECTURE;
+    int guards = 0;
+    for (building *g = building_first_of_type(guard); g; g = g->next_of_type) {
+        guards += g->state == BUILDING_STATE_IN_USE;
+    }
+    if (!guards) {
+        append(buf, size, collapse ? "DANGER: the city has no engineers' post; every building's damage grows until it "
+            "collapses.\n" : "DANGER: the city has no prefecture; every building's fire risk grows until it burns.\n");
+    }
+    static unsigned char used[8192];
+    memset(used, 0, sizeof(used));
+    int count = 0;
+    for (int i = 1; i < building_count(); i++) {
+        building *b = building_get(i);
+        count += collapse ? holding_vanilla_collapse_watch(b) : holding_vanilla_fire_watch(b);
+    }
+    append(buf, size, collapse ? "Damage building up (an engineer must pass; collapse at 200): %d buildings" :
+        "Fire risk building up (a prefect must pass; fire at 100): %d buildings", count);
+    for (int k = 0; k < 12 && k < count; k++) {
+        int best = 0, worst = -1;
+        for (int i = 1; i < building_count() && i < 8192; i++) {
+            building *b = building_get(i);
+            int risk = collapse ? b->damage_risk : b->fire_risk;
+            if (!used[i] && (collapse ? holding_vanilla_collapse_watch(b) : holding_vanilla_fire_watch(b)) &&
+                risk > worst) {
+                best = i;
+                worst = risk;
+            }
+        }
+        if (!best) {
+            break;
+        }
+        used[best] = 1;
+        building *b = building_get(best);
+        append(buf, size, "%s (%d,%d %d)", k ? "" : ", the worst:", b->x, b->y, worst);
+    }
+    append(buf, size, ".\n");
+}
+
 static void problem_lists(char *buf, size_t size)
 {
     int fountains = 0, unstaffed = 0;
@@ -282,28 +337,9 @@ static void problem_lists(char *buf, size_t size)
     house_list(buf, size, is_dry, "Houses that WILL DECLINE for lack of water (x,y people)");
     house_list(buf, size, wants_water, "Houses that are fine but cannot grow without better water (a fountain, "
         "or a well for tents) (x,y people)");
-    int shown;
     open_plots(buf, size);
-    append(buf, size, "Buildings at high fire risk (x,y):");
-    shown = 0;
-    for (int i = 1; i < building_count() && shown < 12; i++) {
-        building *b = building_get(i);
-        if (b->state == BUILDING_STATE_IN_USE && b->fire_risk >= 50) {
-            append(buf, size, " (%d,%d)", b->x, b->y);
-            shown++;
-        }
-    }
-    append(buf, size, shown ? "\n" : " none\n");
-    append(buf, size, "Buildings near collapse (x,y):");
-    shown = 0;
-    for (int i = 1; i < building_count() && shown < 12; i++) {
-        building *b = building_get(i);
-        if (b->state == BUILDING_STATE_IN_USE && b->damage_risk >= 100) {
-            append(buf, size, " (%d,%d)", b->x, b->y);
-            shown++;
-        }
-    }
-    append(buf, size, shown ? "\n" : " none\n");
+    risk_list(buf, size, 0);
+    risk_list(buf, size, 1);
 }
 
 void holding_vanilla_briefing(char *buf, size_t size)

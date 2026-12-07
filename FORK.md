@@ -759,6 +759,35 @@ Jev reads a briefing correctly, about 1.7x faster and 2.6x cheaper, with probabi
 about a second when it writes only a few words. These questions test reading, not judgement: the next test is a
 real reflex choice with consequences (a legion's move, a fire response), scored against the outcome in the game.
 
+### The test bed, first pass (7 December)
+
+`tools/test/governor_exams.py` runs exams: a save with one thing broken (`FORK_SIM_BREAK`, `sim_exams.c`:
+granary, food, markets, prefects, engineers, temples, mars, broke, wages, tax), played 2 years by each governor
+and compared with the same city left alone (exact, since the simulation is deterministic). Saves: a tuning set
+(21-25, 21-30, 21-43) and a held-back set (21-40, 06-12 09-11, 06-12 12-59) not looked at while tuning. Defaults:
+no reasoning, a turn every 3 months, 24 months; 33 exams with Haiku take a few minutes and about $0.20.
+
+What the breaks do to a city left alone for 2 years: prefects or engineers gone, the city burns or collapses to
+0-5 people; temples, granaries or wages cut, it halves; markets, tax: -10 to -50%; food, Mars, an empty treasury:
+little (easy checks, they do not separate governors).
+
+First exam pass (tuning set, Haiku against the rule governor `able`): Haiku beat left alone in 30 of 33 exams and
+the rule governor in about a third. Its failures: after the prefects (21-25) or the engineers (21-43) went it never
+rebuilt one and the city burned or fell (41 and 155 people), building markets and temples instead; with the
+treasury at -1,000 it raised tax to 14% and lost 29% of its people (21-43). The rule governor's own failure: tax
+at 20% in 21-43 (-59%).
+
+**The briefing audit** (`FORK_SIM_AUDIT=1` with `FORK_SIM_GOVERNANCE=none`): every 3 months it records which houses
+the briefing says will decline and which buildings it lists at fire or collapse risk, and 3 months on counts what
+came true and what was lost unwarned. It showed the briefing listed only buildings already at high risk: after the
+prefects or engineers went, it warned of 0-1 buildings while 14-60 were lost within a year. The briefing now lists
+risk building up (fire risk from 30, a fire at 100; damage from 60, a collapse at 200; `holding_vanilla_fire_watch`
+and `_collapse_watch`, which the audit uses too) and says when the city has no prefecture or engineers' post. After
+that change, 12 months left alone: engineers gone, 89-160 buildings listed, 37-61 of them lost in 3 months;
+prefects gone, 74-108 listed, 10-16 burned. Gaps it still shows: unlisted buildings lost to spreading fire (44-154),
+and house decline: after the temples went, 1-16 declines foreseen against 33-51 unwarned (a house's access to a
+temple runs down over months; the panel reports it only when it is gone). Next: warn of services running out.
+
 ## Platforms
 
 The fork supports macOS and Linux only. Upstream Windows code keeps compiling so merges stay

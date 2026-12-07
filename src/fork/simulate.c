@@ -4,6 +4,7 @@
 #include "fork/holding_sim.h"
 #include "fork/holding_play.h"
 #include "fork/holding_vanilla.h"
+#include "fork/sim_exams.h"
 #include "fork/ai.h"
 #include "ai/request.h"
 #include "cJSON/cJSON.h"
@@ -18,6 +19,7 @@
 #include "city/population.h"
 #include "city/resource.h"
 #include "city/sentiment.h"
+#include "city/ratings.h"
 #include "core/dir.h"
 #include "game/file.h"
 #include "core/config.h"
@@ -452,9 +454,10 @@ static void print_governance_year(int year, const governance_totals *t)
     printf("{\"year\":%d,\"people\":%d,\"tents\":%d,\"casae\":%d,\"insulae\":%d,\"villas\":%d,\"houses\":%d,"
         "\"buildings\":%d,\"ruins\":%d,\"treasury\":%d,\"mood\":%d,\"health\":%d,\"idle\":%d,\"unemployed\":%d,"
         "\"food_months\":%d,\"tax\":%d,\"lots\":%d,\"built\":%d,\"guarded\":%d,\"repaired\":%d,\"festivals\":%d,"
-        "\"tribute\":%d}\n", year, s.population, s.people[0], s.people[1], s.people[2], s.people[3], s.houses,
+        "\"tribute\":%d,\"favour\":%d}\n", year, s.population, s.people[0], s.people[1], s.people[2], s.people[3], s.houses,
         s.buildings, s.ruins, s.treasury, s.mood, s.health, s.idle_workers, s.unemployed_pct, s.food_months,
-        city_finance_tax_percentage(), t->lots, t->built, t->guarded, t->repaired, t->festivals, t->tribute);
+        city_finance_tax_percentage(), t->lots, t->built, t->guarded, t->repaired, t->festivals, t->tribute,
+        city_rating_favor());
     fflush(stdout);
 }
 
@@ -487,6 +490,9 @@ static int governance_run(const char *mode, int months, void (*pump_window_event
             llm_quarter(careless, vanilla, (m - 1) / llm_every, m);
         }
         if ((m - 1) % 3 == 0) {
+            if (getenv("FORK_SIM_AUDIT")) {
+                sim_exam_audit_check();
+            }
             holding_sim_remove_herds();
             if (use_llm) {
                 // the model's turns run on their own clock (FORK_SIM_EVERY months)
@@ -548,7 +554,19 @@ int fork_simulate_run(void (*pump_window_events)(void))
     if (governance && *governance) {
         scenario_invasion_clear(); // as in an old city (design A)
         holding_sim_remove_herds();
+        const char *exam = getenv("FORK_SIM_BREAK"); // the test bed: break one thing (sim_exams.c)
+        if (exam && *exam) {
+            char what[160];
+            if (!sim_exam_break(exam, what, sizeof(what))) {
+                printf("{\"error\":\"unknown break %s; known: %s\"}\n", exam, sim_exam_names());
+                return 1;
+            }
+            printf("{\"break\":\"%s\",\"what\":\"%s\"}\n", exam, what);
+        }
         governance_run(governance, months, pump_window_events);
+        if (getenv("FORK_SIM_AUDIT")) {
+            sim_exam_audit_end(months);
+        }
         if (getenv("FORK_SIM_CENSUS")) {
             print_building_census("end");
         }

@@ -15,6 +15,7 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/holding_play.c
     ${PROJECT_SOURCE_DIR}/src/fork/holding_vanilla.c
     ${PROJECT_SOURCE_DIR}/src/fork/holding_advisors.c
+    ${PROJECT_SOURCE_DIR}/src/fork/sim_exams.c
     ${PROJECT_SOURCE_DIR}/src/fork/holding_proto.c
     ${PROJECT_SOURCE_DIR}/src/fork/holding_child.c
     ${PROJECT_SOURCE_DIR}/src/fork/holding_proc.c

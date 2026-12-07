@@ -16,4 +16,9 @@ const char *holding_vanilla_rules(void);
 /** Carries out the model's JSON orders; one line per order in report. Returns the number of orders read. */
 int holding_vanilla_execute(const char *answer, char *report, size_t size);
 
+struct building;
+/** The briefing lists a building's fire risk / damage as building up (the audit uses the same test). */
+int holding_vanilla_fire_watch(const struct building *b);
+int holding_vanilla_collapse_watch(const struct building *b);
+
 #endif // FORK_HOLDING_VANILLA_H
