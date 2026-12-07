@@ -899,3 +899,69 @@ arm suffices and differences come from the strategy alone.
 
 **Score:** lift = (governor - left alone) / (rule governor - left alone) per pillar, gated on people > 0, so a dead city
 can no longer score 26-31%.
+
+### Toolkit coverage: the player's tools and screens vs the governor's (7 December)
+
+Test 1 of "The goal, restated", done as an inventory instead of a stand-in player. Read from the code
+(`holding_vanilla.c`, `holding_play.c`, `holding_advisors.c`), not from a run. Scope: taking over a full, built city.
+Weight is a judgement of how much each matters there: **high** blocks playing like Patrik, **mid** costs points on a
+pillar, **low** rarely matters in a built city.
+
+**Orders** (`holding_vanilla_rules`, `holding_vanilla_execute`; at most 12 a turn, within the treasury)
+
+| Player tool | Governor | Weight | Note |
+|---|---|---|---|
+| Place a building on an exact tile | Partly: aims, the game picks the plot within 3 tiles | **high** | Patrik lays out blocks tile by tile; housing upgrades depend on what stands next to what |
+| Roads, aqueducts (drag) | Yes | - | |
+| Housing lots (drag) | Yes | - | |
+| Clear land, demolish | Yes | - | |
+| Water (well or fountain) | Yes, the game picks which and where within 6 tiles | - | |
+| Farms, raw materials, 5 workshops, market, granary, warehouse | Yes | - | |
+| Prefecture, engineers, doctor, barber, bathhouse, hospital, school, library | Yes | - | |
+| Theater, actor colony, amphitheater, gladiator school | Yes | - | |
+| Small temples (5), forum, small statue | Yes | - | |
+| Large temples, oracle | No | **high** | Religion for big houses; culture |
+| Gardens, plazas, medium and large statues | No | **high** | Desirability: the way to villas and palaces, so prosperity |
+| Senate, governor's house/villa/palace | No | mid | Tax collection, prosperity, the ratings advisor |
+| Colosseum, hippodrome, lion house, chariot maker | No | mid | Entertainment for big houses; culture |
+| Academy | No | mid | Education for big houses; culture |
+| Docks, wharves, shipyard, bridges | No | mid | Sea trade, fish; map-dependent |
+| Walls, towers, gates, forts, barracks, military academy | No | low | Peace comes mostly from no riots and no lost battles; invasions are off in an old city |
+| Repair all ruins | Yes (not a player tool; a stand-in for rebuilding) | - | |
+| Tax, wages | Yes | - | |
+| Festival | Partly: one kind, the game picks the god | mid | Player picks god and size |
+| Labour priority | Partly: 4 sectors (water, fire, collapse, health) | mid | Player sets every sector |
+| Switch a single building on or off | No | mid | Frees workers without demolishing |
+| Trade routes: open, what to buy and sell, quantities | No | **high** | Prosperity and the treasury in most built cities |
+| Warehouse and granary orders (accept, refuse, get) | No | **high** | Workshops starve, goods pile up |
+| Salary, donations to the city, gifts to Caesar | No | mid | Favour |
+| Answering Caesar's requests, sending goods | No | mid | Favour; the Emperor's flow is its own module |
+| Legions | No | low | As walls |
+
+**Screens** (the briefing, `holding_vanilla_briefing`, about 30,000 characters every turn)
+
+| Player screen | In the briefing | Weight | Note |
+|---|---|---|---|
+| Chief, labour (by sector), education, entertainment, health, religion (least happy god) | Yes | - | |
+| Food, stores | Yes | - | |
+| Houses: what each lacks, which will decline | Yes (lists) | - | Strongest part of the briefing |
+| Fire and collapse risk | Yes, as lists of buildings at risk | - | |
+| City map | Yes, a text map, one letter per building | - | |
+| Open land beside roads | Yes | - | |
+| Ratings (culture, prosperity, peace, favour) | Values only | **high** | No targets and no reasons ("prosperity held back by..."), though the win conditions are the goal |
+| Finance | One line: change since last year | mid | No income and spending breakdown |
+| Trade advisor, empire map | No | **high** | Follows the trade orders above |
+| Desirability overlay | No | **high** | Needed to plan villas and palaces |
+| Coverage overlays (water, each service, tax collectors) | Only as "houses lack X" | mid | Where coverage ends is not shown |
+| Crime overlay | No | low | |
+
+**What this says.** For a built city the governor can keep things running (water, food, services, risks), and the
+briefing is good at that. It cannot do what raises a built city: trade, goods logistics, desirability (gardens,
+statues, large temples) and exact placement, and it cannot see the targets it is meant to reach. So the toolkit, not
+the model, is the first limit on playing like Patrik.
+
+**Proposed toolkit to-do, in order:** (1) ratings with targets and the ratings advisor's reasons in the briefing;
+(2) trade orders and the trade advisor; (3) warehouse and granary orders; (4) the missing buildings (large temples,
+gardens, plazas, statues, senate, academy, colosseum, hippodrome); (5) exact placement as an option next to "aim";
+(6) overlays on request (desirability, coverage) instead of the whole briefing every turn. Each is a menu item the
+game executes by its own rules, as now. Not done, not run: this table is from reading the code.
