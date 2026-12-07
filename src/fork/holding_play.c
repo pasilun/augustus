@@ -3,9 +3,12 @@
 #include "fork/holding_sim.h"
 
 #include "building/building.h"
+#include "building/house_evolution.h"
 #include "building/properties.h"
 #include "building/type.h"
 #include "city/finance.h"
+#include "city/festival.h"
+#include "city/gods.h"
 #include "city/labor.h"
 #include "city/population.h"
 #include "city/ratings.h"
@@ -118,8 +121,8 @@ static void survey(holding_play_site *s)
                     if (b->has_well_access && !b->has_water_access) {
                         s->well_water++;
                     }
-                    int reason = b->data.house.evolve_text_id;
-                    if (reason == 1 || reason == 2) { // lacks a well / lacks a fountain (house_evolution.c)
+                    int reason = holding_play_house_reason(b);
+                    if (reason == 1 || reason == 2 || reason == 31 || reason == 32) { // water (house_evolution.c)
                         s->dry_houses++;
                         s->dry_people += b->house_population;
                     }
@@ -183,6 +186,14 @@ int holding_play_find_sites(holding_play_site *out, int max)
 
 // ---- The briefing: what the advisors and overlays would tell the player ----
 
+// What the house's info panel says: the game writes it only when the player opens the panel, so ask for it.
+// 0-29 and the latrine/good texts: the house will decline because...; 30-65: it cannot grow because...
+int holding_play_house_reason(building *b)
+{
+    building_house_determine_evolve_text(b, 0);
+    return b->data.house.evolve_text_id;
+}
+
 static const char *evolve_reason(int id, char *buf, size_t size)
 {
     const uint8_t *text = id >= 0 && id < 62 ? lang_get_string(127, 40 + id) : 0;
@@ -203,7 +214,7 @@ static void house_needs(char *buf, size_t size)
         if (!in_use(b) || !b->house_size || b->house_population <= 0) {
             continue;
         }
-        int id = b->data.house.evolve_text_id;
+        int id = holding_play_house_reason(b);
         if (id >= 0 && id < 80) {
             reason_count[id]++;
             reason_people[id] += b->house_population;
@@ -340,7 +351,7 @@ const char *holding_play_rules(void)
         "Orders: answer with JSON only, at most 8 orders, cheapest results first, staying within the treasury:\n"
         "{\"orders\":[{\"do\":\"housing\",\"site\":\"A\",\"lots\":12},{\"do\":\"build\",\"what\":\"well\",\"site\":"
         "\"A\"},{\"do\":\"repair\"},{\"do\":\"festival\"},{\"do\":\"tax\",\"value\":8},{\"do\":\"wages\",\"value\":"
-        "30},{\"do\":\"priority\",\"what\":\"fire|collapse|health\"}],\"why\":\"one sentence\"}\n"
+        "30},{\"do\":\"priority\",\"what\":\"water|fire|collapse|health\"}],\"why\":\"one sentence\"}\n"
         "housing places vacant lots (10 Dn each) on a site; build places a building on the nearest plot by a road "
         "to a site's centre (a well waters houses within about two tiles of it; a fountain only works where a "
         "reservoir reaches); repair rebuilds every ruin the game allows; festival honours the least happy god; tax is 0-25; "
@@ -437,7 +448,9 @@ int holding_play_execute(const char *answer, const holding_play_site *sites, int
             if (cost) {
                 append(report, size, "- held a festival for %d Dn.\n", cost);
             } else {
-                append(report, size, "- no festival was possible.\n");
+                append(report, size, "- no festival: %s.\n", city_festival_is_planned() ?
+                    "one is already planned and still to come" : city_god_least_happy() < 0 ?
+                    "no god is unhappy enough to want one" : "not enough money");
             }
             done += cost > 0;
         } else if (strcmp(what, "tax") == 0) {
@@ -454,6 +467,12 @@ int holding_play_execute(const char *answer, const holding_play_site *sites, int
             const char *p = json_string(order, "what");
             holding_risk risk = strcmp(p, "fire") == 0 ? HOLDING_RISK_FIRE : strcmp(p, "collapse") == 0 ?
                 HOLDING_RISK_COLLAPSE : strcmp(p, "health") == 0 ? HOLDING_RISK_HEALTH : HOLDING_RISK_NONE;
+            if (strcmp(p, "water") == 0) {
+                city_labor_set_priority(4, 1); // the water category (labor.c)
+                append(report, size, "- labour priority to water.\n");
+                done++;
+                continue;
+            }
             if (risk == HOLDING_RISK_NONE) {
                 append(report, size, "- priority %s: unknown.\n", p);
                 continue;
