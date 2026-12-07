@@ -700,6 +700,65 @@ be wrong. The four-runs-within-9% result stands; the reason for it needs re-chec
 - Wiring the governor into the holding's background copy (holdings v3) and the yearly report to the player.
 - Committed on `empire-step2` (886ac7c34, 419868812, 9e0cbd08c), not pushed.
 
+## Empire mode step 2: the plan for a governor of the full city (7 December)
+
+Water and housing took long because of the harness (a false reply about fountains, house reasons the game only
+fills in when a panel is opened, no list of open land), not because of Haiku. So the plan spends most of its effort
+on measurement and on what the governor is told, and only then on training.
+
+**The rule for every level: code does positions and checking, models only choose.** The game turns the world into
+legal options with their consequences; a model picks; the game carries it out and replies in plain words. Nothing a
+model says is acted on unless the game can do it.
+
+### Three levels
+
+| Level | Model | When | Decides |
+| --- | --- | --- | --- |
+| Strategist | Sonnet (or Opus) | yearly, or on a big event (war, Caesar's anger) | goals, budget split, which areas come first; writes the notebook |
+| Governor | Haiku | quarterly, or when a goal is done or blocked | orders toward the goals, aim-near placement (as now) |
+| Reflexes | Jev (TypeSafe), if the test holds | every few game days, or on a trigger | one of a few options the game lists: a legion's move, a fire or riot response, a plot among candidates, a request now or later |
+
+The levels share a notebook: the strategist's goals, the governor's progress, a one-line summary of the reflexes'
+choices each quarter. Estimated cost per holding per year: strategist 2-5 cents, governor 1-3, reflexes under 1.
+Warfare needs the reflex level: a battle cannot wait for a quarterly turn.
+
+### Steps
+
+1. **A test bed.** Healthy cities with one thing broken per copy (granary gone, treasury empty, Mars angry,
+   pottery cut, a fire, an invasion), each a repeatable exam since the simulation is deterministic. Scores by area
+   (people, house level, mood, health, treasury, favour, later losses) against the city left alone and a rule
+   governor. A held-back set of saves never used while tuning. A briefing audit test that checks every briefing
+   line against the game's own windows (it would have caught the house-reason bug on day one). About 20 exams x 2
+   runs: 5 minutes in parallel, about 20 cents with no reasoning and 6-month turns.
+2. **Areas one at a time**, each with the player's own tools, its advisor's report, plain replies and its own
+   exam as a gate (beat left alone and the rule governor by a set margin on held-back saves, with a stop rule):
+   economy (food, industry, warehouses, trade), services and house growth (to villas and palaces), Rome (tax,
+   wages, tribute, requests, favour), defence (walls, towers, forts, legions, distant battles; event turns),
+   then a city from founding.
+3. **Teach before training**: a playbook per area from the game's help texts and the exams, only the parts that
+   fit the situation in each turn; the governor's notebook; a review loop where a stronger model reads the logs
+   and proposes playbook edits, kept only if the held-back exams improve.
+4. **Training only at a ceiling**: the exams' rated turns are fine-tuning data. Whether Haiku 5.5 can be
+   fine-tuned is not checked; the fallback is an open model on the same data.
+
+### First Jev test (7 December)
+
+Jev 1.13 answers typed questions (yes/no with a probability, pick one, a score) through OpenRouter's
+`/api/alpha/decisions`, not chat. Test: the three saves' first briefings (about 2,600 tokens each, no map), six
+questions each whose answer the game states (what holds most people back; is immigration blocked; is a god upset;
+are food stocks under 4 months; which labour sector is short; will houses decline for lack of water, a trap the
+old lists fell into). Against Haiku over chat, no reasoning, JSON answers.
+
+| | Right | Time per call | Cost per call |
+| --- | --- | --- | --- |
+| Jev 1.13 | 18 of 18 | 0.46-0.68 s | $0.00011 |
+| Haiku, no reasoning | 17 of 18 (21-43: called 3 months of food not low) | 0.80-1.13 s | $0.00029 |
+
+Jev reads a briefing correctly, about 1.7x faster and 2.6x cheaper, with probabilities that can gate an action
+(21-43's god question: 0.23). The vendor's 100x speed claims do not show here, because Haiku also answers in
+about a second when it writes only a few words. These questions test reading, not judgement: the next test is a
+real reflex choice with consequences (a legion's move, a fire response), scored against the outcome in the game.
+
 ## Platforms
 
 The fork supports macOS and Linux only. Upstream Windows code keeps compiling so merges stay
