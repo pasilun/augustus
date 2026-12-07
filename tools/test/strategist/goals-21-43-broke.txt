@@ -1,0 +1,5 @@
+1. The treasury is in debt (-1000) but the city normally earns about 7,000 a year. Do NOT raise taxes above 8% and do NOT cut wages below Rome's 30: the debt clears by itself within a few months. People are already annoyed; a tax rise makes it worse.
+2. Spend nothing while the treasury is below zero. Once it is above 500, build in this order:
+3. Pottery: 933 people wait for pottery. Build a clay pit and a pottery workshop on open land.
+4. Make sure a prefecture covers the fire risk at (86,78) and (83,85).
+5. A bath-house for the 99 people who lack one.

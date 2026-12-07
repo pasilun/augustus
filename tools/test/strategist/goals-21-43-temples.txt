@@ -1,0 +1,5 @@
+1. The city has no temples at all (the building list shows none): the gods will soon be angry and houses cannot evolve without religion. Rebuild temples now, among the houses: two each to Ceres, Neptune, Mercury, Venus, and three to Mars, spread through the housing blocks.
+2. Once there are temples, hold a festival to the god the religion advisor names as most upset.
+3. Pottery: 933 people wait for pottery. Build a clay pit and a pottery workshop on open land.
+4. Make sure a prefecture covers the fire risk at (86,78) and (83,85).
+5. Keep tax at 7-8%.

@@ -20,6 +20,7 @@
 #include "city/resource.h"
 #include "city/sentiment.h"
 #include "city/ratings.h"
+#include "scenario/criteria.h"
 #include "core/dir.h"
 #include "game/file.h"
 #include "core/config.h"
@@ -465,10 +466,16 @@ static void print_governance_year(int year, const governance_totals *t)
     printf("{\"year\":%d,\"people\":%d,\"tents\":%d,\"casae\":%d,\"insulae\":%d,\"villas\":%d,\"houses\":%d,"
         "\"buildings\":%d,\"ruins\":%d,\"treasury\":%d,\"mood\":%d,\"health\":%d,\"idle\":%d,\"unemployed\":%d,"
         "\"food_months\":%d,\"tax\":%d,\"lots\":%d,\"built\":%d,\"guarded\":%d,\"repaired\":%d,\"festivals\":%d,"
-        "\"tribute\":%d,\"favour\":%d}\n", year, s.population, s.people[0], s.people[1], s.people[2], s.people[3], s.houses,
+        "\"tribute\":%d,\"favour\":%d,\"culture\":%d,\"prosperity\":%d,\"peace\":%d,"
+        "\"goal_people\":%d,\"goal_culture\":%d,\"goal_prosperity\":%d,\"goal_peace\":%d,\"goal_favour\":%d}\n", year, s.population, s.people[0], s.people[1], s.people[2], s.people[3], s.houses,
         s.buildings, s.ruins, s.treasury, s.mood, s.health, s.idle_workers, s.unemployed_pct, s.food_months,
         city_finance_tax_percentage(), t->lots, t->built, t->guarded, t->repaired, t->festivals, t->tribute,
-        city_rating_favor());
+        city_rating_favor(), city_rating_culture(), city_rating_prosperity(), city_rating_peace(),
+        scenario_criteria_population_enabled() ? scenario_criteria_population() : 0,
+        scenario_criteria_culture_enabled() ? scenario_criteria_culture() : 0,
+        scenario_criteria_prosperity_enabled() ? scenario_criteria_prosperity() : 0,
+        scenario_criteria_peace_enabled() ? scenario_criteria_peace() : 0,
+        scenario_criteria_favor_enabled() ? scenario_criteria_favor() : 0);
     fflush(stdout);
 }
 

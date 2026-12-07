@@ -816,3 +816,35 @@ Haiku then ran 24 months, every 3 months, no reasoning (about $0.006 per run, $0
   "DANGER: no temples" line (and the planned "service running out" warning) belongs in the briefing.
 - Caveat: the strategist here also designed the breaks, so this is an upper bound for what a strategist model reading
   the same briefing would write. Next is the same test with a model as strategist, once a year.
+
+### Handover (7 December, end of session)
+
+**Where things stand.** Branch `empire-step2`, committed locally, **never pushed** (Patrik asks before any push).
+Fork tests: 871 checks, 0 failures at the last build. The OpenRouter key is in `~/caesar3/keys.json`; never print it.
+Patrik has little money: keep API spending to cents, prefer free runs (left alone, rule governor, `brief` mode) and
+let the Claude session itself play the strategist instead of paying for one.
+
+**Last change (this commit).** The yearly simulation line now carries every pillar of the game's win conditions:
+`culture`, `prosperity`, `peace`, `favour` and the scenario's targets `goal_people`, `goal_culture`,
+`goal_prosperity`, `goal_peace`, `goal_favour` (0 when the scenario does not ask for one). Checked on one free run
+(21-43 temples, left alone: 810/4000 people, culture 40/40, prosperity 4/20, peace 1/25, favour 44/20).
+Patrik's direction: **people is not the only benchmark; judge a governor on all the pillars.**
+
+**The strategist test kit** is in `tools/test/strategist/`: the four goal files written by the session,
+`run.sh <save> <break> <none|plain|goals>` (one run; `OUT`, `MONTHS` override), and `score_pillars.py <dir>`, which
+prints each pillar against its target plus a pillar score (the mean of the five, each capped at 100%), and mood,
+health, treasury, ruins and cost.
+
+**Next steps, in order:**
+1. Rerun the 12 strategist-test runs (4 exams x none/plain/goals, about $0.05) and score them by pillar; the
+   population-only table above is from before the pillars were recorded. Consider one 5-year run, since peace and
+   prosperity move slowly.
+2. Add the pillar columns to `tools/test/governor_exams.py` and make the pillar score its headline.
+3. Briefing gaps the tests found: a "DANGER: the city has no temples" line, and a "service running out" warning
+   (houses about to lose a temple, market or water) - the audit showed house decline is poorly foreseen.
+4. Goals need a fallback: "spend nothing while in debt" froze the governor for two years (21-43 broke).
+5. Then: the strategist as a model (Sonnet, once a year, about a cent per city-year) against the session's goals;
+   the full exams on the held-back set; a Jev provider for the reflex level (see the three-level plan above).
+
+**Known environment quirk.** In the last session the auto-mode permission check repeatedly gave no verdict on long
+Bash commands; short commands and file tools still worked.

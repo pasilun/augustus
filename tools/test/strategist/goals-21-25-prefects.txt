@@ -1,0 +1,5 @@
+1. Fire first: the city has no prefecture. Build a prefecture now beside the worst fire-risk buildings (60,44)-(60,49), then more until every block a prefect walks past is covered (aim for 6-8 prefectures over the first year). Nothing else matters if the city burns.
+2. Venus is upset: build a temple to Venus, and hold a festival to Venus once the treasury allows.
+3. Pottery: 425 people wait for pottery. Build a clay pit and a pottery workshop on open land, so the markets can supply it.
+4. Health: 710 people have no doctor. Add doctors among the houses.
+5. Keep tax at 7-8%; do not raise it.

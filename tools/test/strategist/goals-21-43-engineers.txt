@@ -1,0 +1,5 @@
+1. Collapse first: the city has no engineers' post. Build an engineers' post now beside the worst damage (60,47), then 5-6 more spread through every housing block over the first year. Buildings collapse without them.
+2. Fire risk is building at (86,78) and (83,85): make sure a prefecture covers that block.
+3. Pottery: 933 people wait for pottery. Build a clay pit and a pottery workshop on open land.
+4. Health and education are short of workers; lack of jobs stops immigration, so do not lower wages.
+5. Keep tax at 7-8%.
