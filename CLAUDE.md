@@ -108,7 +108,9 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 **Latest (7 December):** Empire mode step 2, the governor. Read FORK.md "Handover (7 December, end of session)"
 and "Cloud session (7 December, morning)" first: step 1 (the 12 strategist runs by pillar) has its four free
-left-alone runs done; the 8 Haiku runs need the Mac. Older context follows.
+left-alone runs done; the 8 Haiku runs need the Mac. **The goal is now a model that plays like Patrik, starting
+with taking over a full built city** (FORK.md "The goal, restated"): next is test 1, the toolkit ceiling against his
+own Syracusae saves, then the answer-from-file mode for cloud runs. Older context follows.
 
 Empire mode step 1 is built (6 December; FORK.md "Empire mode step 1", plan "Empire mode step 1: built"): "Caesar III:
 Empire" on the campaign list, up to 3 old cities served in turn by one background copy (OLDC v2, bare snapshots),

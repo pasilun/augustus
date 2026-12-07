@@ -873,3 +873,29 @@ runs (`BIN=build/augustus DATA=<c3 folder> tools/test/strategist/run.sh <save> <
 `none` runs there for a same-binary baseline, then `score_pillars.py /tmp/strategist`. The game's own calls can't
 reach OpenRouter from the cloud. A cloud alternative not tried: play Haiku's turns through the OpenRouter tools in
 chat, feeding each quarter's briefing (`brief` mode) by hand. Steps 2-5 of the handover are unchanged.
+
+### The goal, restated (Patrik, 7 December)
+
+**A model that plays like Patrik.** First scope: **taking over a full, already built city** and running it as he would,
+toward the scenario's win conditions (all pillars). Founding and laying out a new city is out of scope for now. The
+disaster exams stay as a small regression suite, not the target.
+
+**The benchmark is Patrik's own play.** `c3-data` holds his Syracusae saves at six points (21-13, 21-15, 21-25, 21-30,
+21-40, 21-43): one city's trajectory. Runs are deterministic (same save and break give identical output), so one run per
+arm suffices and differences come from the strategy alone.
+
+**Test ladder, cheapest first:**
+
+1. **Toolkit ceiling (free).** Can the governor's menu reach Patrik's results at all? A rule or search player using only
+   the menu, from 21-13, compared with his 21-25 ... 21-43 saves on every pillar. If the ceiling is far below his city,
+   the work is the toolkit (what a governor can do), not the prompt.
+2. **Decision agreement (cents, any session).** From each of his saves, the model's next orders vs what he actually did
+   next (the diff to his next save: buildings added, removed, tax, wages). Calls through the OpenRouter tools in chat.
+3. **Open play (cloud, replay-cached).** From 21-13 toward the scenario goals, scored against his trajectory. Needs an
+   "answer from file" mode for the existing `replay` provider (`src/ai/provider_replay.c`, keyed by request hash), so
+   the session supplies each quarter's answer and reruns are free until a briefing changes. Early exit at 6 months on
+   leading indicators: houses at fire or collapse risk, houses with temple, market and water access, idle workers.
+4. **Generality.** The held-back saves and maps.
+
+**Score:** lift = (governor - left alone) / (rule governor - left alone) per pillar, gated on people > 0, so a dead city
+can no longer score 26-31%.
