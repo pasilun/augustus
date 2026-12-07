@@ -575,6 +575,131 @@ watered lots in 5 years; a poor one's 80 dry lots stay tents); (2) money never b
 Dn, so a 500 Dn allowance buys nothing; (3) the poor governor's skipped repairs leave 3-27 ruins and mood 40-48 against
 51-75, but no decline in people. Taken back to Patrik before any screen (the brief's rule).
 
+## Empire mode step 2: an LLM governor in a slim real game (6-7 December)
+
+Patrik's aim: a holding is a slim copy of the real game, run by an LLM that may do anything a player can.
+This experiment asks whether Haiku can govern an old city well enough to matter, and what the harness must
+give it. All runs are on the three late-campaign Syracusae saves, 5 years, no invasions, normal tribute.
+
+### How to run it
+
+```
+FORK_SIMULATE="Syracusae 03-12-26 21-43.svx" FORK_SIM_MONTHS=60 FORK_SIM_GOVERNANCE=map \
+FORK_SIM_MODEL=anthropic/claude-haiku-5.5 FORK_SIM_REASONING=low FORK_SIM_MAX_TOKENS=8000 \
+FORK_SIM_EVERY=3 FORK_LOGIC_ONLY=1 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy FORK_PLAYLOG=0 \
+augustus ~/caesar3
+```
+
+- `FORK_SIM_GOVERNANCE`: `map` (the governor below), `map-careless` (the same with an idle, careless character),
+  `none` (left alone), `llm`/`llm-careless` (the earlier site-based toolkit), `able`/`poor` (the rule prototype).
+- `FORK_SIM_MODEL`, `FORK_SIM_REASONING` override the `governor_plan` role's model and reasoning, only under
+  `FORK_SIMULATE`. `FORK_SIM_EVERY` is the months between the governor's turns (default 3).
+  `FORK_SIM_SHOW_BRIEFING=1` adds the first briefing to the first turn's JSON line.
+- Output: one JSON line a year (people, house levels, mood, treasury, idle workers) and one per turn (the
+  answer and what the game did with it), then `{"llm_calls","failures","cost_usd"}`.
+- Under `FORK_SIMULATE` with `FORK_SIM_GOVERNANCE` only the governor's role gets a provider (`ai.c`): Caesar's
+  letters ran (and cost) in the runs before this guard.
+- The simulation is deterministic: a repeat `none` run matches line for line, so the left-alone baseline is
+  run once and two governed runs of one setup differ only by the model's answers. 5 years of simulation take
+  about 10 s; a run's time is the model's turns, which run one after another.
+
+### The harness (`holding_vanilla.c`, `holding_advisors.c`, `holding_play.c`)
+
+Each turn the model gets the rules (how the city works, the order format) and a briefing; it answers with JSON
+orders (at most 12), which go through the game's own construction calls and charge the treasury. The game's
+reply to every order is the next turn's first lines.
+
+- **Briefing**: city figures; what the houses' info panels say (most people first); buildings with workers;
+  what the province allows, with costs; stores; **the advisors' reports in the game's own words** (the chief
+  advisor's lines, the labour advisor's table by sector with short sectors marked, the health, education,
+  entertainment, religion and festival advice; the sentence choice copied from `src/window/advisor/`, no
+  upstream change); houses that will decline for lack of water and houses that need better water to grow;
+  unstaffed fountains; **open land beside a road** (up to 24 plots, 3x3 then 2x2, watered ones marked); fire
+  and collapse risks; a character map of the city (at most 72x72) with the overlays a player reads.
+- **Orders**: `build` aims at a tile and the game takes the best plot within 3 tiles that passes its own
+  green/red check (workplaces only where a road reaches; wells and fountains where they reach the most houses
+  short of water; a fountain off reservoir land is refused); `water` picks a fountain or a well within 6 tiles;
+  `road`, `aqueduct`, `housing` and `clear` are the player's drags; `repair`, `festival`, `tax`, `wages`,
+  `priority` (water, fire, collapse, health).
+- **Replies** say where a building went and what it reaches, that a fountain gives water once its workers
+  arrive, why a festival or an aqueduct failed, what land a raw-material building needs, and that clearing a
+  house loses its people.
+
+### Rounds and findings
+
+People after 5 years. Left alone: 21-25 752 → 1,040; 21-30 1,330 → 1,747; 21-43 1,202 → 1,898.
+
+| Round | Harness | 21-25 | 21-30 | 21-43 | Orders carried out |
+| --- | --- | --- | --- | --- | --- |
+| A (2 years, 21-43 only) | exact tiles, map; Haiku / Sonnet | | | 1,859 / 1,929 | 60% / 37% |
+| B | aim near | 1,176 | 1,104 | 1,218 | 68% |
+| C | + fountain and labour fixes | 956 | 1,299 | 1,522 | 76% |
+| D | + advisors, true house reasons | 1,545 | 1,377 | 2,261 | 44% |
+| E (2 runs each) | + open land beside roads | 1,570 / 1,719 | 1,840 / 2,052 | 2,263 / 2,405 | 76% |
+
+Round E beats the city left alone in all six runs: +51/+65%, +5/+17%, +19/+27%. The 21-43 second run reached
+1,408 people in insulae, the richest city of any run. Careless-character runs (B-D) ended within the same range
+as the able ones, so a character line alone does not separate governors; the able-versus-careless comparison
+was dropped for able against left alone.
+
+What each round taught:
+1. **Exact tiles fail.** Sonnet did no better than Haiku: in one turn it ordered 10 wells, all on occupied
+   tiles. Reading coordinates off a text grid is the bottleneck, not knowledge of the game. This matches the
+   research below.
+2. **Aim near works, but a wrong reply misleads.** A new fountain has no water until its 4 workers arrive
+   (`water_supply.c` checks `num_workers`); the reply said "NO water", so Haiku built about 60 fountains, then
+   moved labour priority to health and fire, and every casa in 21-43 fell back to a tent in year 5.
+3. **The house reasons were wrong.** `evolve_text_id` holds the info panel's text only after a player opens the
+   panel; during simulation it holds the desirability status. Every "houses lacking water" list in rounds A-C
+   (and the site-based runs) was false. `holding_play_house_reason()` now asks the panel's own logic
+   (`building_house_determine_evolve_text`). With the true picture, 21-43 had no water problem at all: pottery
+   held back 24 houses with 933 people, and lack of jobs held back immigration.
+4. **The player's view calms the governor.** With the advisors' reports Haiku built pottery chains,
+   bathhouses, temples and statues instead of wells by the dozen. The rules now say a house that cannot grow
+   is not in danger and doing nothing is often best.
+5. **Show where land is free.** Without a list of open plots Haiku aimed into built-up blocks (44% carried
+   out); with it, 76%.
+6. **Its own mistakes remain**: one run raised tax from 7% to 12% and mood fell from 53 to 36; aqueducts
+   never routed (the reply now says what blocks each end; the cause is not found).
+
+### Speed and cost (21-43, one run each)
+
+| Setup | Time | Cost | People |
+| --- | --- | --- | --- |
+| Reasoning low, a turn every 3 months (round E) | ~3 min | $0.027 | 2,263 / 2,405 |
+| Reasoning low, every 6 months | 1 min 35 s | $0.014 | 2,191 |
+| No reasoning, every 6 months | 32 s | $0.008 | 2,118 |
+
+Reasoning is worth a few points; turns twice as often are worth more (single runs, within the 8-point spread
+two runs of one setup showed). For harness work use no reasoning and 6 months; check results with reasoning
+and quarterly turns. In the game a governor runs in the background, so reasoning and quarterly turns cost
+about half a cent per holding per year. Each turn reads about 7,000 tokens and writes about 350 (1,100 with
+reasoning). The governor's calls over the whole experiment cost about $0.75; Caesar's letters, running
+unasked in the simulations, cost roughly $1-1.5 more (the log does not separate them exactly).
+
+### What the research says (7 December)
+
+No published work has an LLM run a full city-builder. The nearest work agrees with what we saw:
+- Spatial placement is the known weak spot: the Factorio Learning Environment (arXiv 2503.09617) finds models
+  lack spatial reasoning; text-grid studies (arXiv 2510.20198, 2601.05529) find invalid moves and failed
+  navigation on ASCII boards.
+- Working harnesses let code handle positions and checks: Claude Plays Pokémon picks a target and code walks
+  there, with explicit location in replies; Voyager (arXiv 2305.16291) and Mindcraft (arXiv 2504.17950) give
+  the model parameterised skills and feed errors back.
+- Long runs drift (Vending-Bench, arXiv 2502.15840); a short memory of the last turn, as here, is the usual fix.
+
+### Correction to the rule prototype above
+
+Its explanation (1), that growth stops at the land with water, used the same house reasons that turned out to
+be wrong. The four-runs-within-9% result stands; the reason for it needs re-checking with the true reasons.
+
+### Still open
+
+- Whether +5-65% over left alone is enough for the slice brief's 30% rule: it holds on 21-25, not on all saves.
+- Aqueduct routing; the tax rise that hurt 21-30; festival replies were added after round E and are untested.
+- Wiring the governor into the holding's background copy (holdings v3) and the yearly report to the player.
+- Committed on `empire-step2` (886ac7c34, 419868812, 9e0cbd08c), not pushed.
+
 ## Platforms
 
 The fork supports macOS and Linux only. Upstream Windows code keeps compiling so merges stay
