@@ -21,4 +21,9 @@ struct building;
 int holding_vanilla_fire_watch(const struct building *b);
 int holding_vanilla_collapse_watch(const struct building *b);
 
+/** The map's letter for one tile (the legend is in the briefing's map). */
+char holding_vanilla_tile_char(int x, int y);
+/** The part of the map the city covers (at most 72 tiles a side, around the houses). */
+void holding_vanilla_city_window(int *x0, int *y0, int *x1, int *y1);
+
 #endif // FORK_HOLDING_VANILLA_H

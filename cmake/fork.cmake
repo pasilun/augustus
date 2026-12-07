@@ -15,6 +15,8 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/holding_play.c
     ${PROJECT_SOURCE_DIR}/src/fork/holding_vanilla.c
     ${PROJECT_SOURCE_DIR}/src/fork/holding_advisors.c
+    ${PROJECT_SOURCE_DIR}/src/fork/screens.c
+    ${PROJECT_SOURCE_DIR}/src/fork/screens_parse.c
     ${PROJECT_SOURCE_DIR}/src/fork/sim_exams.c
     ${PROJECT_SOURCE_DIR}/src/fork/holding_proto.c
     ${PROJECT_SOURCE_DIR}/src/fork/holding_child.c
@@ -83,6 +85,8 @@ macro(fork_setup_targets)
         ${PROJECT_SOURCE_DIR}/src/fork/emperor_rules.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_tools.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_holding_v3.c
+        ${PROJECT_SOURCE_DIR}/test/fork/test_screens.c
+        ${PROJECT_SOURCE_DIR}/src/fork/screens_parse.c
         ${PROJECT_SOURCE_DIR}/src/fork/holding_proto.c
         ${PROJECT_SOURCE_DIR}/src/fork/oldcity_plan.c
         ${PROJECT_SOURCE_DIR}/src/fork/debug_parse.c

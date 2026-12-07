@@ -4,6 +4,7 @@
 #include "fork/holding_sim.h"
 #include "fork/holding_play.h"
 #include "fork/holding_vanilla.h"
+#include "fork/screens.h"
 #include "fork/sim_exams.h"
 #include "fork/ai.h"
 #include "ai/request.h"
@@ -216,7 +217,8 @@ static void repair_all_ruins(void)
 // Experiment for holdings v3: a governor by rule, the floor Haiku must beat (FORK_SIM_GOVERNOR=1, each quarter).
 // Labour: prefects, food, engineers, water first. Rebuild every ruined house (houses bring workers back); any
 // other ruin only while idle workers can staff it; the rest is let go. The game does and charges everything.
-enum { SIM_LABOR_FOOD = 2, SIM_LABOR_ENGINEERING = 3, SIM_LABOR_WATER = 4, SIM_LABOR_PREFECTURES = 5 }; // labor.c
+// The index into the game's 0-based labour categories (labor.c: LABOR_CATEGORY_x - 1)
+enum { SIM_LABOR_FOOD = 1, SIM_LABOR_ENGINEERING = 2, SIM_LABOR_WATER = 3, SIM_LABOR_PREFECTURES = 4 };
 
 static void rule_governor_quarter(void)
 {
@@ -337,6 +339,8 @@ static struct {
     int calls;
     int failures;
     char last_report[8192];
+    int pending;          // the answer-from-file provider has no answer yet: stop the run here
+    int messages_seen;    // the look loop's top bar shows messages after this sequence number
 } llm;
 
 static void llm_answered(const ai_request *req, const ai_response *resp)
@@ -350,6 +354,9 @@ static void llm_answered(const ai_request *req, const ai_response *resp)
     } else {
         llm.failures++;
         llm.answer[0] = 0;
+        if (strncmp(resp->error, "answers: pending", 16) == 0) {
+            llm.pending = 1;
+        }
     }
 }
 
@@ -401,12 +408,16 @@ static void llm_quarter(int careless, int vanilla, int quarter, int year_month)
         return;
     }
     fork_ai_flush(120000);
+    if (llm.pending) {
+        return;
+    }
     int done = vanilla ? holding_vanilla_execute(llm.answer, llm.last_report, sizeof(llm.last_report)) :
         holding_play_execute(llm.answer, sites, n_sites, llm.last_report, sizeof(llm.last_report));
     cJSON *line = cJSON_CreateObject();
     cJSON_AddNumberToObject(line, "quarter", quarter + 1);
     cJSON_AddNumberToObject(line, "sites", n_sites);
     cJSON_AddNumberToObject(line, "done", done);
+    cJSON_AddNumberToObject(line, "chars", (double) (strlen(system_text) + strlen(briefing) + strlen(question)));
     cJSON_AddStringToObject(line, "answer", llm.answer);
     cJSON_AddStringToObject(line, "result", llm.last_report);
     if (getenv("FORK_SIM_SHOW_BRIEFING") && quarter == 0) {
@@ -417,6 +428,154 @@ static void llm_quarter(int careless, int vanilla, int quarter, int year_month)
     fflush(stdout);
     cJSON_free(text);
     cJSON_Delete(line);
+}
+
+// ---- The look loop (FORK_SIM_GOVERNANCE=look): the top bar, the screens the model opens, then orders ----
+
+static const char *look_rules(void)
+{
+    static char rules[16384];
+    if (rules[0]) {
+        return rules;
+    }
+    const char *old = holding_vanilla_rules();
+    const char *from = "Every few months you read the advisors' report and the map, and give orders";
+    const char *at = strstr(old, from);
+    if (at) {
+        snprintf(rules, sizeof(rules), "%.*sEvery quarter you glance at the top bar, open the screens you need, "
+            "and give orders%s", (int) (at - old), old, at + strlen(from));
+    } else {
+        snprintf(rules, sizeof(rules), "%s", old);
+    }
+    size_t used = strlen(rules);
+    snprintf(rules + used, sizeof(rules) - used, "\n\n%s\nEACH TURN you see the TOP BAR (date, treasury, the win "
+        "conditions, the messages since your last turn, what your last orders did). Answer with JSON only, one of:\n"
+        "{\"look\":[\"ratings\",\"overlay water 40 30 70 60\",\"building 45 52\"]} opens up to %d screens; the game "
+        "shows them below the top bar and asks again; what you opened stays there for the rest of the turn. You have a few "
+        "looks a turn, then you must give orders; most turns need one or two looks.\n"
+        "{\"orders\":[...],\"why\":\"one sentence\"} acts, as above (an empty list is a valid answer).\n"
+        "Look before you act: aim orders at tiles you have seen on a map or overlay.", screens_menu(),
+        SCREENS_MAX_PER_LOOK);
+    return rules;
+}
+
+static int look_quarter(int quarter, int year_month)
+{
+    int max_looks = getenv("FORK_SIM_LOOKS") ? atoi(getenv("FORK_SIM_LOOKS")) : SCREENS_MAX_LOOKS_DEFAULT;
+    if (max_looks < 0) {
+        max_looks = 0;
+    }
+    const char *system_text = look_rules();
+    static char state[65536];
+    state[0] = 0;
+    if (quarter == 0) {
+        llm.messages_seen = -1;
+    }
+    screens_top_bar(state, sizeof(state), &llm.messages_seen);
+    size_t top_bar = strlen(state);
+    static char question[9000];
+    cJSON *line = cJSON_CreateObject();
+    cJSON_AddNumberToObject(line, "quarter", quarter + 1);
+    cJSON *opened = cJSON_AddArrayToObject(line, "looks");
+    double chars = 0, questions = 0;
+    int requests = 0, done = -1, repeats = 0;
+    screen_look seen[32]; // the screens opened this turn: a repeat is not shown twice
+    int n_seen = 0;
+    for (int step = 0; step <= max_looks; step++) {
+        int left = max_looks - step;
+        snprintf(question, sizeof(question), "Turn %d (month %d of the city's term).\nWhat your last orders did:\n"
+            "%s\n%s", quarter + 1, year_month, llm.last_report[0] ? llm.last_report : "- (first turn)\n",
+            left > 0 ? "" : "You have no looks left this turn: give your orders now.");
+        if (left > 0) {
+            size_t q = strlen(question);
+            snprintf(question + q, sizeof(question) - q, "Looks left this turn: %d. Answer {\"look\":[...]} or "
+                "{\"orders\":[...]}.", left);
+        }
+        ai_request req;
+        memset(&req, 0, sizeof(req));
+        req.kind = AI_REQUEST_GENERATE;
+        snprintf(req.role, sizeof(req.role), "governor_plan");
+        req.system = (char *) system_text;
+        req.state = state;
+        req.question = question;
+        req.max_tokens = getenv("FORK_SIM_MAX_TOKENS") ? atoi(getenv("FORK_SIM_MAX_TOKENS")) : 1200;
+        chars += (double) (strlen(system_text) + strlen(state) + strlen(question));
+        questions += (double) strlen(question);
+        requests++;
+        llm.answered = 0;
+        llm.answer[0] = 0;
+        if (!fork_ai_submit(&req, llm_answered)) {
+            snprintf(llm.last_report, sizeof(llm.last_report), "- no orders reached the city.\n");
+            break;
+        }
+        fork_ai_flush(120000);
+        if (llm.pending) {
+            cJSON_Delete(line);
+            return -1;
+        }
+        screen_look looks[SCREENS_MAX_PER_LOOK];
+        int n = 0, dropped = 0;
+        char notes[1024] = "";
+        screens_answer kind = screens_parse_answer(llm.answer, looks, SCREENS_MAX_PER_LOOK, &n, &dropped, notes,
+            sizeof(notes));
+        if (kind == SCREENS_ANSWER_ORDERS || (kind == SCREENS_ANSWER_INVALID && left == 0)) {
+            done = holding_vanilla_execute(llm.answer, llm.last_report, sizeof(llm.last_report));
+            break;
+        }
+        if (left == 0) {
+            snprintf(llm.last_report, sizeof(llm.last_report), "- you looked again with no looks left; no orders "
+                "were given this turn.\n");
+            done = 0;
+            break;
+        }
+        char header[96];
+        snprintf(header, sizeof(header), "\n=== LOOK %d ===\n", step + 1);
+        size_t used = strlen(state);
+        snprintf(state + used, sizeof(state) - used, "%s%s", header, kind == SCREENS_ANSWER_INVALID ?
+            "- your answer was neither {\"look\":[...]} nor {\"orders\":[...]}.\n" : "");
+        for (int i = 0; i < n; i++) {
+            int repeat = 0;
+            for (int k = 0; k < n_seen && !repeat; k++) {
+                repeat = memcmp(&seen[k], &looks[i], sizeof(screen_look)) == 0;
+            }
+            used = strlen(state);
+            if (repeat) {
+                snprintf(state + used, sizeof(state) - used, "--- %s: already open above, unchanged ---\n",
+                    looks[i].name);
+                repeats++;
+                continue;
+            }
+            if (n_seen < 32) {
+                seen[n_seen++] = looks[i];
+            }
+            snprintf(state + used, sizeof(state) - used, "--- %s ---\n", looks[i].name);
+            screens_render(&looks[i], state, sizeof(state));
+            char label[64];
+            snprintf(label, sizeof(label), "%s%s", looks[i].name, looks[i].has_rect ? " (rect)" :
+                looks[i].has_tile ? " (tile)" : "");
+            cJSON_AddItemToArray(opened, cJSON_CreateString(label));
+        }
+        used = strlen(state);
+        snprintf(state + used, sizeof(state) - used, "%s", notes);
+    }
+    static char old_briefing[32768];
+    holding_vanilla_briefing(old_briefing, sizeof(old_briefing));
+    cJSON_AddNumberToObject(line, "requests", requests);
+    cJSON_AddNumberToObject(line, "repeats", repeats);
+    cJSON_AddNumberToObject(line, "chars", chars);
+    // What a prompt cache could not save: the rules once, the turn's state once (it only grows), the questions
+    cJSON_AddNumberToObject(line, "new_chars", (double) (strlen(system_text) + strlen(state)) + questions);
+    cJSON_AddNumberToObject(line, "top_bar", (double) top_bar);
+    cJSON_AddNumberToObject(line, "old_chars", (double) (strlen(holding_vanilla_rules()) + strlen(old_briefing) + 120));
+    cJSON_AddNumberToObject(line, "done", done);
+    cJSON_AddStringToObject(line, "answer", llm.answer);
+    cJSON_AddStringToObject(line, "result", llm.last_report);
+    char *text = cJSON_PrintUnformatted(line);
+    printf("%s\n", text);
+    fflush(stdout);
+    cJSON_free(text);
+    cJSON_Delete(line);
+    return done;
 }
 
 static void governance_quarter(int able, int quarter, governance_totals *t)
@@ -483,7 +642,8 @@ static int governance_run(const char *mode, int months, void (*pump_window_event
 {
     int able = strcmp(mode, "able") == 0;
     int vanilla = strncmp(mode, "map", 3) == 0;
-    int use_llm = strncmp(mode, "llm", 3) == 0 || vanilla;
+    int look = strcmp(mode, "look") == 0; // the governor opens the game's screens itself (screens.c)
+    int use_llm = strncmp(mode, "llm", 3) == 0 || vanilla || look;
     int careless = strstr(mode, "careless") != 0;
     int idle = strcmp(mode, "none") == 0;
     if (strcmp(mode, "brief") == 0) { // the briefing the governor would read now, with no model called
@@ -511,7 +671,17 @@ static int governance_run(const char *mode, int months, void (*pump_window_event
             city_finance_process_donation(help);
         }
         if (use_llm && (m - 1) % llm_every == 0) {
-            llm_quarter(careless, vanilla, (m - 1) / llm_every, m);
+            if (look) {
+                look_quarter((m - 1) / llm_every, m);
+            } else {
+                llm_quarter(careless, vanilla, (m - 1) / llm_every, m);
+            }
+            if (llm.pending) { // answer-from-file: the session writes the next answer, then reruns
+                printf("{\"pending\":\"%s/pending.txt\",\"month\":%d}\n", getenv("FORK_AI_ANSWERS") ?
+                    getenv("FORK_AI_ANSWERS") : ".", m);
+                fflush(stdout);
+                return 0;
+            }
         }
         if ((m - 1) % 3 == 0) {
             if (getenv("FORK_SIM_AUDIT")) {

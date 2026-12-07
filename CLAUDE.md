@@ -106,7 +106,14 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
-**Latest (7 December):** Empire mode step 2, the governor. Read FORK.md "Handover (7 December, end of session)"
+**Latest (7 December, cloud):** step 1 of the screens plan is built (FORK.md "Step 1 built: the screens and the look
+loop"): the top bar, all advisors, overlays over a rectangle, map, building panel, stores and routes as text;
+`FORK_SIM_GOVERNANCE=look` with today's orders; answer-from-file (`FORK_AI_PROVIDER=answers`,
+`tools/test/look/play.sh`). Rungs 1, 2 and a little of 4 ran. A labour-priority bug (off by one) was fixed: rerun the
+rule governor and Haiku exams before comparing with older numbers. Next: the team reviews step 1, then step 2
+(controls). Older context follows.
+
+**Earlier (7 December):** Empire mode step 2, the governor. Read FORK.md "Handover (7 December, end of session)"
 and "Cloud session (7 December, morning)" first: step 1 (the 12 strategist runs by pillar) has its four free
 left-alone runs done; the 8 Haiku runs need the Mac. **The goal is now a model that plays like Patrik, starting
 with taking over a full built city** (FORK.md "The goal, restated"): test 1 is done as an inventory (FORK.md "Toolkit coverage"):

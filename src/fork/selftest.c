@@ -21,6 +21,7 @@
 #include "fork/features.h"
 #include "fork/holding_proc.h"
 #include "fork/oldcity.h"
+#include "fork/screens.h"
 #include "city/resource.h"
 #include "building/properties.h"
 #include "game/resource.h"
@@ -278,6 +279,59 @@ static void run_emperor_actions(void)
     } else {
         check(0, "his last letter can be answered, for the failure test");
     }
+}
+
+// The governor's screens as text (screens.c) on the grown city: every screen draws, within its bounds
+static void run_screens(void)
+{
+    static const char *LOOKS[] = {
+        "chief", "labour", "military", "imperial", "ratings", "trade", "population", "health", "education",
+        "entertainment", "religion", "finance", "overlay water", "overlay fire", "overlay damage", "overlay crime",
+        "overlay desirability", "overlay tax", "overlay problems", "overlay temple_ceres", "overlay market",
+        "overlay school", "overlay doctor", "overlay theater", "overlay religion", "map", "stores", "routes"
+    };
+    static char buf[16384];
+    int all_drawn = 1, all_fit = 1;
+    for (size_t i = 0; i < sizeof(LOOKS) / sizeof(LOOKS[0]); i++) {
+        screen_look look;
+        char error[160];
+        buf[0] = 0;
+        if (!screens_parse_look(LOOKS[i], &look, error, sizeof(error)) || screens_render(&look, buf, sizeof(buf)) <= 0) {
+            printf("[fork selftest] screen '%s' drew nothing\n", LOOKS[i]);
+            all_drawn = 0;
+        }
+        if (strlen(buf) > 6000) {
+            printf("[fork selftest] screen '%s' is %d characters\n", LOOKS[i], (int) strlen(buf));
+            all_fit = 0;
+        }
+    }
+    check(all_drawn, "screens: every advisor, overlay and list draws as text");
+    check(all_fit, "screens: each screen stays under 6,000 characters");
+    // A house's info panel and the top bar
+    building *house = 0;
+    for (int i = 1; i < building_count() && !house; i++) {
+        building *b = building_get(i);
+        if (b->state == BUILDING_STATE_IN_USE && b->house_size && b->house_population > 0) {
+            house = b;
+        }
+    }
+    if (house) {
+        char text[32];
+        snprintf(text, sizeof(text), "building %d %d", house->x, house->y);
+        screen_look look;
+        buf[0] = 0;
+        check(screens_parse_look(text, &look, 0, 0) && screens_render(&look, buf, sizeof(buf)) > 0 &&
+            strstr(buf, "people") != 0, "screens: a house's panel shows its people");
+    }
+    buf[0] = 0;
+    int seen = -1;
+    screens_top_bar(buf, sizeof(buf), &seen);
+    check(strstr(buf, "TOP BAR") != 0 && strstr(buf, "Win conditions") != 0, "screens: the top bar draws");
+    int again = seen;
+    buf[0] = 0;
+    screens_top_bar(buf, sizeof(buf), &seen);
+    check(seen == again && strstr(buf, "Messages since your last turn: none") != 0,
+        "screens: messages already shown are not shown again");
 }
 
 static int wait_for_quarter(int quarters_before)
@@ -915,6 +969,7 @@ int fork_selftest_run(void (*pump_window_events)(void))
     load_grown_city();
     const char *grown = getenv("FORK_SELFTEST_CITY");
     if (grown && *grown) {
+        run_screens();
         run_oldcity();
     }
     char oldcity_name[OLDCITY_NAME_LENGTH] = "";

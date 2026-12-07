@@ -481,13 +481,13 @@ void holding_sim_prepare(holding_risk risk)
 {
     switch (risk) {
         case HOLDING_RISK_FIRE:
-            city_labor_set_priority(LABOR_PREFECTURES, 1);
+            city_labor_set_priority(LABOR_PREFECTURES - 1, 1); // the game's categories are 0-based
             break;
         case HOLDING_RISK_HEALTH:
-            city_labor_set_priority(LABOR_HEALTH, 1);
+            city_labor_set_priority(LABOR_HEALTH - 1, 1); // the game's categories are 0-based
             break;
         case HOLDING_RISK_COLLAPSE:
-            city_labor_set_priority(LABOR_ENGINEERING, 1);
+            city_labor_set_priority(LABOR_ENGINEERING - 1, 1); // the game's categories are 0-based
             break;
         default:
             break;

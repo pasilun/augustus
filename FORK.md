@@ -27,7 +27,7 @@ Caesar III assets and no network. CI runs them on Linux and macOS
 | `src/fork/meta.c` | First section, `META`: fork version that created the game, save count |
 | `src/ai/request.c` | AI request and response types, request hashing |
 | `src/ai/provider_mock.c` | Mock provider: fixed or hash-based answers, no network |
-| `src/ai/provider_replay.c` | Replay provider: answers from a recorded request log |
+| `src/ai/provider_replay.c` | Replay provider: answers from a recorded request log; and the answer-from-file mode (`FORK_AI_PROVIDER=answers`, `FORK_AI_ANSWERS=<dir>`) |
 | `src/ai/log.c` | Request log, one JSON object per line |
 | `ext/cJSON/` | cJSON 1.7.18 (MIT) for the log |
 | `cmake/fork.cmake` | Fork source list and tests |
@@ -1013,3 +1013,87 @@ tables (building types, goods, advisors), so a new or modded building appears wi
 2-5 requests instead of 1. Measure tokens per city-year in step 1 before choosing the model.
 
 **Open:** the team kickoff is deferred by Patrik (7 December): build step 1 first, the team reviews it after.
+
+### Step 1 built: the screens and the look loop (7 December, cloud session)
+
+Built in a cloud session on `empire-step2`, team review still to come (Patrik deferred the kickoff). Behind a setting:
+`FORK_SIM_GOVERNANCE=look` (and `FORK_SIM_LOOKS`, default 4). The old briefing stays the default for `map`, `llm` and
+the exams; nothing in the played game changes.
+
+**What was built**
+
+- `src/fork/screens_parse.c` (no game state, unit-tested): the screen names, reading one look (`"overlay water 40 30
+  70 55"`, `"building 45 52"`, `"advisors finance"`, objects like `{"overlay":"fire","x1":..}`), reading an answer as
+  `{"look":[...]}` or `{"orders":[...]}` (orders win), at most 6 screens a look, rectangles at most 40x40 and kept on
+  the map, and the screens menu for the rules sheet.
+- `src/fork/screens.c` (reads the game, changes nothing): the **top bar** (date, treasury, people, tax and wages,
+  each win condition against its target, where the city lies, and the dated messages the player has not yet seen,
+  by message sequence number; letters by their title) and the screens: all 12 **advisors** (chief, labour,
+  education, health, entertainment and religion reuse `holding_advisors.c` and add coverage figures and each god's
+  mood; ratings with the advisor's own reason and the target; finance last year and this year; trade per good; the
+  population advisor with the game's own "why newcomers stay away"; military; imperial with Caesar's visible
+  requests); **overlays** over a rectangle (water, fire, damage, crime, desirability, tax, problems, each temple,
+  market, school, library, academy, barber, bathhouse, doctor, hospital, theater, amphitheater, colosseum,
+  hippodrome, and religion/entertainment/education/health levels); the **map** rectangle (the briefing's letters);
+  a **building's** right-click panel (a house: level, people, the game's evolve text, water, food kinds, tax,
+  desirability, every service's access, goods; a workplace: workers, risks, road, stock); **stores** (each
+  warehouse and granary, contents and any order other than "accepts"); and the empire map's **routes** (open or
+  not, cost, what each city buys and sells, traded / limit, prices).
+- The look loop in `simulate.c` (`look_quarter`): each turn sends the top bar and what the last orders did; the model
+  answers a look or orders; looks are appended under the top bar and the game asks again; a screen already open
+  this turn is not shown twice; after the last look it must give orders. Orders go through today's
+  `holding_vanilla_execute`. The rules sheet is today's, plus the screens menu. One JSON line a turn: requests,
+  screens opened, repeats, `chars` sent, `new_chars` (what a prompt cache could not save: the rules once, the turn's
+  final state, the questions) and `old_chars` (the old briefing plus rules at the same moment).
+- **Answer-from-file** (`FORK_AI_PROVIDER=answers`, `FORK_AI_ANSWERS=<dir>`): an answer is `<dir>/<request
+  hash>.txt`; a request without one is written to `<dir>/pending.txt` and the run stops with `{"pending":...}`.
+  Runs are deterministic, so `tools/test/look/play.sh <answers file> [save] [months]` replays a file of answers (one
+  JSON a line) and stops at the next request. Changing any screen's text changes the hashes; the answers file still
+  replays, since it feeds answers in order.
+- **Bug fixed (old, affects earlier results):** the governor's labour priorities were off by one. The game's
+  categories are 0-based, the fork passed the 1-based enum: "priority water" set prefectures, fire set military,
+  collapse set water, health set governance; the rule governor (`FORK_SIM_GOVERNOR`) set the wrong four too. Fixed in
+  `holding_play.c`, `holding_sim.c` and `simulate.c`. The rule governor, `able` and every Haiku exam since 6
+  December ran with wrong priorities, so their numbers need a rerun on this binary before they are compared.
+
+**Verified (this session, Linux build)**
+
+- Rung 1: `fork_tests` 920 checks, 0 failures, in `build/` and `build-asan/` (ASan, UBSan); new `test_screens.c`
+  covers parsing, clamping, answers and the answer-from-file provider.
+- Rung 2: self-test on 21-43, 212 checks, 0 failures; new checks draw every advisor, overlay, list, a house's panel
+  and the top bar on the grown city (each under 6,000 characters) and that messages are not repeated.
+- The session played the governor on 21-13 for 4 quarters (`tools/test/look/answers-21-13.txt`) and on 21-43 for 2
+  (`answers-21-43.txt`). On 21-13, after a year: 416 people, 1 ruin (left alone: 285 people, 8 ruins); one run, and
+  the player is the session, not a model.
+- **Characters sent per turn** (the session's turns; old = rules plus briefing for that quarter):
+
+| Save | Old briefing | Look loop, typical turn (2 requests, 2-5 screens) | Of which a cache cannot save | Heavy first turn |
+|---|---|---|---|---|
+| 21-13 (93-416 people) | 11,700-11,850 | 15,250-16,450 | 9,200-10,400 | 32,700 (3 requests, 11 screens) |
+| 21-43 (1,202 people) | 13,700 | 14,800 | 8,700 | 25,300 (3 requests, 6 screens) |
+
+  The old briefing on these two saves is 12-14k characters with the rules, not the 30k noted for the exams (their
+  risk lists are long). The look loop sends about as much or more per turn, because the rules and screens menu
+  (5,600 characters) go with every request; with prompt caching (Haiku reads cache at a tenth of the price) the
+  uncached part is 20-35% below the old briefing. Its gain is coverage, not size.
+- **Rung 4, Haiku 5.5** (no reasoning, 3 calls through OpenRouter in chat on 21-43's first turn, about $0.002):
+  2,797, 4,916 and 5,305 input tokens, 34-35 out (about 2.3 characters a token on this text). It opened ratings,
+  labour, military, population and the problems overlay; then finance, a tile and the water overlay; then asked
+  again for the tile, labour and the problems overlay it had already seen. It writes valid looks, but keeps looking
+  instead of converging on orders. Hence the repeat rule above and a line in the rules ("most turns need one or two
+  looks"); whether it then gives sound orders on its last request is not yet tried. `haiku-21-43.txt` holds its
+  three answers.
+
+**Not verified / known gaps**
+
+- The problems overlay showed no `!` on 21-43: `has_problem` may only be set while the player's overlay is open.
+- The imperial screen said "Caesar asks nothing" on 21-43 while the month's messages included "Emperor requests
+  goods"; not traced (the game's own visible-request list was empty).
+- The trade screen lists every good the map could produce; Augustus's extra goods (sand, stone, concrete, bricks)
+  were dropped from it, but whether a good shows follows `empire_can_produce_resource`, not checked against the game.
+- The rules sheet still speaks of "the house lines" and "WILL DECLINE" from the old briefing; the writer should
+  review it for the look loop.
+- An overlay rectangle is compared before clamping, so the same clamped rectangle asked twice in different words is
+  drawn twice.
+- Rung 3 (screens) not run: nothing drawn on screen changed. Rung 5 not run.
+

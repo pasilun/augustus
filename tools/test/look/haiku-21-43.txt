@@ -1,0 +1,3 @@
+{"look":["ratings","labour","military","population","overlay problems 48 20 96 91"]}
+{"look":["advisors finance","building 60 40","overlay water 48 20 96 60"]}
+{"look":["building 60 40","overlay problems 48 20 87 59","labour","stores"]}

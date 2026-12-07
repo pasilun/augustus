@@ -1,0 +1,5 @@
+{"look":["chief","ratings"]}
+{"look":["imperial","labour","population","overlay crime"]}
+{"orders":[{"do":"festival"},{"do":"wages","value":33}],"why":"Mood is 43 with looting and crime 4-7 in the eastern casae; a festival and wages above Rome's calm the city before anything is built."}
+{"look":["chief","overlay crime 60 40 85 70"]}
+{"orders":[],"why":"Watching whether the festival settles the crime before spending."}

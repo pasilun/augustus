@@ -12,4 +12,7 @@
  */
 void holding_advisors_report(char *buf, size_t size);
 
+/** One advisor's screen (chief, labour, health, education, entertainment, religion); 0 if not one of these. */
+int holding_advisors_screen(const char *name, char *buf, size_t size);
+
 #endif // FORK_HOLDING_ADVISORS_H

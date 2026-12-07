@@ -253,3 +253,51 @@ void holding_advisors_report(char *buf, size_t size)
     line(buf, size, "Religion advisor", say(59, 21 + religion_advice()));
     line(buf, size, "Festivals", say(58, 18 + festival_advice()));
 }
+
+// ---- One advisor screen at a time, for the governor's look loop (screens.c) ----
+
+static const char *GOD_NAMES[] = { "Ceres", "Neptune", "Mercury", "Mars", "Venus" };
+
+int holding_advisors_screen(const char *name, char *buf, size_t size)
+{
+    if (strcmp(name, "chief") == 0) {
+        chief(buf, size);
+    } else if (strcmp(name, "labour") == 0) {
+        labour(buf, size);
+    } else if (strcmp(name, "health") == 0) {
+        append(buf, size, "Health advisor: city health %d/100.\n", city_health());
+        line(buf, size, "Advice", say(56, 7 + health_advice()));
+        int population = city_population();
+        append(buf, size, "- People reached: doctor %d, barber %d, bathhouse %d of %d; hospital coverage %d%%.\n",
+            city_health_get_population_with_clinic_access(), city_health_get_population_with_barber_access(),
+            city_health_get_population_with_baths_access(), population, city_culture_coverage_hospital());
+    } else if (strcmp(name, "education") == 0) {
+        append(buf, size, "Education advisor: %d of school age, %d of academy age.\n", city_population_school_age(),
+            city_population_academy_age());
+        line(buf, size, "Advice", say(57, 22 + education_advice()));
+        append(buf, size, "- Coverage: school %d%%, library %d%%, academy %d%%.\n", city_culture_coverage_school(),
+            city_culture_coverage_library(), city_culture_coverage_academy());
+    } else if (strcmp(name, "entertainment") == 0) {
+        append(buf, size, "Entertainment advisor:\n");
+        line(buf, size, "Advice", say(58, 7 + entertainment_advice()));
+        append(buf, size, "- Coverage: theater %d%%, amphitheater %d%%, colosseum %d%%, hippodrome %d%%. Shows: "
+            "theater %d, amphitheater %d, colosseum %d, hippodrome %d.\n", city_culture_coverage_theater(),
+            city_culture_coverage_amphitheater(), city_culture_coverage_colosseum(),
+            city_culture_coverage_hippodrome(), city_entertainment_theater_shows(),
+            city_entertainment_amphitheater_shows(), city_entertainment_colosseum_shows(),
+            city_entertainment_hippodrome_shows());
+        line(buf, size, "Festivals", say(58, 18 + festival_advice()));
+    } else if (strcmp(name, "religion") == 0) {
+        append(buf, size, "Religion advisor:\n");
+        line(buf, size, "Advice", say(59, 21 + religion_advice()));
+        for (int god = 0; god < 5; god++) {
+            append(buf, size, "- %s: mood %d/100, coverage %d%%, wrath bolts %d, %d months since a festival.\n",
+                GOD_NAMES[god], city_god_happiness(god), city_culture_coverage_religion(god),
+                city_god_wrath_bolts(god), city_god_months_since_festival(god));
+        }
+        line(buf, size, "Festivals", say(58, 18 + festival_advice()));
+    } else {
+        return 0;
+    }
+    return 1;
+}

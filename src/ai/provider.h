@@ -38,6 +38,15 @@ ai_provider *ai_provider_mock_create(ai_mock_mode mode);
  */
 ai_provider *ai_provider_replay_create(const char *log_path);
 
+/**
+ * The answer-from-file mode of replay: answers are files in dir named <request hash>.txt, written by hand (the
+ * Claude session playing a character, at no API cost). A request with no file is written to dir/pending.txt
+ * (its hash, then the system text, state and question) and fails with an error starting "answers: pending".
+ * Rerun the same deterministic run after writing the answer, and the run goes one request further.
+ * Returns 0 if dir is empty.
+ */
+ai_provider *ai_provider_answers_create(const char *dir);
+
 /** Number of recorded responses the replay provider has not yet returned */
 int ai_provider_replay_remaining(const ai_provider *provider);
 

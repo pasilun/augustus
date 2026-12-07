@@ -468,7 +468,7 @@ int holding_play_execute(const char *answer, const holding_play_site *sites, int
             holding_risk risk = strcmp(p, "fire") == 0 ? HOLDING_RISK_FIRE : strcmp(p, "collapse") == 0 ?
                 HOLDING_RISK_COLLAPSE : strcmp(p, "health") == 0 ? HOLDING_RISK_HEALTH : HOLDING_RISK_NONE;
             if (strcmp(p, "water") == 0) {
-                city_labor_set_priority(4, 1); // the water category (labor.c)
+                city_labor_set_priority(3, 1); // the water category: LABOR_CATEGORY_WATER - 1 (labor.c is 0-based)
                 append(report, size, "- labour priority to water.\n");
                 done++;
                 continue;

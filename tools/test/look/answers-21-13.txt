@@ -1,0 +1,9 @@
+{"look":["chief","ratings","map 57 45 87 81","overlay water 57 45 87 81","stores","routes"]}
+{"look":["labour","building 70 58","building 67 56","overlay desirability 57 50 80 75","trade"]}
+{"orders":[{"do":"priority","what":"water"},{"do":"housing","x1":63,"y1":61,"x2":64,"y2":64}],"why":"The second fountain has no workers so the northern tents have no water; put water first and add lots by the road in reservoir range."}
+{"look":["overlay fire 57 45 87 81","overlay damage 57 45 87 81","building 69 63"]}
+{"orders":[{"do":"clear","x1":66,"y1":62,"x2":67,"y2":63},{"do":"clear","x1":71,"y1":62,"x2":72,"y2":65},{"do":"housing","x1":66,"y1":62,"x2":67,"y2":63},{"do":"housing","x1":71,"y1":62,"x2":72,"y2":65},{"do":"build","what":"prefecture","x":74,"y":60}],"why":"Two fires left ruins in the housing block and a house there is at fire risk 90; rebuild the lots and put a second prefecture beside the houses."}
+{"look":["labour","stores","building 67 68","overlay fire 60 55 85 75","population"]}
+{"orders":[],"why":"Water now has its workers and there is room for 300 newcomers; the farms need hands, which only more people bring, so build nothing that takes workers."}
+{"look":["chief","labour","overlay water 57 50 87 75","overlay fire 57 50 87 75"]}
+{"orders":[{"do":"clear","x1":68,"y1":62,"x2":69,"y2":63},{"do":"housing","x1":68,"y1":62,"x2":69,"y2":63},{"do":"clear","x1":66,"y1":64,"x2":66,"y2":64},{"do":"housing","x1":66,"y1":64,"x2":66,"y2":64},{"do":"build","what":"prefecture","x":64,"y":67},{"do":"build","what":"school","x":75,"y":61}],"why":"Rebuild the burned lots, a third prefecture for the hot western houses at fire risk 70, and a school for the 33 idle workers and culture."}

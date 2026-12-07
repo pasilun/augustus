@@ -91,6 +91,9 @@ static ai_provider *create_provider(ai_role *role)
     if ((forced && strcmp(forced, "mock") == 0) || strcmp(role->provider, "mock") == 0) {
         return ai_provider_mock_create(AI_MOCK_HASHED_OPTION);
     }
+    if (forced && strcmp(forced, "answers") == 0) { // the session writes each answer (FORK_AI_ANSWERS=<dir>)
+        return ai_provider_answers_create(getenv("FORK_AI_ANSWERS"));
+    }
     if (!data.curl_ready) {
         return 0;
     }

@@ -1,0 +1,765 @@
+#include "fork/screens.h"
+
+#include "fork/holding_advisors.h"
+#include "fork/holding_play.h"
+#include "fork/holding_sim.h"
+#include "fork/holding_vanilla.h"
+
+#include "building/building.h"
+#include "building/properties.h"
+#include "building/storage.h"
+#include "building/type.h"
+#include "city/constants.h"
+#include "city/culture.h"
+#include "city/emperor.h"
+#include "city/finance.h"
+#include "city/labor.h"
+#include "city/message.h"
+#include "city/migration.h"
+#include "city/military.h"
+#include "city/population.h"
+#include "city/ratings.h"
+#include "city/resource.h"
+#include "city/sentiment.h"
+#include "core/lang.h"
+#include "empire/city.h"
+#include "empire/trade_prices.h"
+#include "empire/trade_route.h"
+#include "empire/type.h"
+#include "game/resource.h"
+#include "game/time.h"
+#include "map/building.h"
+#include "map/desirability.h"
+#include "map/grid.h"
+#include "map/terrain.h"
+#include "scenario/criteria.h"
+#include "scenario/custom_messages.h"
+#include "scenario/request.h"
+
+#include <stdarg.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <string.h>
+
+#define MAX_MESSAGES 12
+
+static void append(char *buf, size_t size, const char *format, ...)
+{
+    size_t used = strlen(buf);
+    if (used + 1 >= size) {
+        return;
+    }
+    va_list args;
+    va_start(args, format);
+    vsnprintf(buf + used, size - used, format, args);
+    va_end(args);
+}
+
+static const char *say(int group, int id)
+{
+    const uint8_t *text = lang_get_string(group, id);
+    return text ? (const char *) text : "";
+}
+
+static const char *good_name(resource_type r)
+{
+    const resource_data *d = resource_get_data(r);
+    return d && d->text ? (const char *) d->text : "?";
+}
+
+static const char *building_name(building_type type)
+{
+    const uint8_t *text = lang_get_building_type_string(type);
+    return text && text[0] ? (const char *) text : "building";
+}
+
+static void say_year(char *out, size_t size, int year)
+{
+    if (year < 0) {
+        snprintf(out, size, "%d BC", -year);
+    } else {
+        snprintf(out, size, "%d AD", year);
+    }
+}
+
+int screens_game_month(void)
+{
+    return game_time_year() * 12 + game_time_month();
+}
+
+// ---- The top bar ----
+
+static void target(char *buf, size_t size, const char *name, int value, int enabled, int goal)
+{
+    if (enabled) {
+        append(buf, size, " %s %d/%d%s;", name, value, goal, value >= goal ? " (met)" : "");
+    } else {
+        append(buf, size, " %s %d (no target);", name, value);
+    }
+}
+
+// The messages the player has not seen at his last turn: by the message's sequence number; on the first turn
+// (*seen < 0), the last three months'.
+static int is_new(const city_message *m, int seen, int since_month)
+{
+    return m && (seen >= 0 ? m->sequence > seen : m->year * 12 + m->month >= since_month);
+}
+
+static void messages(char *buf, size_t size, int *seen)
+{
+    int shown = 0, total = 0, newest = *seen;
+    int since_month = screens_game_month() - 3;
+    int count = city_message_count();
+    for (int i = 0; i < count; i++) {
+        const city_message *m = city_message_get(i);
+        total += is_new(m, *seen, since_month);
+        if (m && m->sequence > newest) {
+            newest = m->sequence;
+        }
+    }
+    append(buf, size, "Messages since your last turn: %s", total ? "" : "none.\n");
+    if (total) {
+        append(buf, size, "\n");
+    }
+    for (int i = 0; i < count && shown < MAX_MESSAGES; i++) {
+        const city_message *m = city_message_get(i);
+        if (!is_new(m, *seen, since_month)) {
+            continue;
+        }
+        const char *title = "";
+        if (m->message_type == MESSAGE_CUSTOM_MESSAGE) {
+            custom_message_t *c = custom_messages_get(m->param1);
+            const uint8_t *t = c ? custom_messages_get_title(c) : 0;
+            title = t ? (const char *) t : "a letter";
+        } else {
+            const lang_message *lm = lang_get_message(city_message_get_text_id(m->message_type));
+            title = lm && lm->title.text ? (const char *) lm->title.text : "";
+        }
+        char year[16];
+        say_year(year, sizeof(year), m->year);
+        append(buf, size, "- %s %s: %s\n", say(25, m->month), year, title);
+        shown++;
+    }
+    if (total > shown) {
+        append(buf, size, "- and %d more.\n", total - shown);
+    }
+    *seen = newest < 0 ? 0 : newest;
+}
+
+void screens_top_bar(char *buf, size_t size, int *messages_seen)
+{
+    char year[16];
+    say_year(year, sizeof(year), game_time_year());
+    append(buf, size, "TOP BAR. %s %s. Treasury %d Dn. People %d. Tax %d%%, wages %d (Rome pays %d).\n",
+        say(25, game_time_month()), year, city_finance_treasury(), city_population(),
+        city_finance_tax_percentage(), city_labor_wages(), city_labor_wages_rome());
+    append(buf, size, "Win conditions:");
+    target(buf, size, "people", city_population(), scenario_criteria_population_enabled(),
+        scenario_criteria_population());
+    target(buf, size, "culture", city_rating_culture(), scenario_criteria_culture_enabled(),
+        scenario_criteria_culture());
+    target(buf, size, "prosperity", city_rating_prosperity(), scenario_criteria_prosperity_enabled(),
+        scenario_criteria_prosperity());
+    target(buf, size, "peace", city_rating_peace(), scenario_criteria_peace_enabled(), scenario_criteria_peace());
+    target(buf, size, "favour", city_rating_favor(), scenario_criteria_favor_enabled(), scenario_criteria_favor());
+    if (scenario_criteria_time_limit_enabled()) {
+        append(buf, size, " time limit: %d years;", scenario_criteria_time_limit_years());
+    } else if (scenario_criteria_survival_enabled()) {
+        append(buf, size, " survive %d years;", scenario_criteria_survival_years());
+    }
+    append(buf, size, "\n");
+    int x0, y0, x1, y1;
+    holding_vanilla_city_window(&x0, &y0, &x1, &y1);
+    append(buf, size, "The city lies within x %d-%d, y %d-%d (the map is %dx%d tiles).\n", x0, x1, y0, y1,
+        map_grid_width(), map_grid_height());
+    if (messages_seen) {
+        messages(buf, size, messages_seen);
+    }
+}
+
+// ---- Advisors ----
+
+static void ratings(char *buf, size_t size)
+{
+    city_ratings_update_explanations();
+    append(buf, size, "Ratings advisor (rating now / the scenario's target, and the advisor's reason):\n");
+    struct { const char *name; int value; int enabled; int goal; int base; int top; selected_rating r; } R[] = {
+        { "Culture", city_rating_culture(), scenario_criteria_culture_enabled(), scenario_criteria_culture(), 9,
+            50, SELECTED_RATING_CULTURE },
+        { "Prosperity", city_rating_prosperity(), scenario_criteria_prosperity_enabled(),
+            scenario_criteria_prosperity(), 16, 51, SELECTED_RATING_PROSPERITY },
+        { "Peace", city_rating_peace(), scenario_criteria_peace_enabled(), scenario_criteria_peace(), 41, 52,
+            SELECTED_RATING_PEACE },
+        { "Favour", city_rating_favor(), scenario_criteria_favor_enabled(), scenario_criteria_favor(), 27, 53,
+            SELECTED_RATING_FAVOR },
+    };
+    for (int i = 0; i < 4; i++) {
+        const char *why = R[i].value <= 90 ? say(53, R[i].base + city_rating_explanation_for(R[i].r)) :
+            say(53, R[i].top);
+        if (R[i].enabled) {
+            append(buf, size, "- %s %d/%d: %s\n", R[i].name, R[i].value, R[i].goal, why);
+        } else {
+            append(buf, size, "- %s %d (no target): %s\n", R[i].name, R[i].value, why);
+        }
+    }
+    append(buf, size, "- The highest prosperity the city's houses allow now: %d.\n", city_ratings_prosperity_max());
+    if (scenario_criteria_population_enabled()) {
+        append(buf, size, "- Population %d/%d.\n", city_population(), scenario_criteria_population());
+    }
+}
+
+static void finance(char *buf, size_t size)
+{
+    append(buf, size, "Finance advisor: treasury %d Dn, tax %d%% (%d%% of people registered for tax), "
+        "estimated tax income this year %d Dn, estimated wages %d Dn.\n", city_finance_treasury(),
+        city_finance_tax_percentage(), city_finance_percentage_taxed_people(), city_finance_estimated_tax_income(),
+        city_finance_estimated_wages());
+    const finance_overview *years[2] = { city_finance_overview_last_year(), city_finance_overview_this_year() };
+    const char *names[2] = { "Last year", "This year so far" };
+    for (int i = 0; i < 2; i++) {
+        const finance_overview *f = years[i];
+        append(buf, size, "- %s: income taxes %d, exports %d, donated %d = %d; spending imports %d, wages %d, "
+            "construction %d, interest %d, salary %d, sundries %d, tribute %d = %d; net %+d; balance %d.\n",
+            names[i], f->income.taxes, f->income.exports, f->income.donated, f->income.total, f->expenses.imports,
+            f->expenses.wages, f->expenses.construction, f->expenses.interest, f->expenses.salary,
+            f->expenses.sundries, f->expenses.tribute, f->expenses.total, f->net_in_out, f->balance);
+    }
+}
+
+static const char *trade_setting(resource_type r)
+{
+    switch (city_resource_trade_status(r)) {
+        case TRADE_STATUS_IMPORT: return "import";
+        case TRADE_STATUS_EXPORT: return "export";
+        default: return "no trade";
+    }
+}
+
+static void trade(char *buf, size_t size)
+{
+    append(buf, size, "Trade advisor (each good the city can make, store or trade: in the warehouses / granaries, "
+        "made and used this year, the trade setting, whether a route can buy or sell it):\n");
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        int warehouse = city_resource_count_warehouses_amount(r);
+        int granary = resource_is_food(r) ? city_resource_count_food_on_granaries(r) / 100 : 0;
+        int can_import = empire_can_import_resource(r);
+        int can_export = empire_can_export_resource(r);
+        int potential = empire_can_produce_resource(r);
+        if (!warehouse && !granary && !can_import && !can_export && !potential) {
+            continue;
+        }
+        append(buf, size, "- %s: %d in warehouses", good_name(r), warehouse);
+        if (resource_is_food(r)) {
+            append(buf, size, ", %d in granaries", granary);
+        }
+        append(buf, size, "; made %d, used %d; %s", city_finance_trade_ledger_get_produced(r, 0),
+            city_finance_trade_ledger_get_consumed(r, 0), trade_setting(r));
+        if (city_resource_trade_status(r) == TRADE_STATUS_EXPORT) {
+            append(buf, size, " above %d", city_resource_export_over(r));
+        } else if (city_resource_trade_status(r) == TRADE_STATUS_IMPORT) {
+            append(buf, size, " up to %d", city_resource_import_over(r));
+        }
+        append(buf, size, "%s%s%s%s\n", can_import ? "; a route sells it" : "", can_export ? "; a route buys it" : "",
+            city_resource_is_mothballed(r) ? "; industry mothballed" : "",
+            city_resource_is_stockpiled(r) ? "; stockpiled" : "");
+    }
+}
+
+static void population(char *buf, size_t size)
+{
+    holding_status s;
+    holding_sim_status(&s);
+    append(buf, size, "Population advisor: %d people in %d houses: tents and shacks %d, casae %d, insulae %d, "
+        "villas %d, palaces %d. Housing for %d, room for %d more. Migration %d%%%s. Births %d and deaths %d last "
+        "year. %d%% of working age; school age %d.\n", s.population, s.houses, s.people[0], s.people[1], s.people[2],
+        s.people[3], s.people[4], city_population_total_housing_capacity(), city_population_open_housing_capacity(),
+        city_migration_percentage(), city_migration_no_room_for_immigrants() ? ", no room for newcomers" : "",
+        city_population_yearly_births(), city_population_yearly_deaths(), city_population_percent_in_workforce(),
+        city_population_school_age());
+    int text_id = 0;
+    if (city_migration_newcomers() < 5 && !city_migration_no_room_for_immigrants() && city_migration_percentage() < 80) {
+        switch (city_migration_no_immigration_cause()) {
+            case NO_IMMIGRATION_LOW_WAGES: text_id = 20; break;
+            case NO_IMMIGRATION_NO_JOBS: text_id = 21; break;
+            case NO_IMMIGRATION_NO_FOOD: text_id = 22; break;
+            case NO_IMMIGRATION_HIGH_TAXES: text_id = 23; break;
+            case NO_IMMIGRATION_MANY_TENTS: text_id = 31; break;
+            case NO_IMMIGRATION_LOW_MOOD: text_id = 32; break;
+            default: break;
+        }
+    }
+    append(buf, size, "- Newcomers: %d.%s%s\n", city_migration_newcomers(), text_id ? " " : "",
+        text_id ? say(55, text_id) : "");
+    append(buf, size, "- Mood %d/100.\n", city_sentiment());
+}
+
+static void military(char *buf, size_t size)
+{
+    int forts = 0, towers = 0;
+    for (int i = 1; i < building_count(); i++) {
+        building *b = building_get(i);
+        if (b->state != BUILDING_STATE_IN_USE) {
+            continue;
+        }
+        forts += building_is_fort(b->type);
+        towers += b->type == BUILDING_TOWER;
+    }
+    append(buf, size, "Military advisor: %d legions, %d soldiers (%d in the city), %d forts, %d towers. Peace "
+        "rating %d.%s%s\n", city_military_total_legions(), city_military_total_soldiers(),
+        city_military_total_soldiers_in_city(), forts, towers, city_rating_peace(),
+        city_military_has_distant_battle() ? " Caesar asks for troops for a distant battle." : "",
+        city_military_is_native_attack_active() ? " Natives are attacking." : "");
+}
+
+static void imperial(char *buf, size_t size)
+{
+    append(buf, size, "Imperial advisor: favour %d. Rank %d, salary %d Dn a month (the rank pays %d). Personal "
+        "savings %d Dn. %d months since a gift to Caesar.\n", city_rating_favor(), city_emperor_rank(),
+        city_emperor_salary_amount(), city_emperor_salary_for_rank(city_emperor_rank()),
+        city_emperor_personal_savings(), city_emperor_months_since_gift());
+    int n = scenario_request_count_visible();
+    if (!n) {
+        append(buf, size, "- Caesar asks nothing at present.\n");
+    }
+    for (int i = 0; i < n; i++) {
+        const scenario_request *r = scenario_request_get_visible(i);
+        if (!r) {
+            continue;
+        }
+        append(buf, size, "- Caesar asks for %u %s within %d months%s.\n", r->amount.requested,
+            good_name((resource_type) r->resource), r->months_to_comply,
+            scenario_request_can_comply((int) r->id) ? "; we can send it now" : "; we do not have it yet");
+    }
+}
+
+static int advisor(const char *name, char *buf, size_t size)
+{
+    if (holding_advisors_screen(name, buf, size)) {
+        return 1;
+    }
+    if (strcmp(name, "ratings") == 0) {
+        ratings(buf, size);
+    } else if (strcmp(name, "finance") == 0) {
+        finance(buf, size);
+    } else if (strcmp(name, "trade") == 0) {
+        trade(buf, size);
+    } else if (strcmp(name, "population") == 0) {
+        population(buf, size);
+    } else if (strcmp(name, "military") == 0) {
+        military(buf, size);
+    } else if (strcmp(name, "imperial") == 0) {
+        imperial(buf, size);
+    } else {
+        return 0;
+    }
+    return 1;
+}
+
+// ---- Overlays and the map, over a rectangle ----
+
+static void default_rect(screen_look *look)
+{
+    if (look->has_rect) {
+        return;
+    }
+    int x0, y0, x1, y1;
+    holding_vanilla_city_window(&x0, &y0, &x1, &y1);
+    if (look->has_tile) { // centred on the tile given
+        x0 = look->x0 - SCREENS_RECT_MAX / 2;
+        y0 = look->y0 - SCREENS_RECT_MAX / 2;
+    } else {
+        int cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+        if (x1 - x0 + 1 > SCREENS_RECT_MAX) x0 = cx - SCREENS_RECT_MAX / 2;
+        if (y1 - y0 + 1 > SCREENS_RECT_MAX) y0 = cy - SCREENS_RECT_MAX / 2;
+    }
+    look->x0 = x0 < 0 ? 0 : x0;
+    look->y0 = y0 < 0 ? 0 : y0;
+    look->x1 = look->x0 + SCREENS_RECT_MAX - 1;
+    look->y1 = look->y0 + SCREENS_RECT_MAX - 1;
+    look->has_rect = 1;
+}
+
+static int digit(int value, int step)
+{
+    int d = value / step;
+    return '0' + (d < 0 ? 0 : d > 9 ? 9 : d);
+}
+
+static int house_service(const building *b, const char *name)
+{
+    static const struct { const char *name; size_t offset; } F[] = {
+#define FIELD(n, f) { n, offsetof(building, data.house.f) }
+        FIELD("theater", theater), FIELD("amphitheater", amphitheater_actor), FIELD("colosseum", colosseum_gladiator),
+        FIELD("hippodrome", hippodrome), FIELD("school", school), FIELD("library", library),
+        FIELD("academy", academy), FIELD("barber", barber), FIELD("doctor", clinic), FIELD("bathhouse", bathhouse),
+        FIELD("hospital", hospital), FIELD("temple_ceres", temple_ceres), FIELD("temple_neptune", temple_neptune),
+        FIELD("temple_mercury", temple_mercury), FIELD("temple_mars", temple_mars),
+        FIELD("temple_venus", temple_venus),
+#undef FIELD
+    };
+    for (size_t i = 0; i < sizeof(F) / sizeof(F[0]); i++) {
+        if (strcmp(name, F[i].name) == 0) {
+            return *((const unsigned char *) b + F[i].offset);
+        }
+    }
+    return -1;
+}
+
+static const char *overlay_legend(const char *name)
+{
+    if (strcmp(name, "water") == 0) {
+        return "on houses: W fountain or reservoir water, w a well only, 0 no water. Elsewhere: + land a fountain "
+            "waters, , land in a reservoir's range, F fountain, R reservoir, V well, a aqueduct";
+    } else if (strcmp(name, "fire") == 0) {
+        return "each building's fire risk in tens (0-9; it burns at 100, a passing prefect resets it)";
+    } else if (strcmp(name, "damage") == 0) {
+        return "each building's damage in twenties (0-9; it collapses at 200, a passing engineer resets it)";
+    } else if (strcmp(name, "crime") == 0) {
+        return "on houses: crime risk in tens, from how unhappy the house is (0 content, 5 and up criminals appear)";
+    } else if (strcmp(name, "desirability") == 0) {
+        return "every tile's desirability in fives (0-9, 9 = 45 and up; - below zero). Villas and palaces need "
+            "high desirability";
+    } else if (strcmp(name, "tax") == 0) {
+        return "on houses: T a tax collector has passed recently, 0 none (no tax from that house)";
+    } else if (strcmp(name, "problems") == 0) {
+        return "! a building with a problem (no workers, no goods, no road), else the map letters";
+    } else if (strcmp(name, "market") == 0) {
+        return "on houses: how many kinds of food it has (0-4), from a market's buyer";
+    } else if (strcmp(name, "religion") == 0) {
+        return "on houses: how many gods' temples reach it (0-5)";
+    } else if (strcmp(name, "entertainment") == 0 || strcmp(name, "education") == 0 || strcmp(name, "health") == 0) {
+        return "on houses: its level of that service (higher is better; 0 none)";
+    }
+    return "on houses: access to that service in tens (0-9; 0 none: no walker has passed lately)";
+}
+
+static char overlay_char(const char *name, int x, int y)
+{
+    int offset = map_grid_offset(x, y);
+    char letter = holding_vanilla_tile_char(x, y);
+    if (strcmp(name, "desirability") == 0) {
+        if (letter == '~' || letter == '^') {
+            return letter;
+        }
+        int d = map_desirability_get(offset);
+        return d < 0 ? '-' : (char) digit(d, 5);
+    }
+    int id = map_building_at(offset);
+    building *b = id ? building_main(building_get(id)) : 0;
+    if (!b || b->state != BUILDING_STATE_IN_USE) {
+        if (strcmp(name, "water") == 0 && (letter == '.' || letter == 'm')) {
+            if (map_terrain_is(offset, TERRAIN_FOUNTAIN_RANGE)) {
+                return '+';
+            }
+        }
+        return letter == 'h' || letter == 'H' || letter == 'g' ? '.' : letter;
+    }
+    if (strcmp(name, "fire") == 0) {
+        return (char) digit(b->fire_risk, 10);
+    }
+    if (strcmp(name, "damage") == 0) {
+        return (char) digit(b->damage_risk, 20);
+    }
+    if (strcmp(name, "problems") == 0) {
+        return b->has_problem ? '!' : letter;
+    }
+    if (strcmp(name, "water") == 0) {
+        if (b->house_size) {
+            return b->has_water_access ? 'W' : b->has_well_access ? 'w' : '0';
+        }
+        return b->type == BUILDING_FOUNTAIN ? 'F' : b->type == BUILDING_RESERVOIR ? 'R' :
+            b->type == BUILDING_WELL ? 'V' : 'b';
+    }
+    if (!b->house_size) {
+        return letter == 'h' || letter == 'H' || letter == 'g' ? 'b' : letter;
+    }
+    if (b->house_population <= 0) {
+        return 'v'; // a vacant lot
+    }
+    if (strcmp(name, "crime") == 0) {
+        return (char) digit(100 - b->sentiment.house_happiness, 10);
+    } else if (strcmp(name, "tax") == 0) {
+        return b->house_tax_coverage ? 'T' : '0';
+    } else if (strcmp(name, "market") == 0) {
+        return (char) digit(b->data.house.num_foods, 1);
+    } else if (strcmp(name, "religion") == 0) {
+        return (char) digit(b->data.house.num_gods, 1);
+    } else if (strcmp(name, "entertainment") == 0) {
+        return (char) digit(b->data.house.entertainment, 10);
+    } else if (strcmp(name, "education") == 0) {
+        return (char) digit(b->data.house.education, 1);
+    } else if (strcmp(name, "health") == 0) {
+        return (char) digit(b->data.house.health, 1);
+    }
+    int access = house_service(b, name);
+    return access < 0 ? '?' : (char) digit(access, 10);
+}
+
+static void grid_header(char *buf, size_t size, const screen_look *l)
+{
+    append(buf, size, "     ");
+    for (int x = l->x0; x <= l->x1; x++) {
+        append(buf, size, "%d", (x / 10) % 10);
+    }
+    append(buf, size, "\n     ");
+    for (int x = l->x0; x <= l->x1; x++) {
+        append(buf, size, "%d", x % 10);
+    }
+    append(buf, size, "\n");
+}
+
+static void grid(char *buf, size_t size, const screen_look *l, const char *overlay)
+{
+    grid_header(buf, size, l);
+    for (int y = l->y0; y <= l->y1; y++) {
+        append(buf, size, "y%3d ", y);
+        for (int x = l->x0; x <= l->x1; x++) {
+            append(buf, size, "%c", overlay ? overlay_char(overlay, x, y) : holding_vanilla_tile_char(x, y));
+        }
+        append(buf, size, "\n");
+    }
+}
+
+static const char *MAP_LEGEND =
+    ". clear land, , clear land in a reservoir's range, m meadow, = road, a aqueduct, ~ water, ^ rock, t trees, "
+    "x ruin, h house, H house that will decline for lack of water, g house that needs better water to grow, W well, "
+    "F fountain, R reservoir, P prefecture, E engineer, M market, G granary, S warehouse, D health, T temple, "
+    "X forum/senate, f farm, I industry, b other building";
+
+// ---- A building's info panel ----
+
+static void house_panel(building *b, char *buf, size_t size)
+{
+    char reason[256];
+    int id = holding_play_house_reason(b);
+    const uint8_t *text = id >= 0 && id < 62 ? lang_get_string(127, 40 + id) : 0;
+    snprintf(reason, sizeof(reason), "%s", text && text[0] ? (const char *) text : "");
+    append(buf, size, "%s at (%d,%d), %dx%d: %d people (room for %d more). %s\n",
+        say(29, b->subtype.house_level), b->x, b->y, b->house_size, b->house_size, b->house_population,
+        b->house_population_room, reason);
+    append(buf, size, "- Water: %s. Food kinds: %d. Tax collector: %s. Desirability here %d. Happiness %d.\n",
+        b->has_water_access ? "fountain or reservoir" : b->has_well_access ? "a well only" : "none",
+        b->data.house.num_foods, b->house_tax_coverage ? "yes" : "no", map_desirability_get(b->grid_offset),
+        b->sentiment.house_happiness);
+    static const char *SERVICES[] = { "temple_ceres", "temple_neptune", "temple_mercury", "temple_mars",
+        "temple_venus", "theater", "amphitheater", "colosseum", "hippodrome", "school", "library", "academy",
+        "barber", "bathhouse", "doctor", "hospital" };
+    append(buf, size, "- Services that reach it (access 0-100):");
+    int any = 0;
+    for (size_t i = 0; i < sizeof(SERVICES) / sizeof(SERVICES[0]); i++) {
+        int access = house_service(b, SERVICES[i]);
+        if (access > 0) {
+            append(buf, size, " %s %d;", SERVICES[i], access);
+            any = 1;
+        }
+    }
+    append(buf, size, any ? "\n" : " none\n");
+    append(buf, size, "- Goods in the house:");
+    any = 0;
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        if (b->resources[r] > 0) {
+            append(buf, size, " %s %d;", good_name(r), b->resources[r]);
+            any = 1;
+        }
+    }
+    append(buf, size, any ? "\n" : " none\n");
+}
+
+static void stores_one(building *b, char *buf, size_t size);
+
+static int building_panel(const screen_look *l, char *buf, size_t size)
+{
+    if (!map_grid_is_inside(l->x0, l->y0, 1)) {
+        append(buf, size, "(%d,%d) is off the map.\n", l->x0, l->y0);
+        return 1;
+    }
+    int offset = map_grid_offset(l->x0, l->y0);
+    int id = map_building_at(offset);
+    building *b = id ? building_main(building_get(id)) : 0;
+    if (!b || b->state == BUILDING_STATE_UNUSED) {
+        append(buf, size, "Tile (%d,%d): no building; the map shows '%c'. Desirability %d.\n", l->x0, l->y0,
+            holding_vanilla_tile_char(l->x0, l->y0), map_desirability_get(offset));
+        return 1;
+    }
+    if (b->state == BUILDING_STATE_RUBBLE) {
+        append(buf, size, "Tile (%d,%d): the ruins of a building.\n", l->x0, l->y0);
+        return 1;
+    }
+    if (b->house_size) {
+        house_panel(b, buf, size);
+        return 1;
+    }
+    if (b->type == BUILDING_WAREHOUSE || b->type == BUILDING_GRANARY) {
+        stores_one(b, buf, size);
+        return 1;
+    }
+    const model_building *m = model_get_building(b->type);
+    int s = b->size ? b->size : 1;
+    append(buf, size, "%s at (%d,%d), %dx%d: workers %d/%d, fire risk %d, damage %d, %s%s.\n",
+        building_name(b->type), b->x, b->y, s, s, b->num_workers, m ? m->laborers : 0, b->fire_risk,
+        b->damage_risk, b->has_road_access ? "on a road" : "NO ROAD ACCESS", b->has_problem ? ", has a problem" : "");
+    int any = 0;
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        if (b->resources[r] > 0) {
+            append(buf, size, "%s %s %d", any ? ";" : "- Holds:", good_name(r), b->resources[r]);
+            any = 1;
+        }
+    }
+    if (any) {
+        append(buf, size, "\n");
+    }
+    return 1;
+}
+
+// ---- Stores ----
+
+static const char *STATE_NAMES[] = { "refuses", "accepts", "gets", "keeps" };
+
+static void stores_one(building *b, char *buf, size_t size)
+{
+    const model_building *m = model_get_building(b->type);
+    append(buf, size, "%s %d at (%d,%d), workers %d/%d. Holds:", b->type == BUILDING_GRANARY ? "Granary" :
+        "Warehouse", b->storage_id, b->x, b->y, b->num_workers, m ? m->laborers : 0);
+    int any = 0;
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        int amount = building_storage_get_amount(b, r);
+        if (amount > 0) {
+            append(buf, size, " %s %d;", good_name(r), amount);
+            any = 1;
+        }
+    }
+    append(buf, size, any ? "\n" : " nothing\n");
+    // Orders: the goods whose setting is not the usual "accepts"
+    append(buf, size, "- Orders:");
+    any = 0;
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        if (b->type == BUILDING_GRANARY && !resource_is_food(r)) {
+            continue;
+        }
+        building_storage_state state = building_storage_get_state(b, r, 0);
+        if (state != BUILDING_STORAGE_STATE_ACCEPTING && (int) state >= 0 &&
+            state < BUILDING_STORAGE_STATE_MAX) {
+            append(buf, size, " %s %s;", STATE_NAMES[state], good_name(r));
+            any = 1;
+        }
+    }
+    append(buf, size, any ? " accepts everything else\n" : " accepts everything\n");
+}
+
+static int stores(const screen_look *l, char *buf, size_t size)
+{
+    if (l->has_tile) {
+        int id = map_grid_is_inside(l->x0, l->y0, 1) ? map_building_at(map_grid_offset(l->x0, l->y0)) : 0;
+        building *b = id ? building_main(building_get(id)) : 0;
+        if (!b || (b->type != BUILDING_WAREHOUSE && b->type != BUILDING_GRANARY)) {
+            append(buf, size, "No warehouse or granary at (%d,%d).\n", l->x0, l->y0);
+            return 1;
+        }
+        stores_one(b, buf, size);
+        return 1;
+    }
+    int n = 0;
+    for (int i = 1; i < building_count(); i++) {
+        building *b = building_get(i);
+        if (b->state == BUILDING_STATE_IN_USE && (b->type == BUILDING_WAREHOUSE || b->type == BUILDING_GRANARY)) {
+            stores_one(b, buf, size);
+            n++;
+        }
+    }
+    if (!n) {
+        append(buf, size, "The city has no warehouse or granary.\n");
+    }
+    return 1;
+}
+
+// ---- The empire map's trade routes ----
+
+static int routes(char *buf, size_t size)
+{
+    append(buf, size, "Empire map, trade cities (open or not; what each buys and sells: traded so far this "
+        "year / the most it will a year):\n");
+    int n = 0;
+    for (int i = 0; i < empire_city_get_array_size(); i++) {
+        empire_city *c = empire_city_get(i);
+        if (!c || !c->in_use || (c->type != EMPIRE_CITY_TRADE && c->type != EMPIRE_CITY_FUTURE_TRADE)) {
+            continue;
+        }
+        n++;
+        const uint8_t *name = empire_city_get_name(c);
+        append(buf, size, "- %s (%s route): %s.", name ? (const char *) name : "a city",
+            c->is_sea_trade ? "sea" : "land", c->type == EMPIRE_CITY_FUTURE_TRADE ? "not yet open to trade" :
+            c->is_open ? "open" : "closed");
+        if (c->type == EMPIRE_CITY_TRADE && !c->is_open) {
+            append(buf, size, " Opening it costs %u Dn.", c->cost_to_open);
+        }
+        for (int buying = 0; buying < 2; buying++) {
+            int any = 0;
+            for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+                if (!(buying ? c->buys_resource[r] : c->sells_resource[r])) {
+                    continue;
+                }
+                append(buf, size, "%s %s %d/%d", any ? "," : buying ? " Buys:" : " Sells:", good_name(r),
+                    trade_route_traded(c->route_id, r, buying), trade_route_limit(c->route_id, r, buying));
+                any = 1;
+            }
+            if (any) {
+                append(buf, size, ".");
+            }
+        }
+        append(buf, size, "\n");
+    }
+    if (!n) {
+        append(buf, size, "- No trade cities on this empire map.\n");
+        return 1;
+    }
+    append(buf, size, "Prices (Rome's, by land: we pay to import / we get for an export):");
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        if (empire_can_import_resource_potentially(r) || empire_can_export_resource_potentially(r)) {
+            append(buf, size, " %s %d/%d;", good_name(r), trade_price_buy(r, 1), trade_price_sell(r, 1));
+        }
+    }
+    append(buf, size, "\n");
+    return 1;
+}
+
+// ---- One look ----
+
+int screens_render(const screen_look *in, char *buf, size_t size)
+{
+    size_t before = strlen(buf);
+    screen_look l = *in;
+    switch (l.kind) {
+        case SCREEN_ADVISOR:
+            if (!advisor(l.name, buf, size)) {
+                return 0;
+            }
+            break;
+        case SCREEN_OVERLAY:
+        case SCREEN_MAP:
+            default_rect(&l);
+            screens_clamp_rect(&l, map_grid_width(), map_grid_height());
+            if (l.kind == SCREEN_MAP) {
+                append(buf, size, "Map, x %d-%d, y %d-%d (rows start with y; the header gives x, tens then units). "
+                    "Legend: %s.\n", l.x0, l.x1, l.y0, l.y1, MAP_LEGEND);
+                grid(buf, size, &l, 0);
+            } else {
+                append(buf, size, "Overlay %s, x %d-%d, y %d-%d. Legend: %s; other tiles as on the map (= road, "
+                    "b building, v vacant lot, ~ water, t trees, . clear).\n", l.name, l.x0, l.x1, l.y0, l.y1,
+                    overlay_legend(l.name));
+                grid(buf, size, &l, l.name);
+            }
+            break;
+        case SCREEN_BUILDING:
+            building_panel(&l, buf, size);
+            break;
+        case SCREEN_STORES:
+            stores(&l, buf, size);
+            break;
+        case SCREEN_ROUTES:
+            routes(buf, size);
+            break;
+        default:
+            return 0;
+    }
+    return (int) (strlen(buf) - before);
+}

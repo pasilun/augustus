@@ -21,5 +21,6 @@ void test_voice(void);
 void test_decisions(void);
 void test_tools(void);
 void test_holding_v3(void);
+void test_screens(void);
 
 #endif // TEST_FORK_TEST_H

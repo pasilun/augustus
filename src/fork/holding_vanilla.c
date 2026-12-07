@@ -92,7 +92,7 @@ static char building_char(building *b)
     return 'b';
 }
 
-static char tile_char(int x, int y)
+char holding_vanilla_tile_char(int x, int y)
 {
     int offset = map_grid_offset(x, y);
     int id = map_building_at(offset);
@@ -177,6 +177,11 @@ static void map_window(int *x0, int *y0, int *x1, int *y1)
     *x0 = min_x; *y0 = min_y; *x1 = max_x; *y1 = max_y;
 }
 
+void holding_vanilla_city_window(int *x0, int *y0, int *x1, int *y1)
+{
+    map_window(x0, y0, x1, y1);
+}
+
 static void overlay_map(char *buf, size_t size)
 {
     int x0, y0, x1, y1;
@@ -198,7 +203,7 @@ static void overlay_map(char *buf, size_t size)
     for (int y = y0; y <= y1; y++) {
         append(buf, size, "y%3d ", y);
         for (int x = x0; x <= x1; x++) {
-            append(buf, size, "%c", tile_char(x, y));
+            append(buf, size, "%c", holding_vanilla_tile_char(x, y));
         }
         append(buf, size, "\n");
     }
