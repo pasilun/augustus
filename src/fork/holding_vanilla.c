@@ -319,8 +319,8 @@ void holding_vanilla_briefing(char *buf, size_t size)
 const char *holding_vanilla_rules(void)
 {
     return
-        "You govern a Roman city in the game Caesar III for its owner, who left you in charge. Each quarter (three "
-        "months) you read the advisors' report and the map, and give orders with the player's own tools aimed at "
+        "You govern a Roman city in the game Caesar III for its owner, who left you in charge. Every few months "
+        "you read the advisors' report and the map, and give orders with the player's own tools aimed at "
         "map tiles. The game carries them out by its own rules and charges the treasury; it refuses what a player "
         "could not do and tells you why.\n"
         "How the city works:\n"

@@ -368,7 +368,7 @@ static void llm_quarter(int careless, int vanilla, int quarter, int year_month)
         "prefer whatever is quickest." :
         "Your character: you are able and diligent. You want this city to grow large and prosperous.");
     static char question[8192];
-    snprintf(question, sizeof(question), "Quarter %d (month %d of the city's 5-year term).\nWhat your last "
+    snprintf(question, sizeof(question), "Turn %d (month %d of the city's 5-year term).\nWhat your last "
         "orders did:\n%s\nGive this quarter's orders as JSON.", quarter + 1, year_month,
         llm.last_report[0] ? llm.last_report : "- (first quarter)\n");
     ai_request req;
@@ -475,14 +475,21 @@ static int governance_run(const char *mode, int months, void (*pump_window_event
     printf("{\"governance\":\"%s\",\"help\":%d}\n", mode, help);
     print_governance_year(0, &t);
     t.taxes_seen = sim_taxes_now();
+    int llm_every = getenv("FORK_SIM_EVERY") ? atoi(getenv("FORK_SIM_EVERY")) : 3; // months between the model's turns
+    if (llm_every < 1) {
+        llm_every = 3;
+    }
     for (int m = 1; m <= months; m++) {
         if ((m - 1) % 12 == 0 && help > 0) {
             city_finance_process_donation(help);
         }
+        if (use_llm && (m - 1) % llm_every == 0) {
+            llm_quarter(careless, vanilla, (m - 1) / llm_every, m);
+        }
         if ((m - 1) % 3 == 0) {
             holding_sim_remove_herds();
             if (use_llm) {
-                llm_quarter(careless, vanilla, (m - 1) / 3, m);
+                // the model's turns run on their own clock (FORK_SIM_EVERY months)
             } else if (!idle) {
                 governance_quarter(able, (m - 1) / 3, &t);
             }
