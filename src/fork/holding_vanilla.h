@@ -1,6 +1,8 @@
 #ifndef FORK_HOLDING_VANILLA_H
 #define FORK_HOLDING_VANILLA_H
 
+#include "building/type.h"
+
 #include <stddef.h>
 
 /**
@@ -25,5 +27,13 @@ int holding_vanilla_collapse_watch(const struct building *b);
 char holding_vanilla_tile_char(int x, int y);
 /** The part of the map the city covers (at most 72 tiles a side, around the houses). */
 void holding_vanilla_city_window(int *x0, int *y0, int *x1, int *y1);
+
+/** Why a size x size plot at x,y is not clear land, or 0 if it is. */
+const char *holding_vanilla_why_not_clear(int x, int y, int size);
+/** The plot is clear and the game would place the type there. */
+int holding_vanilla_fits(building_type type, int x, int y, int size);
+struct cJSON;
+/** Drags a road, aqueduct, wall, housing, clearing... from x1,y1 to x2,y2 of the order, as a player drags it. */
+void holding_vanilla_drag(building_type type, const char *label, const struct cJSON *order, char *report, size_t size);
 
 #endif // FORK_HOLDING_VANILLA_H

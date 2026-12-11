@@ -32,6 +32,7 @@ typedef struct {
     char *options[AI_MAX_OPTIONS];
     int max_tokens;              /**< 0 = the role's default */
     int use_cheap_model;         /**< Set by the budget governor; not part of the hash */
+    int cache_state;             /**< Mark the state as a cache prefix (a turn that grows); not part of the hash */
 } ai_request;
 
 typedef struct {

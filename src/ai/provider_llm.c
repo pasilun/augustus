@@ -82,6 +82,23 @@ static cJSON *cached_text_part(const char *text)
     return part;
 }
 
+// The user message: one string, or, when the state grows within a turn (the look loop), the state as a cached
+// part and the question after it, so the next request of the turn reads the state from the cache.
+static void add_user_content(cJSON *message, const ai_request *req, const char *user)
+{
+    size_t state_len = req->state ? strlen(req->state) : 0;
+    if (!req->cache_state || state_len < 1024 || req->kind != AI_REQUEST_GENERATE) {
+        cJSON_AddStringToObject(message, "content", user);
+        return;
+    }
+    cJSON *content = cJSON_AddArrayToObject(message, "content");
+    cJSON_AddItemToArray(content, cached_text_part(req->state));
+    cJSON *part = cJSON_CreateObject();
+    cJSON_AddStringToObject(part, "type", "text");
+    cJSON_AddStringToObject(part, "text", req->question ? req->question : "");
+    cJSON_AddItemToArray(content, part);
+}
+
 char *ai_anthropic_build_body(const ai_request *req, const char *model, int max_tokens)
 {
     char *user = ai_llm_user_text(req);
@@ -98,7 +115,7 @@ char *ai_anthropic_build_body(const ai_request *req, const char *model, int max_
     cJSON *messages = cJSON_AddArrayToObject(root, "messages");
     cJSON *message = cJSON_CreateObject();
     cJSON_AddStringToObject(message, "role", "user");
-    cJSON_AddStringToObject(message, "content", user);
+    add_user_content(message, req, user);
     cJSON_AddItemToArray(messages, message);
     char *body = cJSON_PrintUnformatted(root);
     cJSON_Delete(root);
@@ -203,7 +220,7 @@ char *ai_openrouter_build_body(const ai_request *req, const char *model, int max
     }
     cJSON *message = cJSON_CreateObject();
     cJSON_AddStringToObject(message, "role", "user");
-    cJSON_AddStringToObject(message, "content", user);
+    add_user_content(message, req, user);
     cJSON_AddItemToArray(messages, message);
     char *body = cJSON_PrintUnformatted(root);
     cJSON_Delete(root);

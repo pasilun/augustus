@@ -136,7 +136,8 @@ char holding_vanilla_tile_char(int x, int y)
     return '.';
 }
 
-static const char *why_not_clear(int x, int y, int size);
+const char *holding_vanilla_why_not_clear(int x, int y, int size);
+#define why_not_clear holding_vanilla_why_not_clear
 static void map_window(int *x0, int *y0, int *x1, int *y1)
 {
     int min_x = map_grid_width(), min_y = map_grid_height(), max_x = 0, max_y = 0;
@@ -417,7 +418,7 @@ static const char *json_string(const cJSON *o, const char *key)
     return cJSON_IsString(v) ? v->valuestring : "";
 }
 
-static const char *why_not_clear(int x, int y, int size)
+const char *holding_vanilla_why_not_clear(int x, int y, int size)
 {
     for (int dy = 0; dy < size; dy++) {
         for (int dx = 0; dx < size; dx++) {
@@ -457,7 +458,7 @@ static int houses_near(int x, int y, int radius, int need)
     return n;
 }
 
-static int fits(building_type type, int x, int y, int size)
+int holding_vanilla_fits(building_type type, int x, int y, int size)
 {
     if (why_not_clear(x, y, size)) {
         return 0;
@@ -498,7 +499,7 @@ static int find_plot(building_type type, int ax, int ay, int radius, int *out_x,
                     continue; // ring only
                 }
                 int x = ax + dx, y = ay + dy;
-                if (!map_grid_is_inside(x, y, size) || !fits(type, x, y, size)) {
+                if (!map_grid_is_inside(x, y, size) || !holding_vanilla_fits(type, x, y, size)) {
                     continue;
                 }
                 map_point road;
@@ -656,7 +657,7 @@ static void water_near(int ax, int ay, char *report, size_t size)
     }
 }
 
-static void drag(building_type type, const char *label, const cJSON *order, char *report, size_t size)
+void holding_vanilla_drag(building_type type, const char *label, const cJSON *order, char *report, size_t size)
 {
     int x1 = json_int(order, "x1", -1), y1 = json_int(order, "y1", -1);
     int x2 = json_int(order, "x2", x1), y2 = json_int(order, "y2", y1);
@@ -729,14 +730,14 @@ int holding_vanilla_execute(const char *answer, char *report, size_t size)
         } else if (strcmp(what, "water") == 0) {
             water_near(json_int(order, "x", -1), json_int(order, "y", -1), report, size);
         } else if (strcmp(what, "road") == 0) {
-            drag(BUILDING_ROAD, "road", order, report, size);
+            holding_vanilla_drag(BUILDING_ROAD, "road", order, report, size);
         } else if (strcmp(what, "aqueduct") == 0) {
-            drag(BUILDING_AQUEDUCT, "aqueduct", order, report, size);
+            holding_vanilla_drag(BUILDING_AQUEDUCT, "aqueduct", order, report, size);
             report_reservoirs(report, size);
         } else if (strcmp(what, "housing") == 0) {
-            drag(BUILDING_HOUSE_VACANT_LOT, "housing", order, report, size);
+            holding_vanilla_drag(BUILDING_HOUSE_VACANT_LOT, "housing", order, report, size);
         } else if (strcmp(what, "clear") == 0) {
-            drag(BUILDING_CLEAR_LAND, "clearing", order, report, size);
+            holding_vanilla_drag(BUILDING_CLEAR_LAND, "clearing", order, report, size);
         } else {
             // repair, festival, tax, wages, priority: the same as the site-based governor's
             cJSON *one = cJSON_CreateObject();

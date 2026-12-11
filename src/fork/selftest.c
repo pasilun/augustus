@@ -22,6 +22,13 @@
 #include "fork/holding_proc.h"
 #include "fork/oldcity.h"
 #include "fork/screens.h"
+#include "building/storage.h"
+#include "map/building.h"
+#include "map/terrain.h"
+#include "map/grid.h"
+#include "fork/controls.h"
+#include "city/labor.h"
+#include "city/festival.h"
 #include "city/resource.h"
 #include "building/properties.h"
 #include "game/resource.h"
@@ -332,6 +339,89 @@ static void run_screens(void)
     screens_top_bar(buf, sizeof(buf), &seen);
     check(seen == again && strstr(buf, "Messages since your last turn: none") != 0,
         "screens: messages already shown are not shown again");
+}
+
+// The governor's controls (controls.c) on the grown city: each order does what the player's click does
+static void run_controls(void)
+{
+    static char report[4096];
+    check(strstr(controls_menu(), "temple_ceres") != 0 && strstr(controls_menu(), "SECTOR:") != 0,
+        "controls: the orders sheet lists the province's buildings and the labour sectors");
+    // A well on rock is refused with a reason and the plots where it fits; then built at the first of them
+    int rx = -1, ry = -1;
+    for (int y = 0; y < map_grid_height() && rx < 0; y++) {
+        for (int x = 0; x < map_grid_width() && rx < 0; x++) {
+            if (map_terrain_is(map_grid_offset(x, y), TERRAIN_ROCK)) {
+                rx = x;
+                ry = y;
+            }
+        }
+    }
+    char order[256];
+    snprintf(order, sizeof(order), "{\"orders\":[{\"do\":\"build\",\"what\":\"well\",\"x\":%d,\"y\":%d}]}", rx, ry);
+    controls_execute(order, report, sizeof(report));
+    const char *at = strstr(report, "it fits at (");
+    check(rx >= 0 && strstr(report, "not built: rock") != 0, "controls: a building on rock is refused with the reason");
+    if (at) {
+        int fx = -1, fy = -1;
+        sscanf(at, "it fits at (%d,%d)", &fx, &fy);
+        int treasury = city_finance_treasury();
+        snprintf(order, sizeof(order), "{\"orders\":[{\"do\":\"build\",\"what\":\"well\",\"x\":%d,\"y\":%d}]}", fx, fy);
+        controls_execute(order, report, sizeof(report));
+        int id = map_building_at(map_grid_offset(fx, fy));
+        check(id && building_get(id)->type == BUILDING_WELL && city_finance_treasury() < treasury,
+            "controls: a suggested plot takes the building, and it is paid for");
+    } else {
+        check(0, "controls: the refusal names plots where it fits");
+    }
+    controls_execute("{\"orders\":[{\"do\":\"labour\",\"sector\":\"water\",\"priority\":1}]}", report,
+        sizeof(report));
+    check(city_labor_category(3)->priority == 1, "controls: labour priority goes to the water sector");
+    controls_execute("{\"orders\":[{\"do\":\"labour\",\"sector\":\"water\",\"priority\":0}]}", report,
+        sizeof(report));
+    check(city_labor_category(3)->priority == 0, "controls: a labour priority can be removed");
+    controls_execute("{\"orders\":[{\"do\":\"tax\",\"value\":9}]}", report, sizeof(report));
+    check(city_finance_tax_percentage() == 9, "controls: tax");
+    building *store = 0;
+    for (int i = 1; i < building_count() && !store; i++) {
+        building *b = building_get(i);
+        if (b->state == BUILDING_STATE_IN_USE && b->type == BUILDING_WAREHOUSE) {
+            store = b;
+        }
+    }
+    if (store) {
+        snprintf(order, sizeof(order), "{\"orders\":[{\"do\":\"storage\",\"x\":%d,\"y\":%d,\"good\":\"pottery\","
+            "\"set\":\"refuse\"}]}", store->x, store->y);
+        controls_execute(order, report, sizeof(report));
+        check(building_storage_get_state(store, RESOURCE_POTTERY, 0) == BUILDING_STORAGE_STATE_NOT_ACCEPTING,
+            "controls: a warehouse order refuses a good");
+    }
+    building *work = 0;
+    for (int i = 1; i < building_count() && !work; i++) {
+        building *b = building_get(i);
+        if (b->state == BUILDING_STATE_IN_USE && b->type == BUILDING_PREFECTURE) {
+            work = b;
+        }
+    }
+    if (work) {
+        snprintf(order, sizeof(order), "{\"orders\":[{\"do\":\"switch\",\"x\":%d,\"y\":%d,\"on\":false}]}",
+            work->x, work->y);
+        controls_execute(order, report, sizeof(report));
+        int off = work->state == BUILDING_STATE_MOTHBALLED;
+        snprintf(order, sizeof(order), "{\"orders\":[{\"do\":\"switch\",\"x\":%d,\"y\":%d,\"on\":true}]}",
+            work->x, work->y);
+        controls_execute(order, report, sizeof(report));
+        check(off && work->state == BUILDING_STATE_IN_USE, "controls: a workplace switches off and on again");
+    }
+    if (!city_festival_is_planned()) {
+        controls_execute("{\"orders\":[{\"do\":\"festival\",\"god\":\"venus\",\"size\":\"small\"}]}", report,
+            sizeof(report));
+        check(city_festival_is_planned(), "controls: a small festival for Venus is planned");
+    }
+    controls_execute("{\"orders\":[{\"do\":\"build\",\"what\":\"palace_of_caesar\",\"x\":1,\"y\":1},"
+        "{\"do\":\"dance\"}]}", report, sizeof(report));
+    check(strstr(report, "no building called") != 0 && strstr(report, "not an order") != 0,
+        "controls: unknown buildings and orders are refused by name");
 }
 
 static int wait_for_quarter(int quarters_before)
@@ -970,6 +1060,7 @@ int fork_selftest_run(void (*pump_window_events)(void))
     const char *grown = getenv("FORK_SELFTEST_CITY");
     if (grown && *grown) {
         run_screens();
+        run_controls();
         run_oldcity();
     }
     char oldcity_name[OLDCITY_NAME_LENGTH] = "";

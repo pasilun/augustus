@@ -5,6 +5,8 @@
 #include "fork/holding_play.h"
 #include "fork/holding_vanilla.h"
 #include "fork/screens.h"
+#include "fork/controls.h"
+#include "city/ratings.h"
 #include "fork/sim_exams.h"
 #include "fork/ai.h"
 #include "ai/request.h"
@@ -430,60 +432,235 @@ static void llm_quarter(int careless, int vanilla, int quarter, int year_month)
     cJSON_Delete(line);
 }
 
-// ---- The look loop (FORK_SIM_GOVERNANCE=look): the top bar, the screens the model opens, then orders ----
+// ---- The strategist: reads the city once a year (or when the governor escalates) and writes its directives ----
 
-static const char *look_rules(void)
+static char strategist_goals[4096]; // the directives in force, shown at the end of the governor's rules
+
+static int strategist_call(int months, int quarter, const char *governor_report)
 {
-    static char rules[16384];
-    if (rules[0]) {
-        return rules;
+    static char state[65536];
+    state[0] = 0;
+    screens_top_bar(state, sizeof(state), 0);
+    static const char *LOOKS[] = { "ratings", "chief", "labour", "population", "finance", "imperial", "trade" };
+    for (size_t i = 0; i < sizeof(LOOKS) / sizeof(LOOKS[0]); i++) {
+        screen_look look;
+        if (screens_parse_look(LOOKS[i], &look, 0, 0)) {
+            size_t used = strlen(state);
+            snprintf(state + used, sizeof(state) - used, "--- %s ---\n", LOOKS[i]);
+            screens_render(&look, state, sizeof(state));
+        }
     }
+    if (governor_report && *governor_report) {
+        size_t used = strlen(state);
+        snprintf(state + used, sizeof(state) - used, "--- the governor's report ---\n%s\n", governor_report);
+    }
+    static char system_text[20000];
+    snprintf(system_text, sizeof(system_text), "You are the chief strategist of a Roman city in the game Caesar III. "
+        "The owner has left. A cheaper governor runs the city every quarter: it opens the game's screens and gives "
+        "orders with the player's tools, listed below. Once a year, or when the governor escalates, you read the top "
+        "bar and the advisors' screens and write its directives for the next %d months. Aim at every win condition "
+        "the city does not yet meet, keep the ones it meets from slipping, and keep the city alive first.\n"
+        "Answer with 3 to 5 directives, most important first, under 1,800 characters in all, each on its own line in "
+        "this shape:\nD1 goal: ... | why: (a number from the screens) | constraints: (money, what not to touch) | "
+        "done when: (a test the governor can read on a screen) | report by: (a month) | escalate if: (when to ask "
+        "you again)\n\nTHE GOVERNOR'S RULES AND ORDERS, for reference:\n%s", months,
+        getenv("FORK_SIM_CONTROLS") ? controls_menu() : holding_vanilla_rules());
+    char question[200];
+    snprintf(question, sizeof(question), "Write the governor's directives for the next %d months.", months);
+    ai_request req;
+    memset(&req, 0, sizeof(req));
+    req.kind = AI_REQUEST_GENERATE;
+    snprintf(req.role, sizeof(req.role), "governor_plan");
+    req.system = system_text;
+    req.state = state;
+    req.question = question;
+    req.max_tokens = 2000;
+    llm.answer[0] = 0;
+    if (!fork_ai_submit(&req, llm_answered)) {
+        return 0;
+    }
+    fork_ai_flush(180000);
+    if (llm.pending) {
+        return -1;
+    }
+    snprintf(strategist_goals, sizeof(strategist_goals), "%s", llm.answer);
+    const char *out = getenv("FORK_SIM_GOALS_OUT");
+    FILE *fp = out ? fopen(out, "w") : 0;
+    if (fp) {
+        fputs(llm.answer, fp);
+        fclose(fp);
+    }
+    cJSON *line = cJSON_CreateObject();
+    cJSON_AddNumberToObject(line, "strategist", quarter + 1);
+    cJSON_AddNumberToObject(line, "chars", (double) (strlen(system_text) + strlen(state) + strlen(question)));
+    cJSON_AddStringToObject(line, "goals", llm.answer);
+    char *text = cJSON_PrintUnformatted(line);
+    printf("%s\n", text);
+    fflush(stdout);
+    cJSON_free(text);
+    cJSON_Delete(line);
+    return 1;
+}
+
+static int strategist_run(int months)
+{
+    fork_ai_init();
+    if (strategist_call(months, -1, 0) < 0) {
+        printf("{\"pending\":\"%s/pending.txt\",\"month\":0}\n", getenv("FORK_AI_ANSWERS") ? getenv("FORK_AI_ANSWERS") :
+            ".");
+    }
+    fork_ai_shutdown();
+    return 0;
+}
+
+// ---- The look loop (FORK_SIM_GOVERNANCE=look): the top bar, the screens the model opens, then orders ----
+// FORK_SIM_CONTROLS=1: the player's controls (controls.c), the governor's notes kept turn to turn, and a line of
+// what changed since its last turn. FORK_SIM_STRATEGIST=1: directives from the strategist once a year and on
+// escalation.
+
+static const char *look_rules(int controls)
+{
+    static char rules[32768];
     const char *old = holding_vanilla_rules();
     const char *from = "Every few months you read the advisors' report and the map, and give orders";
     const char *at = strstr(old, from);
+    const char *orders = controls ? strstr(old, "Orders: answer with JSON only") : 0;
     if (at) {
         snprintf(rules, sizeof(rules), "%.*sEvery quarter you glance at the top bar, open the screens you need, "
-            "and give orders%s", (int) (at - old), old, at + strlen(from));
+            "and give orders%.*s", (int) (at - old), old, orders ? (int) (orders - at - strlen(from)) :
+            (int) strlen(at + strlen(from)), at + strlen(from));
     } else {
         snprintf(rules, sizeof(rules), "%s", old);
     }
     size_t used = strlen(rules);
-    snprintf(rules + used, sizeof(rules) - used, "\n\n%s\nEACH TURN you see the TOP BAR (date, treasury, the win "
-        "conditions, the messages since your last turn, what your last orders did). Answer with JSON only, one of:\n"
+    if (controls) {
+        snprintf(rules + used, sizeof(rules) - used, "%s", controls_menu());
+        used = strlen(rules);
+    }
+    snprintf(rules + used, sizeof(rules) - used, "\n%s\nEACH TURN you see the TOP BAR (date, treasury, the win "
+        "conditions, the messages since your last turn, what your last orders did%s). Answer with JSON only, one of:\n"
         "{\"look\":[\"ratings\",\"overlay water 40 30 70 60\",\"building 45 52\"]} opens up to %d screens; the game "
-        "shows them below the top bar and asks again; what you opened stays there for the rest of the turn. You have a few "
-        "looks a turn, then you must give orders; most turns need one or two looks.\n"
+        "shows them below the top bar and asks again; what you opened stays there for the rest of the turn. You have a "
+        "few looks a turn, then you must give orders; most turns need one or two looks.\n"
         "{\"orders\":[...],\"why\":\"one sentence\"} acts, as above (an empty list is a valid answer).\n"
         "Look before you act: aim orders at tiles you have seen on a map or overlay.", screens_menu(),
-        SCREENS_MAX_PER_LOOK);
-    const char *goals_file = getenv("FORK_SIM_GOALS"); // the strategist's goals for the term (a text file)
-    FILE *gf = goals_file ? fopen(goals_file, "r") : 0;
-    if (gf) {
-        used = strlen(rules);
-        size_t n = snprintf(rules + used, sizeof(rules) - used, "\n\nTHE STRATEGIST'S GOALS FOR THIS TERM (from the "
-            "owner's chief strategist; follow them in their order unless the city's state makes one impossible, and "
-            "say in \"why\" which goal an order serves):\n");
-        used += n < sizeof(rules) - used ? n : 0;
-        size_t got = fread(rules + used, 1, sizeof(rules) - used - 1, gf);
-        rules[used + got] = 0;
-        fclose(gf);
+        controls ? ", what changed since then, and your own notes" : "", SCREENS_MAX_PER_LOOK);
+    used = strlen(rules);
+    static char goals[4096];
+    goals[0] = 0;
+    if (strategist_goals[0]) {
+        snprintf(goals, sizeof(goals), "%s", strategist_goals);
+    } else {
+        const char *goals_file = getenv("FORK_SIM_GOALS"); // the strategist's goals for the term (a text file)
+        FILE *gf = goals_file ? fopen(goals_file, "r") : 0;
+        if (gf) {
+            size_t got = fread(goals, 1, sizeof(goals) - 1, gf);
+            goals[got] = 0;
+            fclose(gf);
+        }
+    }
+    if (goals[0]) {
+        snprintf(rules + used, sizeof(rules) - used, "\n\nTHE STRATEGIST'S DIRECTIVES (from the owner's chief "
+            "strategist; follow them in their order unless the city's state makes one impossible, say in \"why\" which "
+            "one an order serves%s):\n%s", controls ? ", keep each one's status in your notes, and escalate when "
+            "one says to" : "", goals);
     }
     return rules;
 }
 
-static int look_quarter(int quarter, int year_month)
+typedef struct {
+    int people, treasury, culture, prosperity, peace, favour, ruins, buildings, houses, idle, mood;
+} city_snapshot;
+
+static void snapshot(city_snapshot *c)
+{
+    holding_status s;
+    holding_sim_status(&s);
+    c->people = s.population;
+    c->treasury = s.treasury;
+    c->culture = city_rating_culture();
+    c->prosperity = city_rating_prosperity();
+    c->peace = city_rating_peace();
+    c->favour = city_rating_favor();
+    c->ruins = s.ruins;
+    c->buildings = s.buildings;
+    c->houses = s.houses;
+    c->idle = s.idle_workers;
+    c->mood = s.mood;
+}
+
+static void since_last_turn(char *buf, size_t size, const city_snapshot *was, const city_snapshot *now)
+{
+    size_t used = strlen(buf);
+    snprintf(buf + used, size - used, "Since your last turn: people %+d (%d), treasury %+d, culture %+d, prosperity "
+        "%+d, peace %+d, favour %+d, mood %+d, buildings %+d, houses %+d, ruins %+d, idle workers %+d.\n",
+        now->people - was->people, now->people, now->treasury - was->treasury, now->culture - was->culture,
+        now->prosperity - was->prosperity, now->peace - was->peace, now->favour - was->favour, now->mood - was->mood,
+        now->buildings - was->buildings, now->houses - was->houses, now->ruins - was->ruins, now->idle - was->idle);
+}
+
+static struct {
+    char notes[1200];
+    char escalate[400];
+    city_snapshot last;
+} ledger;
+
+// The notes and escalation an orders answer carries
+static void read_ledger(const char *answer)
+{
+    const char *start = answer ? strchr(answer, '{') : 0;
+    const char *end = answer ? strrchr(answer, '}') : 0;
+    cJSON *root = start && end > start ? cJSON_ParseWithLength(start, (size_t) (end - start + 1)) : 0;
+    const cJSON *notes = root ? cJSON_GetObjectItemCaseSensitive(root, "notes") : 0;
+    const cJSON *escalate = root ? cJSON_GetObjectItemCaseSensitive(root, "escalate") : 0;
+    if (cJSON_IsString(notes)) {
+        snprintf(ledger.notes, sizeof(ledger.notes), "%.1000s", notes->valuestring);
+    }
+    ledger.escalate[0] = 0;
+    if (cJSON_IsString(escalate) && escalate->valuestring[0]) {
+        snprintf(ledger.escalate, sizeof(ledger.escalate), "%s", escalate->valuestring);
+    }
+    cJSON_Delete(root);
+}
+
+static int look_quarter(int quarter, int year_month, int months)
 {
     int max_looks = getenv("FORK_SIM_LOOKS") ? atoi(getenv("FORK_SIM_LOOKS")) : SCREENS_MAX_LOOKS_DEFAULT;
     if (max_looks < 0) {
         max_looks = 0;
     }
-    const char *system_text = look_rules();
+    int controls = getenv("FORK_SIM_CONTROLS") != 0;
+    if (getenv("FORK_SIM_STRATEGIST") && (quarter % 4 == 0 || ledger.escalate[0])) {
+        char report[1800];
+        snprintf(report, sizeof(report), "%s%s%s", ledger.notes, ledger.escalate[0] ? "\nIt escalates: " : "",
+            ledger.escalate);
+        int remaining = months - (year_month - 1);
+        if (strategist_call(remaining < 12 ? remaining : 12, quarter, quarter ? report : 0) < 0) {
+            return -1;
+        }
+        ledger.escalate[0] = 0;
+    }
+    const char *system_text = look_rules(controls);
     static char state[65536];
     state[0] = 0;
     if (quarter == 0) {
         llm.messages_seen = -1;
+        memset(&ledger, 0, sizeof(ledger));
+        snapshot(&ledger.last);
     }
     screens_top_bar(state, sizeof(state), &llm.messages_seen);
+    if (controls) {
+        city_snapshot now;
+        snapshot(&now);
+        if (quarter > 0) {
+            since_last_turn(state, sizeof(state), &ledger.last, &now);
+        }
+        ledger.last = now;
+        if (ledger.notes[0]) {
+            size_t used = strlen(state);
+            snprintf(state + used, sizeof(state) - used, "Your notes from last turn: %s\n", ledger.notes);
+        }
+    }
     size_t top_bar = strlen(state);
     static char question[9000];
     cJSON *line = cJSON_CreateObject();
@@ -510,6 +687,7 @@ static int look_quarter(int quarter, int year_month)
         req.system = (char *) system_text;
         req.state = state;
         req.question = question;
+        req.cache_state = 1;
         req.max_tokens = getenv("FORK_SIM_MAX_TOKENS") ? atoi(getenv("FORK_SIM_MAX_TOKENS")) : 1200;
         chars += (double) (strlen(system_text) + strlen(state) + strlen(question));
         questions += (double) strlen(question);
@@ -531,7 +709,11 @@ static int look_quarter(int quarter, int year_month)
         screens_answer kind = screens_parse_answer(llm.answer, looks, SCREENS_MAX_PER_LOOK, &n, &dropped, notes,
             sizeof(notes));
         if (kind == SCREENS_ANSWER_ORDERS || (kind == SCREENS_ANSWER_INVALID && left == 0)) {
-            done = holding_vanilla_execute(llm.answer, llm.last_report, sizeof(llm.last_report));
+            done = controls ? controls_execute(llm.answer, llm.last_report, sizeof(llm.last_report)) :
+                holding_vanilla_execute(llm.answer, llm.last_report, sizeof(llm.last_report));
+            if (controls) {
+                read_ledger(llm.answer);
+            }
             break;
         }
         if (left == 0) {
@@ -650,71 +832,6 @@ static void print_governance_year(int year, const governance_totals *t)
     fflush(stdout);
 }
 
-// ---- The strategist (FORK_SIM_GOVERNANCE=strategist): one call that reads the city and writes the term's goals ----
-
-static int strategist_run(int months)
-{
-    fork_ai_init();
-    static char state[65536];
-    state[0] = 0;
-    int seen = -1;
-    screens_top_bar(state, sizeof(state), &seen);
-    static const char *LOOKS[] = { "ratings", "chief", "labour", "population", "finance", "imperial", "trade" };
-    for (size_t i = 0; i < sizeof(LOOKS) / sizeof(LOOKS[0]); i++) {
-        screen_look look;
-        if (screens_parse_look(LOOKS[i], &look, 0, 0)) {
-            size_t used = strlen(state);
-            snprintf(state + used, sizeof(state) - used, "--- %s ---\n", LOOKS[i]);
-            screens_render(&look, state, sizeof(state));
-        }
-    }
-    static char system_text[16384];
-    snprintf(system_text, sizeof(system_text), "You are the chief strategist of a Roman city in the game Caesar III. "
-        "The owner has left. A cheaper governor runs the city every quarter: it opens the game's screens and gives "
-        "orders with the player's tools, listed below. You write its goals for the next %d months, once, from the "
-        "top bar and the advisors' screens you are given. Aim at the scenario's win conditions, all of them, but keep "
-        "the city alive first.\nAnswer with 4 to 6 numbered goals in plain text, most important first, under 1,500 "
-        "characters in all. For each: the goal; why (a number from the screens); done when (a test the governor can "
-        "read on a screen); and what to do instead if it cannot be done (a fallback, never just \"stop\").\n\n"
-        "THE GOVERNOR'S RULES AND ORDERS, for reference:\n%s", months, holding_vanilla_rules());
-    char question[160];
-    snprintf(question, sizeof(question), "Write the governor's goals for the next %d months.", months);
-    ai_request req;
-    memset(&req, 0, sizeof(req));
-    req.kind = AI_REQUEST_GENERATE;
-    snprintf(req.role, sizeof(req.role), "governor_plan");
-    req.system = system_text;
-    req.state = state;
-    req.question = question;
-    req.max_tokens = getenv("FORK_SIM_MAX_TOKENS") ? atoi(getenv("FORK_SIM_MAX_TOKENS")) : 2000;
-    llm.answer[0] = 0;
-    if (!fork_ai_submit(&req, llm_answered)) {
-        printf("{\"strategist\":\"not submitted\"}\n");
-        return 1;
-    }
-    fork_ai_flush(180000);
-    if (llm.pending) {
-        printf("{\"pending\":\"%s/pending.txt\",\"month\":0}\n", getenv("FORK_AI_ANSWERS") ? getenv("FORK_AI_ANSWERS") : ".");
-        return 0;
-    }
-    const char *out = getenv("FORK_SIM_GOALS_OUT");
-    FILE *fp = out ? fopen(out, "w") : 0;
-    if (fp) {
-        fputs(llm.answer, fp);
-        fclose(fp);
-    }
-    cJSON *line = cJSON_CreateObject();
-    cJSON_AddNumberToObject(line, "strategist_chars", (double) (strlen(system_text) + strlen(state) + strlen(question)));
-    cJSON_AddNumberToObject(line, "cost_usd", llm.cost);
-    cJSON_AddStringToObject(line, "goals", llm.answer);
-    char *text = cJSON_PrintUnformatted(line);
-    printf("%s\n", text);
-    cJSON_free(text);
-    cJSON_Delete(line);
-    fork_ai_shutdown();
-    return 0;
-}
-
 static int governance_run(const char *mode, int months, void (*pump_window_events)(void))
 {
     int able = strcmp(mode, "able") == 0;
@@ -752,7 +869,7 @@ static int governance_run(const char *mode, int months, void (*pump_window_event
         }
         if (use_llm && (m - 1) % llm_every == 0) {
             if (look) {
-                look_quarter((m - 1) / llm_every, m);
+                look_quarter((m - 1) / llm_every, m, months);
             } else {
                 llm_quarter(careless, vanilla, (m - 1) / llm_every, m);
             }

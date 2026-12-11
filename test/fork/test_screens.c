@@ -1,6 +1,7 @@
 #include "test.h"
 
 #include "ai/provider.h"
+#include "ai/llm.h"
 #include "ai/request.h"
 #include "fork/screens_parse.h"
 
@@ -151,8 +152,42 @@ static void test_answers_provider(void)
     rmdir(dir);
 }
 
+static int count(const char *text, const char *word)
+{
+    int n = 0;
+    for (const char *p = text; p && (p = strstr(p, word)); p++) {
+        n++;
+    }
+    return n;
+}
+
+// The look loop's growing state is sent as a cached part (cache_state), the rules always are
+static void test_cache_state(void)
+{
+    static char state[2048];
+    memset(state, 'x', sizeof(state) - 1);
+    ai_request req;
+    memset(&req, 0, sizeof(req));
+    req.kind = AI_REQUEST_GENERATE;
+    snprintf(req.role, sizeof(req.role), "governor_plan");
+    req.system = "rules";
+    req.state = state;
+    req.question = "Turn 1";
+    char *plain = ai_openrouter_build_body(&req, "m", 100, 0);
+    req.cache_state = 1;
+    char *cached = ai_openrouter_build_body(&req, "m", 100, 0);
+    char *anthropic = ai_anthropic_build_body(&req, "m", 100);
+    CHECK(plain && count(plain, "cache_control") == 1);
+    CHECK(cached && count(cached, "cache_control") == 2 && strstr(cached, "Turn 1"));
+    CHECK(anthropic && count(anthropic, "cache_control") == 2);
+    free(plain);
+    free(cached);
+    free(anthropic);
+}
+
 void test_screens(void)
 {
+    test_cache_state();
     test_parse_look();
     test_clamp();
     test_parse_answer();

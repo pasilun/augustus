@@ -59,6 +59,7 @@ int ai_request_copy(ai_request *dest, const ai_request *src)
     ai_request_init(dest, src->kind, src->role);
     dest->max_tokens = src->max_tokens;
     dest->use_cheap_model = src->use_cheap_model;
+    dest->cache_state = src->cache_state;
     dest->system = copy_string(src->system);
     dest->state = copy_string(src->state);
     dest->question = copy_string(src->question);
