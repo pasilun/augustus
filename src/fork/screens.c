@@ -317,18 +317,30 @@ static void imperial(char *buf, size_t size)
         "savings %d Dn. %d months since a gift to Caesar.\n", city_rating_favor(), city_emperor_rank(),
         city_emperor_salary_amount(), city_emperor_salary_for_rank(city_emperor_rank()),
         city_emperor_personal_savings(), city_emperor_months_since_gift());
-    int n = scenario_request_count_visible();
-    if (!n) {
-        append(buf, size, "- Caesar asks nothing at present.\n");
-    }
-    for (int i = 0; i < n; i++) {
-        const scenario_request *r = scenario_request_get_visible(i);
-        if (!r) {
+    // Every request Caesar has made: open ones with their deadline, and what became of the recent ones
+    static const char *STATES[] = { "open", "OVERDUE", "sent", "sent late", "IGNORED", "received" };
+    int shown = 0;
+    for (unsigned int id = 0; id < scenario_request_count_total(); id++) {
+        const scenario_request *r = scenario_request_get((int) id);
+        if (!r || !r->resource || r->state > REQUEST_STATE_RECEIVED) {
             continue;
         }
-        append(buf, size, "- Caesar asks for %u %s within %d months%s.\n", r->amount.requested,
-            good_name((resource_type) r->resource), r->months_to_comply,
-            scenario_request_can_comply((int) r->id) ? "; we can send it now" : "; we do not have it yet");
+        int open = r->state <= REQUEST_STATE_OVERDUE && r->visible;
+        int recent = r->state >= REQUEST_STATE_DISPATCHED && r->year >= game_time_year() - 2;
+        if (!open && !recent) {
+            continue;
+        }
+        append(buf, size, "- Caesar asked for %u %s: %s", r->amount.requested,
+            good_name((resource_type) r->resource), STATES[r->state]);
+        if (open) {
+            append(buf, size, ", %d months left%s", r->months_to_comply,
+                scenario_request_can_comply((int) r->id) ? "; we can send it now" : "; we do not have it yet");
+        }
+        append(buf, size, ".\n");
+        shown++;
+    }
+    if (!shown) {
+        append(buf, size, "- Caesar has asked nothing in the last two years.\n");
     }
 }
 
@@ -580,6 +592,127 @@ static void risk(char *buf, size_t size)
     risk_kind(buf, size, 1);
 }
 
+
+// ---- The supply screen: each good the city makes or its houses use, from raw material to market ----
+
+static int count_type(building_type t, int *staffed)
+{
+    int n = 0;
+    for (building *b = building_first_of_type(t); b; b = b->next_of_type) {
+        if (b->state == BUILDING_STATE_IN_USE) {
+            n++;
+            if (staffed) {
+                *staffed += b->num_workers;
+            }
+        }
+    }
+    return n;
+}
+
+static void supply(char *buf, size_t size)
+{
+    int markets = count_type(BUILDING_MARKET, 0);
+    append(buf, size, "Supply chains (each good: raw material and its producers, workshops and how many sit idle "
+        "for lack of it, stock, made and used this year, markets that have it of %d, trade):\n", markets);
+    int shown = 0;
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        if (resource_is_food(r)) {
+            continue;
+        }
+        resource_supply_chain chain[4];
+        int links = resource_get_supply_chain_for_good(chain, r);
+        building_type workshop = resource_get_data(r)->industry;
+        int staffed = 0, workshops = workshop ? count_type(workshop, &staffed) : 0;
+        int stock = city_resource_count_warehouses_amount(r);
+        int used_by_houses = r == RESOURCE_POTTERY || r == RESOURCE_FURNITURE || r == RESOURCE_OIL ||
+            r == RESOURCE_WINE;
+        if (!links || resource_is_raw_material(r)) {
+            continue; // a raw material: shown under the good it makes
+        }
+        if (!workshops && !stock && !used_by_houses && !empire_can_import_resource(r) &&
+            !empire_can_export_resource(r)) {
+            continue; // nothing made, stored, used or traded
+        }
+        append(buf, size, "- %s:", good_name(r));
+        for (int i = 0; i < links; i++) {
+            resource_type raw = chain[i].raw_material;
+            building_type raw_industry = resource_get_data(raw)->industry;
+            int producers = raw_industry ? count_type(raw_industry, 0) : 0;
+            append(buf, size, " raw %s (%d producers, %d in warehouses%s%s);", good_name(raw), producers,
+                city_resource_count_warehouses_amount(raw), empire_can_produce_resource(raw) ? "" :
+                ", the land has none", empire_can_import_resource(raw) ? ", a route sells it" : "");
+        }
+        int idle = 0;
+        for (building *b = workshop ? building_first_of_type(workshop) : 0; b; b = b->next_of_type) {
+            if (b->state != BUILDING_STATE_IN_USE) {
+                continue;
+            }
+            for (int i = 0; i < links; i++) {
+                if (b->resources[chain[i].raw_material] < chain[i].raw_amount) {
+                    idle++;
+                    break;
+                }
+            }
+        }
+        int stocked = 0;
+        for (building *m = building_first_of_type(BUILDING_MARKET); m; m = m->next_of_type) {
+            stocked += m->state == BUILDING_STATE_IN_USE && m->resources[r] > 0;
+        }
+        append(buf, size, " %d workshops (%d idle for lack of raw material, %d workers); %d in warehouses; made %d, "
+            "used %d; %d markets have it; %s%s%s%s.\n", workshops, idle, staffed, stock,
+            city_finance_trade_ledger_get_produced(r, 0), city_finance_trade_ledger_get_consumed(r, 0), stocked,
+            trade_setting(r), empire_can_import_resource(r) ? ", a route sells it" : "",
+            empire_can_export_resource(r) ? ", a route buys it" : "", used_by_houses ? ", HOUSES USE IT" : "");
+        shown++;
+    }
+    if (!shown) {
+        append(buf, size, "- no goods are made or stored.\n");
+    }
+}
+
+// ---- The messages of a period, grouped by their title, for the year in review ----
+
+void screens_messages_summary(char *buf, size_t size, int *seen)
+{
+    char titles[24][96];
+    int counts[24], n = 0, newest = *seen;
+    for (int i = 0; i < city_message_count(); i++) {
+        const city_message *m = city_message_get(i);
+        if (!m || m->sequence <= *seen) {
+            continue;
+        }
+        if (m->sequence > newest) {
+            newest = m->sequence;
+        }
+        const char *title = "";
+        if (m->message_type == MESSAGE_CUSTOM_MESSAGE) {
+            custom_message_t *c = custom_messages_get(m->param1);
+            const uint8_t *t = c ? custom_messages_get_title(c) : 0;
+            title = t ? (const char *) t : "a letter";
+        } else {
+            const lang_message *lm = lang_get_message(city_message_get_text_id(m->message_type));
+            title = lm && lm->title.text ? (const char *) lm->title.text : "";
+        }
+        int k = 0;
+        while (k < n && strcmp(titles[k], title) != 0) {
+            k++;
+        }
+        if (k == n && n < 24) {
+            snprintf(titles[n], sizeof(titles[n]), "%s", title);
+            counts[n++] = 0;
+        }
+        if (k < n) {
+            counts[k]++;
+        }
+    }
+    append(buf, size, "Messages of the period:");
+    for (int k = 0; k < n; k++) {
+        append(buf, size, " %s x%d;", titles[k], counts[k]);
+    }
+    append(buf, size, n ? "\n" : " none.\n");
+    *seen = newest;
+}
+
 static int advisor(const char *name, char *buf, size_t size)
 {
     if (holding_advisors_screen(name, buf, size)) {
@@ -589,6 +722,8 @@ static int advisor(const char *name, char *buf, size_t size)
         housing(buf, size);
     } else if (strcmp(name, "risk") == 0) {
         risk(buf, size);
+    } else if (strcmp(name, "supply") == 0) {
+        supply(buf, size);
     } else if (strcmp(name, "ratings") == 0) {
         ratings(buf, size);
     } else if (strcmp(name, "finance") == 0) {

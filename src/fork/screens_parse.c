@@ -10,7 +10,7 @@
 
 static const char *ADVISORS[] = {
     "labour", "military", "imperial", "ratings", "trade", "population", "health", "education", "entertainment",
-    "religion", "finance", "chief", "housing", "risk"
+    "religion", "finance", "chief", "housing", "risk", "supply"
 };
 
 static const char *OVERLAYS[] = {
@@ -117,7 +117,7 @@ static const char *canonical(const char *word)
         { "amphitheatre", "amphitheater" }, { "ceres", "temple_ceres" }, { "neptune", "temple_neptune" },
         { "mercury", "temple_mercury" }, { "mars", "temple_mars" }, { "venus", "temple_venus" },
         { "taxes", "tax" }, { "tax_collector", "tax" }, { "markets", "market" }, { "schools", "school" },
-        { "religion_advisor", "religion" }, { "houses", "housing" }, { "risks", "risk" }, { "danger", "risk" }, { "census", "housing" },
+        { "religion_advisor", "religion" }, { "houses", "housing" }, { "risks", "risk" }, { "supply_chains", "supply" }, { "goods", "supply" }, { "industry", "supply" }, { "danger", "risk" }, { "census", "housing" },
     };
     for (int i = 0; i < COUNT(ALIASES); i++) {
         if (strcmp(word, ALIASES[i].alias) == 0) {
@@ -306,6 +306,8 @@ const char *screens_menu(void)
         "- \"housing\": what each group of houses needs next to grow (from their info panels), the cheapest fix with its "
         "cost, and where they stand; houses that will decline first.\n"
         "- \"risk\": the buildings whose fire risk or damage is building up, worst first, URGENT ones marked, and the fix.\n"
+        "- \"supply\": each good from raw material to market: producers, workshops idle for lack of raw material, stock, "
+        "markets that have it, trade, and which goods houses use.\n"
         "- Advisors: \"labour\", \"military\", \"imperial\" (Caesar's requests, favour, salary), \"ratings\" (with the "
         "advisor's reasons and the scenario's targets), \"trade\" (each good: stock, made, used, trade setting), "
         "\"population\", \"health\", \"education\", \"entertainment\", \"religion\", \"finance\" (income and spending), "

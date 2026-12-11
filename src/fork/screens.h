@@ -23,6 +23,9 @@ void screens_top_bar(char *buf, size_t size, int *messages_seen);
 /** Appends the screen a look asks for. Returns the number of characters added (0 if nothing could be shown). */
 int screens_render(const screen_look *look, char *buf, size_t size);
 
+/** The messages after *seen (a sequence number), grouped by title with counts; updates *seen. */
+void screens_messages_summary(char *buf, size_t size, int *seen);
+
 /** The game month now, as year * 12 + month (for messages_since). */
 int screens_game_month(void);
 

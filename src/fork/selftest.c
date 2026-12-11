@@ -293,7 +293,7 @@ static void run_screens(void)
 {
     static const char *LOOKS[] = {
         "chief", "labour", "military", "imperial", "ratings", "trade", "population", "health", "education",
-        "entertainment", "religion", "finance", "housing", "risk", "overlay water", "overlay fire", "overlay damage", "overlay crime",
+        "entertainment", "religion", "finance", "housing", "risk", "supply", "overlay water", "overlay fire", "overlay damage", "overlay crime",
         "overlay desirability", "overlay tax", "overlay problems", "overlay temple_ceres", "overlay market",
         "overlay school", "overlay doctor", "overlay theater", "overlay religion", "map", "stores", "routes"
     };

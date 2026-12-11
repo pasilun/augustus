@@ -433,6 +433,48 @@ static void llm_quarter(int careless, int vanilla, int quarter, int year_month)
     cJSON_Delete(line);
 }
 
+typedef struct {
+    int people, treasury, culture, prosperity, peace, favour, ruins, buildings, houses, idle, mood;
+    double house_level;
+} city_snapshot;
+
+static void snapshot(city_snapshot *c)
+{
+    holding_status s;
+    holding_sim_status(&s);
+    c->people = s.population;
+    c->treasury = s.treasury;
+    c->culture = city_rating_culture();
+    c->prosperity = city_rating_prosperity();
+    c->peace = city_rating_peace();
+    c->favour = city_rating_favor();
+    c->ruins = s.ruins;
+    c->buildings = s.buildings;
+    c->houses = s.houses;
+    c->idle = s.idle_workers;
+    c->mood = s.mood;
+    long level_people = 0;
+    int people = 0;
+    for (int i = 1; i < building_count(); i++) {
+        building *b = building_get(i);
+        if (b->state == BUILDING_STATE_IN_USE && b->house_size && b->house_population > 0) {
+            level_people += (long) b->subtype.house_level * b->house_population;
+            people += b->house_population;
+        }
+    }
+    c->house_level = people ? (double) level_people / people : 0.0;
+}
+
+static void since_last_turn(char *buf, size_t size, const city_snapshot *was, const city_snapshot *now)
+{
+    size_t used = strlen(buf);
+    snprintf(buf + used, size - used, "Since your last turn: people %+d (%d), treasury %+d, culture %+d, prosperity "
+        "%+d, peace %+d, favour %+d, mood %+d, buildings %+d, houses %+d, ruins %+d, idle workers %+d.\n",
+        now->people - was->people, now->people, now->treasury - was->treasury, now->culture - was->culture,
+        now->prosperity - was->prosperity, now->peace - was->peace, now->favour - was->favour, now->mood - was->mood,
+        now->buildings - was->buildings, now->houses - was->houses, now->ruins - was->ruins, now->idle - was->idle);
+}
+
 // ---- The strategist: reads the city once a year (or when the governor escalates) and writes its directives ----
 
 static char strategist_goals[4096]; // the directives in force, shown at the end of the governor's rules
@@ -442,7 +484,35 @@ static int strategist_call(int months, int quarter, const char *governor_report)
     static char state[65536];
     state[0] = 0;
     screens_top_bar(state, sizeof(state), 0);
-    static const char *LOOKS[] = { "ratings", "chief", "labour", "population", "finance", "imperial", "trade" };
+    static city_snapshot was;
+    static int seen = -1, have_was = 0;
+    city_snapshot now;
+    snapshot(&now);
+    size_t used0 = strlen(state);
+    if (have_was) {
+        snprintf(state + used0, sizeof(state) - used0, "--- the year in review (since your last directives) ---\n"
+            "House level %.2f -> %.2f; people %d -> %d; treasury %d -> %d; culture %d -> %d; prosperity %d -> %d; "
+            "peace %d -> %d; favour %d -> %d; ruins %d -> %d; houses %d -> %d.\n", was.house_level, now.house_level,
+            was.people, now.people, was.treasury, now.treasury, was.culture, now.culture, was.prosperity,
+            now.prosperity, was.peace, now.peace, was.favour, now.favour, was.ruins, now.ruins, was.houses, now.houses);
+    } else {
+        snprintf(state + used0, sizeof(state) - used0, "--- the city as you take it over ---\nHouse level %.2f, people "
+            "%d, treasury %d.\n", now.house_level, now.people, now.treasury);
+        seen = -1;
+    }
+    if (seen < 0) { // first call: the last three months of messages
+        int s3 = -1;
+        static char tmp[4096];
+        tmp[0] = 0;
+        screens_top_bar(tmp, sizeof(tmp), &s3); // marks what was already shown
+        seen = s3;
+    } else {
+        screens_messages_summary(state, sizeof(state), &seen);
+    }
+    was = now;
+    have_was = 1;
+    static const char *LOOKS[] = { "housing", "risk", "supply", "ratings", "finance", "religion", "imperial",
+        "labour" };
     for (size_t i = 0; i < sizeof(LOOKS) / sizeof(LOOKS[0]); i++) {
         screen_look look;
         if (screens_parse_look(LOOKS[i], &look, 0, 0)) {
@@ -458,11 +528,16 @@ static int strategist_call(int months, int quarter, const char *governor_report)
     static char system_text[20000];
     snprintf(system_text, sizeof(system_text), "You are the chief strategist of a Roman city in the game Caesar III. "
         "The owner has left. A cheaper governor runs the city every quarter: it opens the game's screens and gives "
-        "orders with the player's tools, listed below. Once a year, or when the governor escalates, you read the top "
-        "bar and the advisors' screens and write its directives for the next %d months. Aim at every win condition "
-        "the city does not yet meet, keep the ones it meets from slipping, and keep the city alive first.\n"
+        "orders with the player's tools, listed below. Once a year, or when the governor escalates, you read the "
+        "city's reports and write its directives for the next %d months.\n"
+        "THE OWNER'S AIM: raise the average house level of the city's people (the housing report), while keeping "
+        "these good enough: money (treasury and the year's balance), Caesar (favour at its target, requests sent), "
+        "the gods (no god angry), food (stocks and markets), safety (nothing URGENT on the risk report, no riots). "
+        "People follow, since higher houses hold more people. Weigh what would be lost if left (an URGENT fire, a "
+        "house that will decline, an angry god) against what each fix gains and costs, and choose; the reports price "
+        "the fixes. Name places (tiles) from the reports so the governor can act on them.\n"
         "Answer with 3 to 5 directives, most important first, under 1,800 characters in all, each on its own line in "
-        "this shape:\nD1 goal: ... | why: (a number from the screens) | constraints: (money, what not to touch) | "
+        "this shape:\nD1 goal: ... | why: (a number from the reports) | constraints: (money, what not to touch) | "
         "done when: (a test the governor can read on a screen) | report by: (a month) | escalate if: (when to ask "
         "you again)\n\nTHE GOVERNOR'S RULES AND ORDERS, for reference:\n%s", months,
         getenv("FORK_SIM_CONTROLS") ? controls_menu() : holding_vanilla_rules());
@@ -567,37 +642,6 @@ static const char *look_rules(int controls)
             "one says to" : "", goals);
     }
     return rules;
-}
-
-typedef struct {
-    int people, treasury, culture, prosperity, peace, favour, ruins, buildings, houses, idle, mood;
-} city_snapshot;
-
-static void snapshot(city_snapshot *c)
-{
-    holding_status s;
-    holding_sim_status(&s);
-    c->people = s.population;
-    c->treasury = s.treasury;
-    c->culture = city_rating_culture();
-    c->prosperity = city_rating_prosperity();
-    c->peace = city_rating_peace();
-    c->favour = city_rating_favor();
-    c->ruins = s.ruins;
-    c->buildings = s.buildings;
-    c->houses = s.houses;
-    c->idle = s.idle_workers;
-    c->mood = s.mood;
-}
-
-static void since_last_turn(char *buf, size_t size, const city_snapshot *was, const city_snapshot *now)
-{
-    size_t used = strlen(buf);
-    snprintf(buf + used, size - used, "Since your last turn: people %+d (%d), treasury %+d, culture %+d, prosperity "
-        "%+d, peace %+d, favour %+d, mood %+d, buildings %+d, houses %+d, ruins %+d, idle workers %+d.\n",
-        now->people - was->people, now->people, now->treasury - was->treasury, now->culture - was->culture,
-        now->prosperity - was->prosperity, now->peace - was->peace, now->favour - was->favour, now->mood - was->mood,
-        now->buildings - was->buildings, now->houses - was->houses, now->ruins - was->ruins, now->idle - was->idle);
 }
 
 static struct {
