@@ -26,6 +26,9 @@ int screens_render(const screen_look *look, char *buf, size_t size);
 /** The messages after *seen (a sequence number), grouped by title with counts; updates *seen. */
 void screens_messages_summary(char *buf, size_t size, int *seen);
 
+/** One goods chain, step by step: producers, workshops (workers, road, raw stock), warehouses, markets. */
+void screens_chain_status(int good, char *buf, size_t size);
+
 /** The game month now, as year * 12 + month (for messages_since). */
 int screens_game_month(void);
 

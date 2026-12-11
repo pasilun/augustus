@@ -17,8 +17,12 @@ env FORK_SIMULATE="Syracusae 03-12-26 $SAVE.svx" FORK_SIM_MONTHS=$MONTHS FORK_SI
   "$BIN" "$DATA" 2>/dev/null | grep '^{' > "$R/out.jsonl"
 if grep -q '"pending"' "$R/out.jsonl"; then
   sed -n '/^=== SYSTEM ===$/,/^=== STATE ===$/p' "$R/ans/pending.txt" | sed '1d;$d' > "$R/.system"
-  if head -c 40 "$R/.system" | grep -q "chief strategist"; then
-    echo "=== STRATEGIST REQUEST: the strategist must answer this one ==="
+  if head -c 200 "$R/.system" | grep -q "chief strategist"; then
+    if head -c 20 "$R/.system" | grep -q "SENIOR STRATEGIST"; then
+      echo "=== STRATEGIST REQUEST (SENIOR): the senior strategist must answer this one ==="
+    else
+      echo "=== STRATEGIST REQUEST: the strategist must answer this one ==="
+    fi
     [ -n "$SHOW_STRATEGIST" ] || exit 0
     cat "$R/.system"; echo "=== REQUEST ==="; sed -n '/^=== STATE ===$/,$p' "$R/ans/pending.txt" | sed '1d;/^=== QUESTION ===$/d'
     exit 0

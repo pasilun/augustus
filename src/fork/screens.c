@@ -7,6 +7,7 @@
 #include "fork/controls.h"
 
 #include "building/building.h"
+#include "building/industry.h"
 #include "building/properties.h"
 #include "building/storage.h"
 #include "building/type.h"
@@ -33,6 +34,7 @@
 #include "map/desirability.h"
 #include "map/grid.h"
 #include "map/terrain.h"
+#include "map/road_access.h"
 #include "scenario/criteria.h"
 #include "scenario/custom_messages.h"
 #include "scenario/request.h"
@@ -671,6 +673,88 @@ static void supply(char *buf, size_t size)
     }
 }
 
+
+// ---- A chain's status, step by step: why a good is or is not reaching the markets ----
+
+void screens_chain_status(int good_type, char *buf, size_t size)
+{
+    resource_type good = (resource_type) good_type;
+    resource_supply_chain chain[2];
+    int links = resource_get_supply_chain_for_good(chain, good);
+    building_type workshop = resource_get_data(good)->industry;
+    map_point road;
+    append(buf, size, "%s chain: made %d this year, %d last year.\n", good_name(good),
+        city_finance_trade_ledger_get_produced(good, 0), city_finance_trade_ledger_get_produced(good, 1));
+    for (int i = 0; i < links; i++) {
+        resource_type raw = chain[i].raw_material;
+        building_type producer = resource_get_data(raw)->industry;
+        int n = 0;
+        for (building *b = producer ? building_first_of_type(producer) : 0; b; b = b->next_of_type) {
+            if (b->state != BUILDING_STATE_IN_USE && b->state != BUILDING_STATE_MOTHBALLED) {
+                continue;
+            }
+            n++;
+            int s = b->size ? b->size : 1;
+            append(buf, size, "- %s producer at (%d,%d): workers %d/%d, %s%s; made %d %s this year.\n",
+                good_name(raw), b->x, b->y, b->num_workers, workers_of(b->type),
+                map_has_road_access(b->x, b->y, s, &road) ? "on a road" : "NO ROAD", b->state ==
+                BUILDING_STATE_MOTHBALLED ? ", SWITCHED OFF" : "", city_finance_trade_ledger_get_produced(raw, 0),
+                good_name(raw));
+        }
+        if (!n) {
+            append(buf, size, "- no %s producer.\n", good_name(raw));
+        }
+        int accept = 0, stored = city_resource_count_warehouses_amount(raw);
+        for (building *w = building_first_of_type(BUILDING_WAREHOUSE); w; w = w->next_of_type) {
+            accept += w->state == BUILDING_STATE_IN_USE &&
+                building_storage_get_state(w, raw, 0) != BUILDING_STORAGE_STATE_NOT_ACCEPTING;
+        }
+        append(buf, size, "- warehouses accepting %s: %d; %d stored.\n", good_name(raw), accept, stored);
+    }
+    int n = 0;
+    for (building *b = workshop ? building_first_of_type(workshop) : 0; b; b = b->next_of_type) {
+        if (b->state != BUILDING_STATE_IN_USE && b->state != BUILDING_STATE_MOTHBALLED) {
+            continue;
+        }
+        n++;
+        int s = b->size ? b->size : 1;
+        int same_network = 0;
+        for (building *w = building_first_of_type(BUILDING_WAREHOUSE); w; w = w->next_of_type) {
+            same_network += w->state == BUILDING_STATE_IN_USE && w->road_network_id == b->road_network_id &&
+                building_storage_get_state(w, good, 0) != BUILDING_STORAGE_STATE_NOT_ACCEPTING;
+        }
+        append(buf, size, "- %s workshop at (%d,%d): workers %d/%d, %s%s; production %d%%%s%s; warehouses taking %s "
+            "on its road network: %d%s", good_name(good), b->x, b->y, b->num_workers, workers_of(b->type),
+            map_has_road_access(b->x, b->y, s, &road) ? "on a road" : "NO ROAD",
+            b->state == BUILDING_STATE_MOTHBALLED ? ", SWITCHED OFF" : "",
+            100 * b->data.industry.progress / (building_industry_get_max_progress(b) ? building_industry_get_max_progress(b) : 1),
+            b->data.industry.is_stockpiling ? ", STOCKPILING (keeps what it makes)" : "",
+            b->houses_covered <= 0 ? ", NO LABOUR REACHES IT" : "", good_name(good), same_network,
+            same_network ? "" : " (ITS GOODS CANNOT BE DELIVERED)");
+        for (int i = 0; i < links; i++) {
+            append(buf, size, "; holds %d %s (needs %d a batch)", b->resources[chain[i].raw_material],
+                good_name(chain[i].raw_material), chain[i].raw_amount);
+        }
+        append(buf, size, ".\n");
+    }
+    if (!n) {
+        append(buf, size, "- no %s workshop.\n", good_name(good));
+    }
+    int accept = 0, markets = 0, stocked = 0;
+    for (building *w = building_first_of_type(BUILDING_WAREHOUSE); w; w = w->next_of_type) {
+        accept += w->state == BUILDING_STATE_IN_USE &&
+            building_storage_get_state(w, good, 0) != BUILDING_STORAGE_STATE_NOT_ACCEPTING;
+    }
+    for (building *m = building_first_of_type(BUILDING_MARKET); m; m = m->next_of_type) {
+        if (m->state == BUILDING_STATE_IN_USE) {
+            markets++;
+            stocked += m->resources[good] > 0;
+        }
+    }
+    append(buf, size, "- warehouses accepting %s: %d; %d stored; markets that have it: %d of %d; trade: %s.\n",
+        good_name(good), accept, city_resource_count_warehouses_amount(good), stocked, markets, trade_setting(good));
+}
+
 // ---- The messages of a period, grouped by their title, for the year in review ----
 
 void screens_messages_summary(char *buf, size_t size, int *seen)
@@ -1147,7 +1231,21 @@ int screens_render(const screen_look *in, char *buf, size_t size)
             routes(buf, size);
             break;
         case SCREEN_SITES:
-            controls_sites(l.what, l.has_tile, l.x0, l.y0, buf, size);
+            if (strcmp(l.name, "chain") == 0) {
+                resource_type good = RESOURCE_NONE;
+                for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX && good == RESOURCE_NONE; r++) {
+                    char low[32];
+                    lower(good_name(r), low, sizeof(low));
+                    good = strcmp(low, l.what) == 0 ? r : RESOURCE_NONE;
+                }
+                if (good == RESOURCE_NONE) {
+                    append(buf, size, "No good called '%s'.\n", l.what);
+                } else {
+                    screens_chain_status(good, buf, size);
+                }
+            } else {
+                controls_sites(l.what, l.has_tile, l.x0, l.y0, buf, size);
+            }
             break;
         default:
             return 0;

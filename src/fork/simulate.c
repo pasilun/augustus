@@ -481,6 +481,56 @@ static void since_last_turn(char *buf, size_t size, const city_snapshot *was, co
 
 static char strategist_goals[12288]; // the directives in force, shown at the end of the governor's rules
 
+// The project in force (the goods its plan's workshops make) and when it started, so the game can see whether it
+// delivers and escalate to the senior strategist when it does not (FORK_SIM_ESCALATE_MONTHS, default 12)
+static struct {
+    int goods[4];
+    int n;
+    int start_month;
+} project;
+
+static void track_project(const char *answer)
+{
+    const char *start = answer ? strstr(answer, "\"plan\"") : 0;
+    if (!start) {
+        return;
+    }
+    project.n = 0;
+    project.start_month = screens_game_month();
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX && project.n < 4; r++) {
+        building_type workshop = resource_get_data(r)->industry;
+        if (!workshop || resource_is_raw_material(r) || resource_is_food(r)) {
+            continue;
+        }
+        char name[48];
+        snprintf(name, sizeof(name), "%s_workshop", resource_get_data(r)->text ? (const char *) resource_get_data(r)->text :
+            "");
+        for (char *c = name; *c; c++) {
+            *c = (char) (*c >= 'A' && *c <= 'Z' ? *c + 32 : *c);
+        }
+        if (strstr(start, name)) {
+            project.goods[project.n++] = r;
+        }
+    }
+}
+
+// A project delivers when each of its goods was made and some market has it
+static int project_stuck(void)
+{
+    for (int i = 0; i < project.n; i++) {
+        resource_type r = (resource_type) project.goods[i];
+        int made = city_finance_trade_ledger_get_produced(r, 0) + city_finance_trade_ledger_get_produced(r, 1);
+        int stocked = 0;
+        for (building *m = building_first_of_type(BUILDING_MARKET); m; m = m->next_of_type) {
+            stocked += m->state == BUILDING_STATE_IN_USE && m->resources[r] > 0;
+        }
+        if (!made || !stocked) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static int strategist_call(int months, int quarter, const char *governor_report)
 {
     static char state[65536];
@@ -540,6 +590,17 @@ static int strategist_call(int months, int quarter, const char *governor_report)
         controls_sites_for_type(resource_get_data(chain[0].raw_material)->industry, state, sizeof(state));
         controls_sites_for_type(workshop, state, sizeof(state));
     }
+    int escalate_after = getenv("FORK_SIM_ESCALATE_MONTHS") ? atoi(getenv("FORK_SIM_ESCALATE_MONTHS")) : 12;
+    int months_in = project.n ? screens_game_month() - project.start_month : 0;
+    int senior = project.n && months_in >= escalate_after && project_stuck();
+    if (project.n) {
+        size_t used = strlen(state);
+        snprintf(state + used, sizeof(state) - used, "--- the project's status (%d months since it was planned%s) ---\n",
+            months_in, senior ? "; IT HAS NOT DELIVERED: this review is escalated to you, the senior strategist" : "");
+        for (int i = 0; i < project.n; i++) {
+            screens_chain_status(project.goods[i], state, sizeof(state));
+        }
+    }
     if (governor_report && *governor_report) {
         size_t used = strlen(state);
         snprintf(state + used, sizeof(state) - used, "--- the governor's report ---\n%s\n", governor_report);
@@ -564,7 +625,7 @@ static int strategist_call(int months, int quarter, const char *governor_report)
             "on the risk report, no riots). People follow, since higher houses hold more people.\n");
     }
     static char system_text[24000];
-    snprintf(system_text, sizeof(system_text), "You are the chief strategist of a Roman city in the game Caesar III. "
+    snprintf(system_text, sizeof(system_text), "%sYou are the chief strategist of a Roman city in the game Caesar III. "
         "The owner has left. A cheaper governor runs the city every quarter: it opens the game's screens and gives "
         "orders with the player's tools, listed below. Once a year, or when the governor escalates, you read the "
         "city's reports and write its directives for the next %d months.\n"
@@ -579,7 +640,8 @@ static int strategist_call(int months, int quarter, const char *governor_report)
         "roads, the workshop, warehouse and trade settings, housing if workers are short), add ONE project after the "
         "directives, as JSON on its own line: {\"plan\":[orders in the governor's format, in the order they must "
         "happen]}. The game tries it on a copy of the city and shows you the result once, to correct it.\n\n"
-        "THE GOVERNOR'S RULES AND ORDERS, for reference:\n%s", months, strategy,
+        "THE GOVERNOR'S RULES AND ORDERS, for reference:\n%s", senior ? "SENIOR STRATEGIST (an escalated review: the "
+        "project below has not delivered; find what in its chain is missing and fix it).\n" : "", months, strategy,
         strategy_file ? " Begin your answer with one line per strategic goal: PROGRESS S1: (what moved since last "
         "year, with numbers from the reports), and so on; then the directives." : "",
         getenv("FORK_SIM_CONTROLS") ? controls_menu() : holding_vanilla_rules());
@@ -624,6 +686,9 @@ static int strategist_call(int months, int quarter, const char *governor_report)
         dry[0] = 0;
         controls_dry_run(llm.answer, dry, sizeof(dry));
     }
+    if (strstr(llm.answer, "\"plan\"")) {
+        track_project(llm.answer);
+    }
     snprintf(strategist_goals, sizeof(strategist_goals), "%s%s%s", llm.answer,
         dry[0] ? "\nTHE PROJECT'S DRY RUN (the game tried the plan on a copy of the city): carry out the plan's steps "
         "in order over the coming turns, checking each with the supply screen.\n" : "", dry);
@@ -635,6 +700,7 @@ static int strategist_call(int months, int quarter, const char *governor_report)
     }
     cJSON *line = cJSON_CreateObject();
     cJSON_AddNumberToObject(line, "strategist", quarter + 1);
+    cJSON_AddBoolToObject(line, "senior", senior);
     cJSON_AddNumberToObject(line, "chars", (double) (strlen(system_text) + strlen(state) + strlen(question)));
     cJSON_AddStringToObject(line, "goals", llm.answer);
     char *text = cJSON_PrintUnformatted(line);

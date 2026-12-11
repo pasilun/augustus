@@ -1273,3 +1273,23 @@ housing if workers are short). The game does the geometry and arithmetic, a stro
   chain does not produce (the workshop's workers, its raw stock, its road to a warehouse, whether a warehouse accepts
   and a market buys).
 
+### Escalation to a senior strategist, and why the pottery chain never delivered (11 December)
+
+- **Project tracking:** when the strategist plans a project, the game records the goods its workshops make and when.
+  A project delivers when each good was made and some market has it. If it has not delivered after
+  `FORK_SIM_ESCALATE_MONTHS` (12), the next review goes to the senior strategist (Sonnet; marked "SENIOR STRATEGIST"
+  in the request, `step.sh` prints "(SENIOR)"), with the project's status. Wiring a second model for this through the
+  API is still to do (today the role has one model).
+- **Chain status** (`screens_chain_status`, the look `"chain GOOD"`): producers, workshops (workers, road, raw stock,
+  production %, whether a warehouse on its road network takes the good), warehouses, markets.
+- **The cause on 21-43:** the pottery workshop at (61,23) had 10/10 workers and 200 clay and finished its pottery, but
+  its road is an island with no warehouse on it, so the cart had nowhere to go. Nothing showed this before the chain
+  status; the sites screen said "road beside it" without saying the road joins the city.
+- **The rerun (year 1 replayed, then escalation on):** Sonnet saw the cause at the escalated review and planned a road
+  and a warehouse beside the workshop; the warehouse failed the dry run and the governor never built it. Result after
+  36 months: house level 5.57 (5.76 without escalation, 5.37 left alone, start 5.90); the chain still made nothing.
+  The project's clock restarted with Sonnet's plan, so the year-3 review was not escalated again.
+- **What this says:** the models diagnose once told, but fixing road networks from a text map is where they fail. The
+  game should prevent it: sites and build reports say whether a plot's road joins the city (and a warehouse), and if
+  not, the road that would connect it; the escalation clock should not restart while the project still delivers nothing.
+
