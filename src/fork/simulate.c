@@ -544,17 +544,34 @@ static int strategist_call(int months, int quarter, const char *governor_report)
         size_t used = strlen(state);
         snprintf(state + used, sizeof(state) - used, "--- the governor's report ---\n%s\n", governor_report);
     }
-    static char system_text[20000];
+    // The owner's strategy (FORK_SIM_STRATEGY, a text file), or the default aim: house level within guardrails
+    static char strategy[4096];
+    const char *strategy_file = getenv("FORK_SIM_STRATEGY");
+    FILE *sf = strategy_file ? fopen(strategy_file, "r") : 0;
+    if (sf) {
+        size_t got = fread(strategy, 1, sizeof(strategy) - 2, sf);
+        strategy[got] = 0;
+        fclose(sf);
+        if (got && strategy[got - 1] != '\n') {
+            strategy[got] = '\n';
+            strategy[got + 1] = 0;
+        }
+    } else {
+        strategy_file = 0;
+        snprintf(strategy, sizeof(strategy), "THE OWNER'S AIM: raise the average house level of the city's people (the "
+            "housing report), while keeping these good enough: money (treasury and the year's balance), Caesar (favour "
+            "at its target, requests sent), the gods (no god angry), food (stocks and markets), safety (nothing URGENT "
+            "on the risk report, no riots). People follow, since higher houses hold more people.\n");
+    }
+    static char system_text[24000];
     snprintf(system_text, sizeof(system_text), "You are the chief strategist of a Roman city in the game Caesar III. "
         "The owner has left. A cheaper governor runs the city every quarter: it opens the game's screens and gives "
         "orders with the player's tools, listed below. Once a year, or when the governor escalates, you read the "
         "city's reports and write its directives for the next %d months.\n"
-        "THE OWNER'S AIM: raise the average house level of the city's people (the housing report), while keeping "
-        "these good enough: money (treasury and the year's balance), Caesar (favour at its target, requests sent), "
-        "the gods (no god angry), food (stocks and markets), safety (nothing URGENT on the risk report, no riots). "
-        "People follow, since higher houses hold more people. Weigh what would be lost if left (an URGENT fire, a "
-        "house that will decline, an angry god) against what each fix gains and costs, and choose; the reports price "
-        "the fixes. Name places (tiles) from the reports so the governor can act on them.\n"
+        "%s"
+        "Weigh what would be lost if left (an URGENT fire, a house that will decline, an angry god) against what each "
+        "fix gains and costs, and choose; the reports price the fixes. Name places (tiles) from the reports so the "
+        "governor can act on them.%s\n"
         "Answer with 3 to 5 directives, most important first, under 1,800 characters in all, each on its own line in "
         "this shape:\nD1 goal: ... | why: (a number from the reports) | constraints: (money, what not to touch) | "
         "done when: (a test the governor can read on a screen) | report by: (a month) | escalate if: (when to ask "
@@ -562,7 +579,9 @@ static int strategist_call(int months, int quarter, const char *governor_report)
         "roads, the workshop, warehouse and trade settings, housing if workers are short), add ONE project after the "
         "directives, as JSON on its own line: {\"plan\":[orders in the governor's format, in the order they must "
         "happen]}. The game tries it on a copy of the city and shows you the result once, to correct it.\n\n"
-        "THE GOVERNOR'S RULES AND ORDERS, for reference:\n%s", months,
+        "THE GOVERNOR'S RULES AND ORDERS, for reference:\n%s", months, strategy,
+        strategy_file ? " Begin your answer with one line per strategic goal: PROGRESS S1: (what moved since last "
+        "year, with numbers from the reports), and so on; then the directives." : "",
         getenv("FORK_SIM_CONTROLS") ? controls_menu() : holding_vanilla_rules());
     char question[200];
     snprintf(question, sizeof(question), "Write the governor's directives for the next %d months.", months);

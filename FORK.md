@@ -1256,3 +1256,20 @@ housing if workers are short). The game does the geometry and arithmetic, a stro
   risk. Pottery's blocker fell from 1,251 to 454 people; entertainment is now the first (1,085 people). Food fell to 2
   months: the food guardrail was not kept.
 
+### The strategy level, and a correction on house level (11 December)
+
+- `FORK_SIM_STRATEGY=<file>` gives the strategist the owner's strategy (`tools/test/look/strategy.txt`: S1 grow
+  population and prosperity by raising house level; S2 casae to insulae through goods, then villas through desirability;
+  S3 housing only when workers are short or upgrades stall; S4 guardrails first). Each review begins with one
+  `PROGRESS Sn:` line per strategic goal, with numbers, then the year's directives and at most one plan.
+- **Correction:** 21-43 starts at house level **5.90**, not 5.36 (5.36 is where it ends when left alone for two years).
+  So the fixed-brief Haiku run (5.77) and the Sonnet-without-plans run (5.55) slowed the decline; only the run where
+  Sonnet planned pottery raised it (5.90, 6.11, 6.25 by year).
+- **36 months, Haiku as strategist and governor (one helper agent played both):** progress 68.2% vs 60.6% left alone,
+  house level 5.76 vs 5.37 (start 5.90), people 1,994 vs 1,881, culture 36 vs 24, prosperity 13 vs 12. The reviews
+  tracked progress honestly and adapted (a second clay pit when the first showed no producers), but **the pottery chain
+  made nothing in three years**: the pit and workshop were built in turn 1 (other sites than Sonnet's), clay reached a
+  warehouse only in year 3, and no market ever held pottery. Built is not delivering: the game needs to say why a
+  chain does not produce (the workshop's workers, its raw stock, its road to a warehouse, whether a warehouse accepts
+  and a market buys).
+
