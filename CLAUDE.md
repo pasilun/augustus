@@ -110,8 +110,9 @@ and the whole conversation so far. So cost grows with the number of steps and th
 loop"): the top bar, all advisors, overlays over a rectangle, map, building panel, stores and routes as text;
 `FORK_SIM_GOVERNANCE=look` with today's orders; answer-from-file (`FORK_AI_PROVIDER=answers`,
 `tools/test/look/play.sh`). Rungs 1, 2 and a little of 4 ran. A labour-priority bug (off by one) was fixed: rerun the
-rule governor and Haiku exams before comparing with older numbers. Next: the team reviews step 1, then step 2
-(controls). Older context follows.
+rule governor and Haiku exams before comparing with older numbers. Next: the team reviews step 1, then step 2:
+the controls **plus** a ledger, yearly strategist directives with done_when/escalate_if, and caching with a "since
+last turn" line (Patrik, 11 December; FORK.md "Step 2 scope"). Older context follows.
 
 **Earlier (7 December):** Empire mode step 2, the governor. Read FORK.md "Handover (7 December, end of session)"
 and "Cloud session (7 December, morning)" first: step 1 (the 12 strategist runs by pillar) has its four free

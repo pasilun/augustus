@@ -1097,3 +1097,25 @@ the exams; nothing in the played game changes.
   drawn twice.
 - Rung 3 (screens) not run: nothing drawn on screen changed. Rung 5 not run.
 
+### Step 2 scope: controls, plus three ideas from the Governor AI doc (Patrik, 11 December)
+
+Decided: step 2 builds the controls as planned (from the game's tables: exact placement, trade routes, warehouse and
+granary orders, the missing buildings, every labour sector, festivals by god and size) **and** three ideas from the
+"Governor AI — tiered agent architecture" doc (https://claude.ai/artifact/LPD52da8vwHYGkHmsySQME):
+
+1. **A ledger.** The orders answer carries `"notes"` (the governor's standing plan, at most about 1,000 characters,
+   rewritten each turn); the game shows it back at the top of the next turn. Aimed at Haiku reopening screens it had
+   seen and starting every quarter from nothing. Test: answer-from-file first, then a few Haiku turns.
+2. **Directives from a yearly strategist.** A stronger model writes goals once a game year in the doc's shape: goal,
+   why, constraints, `done_when`, `report_by`, `escalate_if`. The governor reports against each and escalates instead
+   of freezing (the 21-43 broke run froze for two years on "spend nothing while in debt"). Score: Haiku alone vs
+   Haiku plus strategist on the same saves and binary, so the strategist has to earn its cost.
+3. **Caching and "since last turn".** The rules sheet is already sent as a cached part on both the Anthropic and the
+   OpenRouter path (`provider_llm.c`, `cached_text_part`). Step 2 adds a cache mark on the turn's growing state so
+   later looks in a turn reread it from cache, and a "since your last turn" line in the top bar: ratings moved,
+   buildings lost and added, people.
+
+Not now (from the same doc): named districts, Jev reflexes and monthly event triggers, one worker process per old
+city, `find_sites` beyond what exact placement needs. Before comparing with older numbers, rerun the rule governor
+and Haiku exams on this binary (the labour-priority fix).
+
