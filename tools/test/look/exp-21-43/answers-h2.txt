@@ -1,0 +1,17 @@
+{"look":["ratings","labour","trade"]}
+{"look":["population","health"]}
+{"look":["map 48 20 96 91"]}
+{"orders":[{"do":"build","what":"bathhouse","x":60,"y":29},{"do":"festival"}],"why":"Health advice names bathhouse gaps near the houses at x 54-59 y 27-28, and mood is 43 out of 100, so a bathhouse and a festival should lift housing and growth."}
+{"look":["health","building 56 27","building 66 50"]}
+{"look":["building 54 27","stores"]}
+{"orders":[],"why":"The tents at x 54-59 have no food reaching them and the nearby market has nothing to sell, while the granaries hold wheat far away and all workers are already employed, so new buildings would stand empty; I wait for the bathhouse to settle."}
+{"look":["population","labour"]}
+{"orders":[{"do":"build","what":"school","x":66,"y":22}],"why":"Mood has risen to 62 and 20 workers are idle, so a school on the clear land at x 66 y 22 uses them and helps houses grow."}
+{"look":["ratings","finance"]}
+{"orders":[{"do":"build","what":"library","x":62,"y":22}],"why":"Culture has slipped to 38 of 40 and the advisor says more academies would lift it, so a library on the clear land at x 62 y 22 is the nearest culture building I can place; wages stay as they are."}
+{"look":["population","labour"]}
+{"orders":[{"do":"build","what":"forum","x":66,"y":25},{"do":"build","what":"theater","x":60,"y":30}],"why":"139 workers are idle, so the city needs workplaces, and a forum lifts prosperity (4 of 20) while a theater gives entertainment work and mood, both on clear land near the houses."}
+{"look":["labour","finance"]}
+{"orders":[{"do":"build","what":"temple_ceres","x":56,"y":35},{"do":"build","what":"amphitheater","x":72,"y":32}],"why":"Unemployment has reached 161 workers, so the city needs more workplaces; a temple of Ceres and an amphitheater add jobs and mood on clear land."}
+{"orders":[{"do":"build","what":"amphitheater","x":67,"y":34}],"why":"The first amphitheater spot had no road beside it, so I aim again at clear land beside the road at x 65, where it can be reached."}
+{"orders":[],"why":"Unemployment is high, but the amphitheater spots I tried are blocked, and the city is growing and within its treasury, so I hold."}

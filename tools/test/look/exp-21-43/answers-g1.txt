@@ -1,0 +1,16 @@
+{"look":["labour","ratings","finance"]}
+{"look":["overlay crime 48 20 96 91","entertainment"]}
+{"orders":[{"do":"festival"},{"do":"tax","value":5}],"why":"Goal 1 unrest: a festival and tax cut to 5% to lift mood, since looting and theft hit in February and crime risk sits in the unhappy houses."}
+{"look":["trade","stores","population"]}
+{"look":["map 70 62 88 78"]}
+{"orders":[],"why":"Food is roughly six months (37 wheat against about 60 used a year) with farms already on the meadow beside granary 1, so I add no workers-hungry buildings and wait for the next turn."}
+{"look":["labour","ratings","population"]}
+{"orders":[{"do":"build","what":"market","x":54,"y":30}],"why":"Goal 4 prosperity: a market beside the road at x 53 lets the empty houses of the west district get goods, and it takes some of the 29 idle workers; mood is now 64 so goal 1 holds."}
+{"look":["ratings","labour"]}
+{"orders":[{"do":"build","what":"library","x":58,"y":24}],"why":"Goal 4 and culture: culture fell to 34/40 and 111 are idle, so a library near the west houses adds a culture workplace that takes idle workers, which also lifts newcomers."}
+{"look":["trade","labour","chief"]}
+{"orders":[{"do":"build","what":"wheat_farm","x":84,"y":75}],"why":"Goal 3 food: we eat more than we produce (wheat made 28, used 31) and stocks cover only 4 months, so a wheat farm on the meadow near granary 1 takes idle workers and adds food."}
+{"orders":[{"do":"build","what":"wheat_farm","x":87,"y":77}],"why":"Goal 3 food: wheat is short (made 28, used 31) and the granary has only 4 months, so a wheat farm on the meadow tile at 87,77 adds food and takes idle workers."}
+{"look":["map 56 36 80 56","stores 65 38"]}
+{"orders":[],"why":"No meadow with road access is in view near the granaries (the two tries hit trees and rock), so I hold rather than guess; granary 1 still has its wheat and granary 3 is nearly empty, which I note for next turn."}
+{"orders":[],"why":"Mood and peace are holding and the treasury is healthy at 4575, so I hold this turn and leave food and culture to the next term."}

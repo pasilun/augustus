@@ -1,0 +1,14 @@
+{"look":["ratings","labour","population"]}
+{"look":["trade","finance"]}
+{"look":["map 62 40 84 60"]}
+{"orders":[{"do":"build","what":"temple_ceres","x":66,"y":43}],"why":"Mood is 43 and the houses lack a temple nearby; the clear land north of the houses can hold one, and culture and favour are already met."}
+{"look":["health","education"]}
+{"orders":[{"do":"build","what":"bathhouse","x":74,"y":56}],"why":"The health advisor says the houses without bathing access are held back, and the clear land beside the housing at 74,56 can serve them."}
+{"orders":[{"do":"build","what":"bathhouse","x":73,"y":45}],"why":"Last aim had no free plot with a road; the open land beside the north-south road at x 72 is clear, so I try there."}
+{"orders":[{"do":"build","what":"library","x":75,"y":41},{"do":"road","x1":72,"y1":41,"x2":75,"y2":41}],"why":"Culture has fallen to 34 of 40, and a library on the open land north-east adds culture and serves the houses near it; the road links it to the network."}
+{"look":["labour","population"]}
+{"orders":[{"do":"build","what":"school","x":64,"y":53}],"why":"133 people are unemployed and every education post is staffed, so a school gives work to idle hands and lifts education coverage at 32 percent."}
+{"look":["map 72 30 90 46"]}
+{"orders":[{"do":"road","x1":76,"y1":41,"x2":76,"y2":36},{"do":"build","what":"school","x":77,"y":36}],"why":"The open land at 76-88, 32-39 is clear, so the school goes there on a new road from the library, giving work to the idle."}
+{"orders":[],"why":"Culture, favour and treasury are met and the new school is only just staffing, so I wait a year before adding more."}
+{"orders":[],"why":"Nothing new is needed while the city settles; the school and library are staffing."}

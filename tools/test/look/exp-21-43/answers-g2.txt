@@ -1,0 +1,18 @@
+{"look":["ratings","labour","finance"]}
+{"look":["health","education","overlay crime 48 20 96 91"]}
+{"orders":[{"do":"festival"},{"do":"tax","value":5},{"do":"build","what":"prefecture","x":65,"y":57}],"why":"Goal 1 (unrest, mood 43): festival and tax cut to 5 percent, plus a prefecture where the crime overlay shows risk 6-7 near x 67-72, y 56-59."}
+{"look":["map 56 50 78 66","ratings"]}
+{"orders":[{"do":"build","what":"prefecture","x":61,"y":61}],"why":"Goal 1 (unrest): a prefecture on the open clear land at x 60-63, y 60-62, away from the built-up crime houses at x 66-73."}
+{"look":["trade","stores"]}
+{"look":["map 56 28 76 44"]}
+{"look":["map 70 60 90 80"]}
+{"orders":[{"do":"build","what":"wheat_farm","x":73,"y":76}],"why":"Goal 3 (food): a wheat farm on the meadow at x 73, y 76 by granary 1 (78,69), since granaries hold only 3 months of wheat."}
+{"look":["ratings","finance"]}
+{"look":["overlay education 56 44 80 66"]}
+{"orders":[{"do":"build","what":"school","x":74,"y":56}],"why":"Goal 2 (grow): a school on the clear land at x 74, y 56 beside the road, for the houses at x 66-72 that have only education level 1-2; Health and Education is short of workers so the workplace brings people."}
+{"orders":[{"do":"build","what":"school","x":58,"y":39}],"why":"Goal 2 (grow): a school on the clear land at x 57-62, y 39-40, beside the road at y 41, for the houses that lack education; Health and Education is short of workers so the workplace brings people."}
+{"look":["labour","chief"]}
+{"orders":[{"do":"build","what":"oil_workshop","x":83,"y":74},{"do":"build","what":"bathhouse","x":58,"y":35}],"why":"Goal 2 (grow): 175 unemployed block migration, so two workplaces: an oil workshop by warehouse 2 for the olives stored there (goal 4 export), and a bathhouse on clear land at x 56-60, y 33-37 where the health advisor asked for baths."}
+{"orders":[{"do":"build","what":"bathhouse","x":57,"y":33}],"why":"Goal 2 (grow): a bathhouse for the houses without baths, on the clear land at x 56-60, y 32-34 west of the road at x 64."}
+{"look":["ratings","chief"]}
+{"orders":[{"do":"festival"},{"do":"build","what":"temple_venus","x":59,"y":36}],"why":"Goal 1 (mood now indifferent): a festival and a Venus temple on the clear land at x 56-60, y 33-37, which also gives jobs for the 175 unemployed and so lets migration in (goal 2)."}

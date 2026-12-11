@@ -1119,3 +1119,41 @@ Not now (from the same doc): named districts, Jev reflexes and monthly event tri
 city, `find_sites` beyond what exact placement needs. Before comparing with older numbers, rerun the rule governor
 and Haiku exams on this binary (the labour-priority fix).
 
+### Viability experiment: Haiku and Opus govern 21-43 through the screens (11 December, cloud)
+
+Run entirely in the cloud with no API spend: the answer-from-file mode, with helper agents standing in for the models
+(a fresh Opus agent as strategist, one call; a fresh Haiku agent per run as governor, about 8 turns of 1-4
+requests). `tools/test/look/step.sh <run dir> ['<answer>']` drives one step; the answers and Opus's goals are in
+`tools/test/look/exp-21-43/`. Save 21-43, 24 months, a turn every quarter, today's orders, at most 4 looks a turn.
+
+| Arm | People | Culture (40) | Prosperity (20) | Peace (25) | Favour (20) | Ruins | Mood | Idle | Treasury |
+|---|---|---|---|---|---|---|---|---|---|
+| Start | 1,202 | 47 | 0 | 7 | 43 | 1 | 43 | 0 | 6,980 |
+| Left alone | 1,861 | 24 | 8 | 7 | 44 | 1 | 48 | 247 | 5,762 |
+| Able rule governor | **2,303** | 19 | 8 | 7 | 44 | 0 | 53 | 294 | 4,368 |
+| Haiku alone, run 1 | 1,863 | 39 | 8 | 7 | 44 | 1 | 54 | 208 | 5,243 |
+| Haiku alone, run 2 | 1,896 | **43** | 8 | 7 | 44 | 1 | 54 | 212 | 4,477 |
+| Opus goals + Haiku, run 1 | 1,871 | 30 | 8 | 7 | 44 | 1 | 57 | 233 | 4,401 |
+| Opus goals + Haiku, run 2 | 1,877 | 33 | 8 | 7 | 44 | 1 | 57 | 227 | 4,966 |
+
+- **The loop works.** 32 turns, no invalid answer, 1.8-2.2 requests a turn, 13-21k characters a turn. Haiku looked
+  a lot in the first turn (4-6 screens) and little after; it never repeated a screen.
+- **Viable, barely; not better than rules.** Every model arm matched the city left alone on people (1,863-1,896 vs
+  1,861) and ruins, and kept culture far higher (30-43 vs 24; the rule governor let it fall to 19). None came near
+  the able rule governor's 2,303 people: the models built services (schools, libraries, bathhouses, temples) and
+  never placed housing; 200+ idle workers in every arm.
+- **Prosperity, peace and favour did not move in any arm** (8, 7, 44): what moves them (trade, better houses,
+  gifts, a senate) is not in today's orders. This is the toolkit limit the inventory predicted.
+- **Opus's goals added nothing measurable.** Its six goals (unrest, growth to 3,000, food, prosperity, favour,
+  peace) gave mood +3 and a tax cut to 5%, the same people, and lower culture than Haiku alone (it had no culture
+  goal: culture was met at the start). One strategist call, one save.
+- **Many placements failed**: "no plot within 3 tiles fits it with a road beside it" recurs; the models aim at land
+  they saw on a map but cannot see road access or plot size.
+- Caveats: agents are not the game's API call (they may reason, and remember earlier turns of their run); one
+  save, two runs an arm; the rule baseline is on this binary (labour fix).
+
+**What it says:** the approach is mechanically viable and cheap, and a model governor already beats the rules on
+culture; on people and the other three pillars it is held back by the orders, not the reading. Step 2's controls
+(exact placement with plots the game checks, housing, trade, the missing buildings) come before more model tests,
+and the strategist should get a culture-and-all-pillars brief before it is judged again.
+

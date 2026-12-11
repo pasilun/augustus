@@ -1,0 +1,6 @@
+1. Stop the unrest. Why: mood 43/100, people annoyed, four lootings and thefts in Feb; riots also block peace (7/25). Done when: mood 60 or more and no looting or theft message for 6 months. Instead: hold a festival, cut tax to 5%, add a prefecture where crime is high.
+2. Grow toward 4000 people. Why: 1202/4000, room for 498 empty, migration 0% because of a lack of jobs. Done when: people 2000 by month 12 and 3000 by month 24. Instead: build a workplace that answers a named need (Health and Education short 18) so newcomers come, then zone housing by roads with fountain water.
+3. Secure food. Why: granaries hold only 3 months (24 wheat). Done when: chief advisor shows 6 months of food or more. Instead: add a wheat or vegetable farm on meadow near the granary.
+4. Raise prosperity. Why: 0/20 while houses allow 23. Done when: prosperity 20 or more. Instead: keep the yearly balance positive (last year -2884), keep wages at 30, export oil and weapons, and help casae grow with markets and temples.
+5. Keep favour above 20. Why: 43 and dropping, 39 months since a gift. Done when: favour stays at 30 or more each year. Instead: answer every Emperor request for goods promptly and keep tribute paid.
+6. Let peace climb. Why: 7/25, it rises each year with no riots or invasions. Done when: peace 25. Instead: keep goal 1 met and keep prefectures fully staffed.
