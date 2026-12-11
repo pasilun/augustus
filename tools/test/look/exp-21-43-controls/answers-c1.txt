@@ -1,0 +1,15 @@
+{"look":["ratings","population","labour","finance"]}
+{"orders":[{"do":"labour","sector":"health_and_education","priority":1}],"notes":"Health and Education is 18 workers short; give it first call on labour. Culture and favour are met; prosperity rises on its own. Hold other spending.","why":"Schools and clinics are short of staff, and the houses need their services to grow."}
+{"look":["population","trade"]}
+{"look":["map 60 40 84 62","education"]}
+{"orders":[],"notes":"Houses already have the schools they demand; academies would take workers we lack. Wheat sits in granaries and is fine. Mood rising. Culture and favour met. Hold.","why":"Nothing in the houses or advisors is short of what they need except staff, and new buildings would take more of it."}
+{"look":["labour","ratings"]}
+{"look":["map 48 20 96 40","map 48 62 96 91"]}
+{"orders":[],"notes":"27 idle workers; all sectors staffed; meadow is scarce and near food farms that are full. A new farm or workshop would need a site I have not verified. Hold; revisit when idle workers grow or a clay or iron site appears.","why":"Idle workers need a workplace, but I see no clean site on meadow or near rock yet, and the houses are growing."}
+{"look":["ratings","labour","education"]}
+{"orders":[{"do":"build","what":"academy","x":73,"y":40}],"notes":"114 idle and culture has fallen to 34 of 40; the culture advisor names academies. An academy is a workplace and a culture building. Site 73,40 is clear land beside the east road. Watch unemployment and the treasury next turn.","why":"Idle workers need work and culture is below its target, and the advisor says academies fix both."}
+{"look":["labour","building 73 40"]}
+{"orders":[{"do":"build","what":"academy","x":76,"y":40}],"notes":"The first academy staffs 30, but 134 are still idle and rising, so one more workplace of the same kind. Culture has not yet moved from 34; it should follow the academies. Treasury is fine.","why":"Unemployment keeps climbing and academies both employ and lift culture."}
+{"orders":[{"do":"drag","what":"clear_area","x1":76,"y1":40,"x2":78,"y2":42},{"do":"build","what":"academy","x":76,"y":40}],"notes":"Clearing the trees at 76-78, 40-42 first, then the second academy on the cleared plot. Idle 164 and climbing; the academy is the workplace.","why":"Trees blocked the academy, so clear them and build on the same plot."}
+{"orders":[{"do":"drag","what":"road","x1":72,"y1":43,"x2":78,"y2":43},{"do":"build","what":"academy","x":76,"y":40}],"notes":"The cleared plot at 76,40 has no road beside it. Run a road along y 43 from the east road to x 78, then build the academy. Idle still climbing.","why":"The academy needs a road to bring its workers."}
+{"orders":[{"do":"build","what":"academy","x":76,"y":39}],"notes":"The game offered 76,39 as a plot with the road beside it. Culture has fallen to 26 of 40 and idle workers are still rising, so the second academy is the fix. Final turn of the run.","why":"Culture is now well under its target and the academy both employs and lifts culture."}

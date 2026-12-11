@@ -1157,3 +1157,36 @@ culture; on people and the other three pillars it is held back by the orders, no
 (exact placement with plots the game checks, housing, trade, the missing buildings) come before more model tests,
 and the strategist should get a culture-and-all-pillars brief before it is judged again.
 
+### Rerun with the step 2 controls, and what the scorecard can and cannot see (11 December, cloud)
+
+Same save, length and agents as the viability experiment, with `FORK_SIM_CONTROLS=1` (exact placement with
+suggestions, all controls, notes, since-last-turn) and, in two runs, `FORK_SIM_STRATEGIST=1` (an Opus agent writes
+directives at month 1 and month 13). Answers and directives: `tools/test/look/exp-21-43-controls/`.
+
+| Arm | People | Houses | Culture | Prosperity | Unemployed | Ruins | Mood |
+|---|---|---|---|---|---|---|---|
+| Left alone | 1,861 | 52 | 24 | 8 | 32% | 1 | 48 |
+| Able rule governor | **2,303** | **89** | 19 | 8 | 30% | 0 | 53 |
+| Haiku, old orders (2 runs) | 1,863 / 1,896 | 52 / 52 | 39 / 43 | 8 | 26% | 1 | 54 |
+| Haiku + controls (2 runs) | 1,861 / 1,935 | 52 / 52 | 34 / 42 | 8 | 24% | 1 | 56-57 |
+| Opus yearly + Haiku + controls (2 runs) | 1,861 / 1,832 | 52 / 59 | 26 / 26 | 8 | 23% / 18% | 1 / 4 | 57 / 61 |
+
+- **The scorecard barely sees governing on this save.** People follow the number of houses: every arm that built no
+  housing ends at 1,861-1,935 with the same 52 houses, filling the room the city already had; the rule governor wins
+  only because it lays housing lots (89 houses). Prosperity (8) and peace (7) are identical in all eight arms after
+  two years. Only culture, mood, unemployment and houses move.
+- **The advisors mislead the models here.** "Lack of jobs prevents immigration" while houses are full: Opus's
+  directives and Haiku both chased jobs (workshops, quarries, academies) and cut unemployment (32% to 18-24%), which
+  cannot raise people without more houses. Opus asked for housing in one line; Haiku placed it once (s2, 7 houses,
+  then lost 3 to a fire).
+- **The controls work:** the suggested-plot refusals were followed ("the game offered 76,39"), routes, trade
+  settings, labour sectors, gifts and drags all ran; no invalid answers. The Opus arm did not beat Haiku alone on any
+  column; its directives traded culture for jobs.
+- Speed: each answer replays the run from month 0 (1-3 s) and costs an agent step; a run took 1-1.5 minutes of
+  agent time, but the strategist hand-offs went through the session one at a time, so the arms took about 25 minutes
+  end to end.
+
+**What the test needs before it can judge a governor:** a measure that moves within two years (house levels and
+what holds them back, food, risks, coverage) or a 5-year run; and a save or exam where the gap between left alone
+and good play is large (the break exams, or 21-25 to 21-30 with Patrik's result).
+
