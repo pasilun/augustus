@@ -17,6 +17,7 @@
 #include "city/labor.h"
 #include "city/resource.h"
 #include "core/lang.h"
+#include "game/file.h"
 #include "empire/city.h"
 #include "empire/type.h"
 #include "game/resource.h"
@@ -274,6 +275,8 @@ const char *controls_menu(void)
         "- {\"do\":\"tax\",\"value\":0-25}, {\"do\":\"wages\",\"value\":..}, {\"do\":\"salary\",\"rank\":0-10}, "
         "{\"do\":\"donate\",\"amount\":..} (from your savings), {\"do\":\"gift\",\"size\":\"modest|generous|lavish\"} (to "
         "Caesar, from your savings).\n"
+        "- {\"do\":\"check\",\"plan\":[orders...]}: a dry run: the game tries the orders in turn on a copy of the city "
+        "and reports each one, the total cost and the workers it needs, then puts the city back. Nothing is built.\n"
         "\"notes\" is your own ledger: your plan in a few lines; the game shows it back to you next turn. Add "
         "\"escalate\":\"reason\" to ask the strategist for new goals.\n");
     append(menu, sizeof(menu), "NAME (size, cost in Dn):");
@@ -365,6 +368,8 @@ static void suggest(building_type type, int x, int y, int size, char *report, si
     append(report, rsize, found ? "" : "; no plot within %d tiles fits it with a road beside it", SUGGEST_RADIUS);
 }
 
+static int placed_workers; // the workers the buildings placed since the last reset need (for the dry run)
+
 static void build(const named_type *n, int x, int y, char *report, size_t size)
 {
     int bsize = building_properties_for_type(n->type)->size;
@@ -403,6 +408,7 @@ static void build(const named_type *n, int x, int y, char *report, size_t size)
     if (city_finance_treasury() == before) { // placing does not always charge; the player always pays
         city_finance_process_construction(cost);
     }
+    placed_workers += model_get_building(n->type)->laborers;
     append(report, size, "- built %s at (%d,%d) for %d Dn.\n", n->name, x, y, before - city_finance_treasury());
 }
 
@@ -581,6 +587,226 @@ static void emperor(const char *what, const cJSON *order, char *report, size_t s
     }
 }
 
+// ---- Sites: where the game would accept a building (the doc's find_sites) ----
+
+typedef struct {
+    int x, y, kind, clear_tiles, road_gap, warehouse, house;
+} site;
+
+static int nearest_of(int x, int y, int (*test)(const building *))
+{
+    int best = 999;
+    for (int i = 1; i < building_count(); i++) {
+        building *b = building_get(i);
+        if (b->state != BUILDING_STATE_IN_USE || !test(b)) {
+            continue;
+        }
+        int d = abs(b->x - x) + abs(b->y - y);
+        if (d < best) {
+            best = d;
+        }
+    }
+    return best;
+}
+
+static int is_warehouse(const building *b)
+{
+    return b->type == BUILDING_WAREHOUSE;
+}
+
+static int is_house(const building *b)
+{
+    return b->house_size && b->house_population > 0;
+}
+
+// Tiles of road within reach of the plot's edge: 0 if one touches it
+static int road_gap(int x, int y, int size)
+{
+    for (int r = 1; r <= 6; r++) {
+        for (int dy = -r; dy < size + r; dy++) {
+            for (int dx = -r; dx < size + r; dx++) {
+                int px = x + dx, py = y + dy;
+                if (map_grid_is_inside(px, py, 1) && map_terrain_is(map_grid_offset(px, py), TERRAIN_ROAD)) {
+                    return r - 1;
+                }
+            }
+        }
+    }
+    return 99;
+}
+
+// 0 clear, -1 blocked for good (building, road, water, rock, off the map), else the tiles of trees to clear
+static int plot_state(int x, int y, int size)
+{
+    int trees = 0;
+    for (int dy = 0; dy < size; dy++) {
+        for (int dx = 0; dx < size; dx++) {
+            if (!map_grid_is_inside(x + dx, y + dy, 1)) {
+                return -1;
+            }
+            int o = map_grid_offset(x + dx, y + dy);
+            if (map_terrain_is(o, TERRAIN_BUILDING | TERRAIN_ROAD | TERRAIN_WATER | TERRAIN_ROCK | TERRAIN_AQUEDUCT |
+                TERRAIN_WALL | TERRAIN_ELEVATION | TERRAIN_ACCESS_RAMP | TERRAIN_RUBBLE)) {
+                return -1;
+            }
+            trees += map_terrain_is(o, TERRAIN_TREE | TERRAIN_SHRUB) != 0;
+        }
+    }
+    return trees;
+}
+
+int controls_sites(const char *what, int has_tile, int cx, int cy, char *buf, size_t size)
+{
+    const named_type *n = type_named(what);
+    if (!n || n->drag) {
+        append(buf, size, "Sites: no building called '%s' that is placed on a plot.\n", what);
+        return 1;
+    }
+    int bsize = building_properties_for_type(n->type)->size;
+    int industry = model_get_building(n->type)->laborers > 0 && !building_is_house(n->type) &&
+        (resource_get_data(RESOURCE_NONE) || 1) && building_menu_for_type(n->type) >= BUILD_MENU_INDUSTRY &&
+        building_menu_for_type(n->type) <= BUILD_MENU_WORKSHOPS;
+    int x0 = has_tile ? cx - 20 : 0, y0 = has_tile ? cy - 20 : 0;
+    int x1 = has_tile ? cx + 20 : map_grid_width() - 1, y1 = has_tile ? cy + 20 : map_grid_height() - 1;
+    static site found[600];
+    int nf = 0;
+    for (int y = y0; y <= y1 && nf < 600; y++) {
+        for (int x = x0; x <= x1 && nf < 600; x++) {
+            int st = plot_state(x, y, bsize);
+            if (st < 0) {
+                continue;
+            }
+            site s = { x, y, 0, st, 0, 0, 0 };
+            if (st == 0) {
+                if (!holding_vanilla_fits(n->type, x, y, bsize)) {
+                    continue; // the land does not suit it (a clay pit away from water, a farm off meadow...)
+                }
+                s.road_gap = needs_road(n->type) ? road_gap(x, y, bsize) : 0;
+                s.kind = s.road_gap == 0 ? 0 : 1;
+            } else {
+                s.kind = 2;
+                s.road_gap = needs_road(n->type) ? road_gap(x, y, bsize) : 0;
+            }
+            s.warehouse = nearest_of(x, y, is_warehouse);
+            s.house = nearest_of(x, y, is_house);
+            found[nf++] = s;
+        }
+    }
+    // Ready with a road first, then needing a road, then after clearing; industry near a warehouse, the rest near houses
+    for (int a = 0; a < nf; a++) {
+        for (int b = a + 1; b < nf; b++) {
+            site *p = &found[a], *q = &found[b];
+            int kp = p->kind * 1000 + p->road_gap * 50 + p->clear_tiles * 10 + (industry ? p->warehouse : p->house);
+            int kq = q->kind * 1000 + q->road_gap * 50 + q->clear_tiles * 10 + (industry ? q->warehouse : q->house);
+            if (kq < kp) {
+                site t = *p;
+                *p = *q;
+                *q = t;
+            }
+        }
+    }
+    append(buf, size, "Sites for %s (%dx%d, %d Dn, %d workers)%s:\n", n->name, bsize, bsize,
+        model_get_building(n->type)->cost, model_get_building(n->type)->laborers, nf ? "" : ": none fit");
+    int shown = 0;
+    site picked[8];
+    for (int i = 0; i < nf && shown < 8; i++) {
+        site *s = &found[i];
+        int clash = 0;
+        for (int k = 0; k < shown && !clash; k++) {
+            clash = abs(picked[k].x - s->x) < bsize + 2 && abs(picked[k].y - s->y) < bsize + 2;
+        }
+        if (clash) {
+            continue;
+        }
+        picked[shown++] = *s;
+        append(buf, size, "- (%d,%d): %s", s->x, s->y, s->kind == 0 ? "fits now, road beside it" : s->kind == 1 ?
+            "fits now" : "after clearing");
+        if (s->kind == 2) {
+            append(buf, size, " %d tiles of trees (about %d Dn; whether the land suits it shows once clear)",
+                s->clear_tiles, s->clear_tiles * 2);
+        }
+        if (s->road_gap > 0 && s->road_gap < 99) {
+            append(buf, size, "; the nearest road is %d tiles away (build a road to it)", s->road_gap);
+        } else if (s->road_gap >= 99) {
+            append(buf, size, "; no road within 6 tiles");
+        }
+        append(buf, size, "; warehouse %d tiles, houses %d tiles%s.\n", s->warehouse, s->house,
+            industry && s->house < 6 ? " (it would lower their desirability)" : "");
+    }
+    return 1;
+}
+
+int controls_sites_for_type(int type, char *buf, size_t size)
+{
+    make_names();
+    for (int i = 0; i < names.n_types; i++) {
+        if ((int) names.types[i].type == type) {
+            return controls_sites(names.types[i].name, 0, 0, 0, buf, size);
+        }
+    }
+    return 0;
+}
+
+// ---- The dry run: a plan tried on a copy of the city, which is then put back ----
+
+int controls_dry_run(const char *answer, char *report, size_t size)
+{
+    report[0] = 0;
+    const char *start = answer ? strstr(answer, "\"plan\"") : 0;
+    const char *open = start ? strchr(start, '[') : 0;
+    cJSON *steps = open ? cJSON_Parse(open) : 0;
+    if (!steps) { // the array may be followed by more JSON: cut at the matching bracket
+        int depth = 0;
+        const char *p = open;
+        for (; p && *p; p++) {
+            depth += *p == '[' ? 1 : *p == ']' ? -1 : 0;
+            if (depth == 0) {
+                break;
+            }
+        }
+        steps = p && *p ? cJSON_ParseWithLength(open, (size_t) (p - open + 1)) : 0;
+    }
+    if (!cJSON_IsArray(steps)) {
+        cJSON_Delete(steps);
+        return 0;
+    }
+    const char *tmp = "fork_dry_run.svx";
+    if (!game_file_write_saved_game(tmp)) {
+        append(report, size, "- the dry run could not copy the city.\n");
+        cJSON_Delete(steps);
+        return 0;
+    }
+    int treasury = city_finance_treasury(), idle = city_labor_workers_unemployed();
+    placed_workers = 0;
+    cJSON *wrap = cJSON_CreateObject();
+    cJSON_AddItemToObject(wrap, "orders", steps);
+    static char run[8192];
+    char *text = cJSON_PrintUnformatted(wrap);
+    int k = 0;
+    // run the steps in order, every one (not only the first twelve)
+    const cJSON *step;
+    cJSON_ArrayForEach(step, steps) {
+        cJSON *one = cJSON_CreateObject();
+        cJSON *list = cJSON_AddArrayToObject(one, "orders");
+        cJSON_AddItemToArray(list, cJSON_Duplicate(step, 1));
+        char *t = cJSON_PrintUnformatted(one);
+        controls_execute(t, run, sizeof(run));
+        append(report, size, "%d. %s", ++k, run[0] ? run + 2 : "done.\n");
+        cJSON_free(t);
+        cJSON_Delete(one);
+    }
+    int workers = placed_workers;
+    append(report, size, "The plan costs %d Dn of %d in the treasury and needs %d workers; %d are idle now%s.\n",
+        treasury - city_finance_treasury(), treasury, workers, idle,
+        workers > idle ? ": the rest would be taken from other work unless houses are added" : "");
+    cJSON_free(text);
+    cJSON_Delete(wrap);
+    if (game_file_load_saved_game(tmp) != FILE_LOAD_SUCCESS) {
+        append(report, size, "- WARNING: the city could not be put back after the dry run.\n");
+    }
+    return k;
+}
+
 int controls_execute(const char *answer, char *report, size_t size)
 {
     report[0] = 0;
@@ -660,6 +886,15 @@ int controls_execute(const char *answer, char *report, size_t size)
                 append(report, size, "- %s at (%d,%d) is now %s.\n", bname, b->x, b->y,
                     b->state == BUILDING_STATE_MOTHBALLED ? "off" : "on");
             }
+        } else if (strcmp(what, "check") == 0) { // a dry run of a plan: nothing stays built
+            char *t = cJSON_PrintUnformatted(order);
+            static char dry[6144];
+            if (!controls_dry_run(t, dry, sizeof(dry))) {
+                append(report, size, "- check: give the steps as \"plan\":[orders...].\n");
+            } else {
+                append(report, size, "- check (a dry run; nothing was built or spent):\n%s", dry);
+            }
+            cJSON_free(t);
         } else if (strcmp(what, "salary") == 0 || strcmp(what, "donate") == 0 || strcmp(what, "gift") == 0) {
             emperor(what, order, report, size);
         } else if (strcmp(what, "tax") == 0 || strcmp(what, "wages") == 0 || strcmp(what, "repair") == 0) {

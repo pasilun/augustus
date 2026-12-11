@@ -19,4 +19,16 @@ const char *controls_menu(void);
 /** Carries out {"orders":[...]}; one line per order in report. Returns the number of orders read. */
 int controls_execute(const char *answer, char *report, size_t size);
 
+/** The sites screen: the plots where the game would accept the named building, near cx,cy if has_tile. */
+int controls_sites(const char *what, int has_tile, int cx, int cy, char *buf, size_t size);
+
+/** The sites screen for a building type, if the province allows it. */
+int controls_sites_for_type(int type, char *buf, size_t size);
+
+/**
+ * The dry run: the steps of "plan":[...] in the answer, tried in order on the city, reported step by step with the
+ * total cost and workers, then the city is put back from a copy. Returns the number of steps (0: no plan).
+ */
+int controls_dry_run(const char *answer, char *report, size_t size);
+
 #endif // FORK_CONTROLS_H

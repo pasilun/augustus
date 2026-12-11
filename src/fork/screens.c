@@ -4,6 +4,7 @@
 #include "fork/holding_play.h"
 #include "fork/holding_sim.h"
 #include "fork/holding_vanilla.h"
+#include "fork/controls.h"
 
 #include "building/building.h"
 #include "building/properties.h"
@@ -1144,6 +1145,9 @@ int screens_render(const screen_look *in, char *buf, size_t size)
             break;
         case SCREEN_ROUTES:
             routes(buf, size);
+            break;
+        case SCREEN_SITES:
+            controls_sites(l.what, l.has_tile, l.x0, l.y0, buf, size);
             break;
         default:
             return 0;

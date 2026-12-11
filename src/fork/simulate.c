@@ -7,6 +7,8 @@
 #include "city/culture.h"
 #include "fork/screens.h"
 #include "fork/controls.h"
+#include "empire/city.h"
+#include "game/resource.h"
 #include "city/ratings.h"
 #include "fork/sim_exams.h"
 #include "fork/ai.h"
@@ -375,7 +377,7 @@ static void llm_quarter(int careless, int vanilla, int quarter, int year_month)
         holding_play_briefing(briefing, sizeof(briefing), sites, n_sites);
     }
     static char system_text[12288];
-    static char goals[4096];
+    static char goals[12288];
     goals[0] = 0;
     const char *goals_file = getenv("FORK_SIM_GOALS"); // the strategist's goals for the term (a text file)
     FILE *gf = goals_file ? fopen(goals_file, "r") : 0;
@@ -477,7 +479,7 @@ static void since_last_turn(char *buf, size_t size, const city_snapshot *was, co
 
 // ---- The strategist: reads the city once a year (or when the governor escalates) and writes its directives ----
 
-static char strategist_goals[4096]; // the directives in force, shown at the end of the governor's rules
+static char strategist_goals[12288]; // the directives in force, shown at the end of the governor's rules
 
 static int strategist_call(int months, int quarter, const char *governor_report)
 {
@@ -521,6 +523,23 @@ static int strategist_call(int months, int quarter, const char *governor_report)
             screens_render(&look, state, sizeof(state));
         }
     }
+    // Where a new industry could go: sites for the raw material and workshop of each good the houses use and the
+    // city does not make
+    static const resource_type HOUSE_GOODS[] = { RESOURCE_POTTERY, RESOURCE_FURNITURE, RESOURCE_OIL, RESOURCE_WINE };
+    for (int i = 0; i < 4; i++) {
+        resource_type good = HOUSE_GOODS[i];
+        building_type workshop = resource_get_data(good)->industry;
+        resource_supply_chain chain[2];
+        if (!workshop || building_first_of_type(workshop) || !resource_get_supply_chain_for_good(chain, good) ||
+            !empire_can_produce_resource(chain[0].raw_material)) {
+            continue;
+        }
+        size_t used = strlen(state);
+        snprintf(state + used, sizeof(state) - used, "--- sites for a %s industry ---\n", resource_get_data(good)->text ?
+            (const char *) resource_get_data(good)->text : "goods");
+        controls_sites_for_type(resource_get_data(chain[0].raw_material)->industry, state, sizeof(state));
+        controls_sites_for_type(workshop, state, sizeof(state));
+    }
     if (governor_report && *governor_report) {
         size_t used = strlen(state);
         snprintf(state + used, sizeof(state) - used, "--- the governor's report ---\n%s\n", governor_report);
@@ -539,7 +558,11 @@ static int strategist_call(int months, int quarter, const char *governor_report)
         "Answer with 3 to 5 directives, most important first, under 1,800 characters in all, each on its own line in "
         "this shape:\nD1 goal: ... | why: (a number from the reports) | constraints: (money, what not to touch) | "
         "done when: (a test the governor can read on a screen) | report by: (a month) | escalate if: (when to ask "
-        "you again)\n\nTHE GOVERNOR'S RULES AND ORDERS, for reference:\n%s", months,
+        "you again)\nIf a fix takes several steps (a new industry: its raw material site from the sites report, clearing, "
+        "roads, the workshop, warehouse and trade settings, housing if workers are short), add ONE project after the "
+        "directives, as JSON on its own line: {\"plan\":[orders in the governor's format, in the order they must "
+        "happen]}. The game tries it on a copy of the city and shows you the result once, to correct it.\n\n"
+        "THE GOVERNOR'S RULES AND ORDERS, for reference:\n%s", months,
         getenv("FORK_SIM_CONTROLS") ? controls_menu() : holding_vanilla_rules());
     char question[200];
     snprintf(question, sizeof(question), "Write the governor's directives for the next %d months.", months);
@@ -559,7 +582,32 @@ static int strategist_call(int months, int quarter, const char *governor_report)
     if (llm.pending) {
         return -1;
     }
-    snprintf(strategist_goals, sizeof(strategist_goals), "%s", llm.answer);
+    static char dry[8192];
+    dry[0] = 0;
+    if (controls_dry_run(llm.answer, dry, sizeof(dry)) && (strstr(dry, "not built") || strstr(dry, "nothing was placed") ||
+        strstr(dry, "refused") || strstr(dry, "no warehouse") || strstr(dry, "not an order") ||
+        strstr(dry, "no building called") || strstr(dry, "not enough money"))) {
+        // One correction: the strategist sees its plan's dry run and answers again
+        size_t used = strlen(state);
+        snprintf(state + used, sizeof(state) - used, "--- your first answer ---\n%s\n--- its plan's dry run ---\n%s",
+            llm.answer, dry);
+        snprintf(question, sizeof(question), "Correct your directives and plan: the dry run above shows what failed. "
+            "Answer again in the same shape.");
+        req.question = question;
+        llm.answer[0] = 0;
+        if (!fork_ai_submit(&req, llm_answered)) {
+            return 0;
+        }
+        fork_ai_flush(180000);
+        if (llm.pending) {
+            return -1;
+        }
+        dry[0] = 0;
+        controls_dry_run(llm.answer, dry, sizeof(dry));
+    }
+    snprintf(strategist_goals, sizeof(strategist_goals), "%s%s%s", llm.answer,
+        dry[0] ? "\nTHE PROJECT'S DRY RUN (the game tried the plan on a copy of the city): carry out the plan's steps "
+        "in order over the coming turns, checking each with the supply screen.\n" : "", dry);
     const char *out = getenv("FORK_SIM_GOALS_OUT");
     FILE *fp = out ? fopen(out, "w") : 0;
     if (fp) {
@@ -622,7 +670,7 @@ static const char *look_rules(int controls)
         "Look before you act: aim orders at tiles you have seen on a map or overlay.", screens_menu(),
         controls ? ", what changed since then, and your own notes" : "", SCREENS_MAX_PER_LOOK);
     used = strlen(rules);
-    static char goals[4096];
+    static char goals[12288];
     goals[0] = 0;
     if (strategist_goals[0]) {
         snprintf(goals, sizeof(goals), "%s", strategist_goals);

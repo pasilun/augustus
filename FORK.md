@@ -1235,3 +1235,24 @@ safety good enough. People follow, since higher houses hold more people. Beating
 - The standing brief is `tools/test/look/strategy-house-level.txt` (passed as `FORK_SIM_GOALS`); with the strategist,
   it becomes the strategist's aim too.
 
+### Projects: the sites screen, the dry run, and Sonnet planning an industry (11 December)
+
+A new industry needs several steps (a raw material site, clearing, roads, the workshop, warehouse and trade settings,
+housing if workers are short). The game does the geometry and arithmetic, a stronger model plans once, Haiku builds.
+
+- **Sites screen** (`"sites NAME [x y]"`, `controls_sites`): the plots where the game would accept a building, using its
+  own placement rules (so a clay pit only by water): fits now with a road, fits but needs a road (how far), or after
+  clearing trees (and how many); with the nearest warehouse and houses. The strategist's report includes the sites for
+  the raw material and workshop of each good the houses use that the city does not make.
+- **Dry run** (`controls_dry_run`; the governor's `{"do":"check","plan":[...]}`): the plan's steps are carried out in
+  order on the city, reported one by one with the total cost and the workers they need against the idle, and the city
+  is put back from a save copy (checked: the next turn is identical with or without a check).
+- **The strategist may add one project** after its directives: `{"plan":[orders...]}`. The game dry-runs it; if a step
+  fails, the strategist sees the report once and answers again. The plan and its dry run go into Haiku's rules.
+- **One run, 21-43, 24 months, Sonnet strategist + Haiku:** Sonnet planned the pottery industry (a clay pit on a site
+  from the report, a workshop, health labour); it passed the dry run first time. Haiku built the pit and workshop in
+  turn 1 (the workshop on the nearest site that fit). Result: **house level 6.25** (the best so far; 5.36 left alone,
+  5.77 with the fixed brief), prosperity allowed 35 (27 left alone), progress 60.0%, people 1,875, nothing urgent at
+  risk. Pottery's blocker fell from 1,251 to 454 people; entertainment is now the first (1,085 people). Food fell to 2
+  months: the food guardrail was not kept.
+

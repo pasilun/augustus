@@ -177,6 +177,13 @@ int screens_parse_look(const char *text, screen_look *out, char *error, size_t e
         out->kind = SCREEN_STORES;
     } else if (strcmp(first, "routes") == 0) {
         out->kind = SCREEN_ROUTES;
+    } else if (strcmp(first, "sites") == 0 || strcmp(first, "site") == 0 || strcmp(first, "plots") == 0) {
+        out->kind = SCREEN_SITES;
+        if (t >= n || is_number(tokens[t])) {
+            note(error, error_size, "'%s': name the building, e.g. \"sites clay_pit\"", text);
+            return 0;
+        }
+        snprintf(out->what, sizeof(out->what), "%s", tokens[t]);
     } else {
         note(error, error_size, "'%s': no such screen", text);
         return 0;
@@ -321,6 +328,8 @@ const char *screens_menu(void)
         "- \"building x y\": what right-clicking that tile shows (a house: people, level, what it lacks to grow or why "
         "it will decline, the services that reach it; a workplace: workers, risks, stock).\n"
         "- \"stores\": every warehouse and granary with its contents and orders; \"stores x y\" one of them.\n"
+        "- \"sites NAME [x y]\": the plots where the game would accept that building (near x y if given): ready now, "
+        "needing a road, or after clearing trees, with the road, warehouse and houses near each.\n"
         "- \"routes\": the empire map: each trade city, open or not and its cost, what it buys and sells and how "
         "much a year, and the prices.\n";
 }

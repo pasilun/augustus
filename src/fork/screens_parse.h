@@ -22,12 +22,14 @@ typedef enum {
     SCREEN_MAP,       /**< a rectangle of the text map */
     SCREEN_BUILDING,  /**< what a right-click on the tile x0,y0 shows */
     SCREEN_STORES,    /**< every warehouse and granary, or the one at x0,y0 */
-    SCREEN_ROUTES     /**< the empire map: trade routes, what each city buys and sells, prices */
+    SCREEN_ROUTES,    /**< the empire map: trade routes, what each city buys and sells, prices */
+    SCREEN_SITES      /**< what: a building; the plots where the game would accept it, near x0,y0 if given */
 } screen_kind;
 
 typedef struct {
     screen_kind kind;
     char name[SCREENS_NAME_LENGTH];
+    char what[SCREENS_NAME_LENGTH]; /**< for sites: the building asked about */
     int has_tile;     /**< x0,y0 given */
     int has_rect;     /**< x0,y0,x1,y1 given */
     int x0, y0, x1, y1;
