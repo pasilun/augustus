@@ -1216,3 +1216,22 @@ Free arms, 24 months, left alone vs the able rule governor (this binary):
   on most measures). A model passes an exam when it beats both baselines on people or house level and is not below
   left alone on ruins, culture or coverage. About 24 turns an arm; through the game's API about $0.03 with Haiku.
 
+### The governor's aim: raise house level (Patrik, 11 December)
+
+Decided: when a governor takes over a city, its main aim is to **raise the average house level of the city's people**
+(the `house_level` column, 0 small tent ... 19 luxury palace), while keeping finances, Caesar, the gods, food and
+safety good enough. People follow, since higher houses hold more people. Beating the rule governor is not an aim.
+
+- **Guardrails, every turn, before any upgrade work:** money (treasury above a year's wages, the year not losing),
+  Caesar (favour at its target, requests sent), gods (every mood 50+), food (4+ months, markets stocked), safety (no
+  fire or collapse risk left, no riots).
+- **The loop:** read what the houses need next (their info panels), grouped; fix houses that will decline first;
+  then **the cheapest fix first** (Patrik: sorted by the cheapest action, not the biggest group), ties by people
+  lifted; a block of houses at a time; check next turn that they moved; costly fixes wait in the notes.
+- **The housing screen** (`"housing"`, `screens.c`) gives exactly that list: each group's need in the game's words,
+  its cheapest fix priced from the game's tables (Dn and workers; a worker counts as 20 Dn when sorting), and where
+  the houses stand. On 21-43: a temple (50 Dn, 2 workers, 23 people), gardens (120 Dn, 145 people), a bathhouse
+  (50 Dn, 10 workers, 99 people), then pottery (80 Dn, 20 workers, or a route; 933 people).
+- The standing brief is `tools/test/look/strategy-house-level.txt` (passed as `FORK_SIM_GOALS`); with the strategist,
+  it becomes the strategist's aim too.
+

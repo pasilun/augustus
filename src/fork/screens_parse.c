@@ -10,7 +10,7 @@
 
 static const char *ADVISORS[] = {
     "labour", "military", "imperial", "ratings", "trade", "population", "health", "education", "entertainment",
-    "religion", "finance", "chief"
+    "religion", "finance", "chief", "housing"
 };
 
 static const char *OVERLAYS[] = {
@@ -117,7 +117,7 @@ static const char *canonical(const char *word)
         { "amphitheatre", "amphitheater" }, { "ceres", "temple_ceres" }, { "neptune", "temple_neptune" },
         { "mercury", "temple_mercury" }, { "mars", "temple_mars" }, { "venus", "temple_venus" },
         { "taxes", "tax" }, { "tax_collector", "tax" }, { "markets", "market" }, { "schools", "school" },
-        { "religion_advisor", "religion" },
+        { "religion_advisor", "religion" }, { "houses", "housing" }, { "census", "housing" },
     };
     for (int i = 0; i < COUNT(ALIASES); i++) {
         if (strcmp(word, ALIASES[i].alias) == 0) {
@@ -303,6 +303,8 @@ const char *screens_menu(void)
 {
     return
         "SCREENS you can open (a look). Each is what the player sees on that screen, as text:\n"
+        "- \"housing\": what each group of houses needs next to grow (from their info panels), the cheapest fix with its "
+        "cost, and where they stand; houses that will decline first.\n"
         "- Advisors: \"labour\", \"military\", \"imperial\" (Caesar's requests, favour, salary), \"ratings\" (with the "
         "advisor's reasons and the scenario's targets), \"trade\" (each good: stock, made, used, trade setting), "
         "\"population\", \"health\", \"education\", \"entertainment\", \"religion\", \"finance\" (income and spending), "

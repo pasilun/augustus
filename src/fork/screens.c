@@ -332,12 +332,208 @@ static void imperial(char *buf, size_t size)
     }
 }
 
+// ---- The housing screen: what holds the houses back, grouped, with the cheapest fix the game's tables price ----
+
+typedef struct {
+    int id, houses, people, declining, x[3], y[3];
+    char text[200];
+    char fix[160];
+    int cost, workers;
+} house_group;
+
+static int cost_of(building_type t)
+{
+    return model_get_building(t)->cost;
+}
+
+static int workers_of(building_type t)
+{
+    return model_get_building(t)->laborers;
+}
+
+static int has_building(building_type t)
+{
+    for (building *b = building_first_of_type(t); b; b = b->next_of_type) {
+        if (b->state == BUILDING_STATE_IN_USE) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void price(const char *what, building_type a, building_type b, building_type c, house_group *g)
+{
+    building_type t[3] = { a, b, c };
+    g->cost = 0;
+    g->workers = 0;
+    for (int i = 0; i < 3; i++) {
+        if (t[i] != BUILDING_NONE) {
+            g->cost += cost_of(t[i]);
+            g->workers += workers_of(t[i]);
+        }
+    }
+    snprintf(g->fix, sizeof(g->fix), "%s", what);
+}
+
+// A good the houses lack: make it (raw material, workshop, a warehouse if none) or, if a route sells it, import it
+static void price_good(resource_type good, building_type raw, building_type workshop, house_group *g)
+{
+    char what[160];
+    if (has_building(workshop)) {
+        snprintf(what, sizeof(what), "the city makes %s: keep its workshop supplied and a market stocking it",
+            good_name(good));
+        price(what, BUILDING_NONE, BUILDING_NONE, BUILDING_NONE, g);
+    } else if (empire_can_import_resource(good)) {
+        snprintf(what, sizeof(what), "import %s on an open route (trade order), a warehouse to receive it",
+            good_name(good));
+        price(what, has_building(BUILDING_WAREHOUSE) ? BUILDING_NONE : BUILDING_WAREHOUSE, BUILDING_NONE,
+            BUILDING_NONE, g);
+    } else {
+        snprintf(what, sizeof(what), "make %s: its raw material, a workshop%s (or open a route that sells it)",
+            good_name(good), has_building(BUILDING_WAREHOUSE) ? "" : ", a warehouse");
+        price(what, raw, workshop, has_building(BUILDING_WAREHOUSE) ? BUILDING_NONE : BUILDING_WAREHOUSE, g);
+    }
+}
+
+static void lower(const char *in, char *out, size_t size)
+{
+    size_t i = 0;
+    for (; in[i] && i + 1 < size; i++) {
+        out[i] = (char) ((in[i] >= 'A' && in[i] <= 'Z') ? in[i] + 32 : in[i]);
+    }
+    out[i] = 0;
+}
+
+static void fix_for(house_group *g)
+{
+    char t[200];
+    lower(g->text, t, sizeof(t));
+    if (strstr(t, "pottery")) {
+        price_good(RESOURCE_POTTERY, BUILDING_CLAY_PIT, BUILDING_POTTERY_WORKSHOP, g);
+    } else if (strstr(t, "furniture")) {
+        price_good(RESOURCE_FURNITURE, BUILDING_TIMBER_YARD, BUILDING_FURNITURE_WORKSHOP, g);
+    } else if (strstr(t, "oil")) {
+        price_good(RESOURCE_OIL, BUILDING_OLIVE_FARM, BUILDING_OIL_WORKSHOP, g);
+    } else if (strstr(t, "wine")) {
+        price_good(RESOURCE_WINE, BUILDING_VINES_FARM, BUILDING_WINE_WORKSHOP, g);
+    } else if (strstr(t, "desirab") || strstr(t, "garden")) {
+        price("gardens and plazas around the houses (about 10 tiles); no workshops or farms beside them",
+            BUILDING_GARDENS, BUILDING_NONE, BUILDING_NONE, g);
+        g->cost *= 10;
+    } else if (strstr(t, "relig") || strstr(t, "temple") || strstr(t, "god")) {
+        price("a temple to a god whose temple does not yet reach them", BUILDING_SMALL_TEMPLE_CERES, BUILDING_NONE,
+            BUILDING_NONE, g);
+    } else if (strstr(t, "bath")) {
+        price("a bathhouse in reach", BUILDING_BATHHOUSE, BUILDING_NONE, BUILDING_NONE, g);
+    } else if (strstr(t, "barber")) {
+        price("a barber in reach", BUILDING_BARBER, BUILDING_NONE, BUILDING_NONE, g);
+    } else if (strstr(t, "hospital")) {
+        price("a hospital in reach", BUILDING_HOSPITAL, BUILDING_NONE, BUILDING_NONE, g);
+    } else if (strstr(t, "doctor") || strstr(t, "clinic") || strstr(t, "medic")) {
+        price("a doctor in reach", BUILDING_DOCTOR, BUILDING_NONE, BUILDING_NONE, g);
+    } else if (strstr(t, "academ")) {
+        price("an academy in reach", BUILDING_ACADEMY, BUILDING_NONE, BUILDING_NONE, g);
+    } else if (strstr(t, "librar")) {
+        price("a library in reach", BUILDING_LIBRARY, BUILDING_NONE, BUILDING_NONE, g);
+    } else if (strstr(t, "school") || strstr(t, "educat")) {
+        price("a school in reach", BUILDING_SCHOOL, BUILDING_NONE, BUILDING_NONE, g);
+    } else if (strstr(t, "entertain") || strstr(t, "theat") || strstr(t, "amphith")) {
+        price(has_building(BUILDING_ACTOR_COLONY) ? "a theater in reach" : "a theater and an actor colony",
+            BUILDING_THEATER, has_building(BUILDING_ACTOR_COLONY) ? BUILDING_NONE : BUILDING_ACTOR_COLONY,
+            BUILDING_NONE, g);
+    } else if (strstr(t, "fountain")) {
+        price("a fountain on land in a reservoir's range near them", BUILDING_FOUNTAIN, BUILDING_NONE, BUILDING_NONE,
+            g);
+    } else if (strstr(t, "water") || strstr(t, "well")) {
+        price("a well (tents) or a fountain near them", BUILDING_WELL, BUILDING_NONE, BUILDING_NONE, g);
+    } else if (strstr(t, "food") || strstr(t, "market")) {
+        price("a market in reach, stocked from a granary", BUILDING_MARKET, BUILDING_NONE, BUILDING_NONE, g);
+    } else {
+        price("(open a house's panel to see)", BUILDING_NONE, BUILDING_NONE, BUILDING_NONE, g);
+        g->cost = 99999;
+    }
+}
+
+static void housing(char *buf, size_t size)
+{
+    static house_group groups[80];
+    int n = 0, houses = 0, people = 0;
+    long level_people = 0;
+    for (int i = 1; i < building_count(); i++) {
+        building *b = building_get(i);
+        if (b->state != BUILDING_STATE_IN_USE || !b->house_size || b->house_population <= 0) {
+            continue;
+        }
+        houses++;
+        people += b->house_population;
+        level_people += (long) b->subtype.house_level * b->house_population;
+        int id = holding_play_house_reason(b);
+        int k = 0;
+        while (k < n && groups[k].id != id) {
+            k++;
+        }
+        if (k == n) {
+            if (n == 80) {
+                continue;
+            }
+            memset(&groups[n], 0, sizeof(groups[n]));
+            groups[n].id = id;
+            const uint8_t *text = id >= 0 && id < 62 ? lang_get_string(127, 40 + id) : 0;
+            snprintf(groups[n].text, sizeof(groups[n].text), "%s", text && text[0] ? (const char *) text : "?");
+            groups[n].declining = id < 30;
+            n++;
+        }
+        house_group *g = &groups[k];
+        if (g->houses < 3) {
+            g->x[g->houses] = b->x;
+            g->y[g->houses] = b->y;
+        }
+        g->houses++;
+        g->people += b->house_population;
+    }
+    for (int k = 0; k < n; k++) {
+        fix_for(&groups[k]);
+    }
+    // Declining houses first; then the cheapest fix (money, plus 20 Dn for each worker it takes), then most people
+    for (int a = 0; a < n; a++) {
+        for (int b = a + 1; b < n; b++) {
+            house_group *x = &groups[a], *y = &groups[b];
+            long cx = x->cost + 20L * x->workers, cy = y->cost + 20L * y->workers;
+            int swap = y->declining > x->declining || (y->declining == x->declining &&
+                (cy < cx || (cy == cx && y->people > x->people)));
+            if (swap) {
+                house_group t = *x;
+                *x = *y;
+                *y = t;
+            }
+        }
+    }
+    append(buf, size, "Housing (from each house's info panel): %d houses, %d people; a citizen's average house level %.2f "
+        "(0 small tent ... 19 luxury palace). Groups by what the houses need next, those that will decline first, then "
+        "the cheapest fix:\n", houses, people, people ? (double) level_people / people : 0.0);
+    for (int k = 0; k < n && k < 12; k++) {
+        house_group *g = &groups[k];
+        append(buf, size, "- %s%d houses, %d people: %s\n  Fix: %s", g->declining ? "WILL DECLINE: " : "", g->houses,
+            g->people, g->text, g->fix);
+        if (g->cost < 99999 && (g->cost || g->workers)) {
+            append(buf, size, " (about %d Dn, %d workers)", g->cost, g->workers);
+        }
+        append(buf, size, ". Houses at");
+        for (int i = 0; i < g->houses && i < 3; i++) {
+            append(buf, size, " (%d,%d)", g->x[i], g->y[i]);
+        }
+        append(buf, size, g->houses > 3 ? " and more.\n" : ".\n");
+    }
+}
+
 static int advisor(const char *name, char *buf, size_t size)
 {
     if (holding_advisors_screen(name, buf, size)) {
         return 1;
     }
-    if (strcmp(name, "ratings") == 0) {
+    if (strcmp(name, "housing") == 0) {
+        housing(buf, size);
+    } else if (strcmp(name, "ratings") == 0) {
         ratings(buf, size);
     } else if (strcmp(name, "finance") == 0) {
         finance(buf, size);
