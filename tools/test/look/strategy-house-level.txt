@@ -4,8 +4,11 @@ GUARDRAILS, checked every turn, before any upgrade work:
 - Caesar: favour at or above its target, every request sent on time; else send the goods or a modest gift.
 - Gods: every god's mood 50 or more (religion advisor); else a temple to that god near houses, a festival for the angriest.
 - Food: 4 months or more in the granaries and the markets stocked; else farms or imports, granaries set to get food.
-- Safety: no building close to fire or collapse, no riots; else prefects and engineers where the risk builds up.
-EACH TURN: open "housing". It groups the houses by what they need next to grow, with houses that will decline first,
+- Safety: no URGENT building on the risk screen, no riots; else a prefecture or engineers_post on a road among them.
+THE ORDER, every turn: 1) urgent losses first, even if dearer: URGENT buildings on the risk screen (fire 70+, damage
+140+), houses that WILL DECLINE, food under 2 months, a god under 30; 2) then the cheapest housing fix; 3) risk that is
+building up but not urgent: fix it when a prefect or engineer is cheap there, or when it turns urgent.
+EACH TURN: open "risk" and "housing" (one look). It groups the houses by what they need next to grow, with houses that will decline first,
 then the cheapest fix first, with its cost and where the houses stand. Fix the declining ones, then work down the list
 from the cheapest fix, a block of houses at a time; leave a fix that costs too much this year in your notes for later.
 Put a service where the houses that need it stand, not where land happens to be free. Check next turn that those houses

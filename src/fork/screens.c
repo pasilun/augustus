@@ -526,6 +526,60 @@ static void housing(char *buf, size_t size)
     }
 }
 
+
+// ---- The risk screen: buildings whose fire risk or damage is building up, the urgent ones first ----
+
+#define FIRE_URGENT 70
+#define DAMAGE_URGENT 140
+
+static void risk_kind(char *buf, size_t size, int damage)
+{
+    static unsigned char used[8192];
+    memset(used, 0, sizeof(used));
+    building_type guard = damage ? BUILDING_ENGINEERS_POST : BUILDING_PREFECTURE;
+    int count = 0, urgent = 0;
+    for (int i = 1; i < building_count(); i++) {
+        building *b = building_get(i);
+        if (b->state != BUILDING_STATE_IN_USE) {
+            continue;
+        }
+        int risk = damage ? b->damage_risk : b->fire_risk;
+        count += damage ? holding_vanilla_collapse_watch(b) : holding_vanilla_fire_watch(b);
+        urgent += risk >= (damage ? DAMAGE_URGENT : FIRE_URGENT);
+    }
+    append(buf, size, "%s: %d buildings building up, %d URGENT (%s at %d). Fix: %s on a road among them (%d Dn, %d "
+        "workers; its walker resets the risk of what it passes)%s.\n", damage ? "Damage" : "Fire risk", count, urgent,
+        damage ? "collapse at 200, urgent" : "fire at 100, urgent", damage ? DAMAGE_URGENT : FIRE_URGENT,
+        damage ? "an engineers_post" : "a prefecture", cost_of(guard), workers_of(guard),
+        has_building(guard) ? "" : "; THE CITY HAS NONE");
+    for (int k = 0; k < 10 && k < count; k++) {
+        int best = 0, worst = -1;
+        for (int i = 1; i < building_count() && i < 8192; i++) {
+            building *b = building_get(i);
+            int risk = damage ? b->damage_risk : b->fire_risk;
+            if (!used[i] && (damage ? holding_vanilla_collapse_watch(b) : holding_vanilla_fire_watch(b)) &&
+                risk > worst) {
+                best = i;
+                worst = risk;
+            }
+        }
+        if (!best) {
+            break;
+        }
+        used[best] = 1;
+        building *b = building_get(best);
+        append(buf, size, "- %s%s at (%d,%d): %d\n", worst >= (damage ? DAMAGE_URGENT : FIRE_URGENT) ? "URGENT " : "",
+            b->house_size ? "house" : building_name(b->type), b->x, b->y, worst);
+    }
+}
+
+static void risk(char *buf, size_t size)
+{
+    append(buf, size, "Risks (what the fire and damage overlays show, worst first):\n");
+    risk_kind(buf, size, 0);
+    risk_kind(buf, size, 1);
+}
+
 static int advisor(const char *name, char *buf, size_t size)
 {
     if (holding_advisors_screen(name, buf, size)) {
@@ -533,6 +587,8 @@ static int advisor(const char *name, char *buf, size_t size)
     }
     if (strcmp(name, "housing") == 0) {
         housing(buf, size);
+    } else if (strcmp(name, "risk") == 0) {
+        risk(buf, size);
     } else if (strcmp(name, "ratings") == 0) {
         ratings(buf, size);
     } else if (strcmp(name, "finance") == 0) {

@@ -26,6 +26,7 @@ static void test_parse_look(void)
     CHECK(screens_parse_look("religion", &l, error, sizeof(error)) && l.kind == SCREEN_ADVISOR);
     CHECK(screens_parse_look("housing", &l, error, sizeof(error)) && l.kind == SCREEN_ADVISOR &&
         strcmp(l.name, "housing") == 0);
+    CHECK(screens_parse_look("risks", &l, error, sizeof(error)) && strcmp(l.name, "risk") == 0);
     CHECK(screens_parse_look("overlay religion", &l, error, sizeof(error)) && l.kind == SCREEN_OVERLAY);
     CHECK(screens_parse_look("health 10 10 20 20", &l, error, sizeof(error)) && l.kind == SCREEN_OVERLAY &&
         l.has_rect);
