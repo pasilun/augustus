@@ -946,6 +946,10 @@ static int governance_run(const char *mode, int months, void (*pump_window_event
             print_governance_year(m / 12, &t);
         }
     }
+    const char *save_out = getenv("FORK_SIM_SAVE_OUT"); // the city as the run left it, for a picture of it
+    if (save_out && *save_out) {
+        printf("{\"saved\":\"%s\",\"ok\":%d}\n", save_out, game_file_write_saved_game(save_out));
+    }
     if (months % 12) { // a run that ends mid-year still gets its pillars: year -1 is the end of the run
         printf("{\"final_month\":%d}\n", months);
         print_governance_year(-1, &t);

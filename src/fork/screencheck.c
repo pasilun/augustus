@@ -82,6 +82,7 @@ static struct {
     int failures;
     int home_dx, home_dy;      /**< how far the map was scrolled to show the new home city */
     int quarters_before;       /**< the old city's quarters before the report step's quarter */
+    int cityshot;
 } data;
 
 static long elapsed_ms(void)
@@ -146,6 +147,10 @@ void fork_screencheck_on_frame(void)
     if (!data.checked_env) {
         data.checked_env = 1;
         data.save = getenv("FORK_SCREENCHECK");
+        if (getenv("FORK_CITYSHOT")) { // one picture of the whole city, then quit (tools/test/look/cityshot.sh)
+            data.save = getenv("FORK_CITYSHOT");
+            data.cityshot = 1;
+        }
         if (!data.save || !*data.save) {
             data.step = STEP_DONE;
             return;
@@ -171,6 +176,13 @@ void fork_screencheck_on_frame(void)
             next(STEP_CITY);
             break;
         case STEP_CITY:
+            if (data.cityshot && ready()) {
+                graphics_save_screenshot(SCREENSHOT_FULL_CITY);
+                printf("[fork screencheck] cityshot done\n");
+                fflush(stdout);
+                fork_shutdown();
+                exit(0);
+            }
             if (ready()) {
                 shot("01 city view: nothing drawn over the city");
                 data.request_id = start_request();
