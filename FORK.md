@@ -1190,3 +1190,29 @@ directives at month 1 and month 13). Answers and directives: `tools/test/look/ex
 what holds them back, food, risks, coverage) or a 5-year run; and a save or exam where the gap between left alone
 and good play is large (the break exams, or 21-25 to 21-30 with Patrik's result).
 
+### The fixed test: a scorecard and an exam set that separate play (11 December, cloud)
+
+Every year line of a governance run is now followed by a `card` line: `house_level` (a citizen's average house level,
+0 small tent ... 19 luxury palace), `declining`, `stuck` (houses that cannot grow), `prosperity_max` (what the houses
+allow), `fire_watch`, `collapse_watch`, `food_months`, `religion` (mean temple coverage), `school`, `theater`.
+Free arms, 24 months, left alone vs the able rule governor (this binary):
+
+| Exam | Arm | People | House level | Culture | Ruins | Fire watch | Religion | School |
+|---|---|---|---|---|---|---|---|---|
+| 21-43 as saved | left alone | 1,861 | 5.36 | 24 | 1 | 4 | 84 | 22 |
+| 21-43 as saved | able | 2,303 | 5.06 | 19 | 0 | 9 | 71 | 17 |
+| 21-43 no prefects | left alone | 5 | 0 | 0 | 106 | 8 | 0 | 0 |
+| 21-43 no prefects | able | 2,329 | 5.05 | 14 | 0 | 4 | 70 | 17 |
+| 21-43 no temples | left alone | 800 | 0.89 | 49 | 48 | 1 | 0 | 51 |
+| 21-43 no temples | able | 1,530 | 3.02 | 35 | 21 | 8 | 88 | 33 |
+| 21-43 no engineers | left alone | 0 | 0 | 0 | 120 | 0 | 0 | 0 |
+| 21-43 no engineers | able | 1,924 | 5.38 | 24 | 0 | 1 | 81 | 21 |
+
+- The rule governor's people come from tents: on the saved city it adds 37 houses but lowers the average house
+  level, culture and coverage. The card shows that trade-off; people alone hid it.
+- Prosperity (1-10) and peace (0-8) still do not separate any arms in 24 months; they need a 5-year run.
+- `stuck` counts nearly every house and `declining` is nearly always 0: not useful yet.
+- **The exam set for model arms:** 21-43 as saved (steady play), no prefects (a crisis), no temples (the largest gap
+  on most measures). A model passes an exam when it beats both baselines on people or house level and is not below
+  left alone on ruins, culture or coverage. About 24 turns an arm; through the game's API about $0.03 with Haiku.
+

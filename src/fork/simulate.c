@@ -4,6 +4,7 @@
 #include "fork/holding_sim.h"
 #include "fork/holding_play.h"
 #include "fork/holding_vanilla.h"
+#include "city/culture.h"
 #include "fork/screens.h"
 #include "fork/controls.h"
 #include "city/ratings.h"
@@ -812,6 +813,40 @@ static void governance_quarter(int able, int quarter, governance_totals *t)
     }
 }
 
+// The scorecard (every year line): what a governor can move within two years, besides people. Average house level
+// of a citizen (0 small tent ... 19 luxury palace), houses that will decline or cannot grow, the prosperity the
+// houses allow, buildings with fire or collapse risk building up, and how far temples, schools, theaters and
+// doctors reach.
+static void print_card(int year)
+{
+    long level_people = 0;
+    int people = 0, declining = 0, stuck = 0, fire = 0, collapse = 0;
+    for (int i = 1; i < building_count(); i++) {
+        building *b = building_get(i);
+        if (b->state != BUILDING_STATE_IN_USE) {
+            continue;
+        }
+        fire += holding_vanilla_fire_watch(b);
+        collapse += holding_vanilla_collapse_watch(b);
+        if (b->house_size && b->house_population > 0) {
+            level_people += (long) b->subtype.house_level * b->house_population;
+            people += b->house_population;
+            int reason = holding_play_house_reason(b);
+            declining += reason < 30;
+            stuck += reason >= 30;
+        }
+    }
+    int religion = 0;
+    for (int god = 0; god < 5; god++) {
+        religion += city_culture_coverage_religion(god);
+    }
+    printf("{\"card\":%d,\"house_level\":%.2f,\"declining\":%d,\"stuck\":%d,\"prosperity_max\":%d,\"fire_watch\":%d,"
+        "\"collapse_watch\":%d,\"food_months\":%d,\"religion\":%d,\"school\":%d,\"theater\":%d,\"doctor_people\":%d}\n",
+        year, people ? (double) level_people / people : 0.0, declining, stuck, city_ratings_prosperity_max(), fire,
+        collapse, city_resource_food_supply_months(), religion / 5, city_culture_coverage_school(),
+        city_culture_coverage_theater(), city_health_get_population_with_clinic_access());
+}
+
 static void print_governance_year(int year, const governance_totals *t)
 {
     holding_status s;
@@ -829,6 +864,7 @@ static void print_governance_year(int year, const governance_totals *t)
         scenario_criteria_prosperity_enabled() ? scenario_criteria_prosperity() : 0,
         scenario_criteria_peace_enabled() ? scenario_criteria_peace() : 0,
         scenario_criteria_favor_enabled() ? scenario_criteria_favor() : 0);
+    print_card(year);
     fflush(stdout);
 }
 
