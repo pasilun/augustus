@@ -1,0 +1,577 @@
+#include "fork/plays.h"
+
+#include "fork/controls.h"
+#include "fork/holding_sim.h"
+#include "fork/holding_vanilla.h"
+#include "fork/screens.h"
+
+#include "building/building.h"
+#include "building/construction.h"
+#include "building/properties.h"
+#include "building/storage.h"
+#include "building/type.h"
+#include "city/constants.h"
+#include "city/culture.h"
+#include "city/finance.h"
+#include "city/gods.h"
+#include "city/resource.h"
+#include "core/lang.h"
+#include "empire/city.h"
+#include "game/file.h"
+#include "game/resource.h"
+#include "map/grid.h"
+#include "map/road_network.h"
+#include "map/terrain.h"
+
+#include "cJSON/cJSON.h"
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#define MAX_CANDIDATES 8
+#define FIRE_WATCH 30
+#define DAMAGE_WATCH 60
+#define FIRE_URGENT 70
+#define DAMAGE_URGENT 140
+#define RESERVE 500 // money a play leaves in the treasury
+
+static void append(char *buf, size_t size, const char *format, ...)
+{
+    size_t used = strlen(buf);
+    if (used + 1 >= size) {
+        return;
+    }
+    va_list args;
+    va_start(args, format);
+    vsnprintf(buf + used, size - used, format, args);
+    va_end(args);
+}
+
+static const char *good_name(resource_type r)
+{
+    const resource_data *d = resource_get_data(r);
+    return d && d->text ? (const char *) d->text : "?";
+}
+
+static int size_of(building_type t)
+{
+    const building_properties *p = building_properties_for_type(t);
+    return p && p->size > 0 ? p->size : 1;
+}
+
+static int needs_workers(building_type t)
+{
+    return model_get_building(t)->laborers > 0;
+}
+
+// ---- Roads: which network a plot's road belongs to, and joining it to the city's ----
+
+static int plot_network(int x, int y, int size)
+{
+    for (int dy = -1; dy <= size; dy++) {
+        for (int dx = -1; dx <= size; dx++) {
+            if (dx >= 0 && dx < size && dy >= 0 && dy < size) {
+                continue;
+            }
+            int px = x + dx, py = y + dy;
+            if (map_grid_is_inside(px, py, 1) && map_terrain_is(map_grid_offset(px, py), TERRAIN_ROAD)) {
+                int net = map_road_network_get(map_grid_offset(px, py));
+                if (net) {
+                    return net;
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+// The city's network: the one most buildings stand on
+static int main_network(void)
+{
+    map_road_network_update();
+    static int count[256];
+    memset(count, 0, sizeof(count));
+    for (int i = 1; i < building_count(); i++) {
+        building *b = building_get(i);
+        if (b->state == BUILDING_STATE_IN_USE && b->grid_offset && b == building_main(b)) {
+            int net = plot_network(b->x, b->y, b->size ? b->size : 1);
+            if (net > 0 && net < 256) {
+                count[net]++;
+            }
+        }
+    }
+    int best = 0;
+    for (int n = 1; n < 256; n++) {
+        if (count[n] > count[best]) {
+            best = n;
+        }
+    }
+    return best;
+}
+
+static int drag_road(int x1, int y1, int x2, int y2)
+{
+    int before = city_finance_treasury();
+    building_construction_set_type(BUILDING_ROAD, 0);
+    building_construction_start(x1, y1, map_grid_offset(x1, y1));
+    building_construction_update(x2, y2, map_grid_offset(x2, y2));
+    building_construction_place();
+    building_construction_clear_type();
+    map_road_network_update();
+    return before - city_finance_treasury();
+}
+
+// Joins a plot's road to the city's network: a road from the plot's edge to the nearest tile of that network
+static int connect(int x, int y, int size, int main_net, char *report, size_t rsize)
+{
+    if (!main_net || plot_network(x, y, size) == main_net) {
+        return 1;
+    }
+    for (int r = 1; r <= 25; r++) {
+        for (int dy = -r; dy < size + r; dy++) {
+            for (int dx = -r; dx < size + r; dx++) {
+                if (dx > -r && dx < size + r - 1 && dy > -r && dy < size + r - 1) {
+                    continue; // the ring only
+                }
+                int tx = x + dx, ty = y + dy;
+                if (!map_grid_is_inside(tx, ty, 1) || !map_terrain_is(map_grid_offset(tx, ty), TERRAIN_ROAD) ||
+                    map_road_network_get(map_grid_offset(tx, ty)) != main_net) {
+                    continue;
+                }
+                int sx = tx < x - 1 ? x - 1 : tx > x + size ? x + size : tx;
+                int sy = ty < y - 1 ? y - 1 : ty > y + size ? y + size : ty;
+                if (sx >= x && sx < x + size && sy >= y && sy < y + size) {
+                    sy = ty < y ? y - 1 : y + size;
+                }
+                int spent = drag_road(sx, sy, tx, ty);
+                int ok = plot_network(x, y, size) == main_net;
+                append(report, rsize, "- road from (%d,%d) to the city's roads at (%d,%d): %s (%d Dn).\n", sx, sy, tx, ty,
+                    ok ? "joined" : "did not join", spent);
+                return ok;
+            }
+        }
+    }
+    append(report, rsize, "- no road of the city within 25 tiles of (%d,%d).\n", x, y);
+    return 0;
+}
+
+// ---- Sites: the nearest plot the game accepts, on the city's roads if possible ----
+
+static int find_site(building_type t, int cx, int cy, int radius, int main_net, int *ox, int *oy)
+{
+    int size = size_of(t), fallback = 0, fx = 0, fy = 0;
+    for (int r = 0; r <= radius; r++) {
+        for (int dy = -r; dy <= r; dy++) {
+            for (int dx = -r; dx <= r; dx++) {
+                if (abs(dx) != r && abs(dy) != r) {
+                    continue;
+                }
+                int x = cx + dx, y = cy + dy;
+                if (!map_grid_is_inside(x, y, size) || holding_vanilla_why_not_clear(x, y, size) ||
+                    !holding_vanilla_fits(t, x, y, size)) {
+                    continue;
+                }
+                if (!needs_workers(t) || plot_network(x, y, size) == main_net) {
+                    *ox = x;
+                    *oy = y;
+                    return 1;
+                }
+                if (!fallback) {
+                    fallback = 1;
+                    fx = x;
+                    fy = y;
+                }
+            }
+        }
+    }
+    if (fallback) {
+        *ox = fx;
+        *oy = fy;
+        return 2; // fits, but its road must be joined to the city's
+    }
+    return 0;
+}
+
+static int place(building_type t, int cx, int cy, int radius, int main_net, char *report, size_t size)
+{
+    int x, y;
+    int found = find_site(t, cx, cy, radius, main_net, &x, &y);
+    if (!found) {
+        append(report, size, "- no plot for %s within %d tiles of (%d,%d).\n",
+            (const char *) lang_get_building_type_string(t), radius, cx, cy);
+        return 0;
+    }
+    if (!controls_build_type(t, x, y, report, size)) {
+        return 0;
+    }
+    if (needs_workers(t)) {
+        connect(x, y, size_of(t), main_net, report, size);
+    }
+    return 1;
+}
+
+// ---- The plays ----
+
+static building *first_in_use(building_type t)
+{
+    for (building *b = building_first_of_type(t); b; b = b->next_of_type) {
+        if (b->state == BUILDING_STATE_IN_USE || b->state == BUILDING_STATE_CREATED) {
+            return b;
+        }
+    }
+    return 0;
+}
+
+static void set_accepts(building *w, resource_type r)
+{
+    building_storage data = *building_storage_get(w->storage_id);
+    if (data.resource_state[r].state == BUILDING_STORAGE_STATE_NOT_ACCEPTING) {
+        data.resource_state[r].state = BUILDING_STORAGE_STATE_ACCEPTING;
+        building_storage_set_data(w->storage_id, data);
+    }
+}
+
+static int market_has(resource_type r)
+{
+    for (building *m = building_first_of_type(BUILDING_MARKET); m; m = m->next_of_type) {
+        if (m->state == BUILDING_STATE_IN_USE && m->resources[r] > 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// Industry for a good, end to end: workshop by a warehouse on the city's roads, the raw material (made here or
+// imported), every part joined to the city's roads, warehouses on that network taking both, no export of what the
+// houses need. Idempotent: each quarter it adds only what is missing.
+static void industry(resource_type good, char *report, size_t size)
+{
+    resource_supply_chain chain[2];
+    if (!resource_get_supply_chain_for_good(chain, good)) {
+        append(report, size, "- %s has no supply chain.\n", good_name(good));
+        return;
+    }
+    resource_type raw = chain[0].raw_material;
+    building_type workshop = resource_get_data(good)->industry;
+    building_type producer = resource_get_data(raw)->industry;
+    int main_net = main_network();
+    building *anchor = 0;
+    for (building *w = building_first_of_type(BUILDING_WAREHOUSE); w; w = w->next_of_type) {
+        if (w->state == BUILDING_STATE_IN_USE && (!anchor || plot_network(w->x, w->y, 3) == main_net)) {
+            anchor = w;
+        }
+    }
+    if (!anchor) {
+        building *h = first_in_use(BUILDING_MARKET);
+        if (h && place(BUILDING_WAREHOUSE, h->x, h->y, 12, main_net, report, size)) {
+            anchor = first_in_use(BUILDING_WAREHOUSE);
+        }
+    }
+    int ax = anchor ? anchor->x : 0, ay = anchor ? anchor->y : 0;
+    if (!first_in_use(workshop) && city_finance_treasury() > RESERVE) {
+        place(workshop, ax, ay, 15, main_net, report, size);
+    }
+    if (!first_in_use(producer) && empire_can_produce_resource(raw) && city_finance_treasury() > RESERVE) {
+        place(producer, ax, ay, 45, main_net, report, size);
+    } else if (!first_in_use(producer) && empire_can_import_resource(raw) &&
+        !(city_resource_trade_status(raw) & TRADE_STATUS_IMPORT)) {
+        city_resource_cycle_trade_status(raw, TRADE_STATUS_IMPORT);
+        append(report, size, "- %s set to import (the land has none).\n", good_name(raw));
+    }
+    building_type parts[2] = { workshop, producer };
+    for (int k = 0; k < 2; k++) {
+        for (building *b = building_first_of_type(parts[k]); b; b = b->next_of_type) {
+            if (b->state == BUILDING_STATE_IN_USE && plot_network(b->x, b->y, b->size ? b->size : 1) != main_net) {
+                connect(b->x, b->y, b->size ? b->size : 1, main_net, report, size);
+            }
+        }
+    }
+    for (building *w = building_first_of_type(BUILDING_WAREHOUSE); w; w = w->next_of_type) {
+        if (w->state == BUILDING_STATE_IN_USE && plot_network(w->x, w->y, 3) == main_net) {
+            set_accepts(w, raw);
+            set_accepts(w, good);
+        }
+    }
+    if (city_resource_trade_status(good) & TRADE_STATUS_EXPORT) {
+        city_resource_cycle_trade_status(good, TRADE_STATUS_EXPORT);
+        append(report, size, "- %s no longer exported: the houses need it.\n", good_name(good));
+    }
+    append(report, size, "- %s chain: workshop %s, %s %s, markets %s.\n", good_name(good),
+        first_in_use(workshop) ? "stands" : "missing", good_name(raw), first_in_use(producer) ? "made here" :
+        city_resource_trade_status(raw) & TRADE_STATUS_IMPORT ? "imported" : "missing",
+        market_has(good) ? "stock it" : "do not have it yet");
+}
+
+static int lowest_god(void)
+{
+    int best = 0;
+    for (int g = 1; g < 5; g++) {
+        if (city_culture_coverage_religion(g) < city_culture_coverage_religion(best)) {
+            best = g;
+        }
+    }
+    return best;
+}
+
+// Lift a group of houses: the building their info panel asks for, on the city's roads as close to them as it fits
+static void lift(int reason, char *report, size_t size)
+{
+    screens_house_need needs[40];
+    int n = screens_house_needs(needs, 40);
+    const screens_house_need *g = 0;
+    for (int i = 0; i < n && !g; i++) {
+        g = needs[i].reason == reason ? &needs[i] : 0;
+    }
+    if (!g || !g->fix_type) {
+        append(report, size, "- no group of houses with that need, or no building fixes it.\n");
+        return;
+    }
+    int main_net = main_network();
+    building_type t = (building_type) g->fix_type;
+    if (t == BUILDING_GARDENS) { // gardens on clear tiles among the houses
+        int placed = 0;
+        for (int r = 1; r <= 4 && placed < 6; r++) {
+            for (int dy = -r; dy <= r && placed < 6; dy++) {
+                for (int dx = -r; dx <= r && placed < 6; dx++) {
+                    int x = g->cx + dx, y = g->cy + dy;
+                    if ((abs(dx) == r || abs(dy) == r) && map_grid_is_inside(x, y, 1) &&
+                        !holding_vanilla_why_not_clear(x, y, 1) && city_finance_treasury() > RESERVE) {
+                        building_construction_set_type(BUILDING_GARDENS, 0);
+                        building_construction_start(x, y, map_grid_offset(x, y));
+                        building_construction_update(x, y, map_grid_offset(x, y));
+                        building_construction_place();
+                        building_construction_clear_type();
+                        placed++;
+                    }
+                }
+            }
+        }
+        append(report, size, "- gardens on %d tiles around (%d,%d).\n", placed, g->cx, g->cy);
+        return;
+    }
+    if (t == BUILDING_SMALL_TEMPLE_CERES) {
+        t = (building_type) (BUILDING_SMALL_TEMPLE_CERES + lowest_god());
+    }
+    if (t == BUILDING_FOUNTAIN && !map_terrain_is(map_grid_offset(g->cx, g->cy), TERRAIN_RESERVOIR_RANGE)) {
+        t = BUILDING_WELL;
+    }
+    place(t, g->cx, g->cy, 8, main_net, report, size);
+    if (t == BUILDING_THEATER && !first_in_use(BUILDING_ACTOR_COLONY)) {
+        place(BUILDING_ACTOR_COLONY, g->cx, g->cy, 15, main_net, report, size);
+    }
+}
+
+// Safety sweep: a prefecture or an engineers' post on the city's roads beside the worst risks, unless one is near
+static void safety(char *report, size_t size)
+{
+    int main_net = main_network();
+    for (int kind = 0; kind < 2; kind++) {
+        building_type guard = kind ? BUILDING_ENGINEERS_POST : BUILDING_PREFECTURE;
+        int placed = 0;
+        for (int round = 0; round < 3 && placed < 2; round++) {
+            building *worst = 0;
+            int worst_risk = kind ? DAMAGE_WATCH - 1 : FIRE_WATCH - 1;
+            for (int i = 1; i < building_count(); i++) {
+                building *b = building_get(i);
+                int risk = kind ? b->damage_risk : b->fire_risk;
+                if (b->state != BUILDING_STATE_IN_USE || risk <= worst_risk) {
+                    continue;
+                }
+                int guarded = 0;
+                for (building *p = building_first_of_type(guard); p && !guarded; p = p->next_of_type) {
+                    guarded = (p->state == BUILDING_STATE_IN_USE || p->state == BUILDING_STATE_CREATED) &&
+                        abs(p->x - b->x) + abs(p->y - b->y) <= 6;
+                }
+                if (!guarded) {
+                    worst = b;
+                    worst_risk = risk;
+                }
+            }
+            if (!worst || city_finance_treasury() < RESERVE) {
+                break;
+            }
+            placed += place(guard, worst->x, worst->y, 6, main_net, report, size);
+        }
+    }
+}
+
+int plays_execute(const play *p, char *report, size_t size)
+{
+    int before = city_finance_treasury();
+    switch (p->kind) {
+        case PLAY_INDUSTRY: industry((resource_type) p->param, report, size); break;
+        case PLAY_LIFT: lift(p->param, report, size); break;
+        case PLAY_SAFETY: safety(report, size); break;
+        default: break;
+    }
+    return before - city_finance_treasury();
+}
+
+// ---- Candidates, the score, and the chooser ----
+
+static int risk_count(int urgent_only)
+{
+    int n = 0;
+    for (int i = 1; i < building_count(); i++) {
+        building *b = building_get(i);
+        if (b->state == BUILDING_STATE_IN_USE) {
+            n += urgent_only ? (b->fire_risk >= FIRE_URGENT || b->damage_risk >= DAMAGE_URGENT) :
+                (b->fire_risk >= FIRE_WATCH || b->damage_risk >= DAMAGE_WATCH);
+        }
+    }
+    return n;
+}
+
+int plays_candidates(play *out, int max)
+{
+    int n = 0;
+    memset(out, 0, sizeof(play) * (size_t) max);
+    snprintf(out[n++].label, sizeof(out[0].label), "nothing");
+    if (risk_count(0) && n < max) {
+        out[n].kind = PLAY_SAFETY;
+        snprintf(out[n++].label, sizeof(out[0].label), "safety sweep (%d at risk)", risk_count(0));
+    }
+    screens_house_need needs[40];
+    int k = screens_house_needs(needs, 40), lifts = 0, goods = 0;
+    for (int i = 0; i < k && n < max; i++) {
+        const screens_house_need *g = &needs[i];
+        if (g->good) {
+            int dup = 0;
+            for (int j = 0; j < n; j++) {
+                dup |= out[j].kind == PLAY_INDUSTRY && out[j].param == g->good;
+            }
+            if (!dup && goods < 2) {
+                out[n].kind = PLAY_INDUSTRY;
+                out[n].param = g->good;
+                snprintf(out[n++].label, sizeof(out[0].label), "industry %s (%d people wait)", good_name(g->good),
+                    g->people);
+                goods++;
+            }
+        } else if (g->fix_type && lifts < 3 && g->cost + RESERVE < city_finance_treasury()) {
+            out[n].kind = PLAY_LIFT;
+            out[n].param = g->reason;
+            snprintf(out[n++].label, sizeof(out[0].label), "lift %d houses, %d people (%.50s)", g->houses, g->people,
+                g->text);
+            lifts++;
+        }
+    }
+    return n;
+}
+
+double plays_score(void)
+{
+    long level = 0;
+    int people = 0, ruins = 0;
+    for (int i = 1; i < building_count(); i++) {
+        building *b = building_get(i);
+        if (b->state == BUILDING_STATE_IN_USE && b->house_size && b->house_population > 0) {
+            level += (long) b->subtype.house_level * b->house_population;
+            people += b->house_population;
+        }
+        ruins += b->state == BUILDING_STATE_RUBBLE;
+    }
+    double score = people ? 100.0 * (double) level / people : 0;
+    score += people / 100.0;
+    score -= ruins * 0.5;
+    if (city_finance_treasury() < 0) {
+        score -= 50;
+    }
+    if (city_resource_food_supply_months() < 1) {
+        score -= 10;
+    }
+    return score;
+}
+
+// The rule's order: urgent risk first, then the lifts (cheapest first, as the housing report sorts them), then the
+// industries, then risk that is only building up
+static int rule_rank(const play *p, int urgent)
+{
+    switch (p->kind) {
+        case PLAY_SAFETY: return urgent ? 0 : 3;
+        case PLAY_LIFT: return 1;
+        case PLAY_INDUSTRY: return 2;
+        default: return 9;
+    }
+}
+
+void plays_quarter(int quarter, const char *chooser, int tryout_months, void (*run_month)(void))
+{
+    play c[MAX_CANDIDATES];
+    int n = plays_candidates(c, MAX_CANDIDATES);
+    int tryout = chooser && strcmp(chooser, "tryout") == 0 && run_month;
+    int order[MAX_CANDIDATES], k = 0;
+    static char scratch[8192];
+    if (tryout) {
+        // Each candidate alone on a copy of the city, months ahead; then every one that beats doing nothing, best first
+        char copy[64];
+        snprintf(copy, sizeof(copy), "fork_tryout_%d.svx", (int) getpid());
+        if (game_file_write_saved_game(copy)) {
+            for (int i = 0; i < n; i++) {
+                scratch[0] = 0;
+                plays_execute(&c[i], scratch, sizeof(scratch));
+                for (int m = 0; m < tryout_months; m++) {
+                    run_month();
+                }
+                c[i].score = plays_score();
+                game_file_load_saved_game(copy);
+            }
+            remove(copy);
+        }
+        for (int i = 1; i < n; i++) {
+            if (c[i].score > c[0].score + 0.05) {
+                order[k++] = i;
+            }
+        }
+        for (int a = 0; a < k; a++) {
+            for (int b = a + 1; b < k; b++) {
+                if (c[order[b]].score > c[order[a]].score) {
+                    int t = order[a];
+                    order[a] = order[b];
+                    order[b] = t;
+                }
+            }
+        }
+    } else {
+        int urgent = risk_count(1) > 0;
+        for (int rank = 0; rank < 4; rank++) {
+            for (int i = 1; i < n; i++) {
+                if (rule_rank(&c[i], urgent) == rank) {
+                    order[k++] = i;
+                }
+            }
+        }
+    }
+    static char report[12288];
+    report[0] = 0;
+    int spent = 0;
+    cJSON *line = cJSON_CreateObject();
+    cJSON_AddNumberToObject(line, "quarter", quarter + 1);
+    cJSON *list = cJSON_AddArrayToObject(line, "candidates");
+    for (int i = 0; i < n; i++) {
+        cJSON *o = cJSON_CreateObject();
+        cJSON_AddStringToObject(o, "play", c[i].label);
+        if (tryout) {
+            cJSON_AddNumberToObject(o, "score", (double) ((int) (c[i].score * 10)) / 10.0);
+        }
+        cJSON_AddItemToArray(list, o);
+    }
+    cJSON *done = cJSON_AddArrayToObject(line, "done");
+    for (int j = 0; j < k; j++) {
+        if (city_finance_treasury() < RESERVE) {
+            append(report, sizeof(report), "- the rest waits: the treasury is at its reserve.\n");
+            break;
+        }
+        spent += plays_execute(&c[order[j]], report, sizeof(report));
+        cJSON_AddItemToArray(done, cJSON_CreateString(c[order[j]].label));
+    }
+    cJSON_AddNumberToObject(line, "spent", spent);
+    cJSON_AddStringToObject(line, "report", report);
+    char *text = cJSON_PrintUnformatted(line);
+    printf("%s\n", text);
+    fflush(stdout);
+    cJSON_free(text);
+    cJSON_Delete(line);
+}

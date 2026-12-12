@@ -23,7 +23,7 @@ row = dict(date=datetime.date.today().isoformat(), commit=commit, save=save, exa
            progress=progress, people=y['people'], culture=y['culture'], prosperity=y['prosperity'], peace=y['peace'],
            favour=y['favour'], house_level=c['house_level'], ruins=y['ruins'], fire_watch=c['fire_watch'],
            religion=c['religion'], school=c['school'], theater=c['theater'], food_months=c['food_months'],
-           treasury=y['treasury'], requests=sum(d['requests'] for d in turns), chars=sum(d['chars'] for d in turns),
+           treasury=y['treasury'], requests=sum(d.get('requests', 0) for d in turns), chars=sum(d.get('chars', 0) for d in turns),
            picture=picture)
 new = not os.path.exists(CSV)
 with open(CSV, 'a', newline='') as f:

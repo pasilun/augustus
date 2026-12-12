@@ -7,6 +7,7 @@
 #include "city/culture.h"
 #include "fork/screens.h"
 #include "fork/controls.h"
+#include "fork/plays.h"
 #include "empire/city.h"
 #include "game/resource.h"
 #include "city/ratings.h"
@@ -1045,8 +1046,17 @@ static void print_governance_year(int year, const governance_totals *t)
     fflush(stdout);
 }
 
+static void (*plays_pump)(void);
+
+static void plays_run_month(void)
+{
+    fork_background_run_month(plays_pump);
+}
+
 static int governance_run(const char *mode, int months, void (*pump_window_events)(void))
 {
+    int plays = strcmp(mode, "plays") == 0; // the automatic city manager (plays.c), no model
+    plays_pump = pump_window_events;
     int able = strcmp(mode, "able") == 0;
     int vanilla = strncmp(mode, "map", 3) == 0;
     int look = strcmp(mode, "look") == 0; // the governor opens the game's screens itself (screens.c)
@@ -1098,7 +1108,10 @@ static int governance_run(const char *mode, int months, void (*pump_window_event
                 sim_exam_audit_check();
             }
             holding_sim_remove_herds();
-            if (use_llm) {
+            if (plays) {
+                plays_quarter((m - 1) / 3, getenv("FORK_SIM_CHOOSER") ? getenv("FORK_SIM_CHOOSER") : "rule",
+                    getenv("FORK_SIM_TRYOUT_MONTHS") ? atoi(getenv("FORK_SIM_TRYOUT_MONTHS")) : 6, plays_run_month);
+            } else if (use_llm) {
                 // the model's turns run on their own clock (FORK_SIM_EVERY months)
             } else if (!idle) {
                 governance_quarter(able, (m - 1) / 3, &t);

@@ -106,7 +106,11 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
-**Latest (12 December):** Patrik: **no game development until city management is automated.** The only goal now is
+**Latest (12 December, evening):** the first three plays and both choosers are built (FORK.md "The plays, built and
+tested free"): on 36-month free tests house level rises on 21-43 (5.90 to 6.34) and 21-25 (5.05 to 5.79) with tryouts;
+food ran out on 21-25. Next: the food play and a money guardrail, then trade and housing expansion.
+
+**Earlier (12 December):** Patrik: **no game development until city management is automated.** The only goal now is
 an automatic city manager that raises house level on a built city within the guardrails: competent *plays* the game
 carries out (industry end to end, lift a block, safety sweep first), chosen by trying candidates forward on a copy of
 the city (A with B). No slice brief, team consults, characters, letters or feature switches until it works. Plan and

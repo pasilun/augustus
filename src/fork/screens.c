@@ -351,6 +351,9 @@ static void imperial(char *buf, size_t size)
 
 typedef struct {
     int id, houses, people, declining, x[3], y[3];
+    long sx, sy;
+    building_type fix_type;
+    resource_type good;
     char text[200];
     char fix[160];
     int cost, workers;
@@ -379,6 +382,7 @@ static int has_building(building_type t)
 static void price(const char *what, building_type a, building_type b, building_type c, house_group *g)
 {
     building_type t[3] = { a, b, c };
+    g->fix_type = a;
     g->cost = 0;
     g->workers = 0;
     for (int i = 0; i < 3; i++) {
@@ -393,6 +397,7 @@ static void price(const char *what, building_type a, building_type b, building_t
 // A good the houses lack: make it (raw material, workshop, a warehouse if none) or, if a route sells it, import it
 static void price_good(resource_type good, building_type raw, building_type workshop, house_group *g)
 {
+    g->good = good;
     char what[160];
     if (has_building(workshop)) {
         snprintf(what, sizeof(what), "the city makes %s: keep its workshop supplied and a market stocking it",
@@ -469,6 +474,9 @@ static void fix_for(house_group *g)
     }
 }
 
+static house_group *last_groups;
+static int last_n;
+
 static void housing(char *buf, size_t size)
 {
     static house_group groups[80];
@@ -505,10 +513,14 @@ static void housing(char *buf, size_t size)
         }
         g->houses++;
         g->people += b->house_population;
+        g->sx += b->x;
+        g->sy += b->y;
     }
     for (int k = 0; k < n; k++) {
         fix_for(&groups[k]);
     }
+    last_groups = groups;
+    last_n = n;
     // Declining houses first; then the cheapest fix (money, plus 20 Dn for each worker it takes), then most people
     for (int a = 0; a < n; a++) {
         for (int b = a + 1; b < n; b++) {
@@ -541,6 +553,33 @@ static void housing(char *buf, size_t size)
     }
 }
 
+
+int screens_house_needs(screens_house_need *out, int max)
+{
+    static char scratch[16384];
+    scratch[0] = 0;
+    housing(scratch, sizeof(scratch)); // groups, prices and sorts (declining first, then the cheapest fix)
+    int n = 0;
+    for (int k = 0; k < last_n && n < max; k++) {
+        house_group *g = &last_groups[k];
+        if (strstr(g->fix, "gardens")) {
+            g->fix_type = BUILDING_GARDENS;
+        }
+        screens_house_need *o = &out[n++];
+        o->reason = g->id;
+        o->houses = g->houses;
+        o->people = g->people;
+        o->declining = g->declining;
+        o->cx = g->houses ? (int) (g->sx / g->houses) : 0;
+        o->cy = g->houses ? (int) (g->sy / g->houses) : 0;
+        o->fix_type = g->good ? 0 : (int) g->fix_type;
+        o->good = g->good;
+        o->cost = g->cost;
+        o->workers = g->workers;
+        snprintf(o->text, sizeof(o->text), "%s", g->text);
+    }
+    return n;
+}
 
 // ---- The risk screen: buildings whose fire risk or damage is building up, the urgent ones first ----
 

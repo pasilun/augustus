@@ -1,0 +1,38 @@
+#ifndef FORK_PLAYS_H
+#define FORK_PLAYS_H
+
+#include <stddef.h>
+
+/**
+ * @file
+ * The automatic city manager (FORK.md "Decided: plays the game carries out"): plays the game carries out competently
+ * by its own rules (industry for a good end to end, lift a group of houses, a safety sweep), and a chooser that picks
+ * one a quarter, by a rule or by trying each candidate forward on a copy of the city. No model is involved.
+ */
+
+typedef enum { PLAY_NOTHING = 0, PLAY_INDUSTRY, PLAY_LIFT, PLAY_SAFETY } play_kind;
+
+typedef struct {
+    play_kind kind;
+    int param;      /**< industry: the good; lift: the housing group's reason id */
+    char label[96];
+    double score;   /**< the forward tryout's score, if tried */
+} play;
+
+/** The candidate plays for the city now (always "nothing" first). Returns how many. */
+int plays_candidates(play *out, int max);
+
+/** Carries out a play now; one line per step in report. Returns the money spent. */
+int plays_execute(const play *p, char *report, size_t size);
+
+/**
+ * One quarter of the city manager: lists the candidates, chooses one (chooser "rule", or "tryout": each candidate is
+ * carried out on a copy of the city, months are simulated, the city is scored and put back) and carries it out.
+ * Prints one JSON line. run_month simulates one month.
+ */
+void plays_quarter(int quarter, const char *chooser, int tryout_months, void (*run_month)(void));
+
+/** The score a tryout keeps: a citizen's average house level, less penalties for breaking the guardrails. */
+double plays_score(void);
+
+#endif // FORK_PLAYS_H

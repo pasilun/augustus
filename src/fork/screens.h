@@ -29,6 +29,19 @@ void screens_messages_summary(char *buf, size_t size, int *seen);
 /** One goods chain, step by step: producers, workshops (workers, road, raw stock), warehouses, markets. */
 void screens_chain_status(int good, char *buf, size_t size);
 
+/** A group of houses held back by the same need, with the cheapest fix the game's tables price (housing screen). */
+typedef struct {
+    int reason, houses, people, declining;
+    int cx, cy;      /**< the middle of the group's houses */
+    int fix_type;    /**< the building that fixes it (0 for a good; BUILDING_GARDENS for desirability) */
+    int good;        /**< the good the houses lack, or 0 */
+    int cost, workers;
+    char text[200];
+} screens_house_need;
+
+/** The housing screen's groups, declining first, then the cheapest fix. Returns how many. */
+int screens_house_needs(screens_house_need *out, int max);
+
 /** The game month now, as year * 12 + month (for messages_since). */
 int screens_game_month(void);
 

@@ -1338,3 +1338,40 @@ play that does the wrong thing on a given city.
 city manager alone (plays and forward tryouts), judged on house level within the guardrails on built cities; the
 model chooser, characters, letters, the kickoff consult and feature switches wait until it works.
 
+### The plays, built and tested free (12 December)
+
+`src/fork/plays.c`, run with `FORK_SIM_GOVERNANCE=plays` and `FORK_SIM_CHOOSER=rule|tryout`
+(`FORK_SIM_TRYOUT_MONTHS`, default 6). No model.
+
+- **Plays:** *industry(good)* is idempotent: each quarter it adds what the chain lacks (workshop near a warehouse on the
+  city's roads, the raw producer on a site the game accepts, or an import when the land has none), joins every part's
+  road to the city's network (the network most buildings stand on; a road dragged from the plot's edge to its nearest
+  tile, then checked), sets warehouses on that network to take both goods, stops exporting what houses need.
+  *lift(group)* places what a housing group's panel asks for at the nearest plot on the city's roads (the god with the
+  least coverage for a temple; a well where no reservoir reaches; gardens on clear tiles among the houses; an actor
+  colony with a first theater). *safety* puts a prefecture or engineers' post beside the worst risks not already
+  guarded. Plays build through `controls_build_type` (the build order's checks and charges).
+- **Choosers:** candidates each quarter are nothing, safety (if anything is at risk), up to 3 lifts (the housing
+  report's cheapest first) and up to 2 industries for goods the houses lack. *Rule:* urgent safety, then lifts, then
+  industries, then safety, all while the treasury stays above a 500 Dn reserve. *Tryout:* each candidate alone on a
+  save copy, 6 months simulated, scored (100 x house level + people/100 - ruins/2, penalties for debt and no food), put
+  back; then every candidate that beats doing nothing, best first. A quarter's tryouts take about a second.
+- **The free test, 36 months** (rows in `tools/test/look/progress.csv`, pictures of left alone vs tryout):
+
+| City | Arm | House level | People | Culture | Prosperity | Ruins | Food months | Treasury |
+|---|---|---|---|---|---|---|---|---|
+| 21-43 | left alone | 5.90 -> 5.37 | 1,881 | 24 | 12 | 1 | 3 | 7,229 |
+| 21-43 | able rules | 5.90 -> 5.12 | 2,349 | 14 | 12 | 0 | 2 | 6,070 |
+| 21-43 | plays, rule | 5.90 -> 6.08 | 2,148 | 40 | 13 | 1 | 3 | 4,274 |
+| 21-43 | **plays, tryout** | **5.90 -> 6.34** | 2,131 | **40** | 13 | 1 | 2 | 4,347 |
+| 21-25 | left alone | 5.05 -> 5.27 | 1,115 | 26 | 0 | 9 | 5 | 2,176 |
+| 21-25 | able rules | 5.05 -> 4.80 | 1,407 | 17 | 0 | 0 | 3 | 8,628 |
+| 21-25 | plays, rule | 5.05 -> 5.46 | 1,536 | 21 | 0 | 0 | **0** | 877 |
+| 21-25 | **plays, tryout** | **5.05 -> 5.79** | 1,301 | 26 | 0 | 3 | **0** | 1,503 |
+
+- **Verdict:** house level ends above its start on both cities, and the tryout beats the rule on both (the best house
+  levels of the whole governor work, with no model). The pottery chain on 21-43 delivers from the third quarter. Not
+  passed: the food guardrail on 21-25 (no food left at the end in both plays arms) and money ran low there (877 Dn).
+  Next: the food play (farms, granary and market settings, or imports) and a money guardrail in the chooser, then
+  trade, housing expansion.
+

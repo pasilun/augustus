@@ -736,6 +736,17 @@ int controls_sites(const char *what, int has_tile, int cx, int cy, char *buf, si
     return 1;
 }
 
+int controls_build_type(int type, int x, int y, char *report, size_t size)
+{
+    named_type n;
+    memset(&n, 0, sizeof(n));
+    n.type = (building_type) type;
+    slug((const char *) lang_get_building_type_string(type), n.name, sizeof(n.name));
+    size_t before = strlen(report);
+    build(&n, x, y, report, size);
+    return strstr(report + before, "- built ") != 0;
+}
+
 int controls_sites_for_type(int type, char *buf, size_t size)
 {
     make_names();
