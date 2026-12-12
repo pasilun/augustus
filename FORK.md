@@ -1326,3 +1326,11 @@ character.
 
 Kickoff consult (game designer, producer, tech lead) is due before building, per the studio rules.
 
+**The plays needed (about 12 kinds, each with parameters; 12 December):** industry(good) [hard], trade(good, import or
+export) [easy], food(food) [medium], lift a block(group from the housing report) [medium], water(block; aqueduct routes)
+[hard], desirability(block) [medium], housing expansion(lots) [hard], safety sweep [easy], gods(god: temple or festival)
+[easy], finances (tax, wages) [easy], Caesar(request or gift) [easy], labour and repair [easy]. Military waits
+(invasions are off in old cities). Build order: industry, lift a block, safety sweep (the prototype); then food, trade,
+housing expansion; then desirability, water, gods and the rest. Plays need not be perfect: the forward tryout drops a
+play that does the wrong thing on a given city.
+
