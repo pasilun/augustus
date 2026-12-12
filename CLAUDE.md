@@ -106,13 +106,14 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
-**Latest (12 December):** Patrik chose **A with B**: the game carries out competent *plays* (industry end to end,
-lift a block, safety sweep), chosen by trying candidates forward on a copy of the city; the model later picks among
-plays and gives the character. Slice brief in FORK.md "Decided: plays the game carries out". Start with the kickoff
-consult, then the industry play alone on 21-43's pottery (its workshop sat on a road island), then the free test on
-21-43 and 21-25. Tools from the governor work stay: housing, risk, supply and chain reports, sites, dry run, progress
-table (`tools/test/look/track.py`), city pictures (`cityshot.sh`). Model runs through helper agents cost 100-300k tokens
-each: avoid them until plays pass the free test.
+**Latest (12 December):** Patrik: **no game development until city management is automated.** The only goal now is
+an automatic city manager that raises house level on a built city within the guardrails: competent *plays* the game
+carries out (industry end to end, lift a block, safety sweep first), chosen by trying candidates forward on a copy of
+the city (A with B). No slice brief, team consults, characters, letters or feature switches until it works. Plan and
+the list of plays: FORK.md "Decided: plays the game carries out". Start with the industry play on 21-43's pottery (its
+workshop sat on a road island), then the free test on 21-43 and 21-25. Tools from the governor work stay: housing,
+risk, supply and chain reports, sites, dry run, progress table (`tools/test/look/track.py`), city pictures
+(`cityshot.sh`). Avoid model runs through helper agents (100-300k tokens each) until plays pass the free test.
 
 **Latest (7 December, cloud):** step 1 of the screens plan is built (FORK.md "Step 1 built: the screens and the look
 loop"): the top bar, all advisors, overlays over a rectangle, map, building panel, stores and routes as text;

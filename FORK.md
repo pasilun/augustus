@@ -1334,3 +1334,7 @@ export) [easy], food(food) [medium], lift a block(group from the housing report)
 housing expansion; then desirability, water, gods and the rest. Plays need not be perfect: the forward tryout drops a
 play that does the wrong thing on a given city.
 
+**Scope (Patrik, 12 December):** no game development until city management is automated. The work is the automatic
+city manager alone (plays and forward tryouts), judged on house level within the guardrails on built cities; the
+model chooser, characters, letters, the kickoff consult and feature switches wait until it works.
+
