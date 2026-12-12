@@ -19,6 +19,9 @@
 #include "city/sentiment.h"
 #include "city/population.h"
 #include "city/emperor.h"
+#include "empire/trade_prices.h"
+#include "city/data_private.h"
+#include "building/menu.h"
 #include "city/labor.h"
 #include "core/lang.h"
 #include "empire/city.h"
@@ -266,6 +269,8 @@ static int count_built(building_type type)
 
 // Industry: the whole chain for a good the houses wait for; once the markets stock it and many still wait, a
 // further workshop and raw-material producer (up to three of each)
+static int exporting_play;
+
 static void industry(resource_type good, int waiting, char *report, size_t size)
 {
     resource_supply_chain chain[2];
@@ -318,7 +323,8 @@ static void industry(resource_type good, int waiting, char *report, size_t size)
             set_accepts(w, good);
         }
     }
-    if (city_resource_trade_status(good) & TRADE_STATUS_EXPORT) {
+    if (!exporting_play && (city_resource_trade_status(good) & TRADE_STATUS_EXPORT) &&
+        city_resource_export_over(good) < 16) {
         city_resource_cycle_trade_status(good, TRADE_STATUS_EXPORT);
         append(report, size, "- %s no longer exported: the houses need it.\n", good_name(good));
     }
@@ -499,6 +505,7 @@ static void money(char *report, size_t size)
     if (city_emperor_salary_rank() > 0) {
         int before = city_emperor_salary_amount();
         city_emperor_set_salary_rank(0);
+        city_finance_update_salary();
         append(report, size, "- salary cut from %d to %d Dn a year: it is paid out of the treasury.\n", before,
             city_emperor_salary_amount());
         did = 1;
@@ -508,6 +515,15 @@ static void money(char *report, size_t size)
         city_labor_change_wages(city_labor_wages_rome() - w);
         append(report, size, "- wages lowered from %d to Rome's %d.\n", w, city_labor_wages());
         did = 1;
+    }
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        if (!resource_is_food(r) && (city_resource_trade_status(r) & TRADE_STATUS_IMPORT)) {
+            city_resource_cycle_trade_status(r, TRADE_STATUS_IMPORT);
+            if (!(city_resource_trade_status(r) & TRADE_STATUS_IMPORT)) {
+                append(report, size, "- %s no longer imported: the treasury cannot pay for it.\n", good_name(r));
+                did = 1;
+            }
+        }
     }
     int tax = city_finance_tax_percentage();
     if (tax < 10 && city_sentiment() >= 40) {
@@ -536,12 +552,168 @@ static void trade(char *report, size_t size)
             append(report, size, "- %s exported above 8 (%d in the warehouses).\n", good_name(r), stock);
         }
         if (houses_use && empire_can_import_resource(r) && !(status & TRADE_STATUS_IMPORT) &&
+            city_finance_treasury() > 2 * city_finance_estimated_wages() + 1000 &&
             !first_in_use(resource_get_data(r)->industry)) {
             city_resource_cycle_trade_status(r, TRADE_STATUS_IMPORT);
             append(report, size, "- %s set to import: the houses use it and the city does not make it.\n",
                 good_name(r));
         }
     }
+}
+
+// Income, part 1: a forum where most untaxed people live (the tax collector only takes from houses he passes)
+static int untaxed_spot(int *ox, int *oy)
+{
+    int best = 0;
+    for (int i = 1; i < building_count(); i++) {
+        building *b = building_get(i);
+        if (b->state != BUILDING_STATE_IN_USE || !b->house_size || !b->house_population || b->house_tax_coverage) {
+            continue;
+        }
+        int people = 0;
+        for (int j = 1; j < building_count(); j++) {
+            building *o = building_get(j);
+            if (o->state == BUILDING_STATE_IN_USE && o->house_size && !o->house_tax_coverage &&
+                abs(o->x - b->x) <= 10 && abs(o->y - b->y) <= 10) {
+                people += o->house_population;
+            }
+        }
+        if (people > best) {
+            best = people;
+            *ox = b->x;
+            *oy = b->y;
+        }
+    }
+    return best;
+}
+
+static void tax_forum(char *report, size_t size)
+{
+    int x, y, people = untaxed_spot(&x, &y);
+    if (people < 60) {
+        append(report, size, "- no large untaxed quarter.\n");
+        return;
+    }
+    if (place(BUILDING_FORUM, x, y, 14, main_network(), report, size)) {
+        append(report, size, "- forum for %d untaxed people near (%d,%d).\n", people, x, y);
+    }
+}
+
+static int houses_use(resource_type r)
+{
+    return r == RESOURCE_POTTERY || r == RESOURCE_FURNITURE || r == RESOURCE_OIL || r == RESOURCE_WINE;
+}
+
+// Income, part 2: an export industry: the best-paying good a route buys that the land allows and the houses do not
+// need, its whole chain, exported above 4
+static resource_type export_good(void)
+{
+    resource_type best = RESOURCE_NONE;
+    int price = 0;
+    static int shown;
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX && !shown && getenv("FORK_PLAYS_DEBUG"); r++) {
+        fprintf(stderr, "export? %s exp=%d prod=%d imp=%d allowed=%d price=%d built=%d\n", good_name(r),
+            empire_can_export_resource(r), empire_can_produce_resource(r), empire_can_import_resource(r),
+            resource_get_data(r)->industry ? scenario_allowed_building(resource_get_data(r)->industry) : -1,
+            trade_price_sell(r, 0), resource_get_data(r)->industry ? count_built(resource_get_data(r)->industry) : -1);
+    }
+    shown = 1;
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        building_type t = resource_get_data(r)->industry;
+        if (!t || resource_is_food(r) || !empire_can_export_resource(r) || !scenario_allowed_building(t)) {
+            continue;
+        }
+        resource_supply_chain chain[2];
+        int made = resource_get_supply_chain_for_good(chain, r);
+        resource_type raw = made ? chain[0].raw_material : r;
+        building_type rawt = resource_get_data(raw)->industry;
+        // room to grow: fewer than two workshops, or fewer raw-material producers than workshops
+        if (count_built(t) >= 2 && !(made && rawt && count_built(rawt) < count_built(t))) {
+            continue;
+        }
+        if (!empire_can_produce_resource(raw) && !empire_can_import_resource(raw)) {
+            continue;
+        }
+        if (made && !empire_can_produce_resource(raw)) {
+            continue; // buying the raw material to sell the good rarely pays
+        }
+        if (!made && !empire_can_produce_resource(r)) {
+            continue;
+        }
+        if (trade_price_sell(r, 0) > price) {
+            price = trade_price_sell(r, 0);
+            best = r;
+        }
+    }
+    return best;
+}
+
+// Income, part 3: a trade route that buys something the land can make, when the treasury can pay for it and keep
+// a year's wages
+static int route_city(int *cost)
+{
+    int best = -1, best_cost = 0;
+    for (int i = 0; i < empire_city_get_array_size(); i++) {
+        empire_city *c = empire_city_get(i);
+        if (!c || !c->in_use || c->type != EMPIRE_CITY_TRADE || c->is_open) {
+            continue;
+        }
+        int useful = 0;
+        for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+            building_type t = resource_get_data(r)->industry;
+            useful |= empire_city_buys_resource(i, r) && !resource_is_food(r) && t &&
+                scenario_allowed_building(t) && empire_can_produce_resource(r);
+        }
+        if (useful && (best < 0 || (int) c->cost_to_open < best_cost)) {
+            best = i;
+            best_cost = c->cost_to_open;
+        }
+    }
+    *cost = best_cost;
+    return best;
+}
+
+static void open_route(char *report, size_t size)
+{
+    int cost, id = route_city(&cost);
+    if (id < 0 || cost + city_finance_estimated_wages() > city_finance_treasury()) {
+        append(report, size, "- no trade route the treasury can open.\n");
+        return;
+    }
+    empire_city_open_trade(id, 1);
+    building_menu_update();
+    append(report, size, "- opened the trade route to %s for %d Dn: it buys what the land can make.\n",
+        (const char *) empire_city_get_name(empire_city_get(id)), cost);
+}
+
+static void export_industry(resource_type good, char *report, size_t size)
+{
+    resource_supply_chain chain[2];
+    if (resource_get_supply_chain_for_good(chain, good)) {
+        exporting_play = 1;
+        industry(good, 500, report, size); // two workshops once it runs
+        exporting_play = 0;
+    } else {
+        building *w = first_in_use(BUILDING_WAREHOUSE);
+        int main_net = main_network();
+        for (int k = 0; k < 2 && city_finance_treasury() > RESERVE; k++) {
+            if (!place(resource_get_data(good)->industry, w ? w->x : 0, w ? w->y : 0, 45, main_net, report, size)) {
+                break;
+            }
+        }
+        for (building *b = building_first_of_type(BUILDING_WAREHOUSE); b; b = b->next_of_type) {
+            if (b->state == BUILDING_STATE_IN_USE) {
+                set_accepts(b, good);
+            }
+        }
+    }
+    if (!(city_resource_trade_status(good) & TRADE_STATUS_EXPORT)) {
+        city_resource_cycle_trade_status(good, TRADE_STATUS_EXPORT);
+    }
+    int keep = houses_use(good) ? 16 : 4; // the houses' share stays in the warehouses
+    city_resource_change_export_over(good, keep - city_resource_export_over(good));
+    append(report, size, "- %s made for export (sells for %d Dn a load), exported above %d.\n", good_name(good),
+        trade_price_sell(good, 0), keep);
 }
 
 // Housing: new lots where water, roads and services reach (the able governor's lot search)
@@ -563,6 +735,9 @@ int plays_execute(const play *p, char *report, size_t size)
         case PLAY_MONEY: money(report, size); break;
         case PLAY_TRADE: trade(report, size); break;
         case PLAY_HOUSING: housing_expansion(report, size); break;
+        case PLAY_TAX: tax_forum(report, size); break;
+        case PLAY_ROUTE: open_route(report, size); break;
+        case PLAY_EXPORT: export_industry((resource_type) p->param, report, size); break;
         default: break;
     }
     return before - city_finance_treasury();
@@ -609,6 +784,30 @@ int plays_candidates(play *out, int max)
         out[n].kind = PLAY_HOUSING;
         snprintf(out[n++].label, sizeof(out[0].label), "housing (unemployed %d%%, room for %d)",
             city_labor_unemployment_percentage(), city_population_open_housing_capacity());
+    }
+    if (n < max && city_finance_percentage_taxed_people() < 85 && city_finance_treasury() > RESERVE + 150) {
+        int ux, uy, people = untaxed_spot(&ux, &uy);
+        if (people >= 60) {
+            out[n].kind = PLAY_TAX;
+            out[n].param = 0;
+            snprintf(out[n++].label, sizeof(out[0].label), "tax forum (%d%% taxed, %d untaxed near (%d,%d))",
+                city_finance_percentage_taxed_people(), people, ux, uy);
+        }
+    }
+    int route_cost, route = route_city(&route_cost);
+    if (n < max && route >= 0 && empire_city_get_trade_routes_count(0, 1) + empire_city_get_trade_routes_count(1, 1) < 3 &&
+        route_cost + city_finance_estimated_wages() < city_finance_treasury()) {
+        out[n].kind = PLAY_ROUTE;
+        out[n].param = route;
+        snprintf(out[n++].label, sizeof(out[0].label), "open route to %s (%d Dn)",
+            (const char *) empire_city_get_name(empire_city_get(route)), route_cost);
+    }
+    resource_type xg = export_good();
+    if (n < max && xg != RESOURCE_NONE && city_finance_treasury() > RESERVE + 200) {
+        out[n].kind = PLAY_EXPORT;
+        out[n].param = xg;
+        snprintf(out[n++].label, sizeof(out[0].label), "export %s (%d Dn a load)", good_name(xg),
+            trade_price_sell(xg, 0));
     }
     screens_house_need needs[40];
     int k = screens_house_needs(needs, 40), lifts = 0, goods = 0;
@@ -673,6 +872,9 @@ static int rule_rank(const play *p, int urgent)
         case PLAY_INDUSTRY: return 2;
         case PLAY_TRADE: return 2;
         case PLAY_HOUSING: return 3;
+        case PLAY_TAX: return 1;
+        case PLAY_ROUTE: return 2;
+        case PLAY_EXPORT: return 2;
         default: return 9;
     }
 }
@@ -755,6 +957,22 @@ void plays_quarter(int quarter, const char *chooser, int tryout_months, void (*r
         cJSON_AddItemToArray(done, cJSON_CreateString(c[order[j]].label));
     }
     cJSON_AddNumberToObject(line, "spent", spent);
+    if (quarter % 4 == 0) {
+        const finance_overview *f = city_finance_overview_last_year();
+        cJSON *bk = cJSON_AddObjectToObject(line, "books");
+        cJSON_AddNumberToObject(bk, "taxes", f->income.taxes);
+        cJSON_AddNumberToObject(bk, "exports", f->income.exports);
+        cJSON_AddNumberToObject(bk, "wages", f->expenses.wages);
+        cJSON_AddNumberToObject(bk, "construction", f->expenses.construction);
+        cJSON_AddNumberToObject(bk, "imports", f->expenses.imports);
+        cJSON_AddNumberToObject(bk, "salary", f->expenses.salary);
+        cJSON_AddNumberToObject(bk, "sundries", f->expenses.sundries);
+        cJSON_AddNumberToObject(bk, "tribute", f->expenses.tribute);
+        cJSON_AddNumberToObject(bk, "interest", f->expenses.interest);
+        cJSON_AddNumberToObject(bk, "stolen", city_data.finance.stolen_last_year);
+        cJSON_AddNumberToObject(bk, "tax_rate", city_finance_tax_percentage());
+        cJSON_AddNumberToObject(bk, "mood", city_sentiment());
+    }
     cJSON_AddStringToObject(line, "report", report);
     char *text = cJSON_PrintUnformatted(line);
     printf("%s\n", text);

@@ -1416,3 +1416,36 @@ What we learned:
 
 Verified: rung 1 (927 checks, 0 failures), rung 2 on 21-43 (222 checks, 0 failures), the free test above. Not run:
 ASan build for this change, rungs 3-5.
+
+### Income plays (12 December, night)
+
+New plays: **tax forum** (fewer than 85% of people taxed: a forum within 14 tiles of the largest untaxed quarter),
+**export** (the best-paying good a route buys that the land allows, its whole chain, exported above 4, above 16 for
+house goods), **open route** (the cheapest closed route that buys something the land can make, when the treasury
+keeps a year's wages after paying). The money guardrail now also stops non-food imports and updates the salary.
+Each quarter line carries last year's books once a year (`books`: taxes, exports, wages, construction, imports,
+sundries, stolen, tax rate, mood). `FORK_PLAYS_DEBUG=1` prints why each good can or cannot be exported.
+
+What the books showed:
+- 21-43 under the rule chooser went to zero in year 1 from imports (3,660 Dn: meat for food, house goods), not from
+  building. An earlier run of it, before the import stop, ended with Caesar's favour at 0 and 16 people left.
+- Theft is the other drain: 1,100-1,200 Dn in the year mood falls under ~40, which raising tax to 10% causes.
+- 21-25 had no export route open; the play opens Capua or Tarentum, but its weapons chain never delivered (a road
+  that did not join), so exports stayed 0.
+
+60 months, house level (start 21-43 5.90, 21-25 5.05; left alone 5.38 and 5.39):
+
+| City | Chooser | Y1 | Y2 | Y3 | Y4 | Y5 | Treasury Y5 | Exports Y4 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 21-43 | rule | 5.56 | 6.32 | 6.32 | 5.91 | 5.88 | 0 | 1,080 |
+| 21-43 | tryout | 6.15 | 6.57 | 6.65 | 6.76 | 6.80 | 1,907 | 1,800 |
+| 21-25 | rule | 5.62 | 5.72 | 6.12 | 5.62 | 5.74 | 38 | 0 |
+| 21-25 | tryout | 5.53 | 5.43 | 5.51 | 5.51 | 5.51 | 1,507 | 0 |
+
+21-43 with tryouts is now solvent all five years with exports near 2,000 Dn a year, and favour 40 (left alone 38).
+The rule chooser still spends itself to zero in year 1. Next: the export chain on 21-25 (find why the weapons
+workshop's road does not join), a guardrail on theft (tax back down when mood falls under 40), and the rule chooser
+should keep a year's wages before spending.
+
+Verified: rung 1 (927, 0 failures); the free test above. Not run: self-test (plays are not in it; no hooks changed),
+ASan, rungs 3-5.
