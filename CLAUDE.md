@@ -106,7 +106,12 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
-**Latest (12 December, evening):** the first three plays and both choosers are built (FORK.md "The plays, built and
+**Latest (12 December, late):** food, money, trade and housing plays built, and industry scales to 3 workshops
+(FORK.md "Four more plays"). 60-month free test: 21-43 house level 5.90 to 6.83 with tryouts (left alone 5.38);
+21-25 5.05 to 5.56 (noisy). Money is now the limit: treasury near zero by year 3, prosperity below left alone. Next:
+an income play (exports from a real industry, forum coverage), then rerun at 60 months.
+
+**Earlier (12 December, evening):** the first three plays and both choosers are built (FORK.md "The plays, built and
 tested free"): on 36-month free tests house level rises on 21-43 (5.90 to 6.34) and 21-25 (5.05 to 5.79) with tryouts;
 food ran out on 21-25. Next: the food play and a money guardrail, then trade and housing expansion.
 

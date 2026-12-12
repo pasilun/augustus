@@ -10,7 +10,9 @@
  * one a quarter, by a rule or by trying each candidate forward on a copy of the city. No model is involved.
  */
 
-typedef enum { PLAY_NOTHING = 0, PLAY_INDUSTRY, PLAY_LIFT, PLAY_SAFETY } play_kind;
+typedef enum {
+    PLAY_NOTHING = 0, PLAY_INDUSTRY, PLAY_LIFT, PLAY_SAFETY, PLAY_FOOD, PLAY_MONEY, PLAY_TRADE, PLAY_HOUSING
+} play_kind;
 
 typedef struct {
     play_kind kind;

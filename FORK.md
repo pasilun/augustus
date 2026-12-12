@@ -1375,3 +1375,44 @@ model chooser, characters, letters, the kickoff consult and feature switches wai
   Next: the food play (farms, granary and market settings, or imports) and a money guardrail in the chooser, then
   trade, housing expansion.
 
+
+### Four more plays, and the free test at 60 months (12 December, evening)
+
+New plays in `src/fork/plays.c`, all through the player's controls:
+- **food** (food under 4 months): two farms of the food kind with the fewest farms that finds a meadow within 60 tiles
+  of a granary on the city's roads (each kind tried in turn), the granaries taking it; with no meadow, a food import.
+- **money** (treasury under a year's wages or 1,000 Dn), a guardrail that runs first under both choosers: salary to
+  the lowest rank, wages down to Rome's, then a point of tax up to 10% while mood is at least 40.
+- **trade**: export goods piling up (12+) that a route buys; import house goods the city has no workshop for.
+- **housing**: 16 housing lots when unemployment is under 5% or little room is left.
+- **industry** now adds a second and third workshop and raw-material producer once the markets stock the good and
+  500 / 1,200 people still wait; `place` lays a road first when the only plot that fits has none.
+
+Free test, 60 months, no model (`progress.csv`, exam `plays-test-60m`), house level by year:
+
+| City | Arm | Y0 | Y1 | Y2 | Y3 | Y4 | Y5 | People | Treasury low |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 21-43 | left alone | 5.90 | 5.40 | 5.36 | 5.37 | 5.41 | 5.38 | 1,899 | |
+| 21-43 | able | 5.90 | 5.15 | 5.06 | 5.12 | 5.09 | 5.10 | 2,358 | |
+| 21-43 | plays, rule | 5.90 | 5.86 | 6.16 | 6.36 | 6.69 | 6.40 | 2,320 | -548 |
+| 21-43 | plays, tryout | 5.90 | 5.95 | 6.44 | 6.70 | 6.83 | 6.83 | 2,112 | -178 |
+| 21-25 | left alone | 5.05 | 5.04 | 5.18 | 5.27 | 5.39 | 5.39 | 1,029 | |
+| 21-25 | able | 5.05 | 4.78 | 4.80 | 4.80 | 4.80 | 4.80 | 1,407 | |
+| 21-25 | plays, rule | 5.05 | 5.58 | 5.29 | 5.36 | 5.32 | 5.66 | 1,548 | 0 |
+| 21-25 | plays, tryout | 5.05 | 5.65 | 5.52 | 6.06 | 5.59 | 5.56 | 1,312 | 100 |
+
+What we learned:
+- Before the industry scaling, the 36-month gains faded by month 60 (21-43 tryout 6.34 at 3 years, 5.79 at 5): one
+  pottery workshop could not keep up and 1,700 people waited for pottery. With up to three, 21-43 holds 6.83.
+- Money is the limit now: every plays arm ends year 3 near or below zero, with tax at 10% and mood near 40.
+  Prosperity and favour come out below leaving the city alone (21-43: prosperity 11 vs 20, favour 33 vs 38). The
+  next play is income: exports from a real industry, and forum coverage (often only 40-80% of people are taxed).
+- 21-25's food comes back (0 months to 3-4) but its house level is noisy (5.56-6.06 between years); it has no meadow
+  near its granaries.
+- 21-25 tryout picture failed (cityshot found no file); the others are in the session only.
+- Self-test: run it with the save named (`selftest.sh "Syracusae 03-12-26 21-43.svx"`); the default takes the newest
+  .svx, which after free tests is a run save or `fork_selftest.svx`, and the old-city checks then fail. Keep run
+  saves out of the game folder (`/home/claude/c3runs`).
+
+Verified: rung 1 (927 checks, 0 failures), rung 2 on 21-43 (222 checks, 0 failures), the free test above. Not run:
+ASan build for this change, rungs 3-5.
