@@ -106,6 +106,14 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
+**Latest (12 December):** Patrik chose **A with B**: the game carries out competent *plays* (industry end to end,
+lift a block, safety sweep), chosen by trying candidates forward on a copy of the city; the model later picks among
+plays and gives the character. Slice brief in FORK.md "Decided: plays the game carries out". Start with the kickoff
+consult, then the industry play alone on 21-43's pottery (its workshop sat on a road island), then the free test on
+21-43 and 21-25. Tools from the governor work stay: housing, risk, supply and chain reports, sites, dry run, progress
+table (`tools/test/look/track.py`), city pictures (`cityshot.sh`). Model runs through helper agents cost 100-300k tokens
+each: avoid them until plays pass the free test.
+
 **Latest (7 December, cloud):** step 1 of the screens plan is built (FORK.md "Step 1 built: the screens and the look
 loop"): the top bar, all advisors, overlays over a rectangle, map, building panel, stores and routes as text;
 `FORK_SIM_GOVERNANCE=look` with today's orders; answer-from-file (`FORK_AI_PROVIDER=answers`,

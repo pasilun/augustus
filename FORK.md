@@ -1293,3 +1293,36 @@ housing if workers are short). The game does the geometry and arithmetic, a stro
   game should prevent it: sites and build reports say whether a plot's road joins the city (and a warehouse), and if
   not, the road that would connect it; the escalation clock should not restart while the project still delivers nothing.
 
+### Decided: plays the game carries out, chosen by trying them forward (Patrik, 12 December; "A with B")
+
+**Why (the week's evidence):** model governors working through text screens mostly slowed 21-43's decline (start 5.90,
+left alone 5.37, model runs 5.55-5.77, one run 6.25); every gain came when the game took over a "how" (priced fixes,
+sites, dry run, chain status); placement, roads and delivery chains are where models fail; each fix uncovered the
+next layer. So the competence moves into the game, and the model keeps what makes an opponent worthy: strategy and
+character.
+
+**Slice brief: Plays**
+1. *Fun hypothesis:* a governor or rival that visibly builds a competent city, with a character and a strength that can
+   be set, feels like a worthy opponent.
+2. *What the player decides:* which governor (character, strength) runs an old city; later, how to answer a rival who
+   plays well.
+3. *In:* `src/fork/plays.c`, a play engine. A play has a name, when it applies (from the housing, risk and supply
+   reports), parameters the game chooses (sites, roads, settings), steps carried out through `controls.c` over the
+   quarters, and a done-when the game measures (delivery, not built). First three plays: **industry(good)** end to end
+   (raw site, clearing, a road that joins the city network, workshop, warehouse and market settings, until markets
+   stock it); **lift block(group)** (the services a group of houses on the housing report lacks, placed in reach);
+   **safety sweep** (prefects and engineers where the risk report shows risk building up). Chooser v0: a rule (urgent
+   first, then the cheapest priced fix). **B, the forward tryout:** each quarter the game tries the candidate plays on a
+   copy of the city (the dry run's save copy), simulates 6 months, scores house level within the guardrails, restores,
+   and starts the best; strength = how many candidates and how far ahead. *Out:* the model as chooser and its letters
+   (next step, once plays pass), more plays, the old look loop as default.
+4. *How we'll know (free, no model):* 21-43 and 21-25, 36 months: left alone, the able rule governor, plays with the
+   rule chooser, plays with the tryout chooser; progress table, card and a picture each. Pass: house level ends above
+   its start on both cities, with no guardrail broken, and the tryout chooser at least matches the rule chooser.
+5. *Risks and smallest prototype:* joining a new plot to the road network (use the game's own road drag between the
+   plot and the nearest tile of the city's network, then check `road_network_id` against a warehouse's); tryout time
+   (a save copy plus 6 simulated months is about half a second, so a handful of candidates a quarter is affordable);
+   determinism after restore (checked for the dry run). The prototype is the industry play alone on 21-43's pottery.
+
+Kickoff consult (game designer, producer, tech lead) is due before building, per the studio rules.
+
