@@ -1482,3 +1482,37 @@ treasury never below zero, and favour not falling.
 
 That makes about 20 plays. The tryout chooser stays the judge. Later, a model or a rival's character picks from
 the same table.
+
+### First learned play: Sonnet writes a recipe, the tryout checks it (13 December)
+
+Plays can now be data. `FORK_PLAYS_RECIPES=<file.json>` loads recipes that are built only from building blocks:
+- `clear`: demolish named kinds near a point.
+- `build`: tile by tile on clear land or on road tiles, or a bigger building on a plot with a road.
+- `storage`: what granaries or warehouses accept.
+
+A recipe is offered as a candidate when its `when` holds: house reason text, people, treasury. Its target is the
+densest cluster of houses with that reason. `FORK_PLAYS_GAP=<reason>` writes what a player would look at for the
+largest such group (the housing screen, the map, the desirability overlay, the names) to `FORK_PLAYS_GAP_OUT`.
+`controls_type_named` and `controls_type_name` expose the build menu's names. Files: `tools/plays/recipes.json`
+(the playbook) and `tools/plays/learner-prompt-desirability.txt`.
+
+Test: the biggest stuck group on these saves is "improve the desirability". The farm swap was no real gap here:
+only 3-4 houses wait for food. Sonnet 5.5 got the 21-25 case and the block list in one call (about 1 cent,
+2,600 tokens in, 270 out) and wrote `green_the_core`: 12 plaza tiles on roads, 14 gardens, 4 small statues and a
+medium statue around the cluster, offered while at least 100 people are held back by desirability.
+
+60 months, tryout chooser, house level at the end without and with the recipe. 21-30 and 21-40 were never used for
+tuning:
+
+| Save | Without | With |
+| --- | --- | --- |
+| 21-25 (the case Sonnet saw) | 5.51 | 6.00 |
+| 21-43 | 6.80 | 6.88 |
+| 21-30 (held out) | 5.70 | 6.00 |
+| 21-40 (held out) | 5.80 | 5.94 |
+
+The recipe helps on every save, including two it never saw. The only code change it needed was a name alias
+("gardens"), which a building block should have handled. 21-40 ends with the treasury below zero in both arms: the
+money guardrail fails there and needs a look.
+
+Verified: rung 1 (927, 0 failures); the runs above. Not run: self-test, ASan, rungs 3-5.

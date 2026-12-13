@@ -178,6 +178,31 @@ static const named_type *type_named(const char *name)
     return 0;
 }
 
+int controls_type_named(const char *name)
+{
+    const named_type *n = name ? type_named(name) : 0;
+    if (!n && name && strlen(name) > 1 && name[strlen(name) - 1] == 's') { // "gardens" for "garden"
+        char one[NAME_LENGTH];
+        snprintf(one, sizeof(one), "%.*s", (int) strlen(name) - 1, name);
+        n = type_named(one);
+    }
+    if (!n && name && strncmp(name, "garden", 6) == 0) {
+        return BUILDING_GARDENS;
+    }
+    return n ? n->type : 0;
+}
+
+const char *controls_type_name(int type)
+{
+    make_names();
+    for (int i = 0; i < names.n_types; i++) {
+        if (names.types[i].type == type) {
+            return names.types[i].name;
+        }
+    }
+    return "?";
+}
+
 static const char *GODS[] = { "ceres", "neptune", "mercury", "mars", "venus" };
 
 static int god_named(const char *name)

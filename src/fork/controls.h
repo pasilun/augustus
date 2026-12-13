@@ -34,4 +34,10 @@ int controls_sites_for_type(int type, char *buf, size_t size);
  */
 int controls_dry_run(const char *answer, char *report, size_t size);
 
+/** A building type from its name in the build menu (as the build order reads it); 0 if none. */
+int controls_type_named(const char *name);
+
+/** The build menu's name for a type, or "?". */
+const char *controls_type_name(int type);
+
 #endif // FORK_CONTROLS_H

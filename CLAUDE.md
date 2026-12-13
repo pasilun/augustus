@@ -106,7 +106,13 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
-**Latest (12 December, night):** income plays built: tax forum, export industry, open route; money stops imports;
+**Latest (13 December):** plays as data work. Sonnet wrote a desirability recipe in one call (about 1 cent) from
+the building blocks, and the tryout kept it; at 60 months it raised house level on all four saves, two of them
+held out (FORK.md "First learned play"). Plan: FORK.md "Plan: which plays". Next: the learner loop in code (a stuck
+group with no play leads to a Sonnet call, a tryout on two saves, then the recipe is added to the playbook), move
+the hand-written plays toward recipes where they fit, and 21-40's money.
+
+**Earlier (12 December, night):** income plays built: tax forum, export industry, open route; money stops imports;
 yearly books in the quarter lines (FORK.md "Income plays"). 21-43 with tryouts: house level 6.80 at 60 months,
 solvent, exports ~2,000 Dn/year. Rule chooser still hits zero in year 1; 21-25 opens a route but its weapons chain
 never delivers. Next: that chain, a theft guardrail (tax down when mood < 40), a year's-wages reserve for the rule

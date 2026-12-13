@@ -1,9 +1,12 @@
+#include <ctype.h>
 #include "fork/plays.h"
 
 #include "fork/controls.h"
+#include "fork/holding_play.h"
 #include "fork/holding_sim.h"
 #include "fork/holding_vanilla.h"
 #include "fork/screens.h"
+#include "fork/screens_parse.h"
 
 #include "building/building.h"
 #include "building/construction.h"
@@ -22,6 +25,7 @@
 #include "empire/trade_prices.h"
 #include "city/data_private.h"
 #include "building/menu.h"
+#include "map/building.h"
 #include "city/labor.h"
 #include "core/lang.h"
 #include "empire/city.h"
@@ -39,7 +43,7 @@
 #include <string.h>
 #include <unistd.h>
 
-#define MAX_CANDIDATES 12
+#define MAX_CANDIDATES 16
 #define FIRE_WATCH 30
 #define DAMAGE_WATCH 60
 #define FIRE_URGENT 70
@@ -724,6 +728,273 @@ static void housing_expansion(char *report, size_t size)
 }
 
 
+// ---- Recipes: plays written as data (FORK_PLAYS_RECIPES=<file.json>), from the building blocks above ----
+//
+// {"recipes":[{"name":..., "when":{"house_reason":"desirab", "min_people":100, "treasury_above":800},
+//   "steps":[{"do":"clear","types":["clay_pit"],"near":"target","radius":5,"max":2},
+//            {"do":"build","type":"gardens","near":"target","radius":4,"count":6,"on":"clear|road"}],
+//   "check":{"house_reason_gone":true}}]}
+// "near" is "target" (the largest group of houses with that reason), "granary" or "warehouse" (the nearest in use).
+
+static cJSON *recipe_book;
+
+static const cJSON *recipe_list(void)
+{
+    static int loaded;
+    if (!loaded) {
+        loaded = 1;
+        const char *path = getenv("FORK_PLAYS_RECIPES");
+        FILE *f = path ? fopen(path, "rb") : 0;
+        if (f) {
+            static char text[65536];
+            size_t n = fread(text, 1, sizeof(text) - 1, f);
+            text[n] = 0;
+            fclose(f);
+            recipe_book = cJSON_Parse(text);
+            if (!recipe_book) {
+                fprintf(stderr, "plays: %s is not JSON\n", path);
+            }
+        }
+    }
+    return recipe_book ? cJSON_GetObjectItem(recipe_book, "recipes") : 0;
+}
+
+static int contains_nocase(const char *text, const char *part)
+{
+    for (const char *t = text; *t; t++) {
+        size_t i = 0;
+        while (part[i] && t[i] && tolower((unsigned char) t[i]) == tolower((unsigned char) part[i])) {
+            i++;
+        }
+        if (!part[i]) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int jint(const cJSON *o, const char *key, int fallback)
+{
+    const cJSON *v = o ? cJSON_GetObjectItem(o, key) : 0;
+    return cJSON_IsNumber(v) ? v->valueint : fallback;
+}
+
+static const char *jstr(const cJSON *o, const char *key)
+{
+    const cJSON *v = o ? cJSON_GetObjectItem(o, key) : 0;
+    return cJSON_IsString(v) ? v->valuestring : "";
+}
+
+// The recipe's target: the largest group of houses whose reason contains the text; 0 if the recipe has no
+// house_reason (then the target is the city's middle: the first market)
+static int recipe_target(const cJSON *when, int *cx, int *cy, int *people)
+{
+    const char *reason = jstr(when, "house_reason");
+    *people = 0;
+    if (!reason[0]) {
+        building *m = first_in_use(BUILDING_MARKET);
+        *cx = m ? m->x : 0;
+        *cy = m ? m->y : 0;
+        return 1;
+    }
+    screens_house_need needs[40];
+    int n = screens_house_needs(needs, 40), found = -1;
+    for (int i = 0; i < n; i++) {
+        if (contains_nocase(needs[i].text, reason) && needs[i].people > *people) {
+            *people = needs[i].people;
+            found = i;
+        }
+    }
+    if (found < 0) {
+        return 0;
+    }
+    // the group's densest cluster: the house with the most of the group's people within 6 tiles
+    int id = needs[found].reason, best = -1;
+    *cx = needs[found].cx;
+    *cy = needs[found].cy;
+    for (int i = 1; i < building_count(); i++) {
+        building *b = building_get(i);
+        if (b->state != BUILDING_STATE_IN_USE || !b->house_size || holding_play_house_reason(b) != id) {
+            continue;
+        }
+        int near = 0;
+        for (int j = 1; j < building_count(); j++) {
+            building *o = building_get(j);
+            if (o->state == BUILDING_STATE_IN_USE && o->house_size && abs(o->x - b->x) <= 6 &&
+                abs(o->y - b->y) <= 6 && holding_play_house_reason(o) == id) {
+                near += o->house_population;
+            }
+        }
+        if (near > best) {
+            best = near;
+            *cx = b->x;
+            *cy = b->y;
+            *people = near;
+        }
+    }
+    return *people >= jint(when, "min_people", 1);
+}
+
+static int recipe_ready(const cJSON *r, int *cx, int *cy, int *people)
+{
+    const cJSON *when = cJSON_GetObjectItem(r, "when");
+    if (city_finance_treasury() < jint(when, "treasury_above", RESERVE)) {
+        return 0;
+    }
+    return recipe_target(when, cx, cy, people);
+}
+
+static void near_point(const char *near, int tx, int ty, int *x, int *y)
+{
+    building_type t = strcmp(near, "granary") == 0 ? BUILDING_GRANARY :
+        strcmp(near, "warehouse") == 0 ? BUILDING_WAREHOUSE : BUILDING_NONE;
+    *x = tx;
+    *y = ty;
+    if (t == BUILDING_NONE) {
+        return;
+    }
+    int best = 1 << 30;
+    for (building *b = building_first_of_type(t); b; b = b->next_of_type) {
+        int d = abs(b->x - tx) + abs(b->y - ty);
+        if (b->state == BUILDING_STATE_IN_USE && d < best) {
+            best = d;
+            *x = b->x;
+            *y = b->y;
+        }
+    }
+}
+
+static int clear_building(building *b)
+{
+    int s = b->size ? b->size : 1;
+    int before = city_finance_treasury();
+    building_construction_set_type(BUILDING_CLEAR_LAND, 0);
+    building_construction_start(b->x, b->y, map_grid_offset(b->x, b->y));
+    building_construction_update(b->x + s - 1, b->y + s - 1, map_grid_offset(b->x + s - 1, b->y + s - 1));
+    building_construction_place();
+    building_construction_clear_type();
+    return b->state != BUILDING_STATE_IN_USE || city_finance_treasury() != before;
+}
+
+static void recipe_step(const cJSON *step, int tx, int ty, char *report, size_t size)
+{
+    const char *what = jstr(step, "do");
+    int x, y;
+    near_point(jstr(step, "near"), tx, ty, &x, &y);
+    int radius = jint(step, "radius", 6);
+    if (strcmp(what, "clear") == 0) {
+        int max = jint(step, "max", 1), done = 0;
+        const cJSON *types = cJSON_GetObjectItem(step, "types");
+        const cJSON *name;
+        cJSON_ArrayForEach(name, types) {
+            int t = cJSON_IsString(name) ? controls_type_named(name->valuestring) : 0;
+            for (building *b = t ? building_first_of_type(t) : 0; b && done < max; b = b->next_of_type) {
+                if (b->state == BUILDING_STATE_IN_USE && abs(b->x - x) <= radius && abs(b->y - y) <= radius) {
+                    int bx = b->x, by = b->y;
+                    if (clear_building(b)) {
+                        done++;
+                        append(report, size, "- cleared %s at (%d,%d).\n", name->valuestring, bx, by);
+                    }
+                }
+            }
+        }
+        if (!done) {
+            append(report, size, "- clear: nothing of those kinds within %d tiles of (%d,%d).\n", radius, x, y);
+        }
+    } else if (strcmp(what, "build") == 0) {
+        int t = controls_type_named(jstr(step, "type"));
+        int count = jint(step, "count", 1), placed = 0;
+        if (!t) {
+            append(report, size, "- build: no building called '%s'.\n", jstr(step, "type"));
+            return;
+        }
+        int on_road = strcmp(jstr(step, "on"), "road") == 0;
+        int s = size_of(t);
+        if (on_road || s == 1) { // tile by tile, nearest first, on clear land or on road tiles
+            for (int r = 0; r <= radius && placed < count; r++) {
+                for (int dy = -r; dy <= r && placed < count; dy++) {
+                    for (int dx = -r; dx <= r && placed < count; dx++) {
+                        int px = x + dx, py = y + dy;
+                        if ((abs(dx) != r && abs(dy) != r) || !map_grid_is_inside(px, py, 1) ||
+                            city_finance_treasury() < RESERVE) {
+                            continue;
+                        }
+                        int offset = map_grid_offset(px, py);
+                        if (on_road ? !map_terrain_is(offset, TERRAIN_ROAD) || map_building_at(offset) :
+                            holding_vanilla_why_not_clear(px, py, 1) != 0) {
+                            continue;
+                        }
+                        int before = city_finance_treasury();
+                        building_construction_set_type(t, 0);
+                        building_construction_start(px, py, offset);
+                        building_construction_update(px, py, offset);
+                        building_construction_place();
+                        building_construction_clear_type();
+                        placed += city_finance_treasury() < before;
+                    }
+                }
+            }
+        } else {
+            for (int k = 0; k < count && city_finance_treasury() > RESERVE; k++) {
+                if (!place(t, x, y, radius, main_network(), report, size)) {
+                    break;
+                }
+                placed++;
+            }
+        }
+        append(report, size, "- %s: %d of %d placed near (%d,%d).\n", jstr(step, "type"), placed, count, x, y);
+    } else if (strcmp(what, "storage") == 0) {
+        resource_type r = RESOURCE_NONE;
+        for (resource_type k = RESOURCE_MIN; k < RESOURCE_MAX; k++) {
+            if (contains_nocase(good_name(k), jstr(step, "good")) && strlen(jstr(step, "good")) > 2) {
+                r = k;
+            }
+        }
+        building_type bt = strcmp(jstr(step, "building"), "warehouse") == 0 ? BUILDING_WAREHOUSE : BUILDING_GRANARY;
+        for (building *b = building_first_of_type(bt); b && r != RESOURCE_NONE; b = b->next_of_type) {
+            if (b->state == BUILDING_STATE_IN_USE) {
+                set_accepts(b, r);
+            }
+        }
+        append(report, size, "- %ss take %s.\n", jstr(step, "building"), r != RESOURCE_NONE ? good_name(r) : "?");
+    } else {
+        append(report, size, "- recipe step '%s' is not a building block.\n", what);
+    }
+}
+
+static void recipe_execute(int index, char *report, size_t size)
+{
+    const cJSON *r = cJSON_GetArrayItem(recipe_list(), index);
+    int cx, cy, people;
+    if (!r || !recipe_ready(r, &cx, &cy, &people)) {
+        append(report, size, "- recipe no longer applies.\n");
+        return;
+    }
+    append(report, size, "- recipe '%s' at (%d,%d), %d people:\n", jstr(r, "name"), cx, cy, people);
+    const cJSON *step;
+    cJSON_ArrayForEach(step, cJSON_GetObjectItem(r, "steps")) {
+        recipe_step(step, cx, cy, report, size);
+    }
+}
+
+static int recipe_candidates(play *out, int n, int max)
+{
+    const cJSON *list = recipe_list();
+    int i = 0;
+    const cJSON *r;
+    cJSON_ArrayForEach(r, list) {
+        int cx, cy, people;
+        if (n < max && recipe_ready(r, &cx, &cy, &people)) {
+            out[n].kind = PLAY_RECIPE;
+            out[n].param = i;
+            snprintf(out[n++].label, sizeof(out[0].label), "recipe %s (%d people near (%d,%d))", jstr(r, "name"),
+                people, cx, cy);
+        }
+        i++;
+    }
+    return n;
+}
+
 int plays_execute(const play *p, char *report, size_t size)
 {
     int before = city_finance_treasury();
@@ -737,6 +1008,7 @@ int plays_execute(const play *p, char *report, size_t size)
         case PLAY_HOUSING: housing_expansion(report, size); break;
         case PLAY_TAX: tax_forum(report, size); break;
         case PLAY_ROUTE: open_route(report, size); break;
+        case PLAY_RECIPE: recipe_execute(p->param, report, size); break;
         case PLAY_EXPORT: export_industry((resource_type) p->param, report, size); break;
         default: break;
     }
@@ -833,7 +1105,7 @@ int plays_candidates(play *out, int max)
             lifts++;
         }
     }
-    return n;
+    return recipe_candidates(out, n, max);
 }
 
 double plays_score(void)
@@ -874,6 +1146,7 @@ static int rule_rank(const play *p, int urgent)
         case PLAY_HOUSING: return 3;
         case PLAY_TAX: return 1;
         case PLAY_ROUTE: return 2;
+        case PLAY_RECIPE: return 1;
         case PLAY_EXPORT: return 2;
         default: return 9;
     }
@@ -881,6 +1154,42 @@ static int rule_rank(const play *p, int urgent)
 
 void plays_quarter(int quarter, const char *chooser, int tryout_months, void (*run_month)(void))
 {
+    // FORK_PLAYS_GAP=<reason text>: once, write what a player would look at for the largest group of houses held back
+    // by it (the housing screen, then the map and the desirability overlay around them) to FORK_PLAYS_GAP_OUT
+    static int gap_shown;
+    const char *gap = getenv("FORK_PLAYS_GAP");
+    if (gap && !gap_shown) {
+        gap_shown = 1;
+        FILE *f = fopen(getenv("FORK_PLAYS_GAP_OUT") ? getenv("FORK_PLAYS_GAP_OUT") : "gap.txt", "w");
+        cJSON *when = cJSON_CreateObject();
+        cJSON_AddStringToObject(when, "house_reason", gap);
+        int cx = 0, cy = 0, people = 0;
+        recipe_target(when, &cx, &cy, &people);
+        cJSON_Delete(when);
+        static char buf[65536];
+        const char *looks[3] = { "housing", "map", "overlay desirability" };
+        for (int k = 0; f && k < 3; k++) {
+            char text[96], error[128];
+            screen_look look;
+            if (k == 0) {
+                snprintf(text, sizeof(text), "%s", looks[k]);
+            } else {
+                snprintf(text, sizeof(text), "%s %d %d %d %d", looks[k], cx - 12, cy - 12, cx + 12, cy + 12);
+            }
+            if (screens_parse_look(text, &look, error, sizeof(error))) {
+                buf[0] = 0;
+                screens_render(&look, buf, sizeof(buf));
+                fprintf(f, "== %s\n%s\n", text, buf);
+            }
+        }
+        if (f) {
+            fprintf(f, "== target: the largest group, %d people around (%d,%d); treasury %d Dn\n", people, cx, cy,
+                city_finance_treasury());
+            fprintf(f, "== names\n%s\n", controls_menu());
+            fclose(f);
+        }
+    }
+
     play c[MAX_CANDIDATES];
     int n = plays_candidates(c, MAX_CANDIDATES);
     int tryout = chooser && strcmp(chooser, "tryout") == 0 && run_month;

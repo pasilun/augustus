@@ -1,0 +1,87 @@
+You manage a Caesar III city (the Augustus engine). The game carries out "recipes": plays written as data from fixed
+building blocks. No play covers the gap below. Write ONE recipe that fixes it, general enough to work in other cities
+(no coordinates: everything is placed relative to "target", the densest cluster of houses with the gap).
+
+THE GAP (housing screen of city 21-25): 10 houses, 167 people: "You need to improve the desirability of the local area
+- perhaps by placing some gardens or plaza, for example." The densest cluster is 110 people around (67,59). Treasury
+5039 Dn. Map and desirability overlay around it:
+== map 55 47 79 71
+     5555566666666667777777777
+     5678901234567890123456789
+y 47 ,=hh,hh=bTT=bbbbb=,t^^tt^
+y 48 ,=hh,hh=bTT=======,t^^^tt
+y 49 ,=hh,hh=bTT=ggggg=,t^^^^t
+y 50 ,====hh=bTT=ggggg=Dt^^^^^
+y 51 ttt,=,==bMM=ggbbb==t^t^^^
+y 52 ttt,===bbMM=ggbbb,=t^^^^^
+y 53 ttt,,=RRR,,=ggbbb,=t^^^^^
+y 54 ttt,,=RRR,P=hhbbbE=.^tt^t
+y 55 t,t,,=RRRbb========.^^^^^
+y 56 ^tttt====bb=hhhhhh=.tt^^^
+y 57 ^tttt,DD====hhhhhh=.^^^^t
+y 58 ^^ttt,DDDDD=,,,F,W=^^^^^^
+y 59 ^^^tt,,,DDD=hhhhhh=^^^^^^
+y 60 bbt^ttt,DDD=hhhhhh=Pt^^t^
+y 61 ,,b^^t,,,,=========.^^^tt
+y 62 ,,^^^t,bbW=hhhhhhh=..^^^^
+y 63 ,,b^^^,bb==hhhhhhh=TT.^^^
+y 64 ,,,^^^,,Pb=hhFbbhh=TT.^..
+y 65 ,,,^^^II===hhhbhhh=MM..^^
+y 66 ...^^^IIEb=hhhhhhh=MM..^^
+y 67 ...b^^^...=========TTII..
+y 68 ...b^^^m.TT=ffffff=TTII..
+y 69 .bb^^^^..TT=ffffff=====GG
+y 70 .b^^^^...fffffffff=E.TTGG
+y 71 ^^^^^^^..ffffff====P.TTGG
+== overlay desirability 55 47 79 71
+     5555566666666667777777777
+     5678901234567890123456789
+y 47 -----0--0-0211000---^^00^
+y 48 0--0-00-0-0111001000^^^00
+y 49 0001010----011112100^^^^0
+y 50 ---0-0------01223210^^^^^
+y 51 ---0--------02234310^0^^^
+y 52 00000-------03345320^^^^^
+y 53 0001000-----03467531^^^^^
+y 54 000100100---13467642^00^0
+y 55 000100100---01345533^^^^^
+y 56 ^001000-----0123564310^^^
+y 57 ^00000------01113433^^^^0
+y 58 ^^00010-000-----121^^^^^^
+y 59 ^^^00000110-0112443^^^^^^
+y 60 000^00001210122344231^^1^
+y 61 00-^^000120111123323^^^11
+y 62 00^^^0002323233454332^^^^
+y 63 00-^^^0034343334433211^^^
+y 64 00-^^^0155442212332211^11
+y 65 00-^^^12355544345544311^^
+y 66 00-^^^12344554456644311^^
+y 67 00--^^^123334333443211101
+y 68 00--^^^000123445553211100
+y 69 00-^^^^00--02323332110011
+y 70 00^^^^00-0--010111000--00
+y 71 ^^^^^^^00000000011011--00
+== target: the largest group, 110 people around (67,59); treasury 5039 Dn
+== names
+
+
+THE RECIPE FORMAT (JSON):
+{"name": short_name, "why": one sentence,
+ "when": {"house_reason": text the gap's sentence contains, "min_people": N, "treasury_above": Dn},
+ "steps": [ ...building blocks, in order... ]}
+Building blocks:
+- {"do":"clear","types":[NAME,...],"near":"target","radius":R,"max":N}: demolishes up to N buildings of those kinds
+  whose corner is within R tiles of the target (to remove things that lower desirability, or to free land).
+- {"do":"build","type":NAME,"near":"target","radius":R,"count":N,"on":"clear"|"road"}: places up to N, nearest the
+  target first. 1-tile buildings go tile by tile on clear land, or on road tiles with "on":"road" (that is how plazas
+  are placed). Bigger buildings take the nearest plot that fits with a road beside it (a road is laid if needed).
+- {"do":"storage","building":"granary"|"warehouse","good":GOOD}: every such building accepts the good.
+Names: gardens, plaza, small_statue, medium_statue, large_statue, pavilion, small_pond, obelisk, fountain, well,
+prefecture, engineers_post, market, granary, warehouse, wheat_farm, vegetables_farm, olives_farm, clay_pit, iron_mine,
+oil_workshop, weapons_workshop, pottery_workshop, furniture_workshop, temple_ceres..temple_venus, theater, baths,
+doctor, school, library. Costs: gardens 12, plaza 15 a tile, small_statue 12, medium_statue 60, large_statue 150.
+Facts: in Caesar III farms, workshops, pits and mines lower the desirability around them; gardens, plazas, statues,
+ponds and temples raise it; a house's desirability is read over a few tiles around it. The game tries every recipe
+forward on a copy of the city for some months and keeps it only if house level rises, so a wasteful recipe is simply
+rejected. Spend at most about 600 Dn.
+Answer with the JSON recipe only.
