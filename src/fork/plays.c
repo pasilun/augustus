@@ -28,6 +28,9 @@
 #include "building/menu.h"
 #include "map/building.h"
 #include "scenario/request.h"
+#include "map/water.h"
+#include "building/dock.h"
+#include "building/construction_building.h"
 #include "city/labor.h"
 #include "core/lang.h"
 #include "empire/city.h"
@@ -666,6 +669,65 @@ static resource_type export_good(void)
     return best;
 }
 
+static int nearest_house(int x, int y)
+{
+    int best = 1 << 30;
+    for (int i = 1; i < building_count(); i++) {
+        building *h = building_get(i);
+        if (h->state == BUILDING_STATE_IN_USE && h->house_size && h->house_population > 0) {
+            int d = abs(h->x - x) + abs(h->y - y);
+            best = d < best ? d : best;
+        }
+    }
+    return best;
+}
+
+// A dock where workers can reach it: of the shore plots that pass the game's shore and open-water checks, the one
+// nearest the houses (a dock far from houses gets no workers). The build order checks a dry plot, which a dock (half
+// on water) never has, so the game's own placement is used; then a road to the city.
+static int place_dock(char *report, size_t size)
+{
+    int shore = 0, open_water = 0, bx = -1, by = -1, bd = 1 << 30;
+    for (int y = 0; y < map_grid_height(); y++) {
+        for (int x = 0; x < map_grid_width(); x++) {
+            int a, rel;
+            if (!map_grid_is_inside(x, y, 3) || map_water_determine_orientation(x, y, 3, 0, &a, &rel, 1, 0)) {
+                continue;
+            }
+            shore++;
+            if (!building_dock_is_connected_to_open_water(x, y)) {
+                continue;
+            }
+            open_water++;
+            int d = nearest_house(x, y);
+            if (d < bd) {
+                bd = d;
+                bx = x;
+                by = y;
+            }
+        }
+    }
+    if (bx < 0) {
+        append(report, size, "- no dock fits: %d shore plots, none on open water.\n", shore);
+        return 0;
+    }
+    int before = city_finance_treasury();
+    building_construction_set_type(BUILDING_DOCK, 0);
+    int ok = building_construction_place_building(BUILDING_DOCK, bx, by, 1);
+    building_construction_clear_type();
+    if (!ok) {
+        append(report, size, "- dock at (%d,%d): the game refused it (%d open-water plots).\n", bx, by, open_water);
+        return 0;
+    }
+    if (city_finance_treasury() == before) { // placing does not always charge; the player pays
+        city_finance_process_construction(model_get_building(BUILDING_DOCK)->cost);
+    }
+    append(report, size, "- built a dock at (%d,%d) for %d Dn, %d tiles from the nearest house.\n", bx, by,
+        before - city_finance_treasury(), bd);
+    connect(bx, by, 3, main_network(), report, size);
+    return 1;
+}
+
 // Income, part 3: a trade route that buys something the land can make, when the treasury can pay for it and keep
 // a year's wages
 static int route_city(int *cost)
@@ -675,9 +737,6 @@ static int route_city(int *cost)
         empire_city *c = empire_city_get(i);
         if (!c || !c->in_use || c->type != EMPIRE_CITY_TRADE || c->is_open) {
             continue;
-        }
-        if (c->is_sea_trade && !first_in_use(BUILDING_DOCK)) {
-            continue; // ships need a dock; without one the route is money thrown away
         }
         int useful = 0;
         for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
@@ -701,16 +760,18 @@ static void open_route(char *report, size_t size)
         append(report, size, "- no trade route the treasury can open.\n");
         return;
     }
+    empire_city *ec = empire_city_get(id);
+    if (ec->is_sea_trade && !first_in_use(BUILDING_DOCK)) { // ships need a dock: build it first, or keep the money
+        if (!place_dock(report, size)) {
+            append(report, size, "- the route to %s is by sea and no dock fits: not opened.\n",
+                (const char *) empire_city_get_name(ec));
+            return;
+        }
+    }
     empire_city_open_trade(id, 1);
     building_menu_update();
-    empire_city *ec = empire_city_get(id);
-    int docks = 0;
-    for (building *d = building_first_of_type(BUILDING_DOCK); d; d = d->next_of_type) {
-        docks += d->state == BUILDING_STATE_IN_USE;
-    }
-    append(report, size, "- opened the trade route to %s for %d Dn: it buys what the land can make. It is a %s "
-        "route.\n", (const char *) empire_city_get_name(ec), cost, ec->is_sea_trade ? "sea" : "land");
-    (void) docks;
+    append(report, size, "- opened the trade route to %s for %d Dn: it buys what the land can make (a %s route).\n",
+        (const char *) empire_city_get_name(ec), cost, ec->is_sea_trade ? "sea" : "land");
 }
 
 static void export_industry(resource_type good, char *report, size_t size)
@@ -1441,6 +1502,20 @@ static int llm_order(const play *c, int n, int *order)
 
 void plays_quarter(int quarter, const char *chooser, int tryout_months, void (*run_month)(void))
 {
+    // FORK_PLAYS_LOOK="look;look;...": print those screens once, at the first quarter (for checking a city by hand)
+    static int looked;
+    if (getenv("FORK_PLAYS_LOOK") && !looked) {
+        looked = 1;
+        char list[512];
+        snprintf(list, sizeof(list), "%s", getenv("FORK_PLAYS_LOOK"));
+        for (char *t = strtok(list, ";"); t; t = strtok(0, ";")) {
+            static char out[32768];
+            out[0] = 0;
+            add_screen(out, sizeof(out), t);
+            fprintf(stderr, "%s", out);
+        }
+    }
+
     // FORK_PLAYS_GAP=<reason text>: once, write what a player would look at for the largest group of houses held back
     // by it (the housing screen, then the map and the desirability overlay around them) to FORK_PLAYS_GAP_OUT
     static int gap_shown;

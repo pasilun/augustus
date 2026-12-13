@@ -1606,3 +1606,24 @@ Still in the way, all on the game's side:
 - Theft: 600-2,000 Dn a year.
 
 Verified: rung 1 (927, 0 failures) and the runs above. Not run: self-test, ASan, rungs 3 and 5.
+
+### Docks (13 December, night)
+
+21-25's sea routes never traded because the city had no dock, and the first dock play found "no plot". Two causes:
+- The build order (`controls_build_type`) checks for a dry, clear plot with a road beside it. A dock stands half
+  on water, so it never passes.
+- `building_construction_place_building` places the building without charging for it, so the play's "did the
+  treasury drop" test read success as failure. A debug run had built 14 docks for free.
+
+Now `place_dock` scans the map for plots that pass the game's own checks (`map_water_determine_orientation`, shore;
+`building_dock_is_connected_to_open_water`). It picks the one nearest a house, because a dock far from houses gets
+no workers; the first try, chosen by nearness to a warehouse, stood at (86,28) with 0 of 12 workers for three years.
+It places the dock with the game's placement, charges the cost, and joins it to the city's roads. The open-route
+play builds the dock first for a sea route and opens nothing if no dock fits.
+
+On 21-25, under the rule chooser over 36 months, the dock went to (52,17), the same plot 21-40 (the same map,
+later) has its dock on. Capua and Tarentum opened, and weapons sold in year 3 (6 loads, 540 Dn). A step that laid
+housing lots beside a far dock placed none and was removed. The llm runs on 21-25 predate this, so they had no
+trade.
+
+Verified: rung 1 (927, 0 failures); the 36-month run above. Not run: self-test, ASan, rungs 3-5.

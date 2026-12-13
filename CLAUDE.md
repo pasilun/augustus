@@ -106,7 +106,11 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
-**Latest (13 December, evening):** second llm run with clearer money (FORK.md "The llm chooser, second run").
+**Latest (13 December, night):** docks work (FORK.md "Docks"): the open-route play builds a dock first, on the
+shore plot nearest the houses, with the game's own shore checks; 21-25 now trades by sea (weapons sold by year 3).
+Next: rerun Sonnet on 21-25 with trade possible, then the plays that never build (theater plot), theft, and 21-30.
+
+**Earlier (13 December, evening):** second llm run with clearer money (FORK.md "The llm chooser, second run").
 21-40: exports 3x, treasury 7,149, house level 6.59 (tryout 5.94). 21-25: routes opened but by sea with no dock, so
 no trade; it ended near zero. Next: the plays that never build (theater plot, roads that do not join), theft, then
 21-30.
