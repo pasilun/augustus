@@ -106,7 +106,12 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
-**Latest (13 December, night):** docks work (FORK.md "Docks"): the open-route play builds a dock first, on the
+**Start here (13 December, handover):** read FORK.md "Handover (13 December, end of session)": what the plays and
+choosers are, the best results, known gaps, how to work cheaply, and the next five steps (benchmark script first,
+then one batch of play fixes). Open question for Patrik: run Sonnet tests on his Mac through the game's own provider
+by default?
+
+**Earlier (13 December, night):** docks work (FORK.md "Docks"): the open-route play builds a dock first, on the
 shore plot nearest the houses, with the game's own shore checks; 21-25 now trades by sea (weapons sold by year 3).
 Next: rerun Sonnet on 21-25 with trade possible, then the plays that never build (theater plot), theft, and 21-30.
 

@@ -1627,3 +1627,69 @@ housing lots beside a far dock placed none and was removed. The llm runs on 21-2
 trade.
 
 Verified: rung 1 (927, 0 failures); the 36-month run above. Not run: self-test, ASan, rungs 3-5.
+
+### Handover (13 December, end of session)
+
+**Goal (Patrik, 12 December):** no game development until city management is automated. An automatic manager
+should raise house level on a built city within the guardrails: money, food, mood, gods and Caesar.
+
+**What exists** (all in `src/fork/plays.c`, run headless through `FORK_SIMULATE` with `FORK_SIM_GOVERNANCE=plays`):
+- Plays the game carries out:
+  - industry (scales to 3 workshops), lift, safety, food, money (guardrail), trade (exports), import, housing
+  - tax_forum, export industry, open route (builds a dock first for a sea route), recipes (data, from
+    `FORK_PLAYS_RECIPES`)
+- Choosers (`FORK_SIM_CHOOSER`):
+  - `rule`
+  - `tryout`: each play tried forward on a copy of the city
+  - `llm`: a yearly brief to `FORK_PLAYS_LLM_DIR/pending-year-N.txt`, answered in `year-N.json`; the run replays the
+    answered years; harness in `tools/plays/llm/`
+- Debug switches:
+  - `FORK_PLAYS_GAP=<reason>`: what a player sees for a stuck group
+  - `FORK_PLAYS_LOOK="building x y;advisor trade;routes"`: screens printed once
+  - `FORK_PLAYS_DEBUG`: why a good can or cannot be exported
+- Each quarter's JSON line carries a `books` object once a year.
+- Results go in `tools/test/look/progress.csv` through `track.py`.
+- Playbook: `tools/plays/recipes.json`, holding `green_the_core`, written by Sonnet, which helps on 4 of 4 saves.
+
+**Best results so far, 60 months:**
+- 21-40: Sonnet yearly, house level 6.59, treasury 7,149, favour 50 (tryout 5.94, -68, 19).
+- 21-43: tryout with the recipe, 6.88.
+- 21-25: about 6.0 for both choosers. Its sea routes now work (docks), but Sonnet has not been rerun since.
+
+**Known gaps:**
+- Entertainment and lift plays often find no plot: 1,000-1,500 people wait for a theater on 21-40.
+- Roads that do not join.
+- Theft (600-2,000 Dn a year when mood is under 40).
+- The rule chooser spends to zero in year 1.
+- No plays yet for water (reservoir and aqueduct), schools, gods' festivals or defence.
+
+**How to work, to keep development cheap (Patrik, 13 December):**
+- One session per piece of work.
+- Batch fixes, then one benchmark, then one report.
+- Read summary lines, never logs.
+- No Sonnet briefs pasted through chat. Wire the llm chooser to the game's real provider so Sonnet runs on Patrik's
+  Mac (the cloud session cannot reach OpenRouter), or ask Patrik first.
+- Cost to play: one yearly Sonnet decision is under 1 cent, about 5 cents an hour per governor, well under the
+  $1-an-hour limit.
+
+**Next, in order:**
+1. A benchmark script, `tools/plays/bench.sh`: 4 saves (21-25, 21-30, 21-40, 21-43) x choosers, one row each
+   (house level, treasury, people, favour, exports).
+2. One batch of fixes:
+   - a theater, and any lift site, that clears land or lays a road when nothing fits
+   - roads that do not join
+   - a theft guardrail: tax down when mood is under 40
+   - a year's-wages reserve for the rule chooser
+3. Point the llm chooser at the real AI provider (an option beside the answer files). Patrik runs it on his Mac.
+   He has not yet said whether this becomes the default way to test.
+4. The learner loop: a stuck group with no play leads to a Sonnet recipe, tried on two saves, then added to the
+   playbook.
+5. New plays: water, schools and entertainment chains, festivals, then defence.
+
+**Housekeeping:**
+- Run saves live in `/home/claude/c3runs`, never in the game folder: the self-test takes the newest `.svx`, so name
+  the save, `selftest.sh "Syracusae 03-12-26 21-43.svx"`.
+- `tools/test/look/21-43-baselines.jpg` is still on the branch. It is a game picture; ask Patrik whether to remove
+  it.
+- Pictures are never committed.
+- Self-test last passed (222, 0 failures) before the llm chooser and docks; rerun it.
