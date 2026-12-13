@@ -1,3 +1,4 @@
+#include <strings.h>
 #include <ctype.h>
 #include "fork/plays.h"
 
@@ -26,6 +27,7 @@
 #include "city/data_private.h"
 #include "building/menu.h"
 #include "map/building.h"
+#include "scenario/request.h"
 #include "city/labor.h"
 #include "core/lang.h"
 #include "empire/city.h"
@@ -1108,6 +1110,8 @@ int plays_candidates(play *out, int max)
     return recipe_candidates(out, n, max);
 }
 
+double plays_house_level(void);
+
 double plays_score(void)
 {
     long level = 0;
@@ -1152,6 +1156,226 @@ static int rule_rank(const play *p, int urgent)
     }
 }
 
+double plays_house_level(void)
+{
+    long level = 0;
+    int people = 0;
+    for (int i = 1; i < building_count(); i++) {
+        building *b = building_get(i);
+        if (b->state == BUILDING_STATE_IN_USE && b->house_size && b->house_population > 0) {
+            level += (long) b->subtype.house_level * b->house_population;
+            people += b->house_population;
+        }
+    }
+    return people ? (double) level / people : 0;
+}
+
+// ---- The llm chooser: once a year a model reads the advisors and the candidate plays (with the tryout's numbers as
+// advice) and answers with priorities, a budget and settings; the game carries the plays out each quarter ----
+//
+// FORK_PLAYS_LLM_DIR holds year-N.json answers. A year without an answer writes pending-year-N.txt there and stops the
+// run (exit code 3); the run is deterministic, so rerunning with the answer added reaches the same point and goes on.
+
+static const char *KIND_NAMES[] = { "nothing", "industry", "lift", "safety", "food", "money", "trade", "housing",
+    "tax_forum", "export", "route", "recipe" };
+
+static struct {
+    char priorities[16][16];
+    int n_priorities;
+    char skip[16][16];
+    int n_skip;
+    int budget, spent;
+    char notes[2048];
+    char done[4096];
+    char last_done[4096];
+} llm_plan;
+
+static const char *kind_name(play_kind k)
+{
+    return k < (int) (sizeof(KIND_NAMES) / sizeof(KIND_NAMES[0])) ? KIND_NAMES[k] : "?";
+}
+
+static resource_type good_by_name(const char *name)
+{
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        if (strcasecmp(good_name(r), name) == 0) {
+            return r;
+        }
+    }
+    return RESOURCE_NONE;
+}
+
+static void llm_apply(const cJSON *a, char *report, size_t size)
+{
+    llm_plan.n_priorities = llm_plan.n_skip = 0;
+    const cJSON *v;
+    cJSON_ArrayForEach(v, cJSON_GetObjectItem(a, "priorities")) {
+        if (cJSON_IsString(v) && llm_plan.n_priorities < 16) {
+            snprintf(llm_plan.priorities[llm_plan.n_priorities++], 16, "%s", v->valuestring);
+        }
+    }
+    cJSON_ArrayForEach(v, cJSON_GetObjectItem(a, "skip")) {
+        if (cJSON_IsString(v) && llm_plan.n_skip < 16) {
+            snprintf(llm_plan.skip[llm_plan.n_skip++], 16, "%s", v->valuestring);
+        }
+    }
+    llm_plan.budget = jint(a, "budget", 0);
+    llm_plan.spent = 0;
+    snprintf(llm_plan.notes, sizeof(llm_plan.notes), "%s", jstr(a, "notes"));
+    if (cJSON_IsTrue(cJSON_GetObjectItem(a, "send_requests"))) {
+        for (unsigned id = 0; id < scenario_request_count_total(); id++) {
+            if (scenario_request_is_ongoing(id) && scenario_request_can_comply(id)) {
+                scenario_request_dispatch(id);
+                append(report, size, "- sent Caesar's request %u.\n", id);
+            }
+        }
+    }
+    int tax = jint(a, "tax", -1);
+    if (tax >= 0 && tax <= 25) {
+        city_finance_set_tax_percentage(tax);
+        append(report, size, "- tax set to %d%%.\n", tax);
+    }
+    int wages = jint(a, "wages", -1);
+    if (wages > 0 && wages <= 100) {
+        city_labor_change_wages(wages - city_labor_wages());
+        append(report, size, "- wages set to %d.\n", city_labor_wages());
+    }
+    const char *lists[3] = { "export", "import", "neither" };
+    for (int l = 0; l < 3; l++) {
+        cJSON_ArrayForEach(v, cJSON_GetObjectItem(a, lists[l])) {
+            resource_type r = cJSON_IsString(v) ? good_by_name(v->valuestring) : RESOURCE_NONE;
+            if (r == RESOURCE_NONE) {
+                continue;
+            }
+            int status = city_resource_trade_status(r);
+            int want = l == 0 ? TRADE_STATUS_EXPORT : l == 1 ? TRADE_STATUS_IMPORT : 0;
+            if (want && !(status & want) && (want == TRADE_STATUS_EXPORT ? empire_can_export_resource(r) :
+                empire_can_import_resource(r))) {
+                city_resource_cycle_trade_status(r, want);
+            }
+            if (!want) {
+                if (status & TRADE_STATUS_EXPORT) {
+                    city_resource_cycle_trade_status(r, TRADE_STATUS_EXPORT);
+                }
+                if (city_resource_trade_status(r) & TRADE_STATUS_IMPORT) {
+                    city_resource_cycle_trade_status(r, TRADE_STATUS_IMPORT);
+                }
+            }
+            append(report, size, "- %s: %s.\n", good_name(r), lists[l]);
+        }
+    }
+}
+
+static void add_screen(char *buf, size_t size, const char *look_text)
+{
+    screen_look look;
+    char error[128];
+    static char part[32768];
+    if (screens_parse_look(look_text, &look, error, sizeof(error))) {
+        part[0] = 0;
+        screens_render(&look, part, sizeof(part));
+        append(buf, size, "== %s\n%s\n", look_text, part);
+    }
+}
+
+static void llm_year(int quarter, play *c, int n, int tryout_months)
+{
+    int year = quarter / 4 + 1;
+    const char *dir = getenv("FORK_PLAYS_LLM_DIR") ? getenv("FORK_PLAYS_LLM_DIR") : ".";
+    char path[512];
+    snprintf(path, sizeof(path), "%s/year-%d.json", dir, year);
+    FILE *f = fopen(path, "rb");
+    if (f) {
+        static char text[16384];
+        size_t len = fread(text, 1, sizeof(text) - 1, f);
+        text[len] = 0;
+        fclose(f);
+        const char *start = strchr(text, '{');
+        cJSON *a = start ? cJSON_Parse(start) : 0;
+        static char report[2048];
+        report[0] = 0;
+        if (a) {
+            llm_apply(a, report, sizeof(report));
+            cJSON_Delete(a);
+        }
+        snprintf(llm_plan.last_done, sizeof(llm_plan.last_done), "%s", llm_plan.done);
+        llm_plan.done[0] = 0;
+        printf("{\"llm_year\":%d,\"applied\":%s}\n", year, a ? "true" : "false");
+        return;
+    }
+    static char brief[131072];
+    brief[0] = 0;
+    append(brief, sizeof(brief), "Year %d of your governorship (of 5). Treasury %d Dn, tax %d%%, wages %d (Rome %d), "
+        "mood %d, house level %.2f.\n\n", year, city_finance_treasury(), city_finance_tax_percentage(),
+        city_labor_wages(), city_labor_wages_rome(), city_sentiment(), plays_house_level());
+    if (year > 1) {
+        append(brief, sizeof(brief), "Your notes from last year: %s\nWhat was done last year:\n%s\n",
+            llm_plan.notes[0] ? llm_plan.notes : "(none)", llm_plan.done[0] ? llm_plan.done : "(nothing)\n");
+    }
+    const char *looks[] = { "ratings", "advisor finance", "advisor trade", "advisor labour", "housing", "risks",
+        "advisor religion", "advisor imperial", "advisor population" };
+    for (unsigned k = 0; k < sizeof(looks) / sizeof(looks[0]); k++) {
+        add_screen(brief, sizeof(brief), looks[k]);
+    }
+    const finance_overview *fo = city_finance_overview_last_year();
+    append(brief, sizeof(brief), "== last year's books: taxes %d, exports %d; wages %d, construction %d, imports %d, "
+        "salary %d, sundries %d (of which stolen %d), tribute %d, interest %d\n\n", fo->income.taxes,
+        fo->income.exports, fo->expenses.wages, fo->expenses.construction, fo->expenses.imports, fo->expenses.salary,
+        fo->expenses.sundries, city_data.finance.stolen_last_year, fo->expenses.tribute, fo->expenses.interest);
+    append(brief, sizeof(brief), "== the plays on offer now (kind: label). Tried %d months ahead on a copy of the city, "
+        "each alone; doing nothing gives house level %.2f and treasury %d:\n", tryout_months, c[0].level,
+        c[0].treasury);
+    for (int i = 1; i < n; i++) {
+        append(brief, sizeof(brief), "- %s: %s -> house level %+.2f, treasury %+d\n", kind_name(c[i].kind),
+            c[i].label, c[i].level - c[0].level, c[i].treasury - c[0].treasury);
+    }
+    snprintf(path, sizeof(path), "%s/pending-year-%d.txt", dir, year);
+    f = fopen(path, "w");
+    if (f) {
+        fputs(brief, f);
+        fclose(f);
+    }
+    printf("{\"llm_pending\":%d,\"file\":\"%s\"}\n", year, path);
+    fflush(stdout);
+    exit(3);
+}
+
+// This quarter's order: the money guardrail first, then the candidates in the plan's priority order (kinds not in
+// it come last, kinds in skip never)
+static int llm_order(const play *c, int n, int *order)
+{
+    int k = 0, used[MAX_CANDIDATES] = { 0 };
+    for (int i = 1; i < n; i++) {
+        if (c[i].kind == PLAY_MONEY) {
+            order[k++] = i;
+            used[i] = 1;
+        }
+    }
+    for (int p = 0; p <= llm_plan.n_priorities; p++) {
+        for (int i = 1; i < n; i++) {
+            if (used[i]) {
+                continue;
+            }
+            int skip = 0;
+            for (int s2 = 0; s2 < llm_plan.n_skip; s2++) {
+                skip |= strcmp(llm_plan.skip[s2], kind_name(c[i].kind)) == 0;
+            }
+            if (skip) {
+                used[i] = 1;
+                continue;
+            }
+            if (p == llm_plan.n_priorities || strcmp(llm_plan.priorities[p], kind_name(c[i].kind)) == 0) {
+                if (p == llm_plan.n_priorities) {
+                    continue; // only what the plan names
+                }
+                order[k++] = i;
+                used[i] = 1;
+            }
+        }
+    }
+    return k;
+}
+
 void plays_quarter(int quarter, const char *chooser, int tryout_months, void (*run_month)(void))
 {
     // FORK_PLAYS_GAP=<reason text>: once, write what a player would look at for the largest group of houses held back
@@ -1192,7 +1416,8 @@ void plays_quarter(int quarter, const char *chooser, int tryout_months, void (*r
 
     play c[MAX_CANDIDATES];
     int n = plays_candidates(c, MAX_CANDIDATES);
-    int tryout = chooser && strcmp(chooser, "tryout") == 0 && run_month;
+    int llm = chooser && strcmp(chooser, "llm") == 0 && run_month;
+    int tryout = chooser && (strcmp(chooser, "tryout") == 0 || (llm && quarter % 4 == 0)) && run_month;
     int order[MAX_CANDIDATES], k = 0;
     static char scratch[8192];
     if (tryout) {
@@ -1207,10 +1432,19 @@ void plays_quarter(int quarter, const char *chooser, int tryout_months, void (*r
                     run_month();
                 }
                 c[i].score = plays_score();
+                c[i].level = plays_house_level();
+                c[i].treasury = city_finance_treasury();
                 game_file_load_saved_game(copy);
             }
             remove(copy);
         }
+        if (llm) {
+            llm_year(quarter, c, n, tryout_months);
+        }
+    }
+    if (llm) {
+        k = llm_order(c, n, order);
+    } else if (tryout) {
         for (int i = 1; i < n; i++) {
             if (c[i].kind == PLAY_MONEY) {
                 order[k++] = i; // a guardrail: it runs whatever the tryout says, before anything is spent
@@ -1262,7 +1496,16 @@ void plays_quarter(int quarter, const char *chooser, int tryout_months, void (*r
             append(report, sizeof(report), "- the rest waits: the treasury is at its reserve (%d Dn).\n", reserve);
             break;
         }
-        spent += plays_execute(&c[order[j]], report, sizeof(report));
+        if (llm && c[order[j]].kind != PLAY_MONEY && llm_plan.spent >= llm_plan.budget) {
+            append(report, sizeof(report), "- the rest waits: this year's budget (%d Dn) is spent.\n", llm_plan.budget);
+            break;
+        }
+        int cost = plays_execute(&c[order[j]], report, sizeof(report));
+        spent += cost;
+        if (llm) {
+            llm_plan.spent += cost;
+            append(llm_plan.done, sizeof(llm_plan.done), "- Q%d %s (%d Dn)\n", quarter % 4 + 1, c[order[j]].label, cost);
+        }
         cJSON_AddItemToArray(done, cJSON_CreateString(c[order[j]].label));
     }
     cJSON_AddNumberToObject(line, "spent", spent);

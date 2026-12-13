@@ -1516,3 +1516,49 @@ The recipe helps on every save, including two it never saw. The only code change
 money guardrail fails there and needs a look.
 
 Verified: rung 1 (927, 0 failures); the runs above. Not run: self-test, ASan, rungs 3-5.
+
+### The llm chooser: Sonnet balances the city once a year (13 December)
+
+`FORK_SIM_CHOOSER=llm`. Once a year the game runs the tryouts as advice. It then writes a brief to
+`FORK_PLAYS_LLM_DIR/pending-year-N.txt` and stops (exit 3). The brief holds the ratings, finance, trade, labour,
+housing, risks, religion, imperial and population screens, last year's books, the candidate plays with their tryout
+numbers, last year's notes and what was done. The answer goes in `year-N.json`:
+
+    {priorities, skip, budget, tax, wages, export/import/neither, send_requests, notes}
+
+The run is deterministic, so a rerun replays the answered years and stops at the next one. Each quarter the plays
+run in the answer's priority order (kinds it does not name are not done) while the year's budget and the reserve
+last; the money guardrail still runs first. `send_requests` sends Caesar's requests the warehouses can fill.
+Harness: `tools/plays/llm/` (system prompt, `brief.sh`, `run.sh`, and the answers used below). Sonnet 5.5 was called
+from the chat through OpenRouter: 10 calls, about 2,000 tokens in and 250 out each, roughly 10 cents in all.
+
+60 months, against the tryout chooser with the recipe:
+
+| Save | Chooser | House level by year | Treasury, year 5 | People | Favour | Culture |
+| --- | --- | --- | --- | --- | --- | --- |
+| 21-40 | tryout | 5.89 5.84 6.37 5.97 5.97 5.94 | -68 | 1,928 | 19 | 49 |
+| 21-40 | Sonnet | 5.89 5.53 6.26 6.41 6.56 6.58 | 6,163 | 2,123 | 50 | 34 |
+| 21-25 | tryout | 5.05 5.99 5.97 6.00 5.96 6.00 | 6,312 | 1,318 | 38 | 33 |
+| 21-25 | Sonnet | 5.05 5.59 6.25 6.01 6.51 5.87 | 177 | 1,595 | 45 | 32 |
+
+What Sonnet did well:
+- On 21-40 it balanced better than the tryout. After the rescue loan it spent modestly and kept tax at 9% with mood
+  near 48. It sent Caesar's oil, restored the weapons export, and saw that the pottery chain was the real lift.
+- On 21-25 it saw that no tax was being collected (0% registered) and put a tax forum first, against a tryout that
+  scored it negative, because "it pays back in the years after".
+
+Where it fell short:
+- It took the tryout's money numbers too literally. It stopped every export on 21-40 in year 2 because the tryout
+  showed a loss, and only restored the weapons export a year later.
+- On 21-25 it never opened the Capua route. It asked to import wheat and export weapons with no route open, so the
+  granaries stayed empty and 16 weapons sat unsold. It ended year 5 with 177 Dn, mood 39 and house level falling.
+- Plays that do nothing are invisible to it. The entertainment lift (up to 1,655 people) found no plot for a theater
+  and built nothing for three years. The pottery play on 21-25 kept running while the clay pit made nothing.
+
+Fixes before the next run:
+1. The brief says when a play did nothing, and why.
+2. Settings that cannot work are refused in the answer's report, e.g. "import wheat: no route open".
+3. The tryout's money numbers are labelled as noise when they are, or a 12-month tryout is used for slow plays.
+4. A theater site building block that clears land when nothing fits.
+
+Verified: rung 1 (927, 0 failures) and the runs above. Not run: self-test, ASan, rungs 3 and 5.

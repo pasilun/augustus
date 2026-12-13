@@ -19,6 +19,8 @@ typedef struct {
     int param;      /**< industry: the good; lift: the housing group's reason id */
     char label[96];
     double score;   /**< the forward tryout's score, if tried */
+    double level;   /**< house level at the end of the tryout */
+    int treasury;   /**< treasury at the end of the tryout */
 } play;
 
 /** The candidate plays for the city now (always "nothing" first). Returns how many. */

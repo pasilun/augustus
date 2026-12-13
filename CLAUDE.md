@@ -106,7 +106,12 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
-**Latest (13 December):** plays as data work. Sonnet wrote a desirability recipe in one call (about 1 cent) from
+**Latest (13 December, later):** the llm chooser works (FORK.md "The llm chooser"). Sonnet, once a year, beat the
+tryout chooser on 21-40 (house level 6.58 vs 5.94, treasury 6,163 vs -68, favour 50 vs 19) but not on 21-25 (5.87
+vs 6.00: it never opened a trade route, so food and money ran short). About 10 cents for 10 calls. Next: tell it when
+a play did nothing, refuse impossible settings, a theater site block, then rerun both and add 21-30.
+
+**Earlier (13 December):** plays as data work. Sonnet wrote a desirability recipe in one call (about 1 cent) from
 the building blocks, and the tryout kept it; at 60 months it raised house level on all four saves, two of them
 held out (FORK.md "First learned play"). Plan: FORK.md "Plan: which plays". Next: the learner loop in code (a stuck
 group with no play leads to a Sonnet call, a tryout on two saves, then the recipe is added to the playbook), move
