@@ -1693,3 +1693,29 @@ should raise house level on a built city within the guardrails: money, food, moo
   it.
 - Pictures are never committed.
 - Self-test last passed (222, 0 failures) before the llm chooser and docks; rerun it.
+
+
+### Benchmark and play fixes (13 December)
+
+`tools/plays/bench.sh` runs 60 months on 21-25, 21-30, 21-40, 21-43 x rule and tryout in parallel (about 3.5 minutes),
+run saves in `/home/claude/c3runs`, one row each: house level by year (start, then years 1-5), final treasury, people,
+favour, prosperity, exports last year. Runs are chaotic: a one-play change moves a save by +-0.3 house level, so only
+differences seen on most saves count.
+
+| save, chooser | before: house level | treasury | exports | after: house level | treasury | exports |
+| --- | --- | --- | --- | --- | --- | --- |
+| 21-25 rule | 5.05 to 6.03 | 8,400 | 0 | 5.05 to 6.42 | 913 | 1,080 |
+| 21-25 tryout | 5.05 to 5.96 | 6,319 | 0 | 5.05 to 5.69 | 520 | 0 |
+| 21-30 rule | 5.91 to 5.76 | -5 | 0 | 5.91 to 5.78 | 0 | 0 |
+| 21-30 tryout | 5.91 to 6.00 | 2,863 | 0 | 5.91 to 6.00 | 2,698 | 0 |
+| 21-40 rule | 5.89 to 1.42 (collapse) | -2,748 | 0 | 5.89 to 1.71 (collapse) | -2,735 | 0 |
+| 21-40 tryout | 5.89 to 6.60 | 1,712 | 1,980 | 5.89 to 6.58 | 4,329 | 2,160 |
+| 21-43 rule | 5.90 to 6.33 | 536 | 1,620 | 5.90 to 5.20 | -681 | 540 |
+| 21-43 tryout | 5.90 to 6.88 | 2,646 | 2,700 | 5.90 to 6.90 | 2,306 | 2,880 |
+
+Kept: `connect()` tries up to 6 start tiles around the plot (the first was often blocked, so the drag cost 0 Dn) and up
+to 3 targets; "did not join" fell from 63 to 39 reports, joins rose. A theft guardrail (tax down a point when mood is
+under 40 and tax is above 5%). The rule chooser keeps a year's wages in reserve (tryout and llm keep half). Dropped:
+clearing trees and rubble for a plot when `find_site` finds nothing: no gain seen (21-40 tryout 6.88 with it, 6.58
+without, but treasury and the other saves a wash), so the code is removed; the theater gap on 21-40 stays open. The
+rule chooser still collapses 21-40 and stays below tryout; the tryout chooser is the one to build on.

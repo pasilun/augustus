@@ -141,12 +141,23 @@ static int drag_road(int x1, int y1, int x2, int y2)
     return before - city_finance_treasury();
 }
 
+static int ring_used(int x, int y, const int *xs, const int *ys, int n)
+{
+    for (int i = 0; i < n; i++) {
+        if (xs[i] == x && ys[i] == y) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 // Joins a plot's road to the city's network: a road from the plot's edge to the nearest tile of that network
 static int connect(int x, int y, int size, int main_net, char *report, size_t rsize)
 {
     if (!main_net || plot_network(x, y, size) == main_net) {
         return 1;
     }
+    int failed = 0;
     for (int r = 1; r <= 25; r++) {
         for (int dy = -r; dy < size + r; dy++) {
             for (int dx = -r; dx < size + r; dx++) {
@@ -158,16 +169,46 @@ static int connect(int x, int y, int size, int main_net, char *report, size_t rs
                     map_road_network_get(map_grid_offset(tx, ty)) != main_net) {
                     continue;
                 }
-                int sx = tx < x - 1 ? x - 1 : tx > x + size ? x + size : tx;
-                int sy = ty < y - 1 ? y - 1 : ty > y + size ? y + size : ty;
-                if (sx >= x && sx < x + size && sy >= y && sy < y + size) {
-                    sy = ty < y ? y - 1 : y + size;
+                int pass_xs[6], pass_ys[6];
+                // start tiles: the plot's own ring, nearest to the target first (the first may be blocked)
+                int spent = 0, ok = 0, tries = 0, sx = 0, sy = 0;
+                for (int pass = 0; pass < 6 && !ok && tries < 6; pass++) {
+                    int best = 1 << 20, bx = 0, by = 0;
+                    for (int ry = y - 1; ry <= y + size; ry++) {
+                        for (int rx = x - 1; rx <= x + size; rx++) {
+                            if (rx >= x && rx < x + size && ry >= y && ry < y + size) {
+                                continue;
+                            }
+                            int d = abs(rx - tx) + abs(ry - ty);
+                            if (d < best && map_grid_is_inside(rx, ry, 1) &&
+                                !ring_used(rx, ry, pass_xs, pass_ys, pass)) {
+                                best = d;
+                                bx = rx;
+                                by = ry;
+                            }
+                        }
+                    }
+                    if (best == 1 << 20) {
+                        break;
+                    }
+                    pass_xs[pass] = bx;
+                    pass_ys[pass] = by;
+                    sx = bx;
+                    sy = by;
+                    tries++;
+                    if (map_terrain_is(map_grid_offset(sx, sy), TERRAIN_ROAD)) {
+                        ok = plot_network(x, y, size) == main_net;
+                        continue; // already a road here: the drag below would cost nothing
+                    }
+                    int cost = drag_road(sx, sy, tx, ty);
+                    spent += cost;
+                    ok = plot_network(x, y, size) == main_net;
                 }
-                int spent = drag_road(sx, sy, tx, ty);
-                int ok = plot_network(x, y, size) == main_net;
                 append(report, rsize, "- road from (%d,%d) to the city's roads at (%d,%d): %s (%d Dn).\n", sx, sy, tx, ty,
                     ok ? "joined" : "did not join", spent);
-                return ok;
+                if (ok || ++failed >= 3) {
+                    return ok;
+                }
             }
         }
     }
@@ -539,6 +580,11 @@ static void money(char *report, size_t size)
         city_finance_set_tax_percentage(tax + 1);
         append(report, size, "- tax raised to %d%% (mood %d, %d%% of people taxed).\n", tax + 1, city_sentiment(),
             city_finance_percentage_taxed_people());
+        did = 1;
+    }
+    if (tax > 5 && city_sentiment() < 40) { // people are unhappy: taxes are being stolen, not paid (theft guardrail)
+        city_finance_set_tax_percentage(tax - 1);
+        append(report, size, "- mood is %d: tax lowered to %d%%.\n", city_sentiment(), tax - 1);
         did = 1;
     }
     if (!did) {
@@ -1641,7 +1687,8 @@ void plays_quarter(int quarter, const char *chooser, int tryout_months, void (*r
     }
     cJSON *done = cJSON_AddArrayToObject(line, "done");
     for (int j = 0; j < k; j++) {
-        int reserve = city_finance_estimated_wages() / 2 > RESERVE ? city_finance_estimated_wages() / 2 : RESERVE;
+        int keep = (tryout || llm) ? city_finance_estimated_wages() / 2 : city_finance_estimated_wages(); // rule: a year's wages
+        int reserve = keep > RESERVE ? keep : RESERVE;
         if (city_finance_treasury() < reserve && c[order[j]].kind != PLAY_MONEY && c[order[j]].kind != PLAY_TRADE) {
             append(report, sizeof(report), "- the rest waits: the treasury is at its reserve (%d Dn).\n", reserve);
             break;

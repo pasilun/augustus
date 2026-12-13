@@ -106,10 +106,10 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
-**Start here (13 December, handover):** read FORK.md "Handover (13 December, end of session)": what the plays and
-choosers are, the best results, known gaps, how to work cheaply, and the next five steps (benchmark script first,
-then one batch of play fixes). Open question for Patrik: run Sonnet tests on his Mac through the game's own provider
-by default?
+**Start here (13 December, bench):** `tools/plays/bench.sh` (one row per save and chooser, ~3.5 minutes) and the first
+play fixes are in FORK.md "Benchmark and play fixes" (road join fix, theft guardrail and wages reserve kept; tree
+clearing dropped; theaters on 21-40 still missing). Next: steps 3-5 of FORK.md "Handover (13 December, end of
+session)". Open question for Patrik: run Sonnet tests on his Mac through the game's own provider by default?
 
 **Earlier (13 December, night):** docks work (FORK.md "Docks"): the open-route play builds a dock first, on the
 shore plot nearest the houses, with the game's own shore checks; 21-25 now trades by sea (weapons sold by year 3).
