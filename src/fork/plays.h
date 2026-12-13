@@ -11,7 +11,7 @@
  */
 
 typedef enum {
-    PLAY_NOTHING = 0, PLAY_INDUSTRY, PLAY_LIFT, PLAY_SAFETY, PLAY_FOOD, PLAY_MONEY, PLAY_TRADE, PLAY_HOUSING, PLAY_TAX, PLAY_EXPORT, PLAY_ROUTE, PLAY_RECIPE
+    PLAY_NOTHING = 0, PLAY_INDUSTRY, PLAY_LIFT, PLAY_SAFETY, PLAY_FOOD, PLAY_MONEY, PLAY_TRADE, PLAY_HOUSING, PLAY_TAX, PLAY_EXPORT, PLAY_ROUTE, PLAY_RECIPE, PLAY_IMPORT
 } play_kind;
 
 typedef struct {
@@ -21,6 +21,7 @@ typedef struct {
     double score;   /**< the forward tryout's score, if tried */
     double level;   /**< house level at the end of the tryout */
     int treasury;   /**< treasury at the end of the tryout */
+    int months;     /**< how far ahead it was tried */
 } play;
 
 /** The candidate plays for the city now (always "nothing" first). Returns how many. */

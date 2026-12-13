@@ -1562,3 +1562,47 @@ Fixes before the next run:
 4. A theater site building block that clears land when nothing fits.
 
 Verified: rung 1 (927, 0 failures) and the runs above. Not run: self-test, ASan, rungs 3 and 5.
+
+### The llm chooser, second run: clearer money, the same judgment (13 December)
+
+Changes from the first run:
+- The trade play is split: "export what piles up" (kind `trade`) and "import house goods the city does not make"
+  (kind `import`, with the price per load). Before, an import's cost showed up under "trade settings" and read as a
+  loss from trading.
+- Slow plays (industry, export, route, tax forum) are tried 12 months ahead against doing nothing for 12 months,
+  and the brief says their money numbers are building costs now, income later.
+- The brief shows trade by good from the game's own trade records: loads exported and imported, and the Dn each made
+  or cost, this year and last.
+- Every play done says what happened, from the play's own report: "no plot for Theater within 8 tiles", "road did
+  not join".
+- The answer's settings come back next year as the game applied them; impossible ones are refused with the reason
+  ("export Oil refused: no open trade route buys it").
+- The open-route play skips sea routes while the city has no dock. 21-25 has none, so its two routes (1,000 Dn)
+  could never trade. A dock play was tried and dropped: no dock site on 21-25 passes the game's shore and open-water
+  checks.
+
+The instructions gained one line, "stopping an export that is already earning loses that income". It was then
+removed (Patrik: the model should understand where income and losses come from without being told). Year 2 of
+21-40 was asked again without it, and Sonnet still kept the weapons export. The clearer data, not the line, fixed it.
+
+60 months:
+
+| Save | Run | House level by year | Treasury | People | Prosperity | Favour | Exports by year |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 21-40 | tryout | 5.89 5.84 6.37 5.97 5.97 5.94 | -68 | 1,928 | 0 | 19 | 0 0 720 360 0 |
+| 21-40 | Sonnet, run 1 | 5.89 5.53 6.26 6.41 6.56 6.58 | 6,163 | 2,123 | 4 | 50 | 0 0 720 540 540 |
+| 21-40 | Sonnet, run 2 | 5.89 5.61 6.61 6.79 6.61 6.59 | 7,149 | 1,962 | 10 | 50 | 0 0 720 1,080 1,620 |
+| 21-25 | tryout | 5.05 5.99 5.97 6.00 5.96 6.00 | 6,312 | 1,318 | 5 | 38 | 0 |
+| 21-25 | Sonnet, run 1 | 5.05 5.59 6.25 6.01 6.51 5.87 | 177 | 1,595 | 0 | 45 | 0 |
+| 21-25 | Sonnet, run 2 | 5.05 5.61 6.57 6.11 6.00 6.02 | 69 | 1,452 | 0 | 46 | 0 |
+
+On 21-40, exports tripled and the treasury and prosperity rose; house level peaked higher (6.79) and ended the
+same. On 21-25 Sonnet now opened both routes (it reasoned "sell the weapons piling up"), but the routes are by sea
+and there is no dock, so nothing was ever sold. Its money ran out by year 3, and house level fell back from 6.57.
+
+Still in the way, all on the game's side:
+- Entertainment: 1,000-1,500 people wait on 21-40, and the lift never finds a theater plot.
+- 21-25's second pottery workshop and theater: no plot with a road.
+- Theft: 600-2,000 Dn a year.
+
+Verified: rung 1 (927, 0 failures) and the runs above. Not run: self-test, ASan, rungs 3 and 5.

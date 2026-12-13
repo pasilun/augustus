@@ -106,7 +106,12 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
-**Latest (13 December, later):** the llm chooser works (FORK.md "The llm chooser"). Sonnet, once a year, beat the
+**Latest (13 December, evening):** second llm run with clearer money (FORK.md "The llm chooser, second run").
+21-40: exports 3x, treasury 7,149, house level 6.59 (tryout 5.94). 21-25: routes opened but by sea with no dock, so
+no trade; it ended near zero. Next: the plays that never build (theater plot, roads that do not join), theft, then
+21-30.
+
+**Earlier (13 December, later):** the llm chooser works (FORK.md "The llm chooser"). Sonnet, once a year, beat the
 tryout chooser on 21-40 (house level 6.58 vs 5.94, treasury 6,163 vs -68, favour 50 vs 19) but not on 21-25 (5.87
 vs 6.00: it never opened a trade route, so food and money ran short). About 10 cents for 10 calls. Next: tell it when
 a play did nothing, refuse impossible settings, a theater site block, then rerun both and add 21-30.

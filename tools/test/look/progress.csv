@@ -47,3 +47,5 @@ date,commit,save,exam,arm,months,progress,people,culture,prosperity,peace,favour
 2026-12-13,14330779b,21-40,recipe-test-60m,tryout-recipe,60,68.6,1928,49,0,26,19,5.94,1,4,86,21,100,3,-68,0,0,
 2026-12-13,a5729f8f4,21-25,recipe-test-60m,llm-sonnet-yearly,60,61.6,1595,32,0,22,45,5.87,0,2,56,23,31,3,177,0,0,
 2026-12-13,a5729f8f4,21-40,recipe-test-60m,llm-sonnet-yearly,60,71.6,2123,34,4,26,50,6.58,0,0,82,15,94,3,6163,0,0,
+2026-12-13,c0f958362,21-25,recipe-test-60m,llm-sonnet-run2,60,52.9,1452,16,0,22,46,6.02,0,1,60,23,34,3,69,0,0,
+2026-12-13,c0f958362,21-40,recipe-test-60m,llm-sonnet-run2,60,79.8,1962,41,10,26,50,6.59,4,4,85,15,100,3,7149,0,0,

@@ -11,4 +11,4 @@ grep -E '^(Fire|Damage)' $f | cut -c1-60
 echo "== gods"; grep -E 'mood [0-9]+/100, coverage' $f | sed 's/wrath bolts/wrath/' | cut -c1-80
 sed -n '/== advisor imperial/,/== advisor population/p' $f | grep -v '^== advisor population' | sed -n '2,5p'
 sed -n '/== advisor population/,/== last year/p' $f | sed -n '2,4p'
-sed -n '/== the plays/,$p' $f
+sed -n '/== trade by good/,$p' $f

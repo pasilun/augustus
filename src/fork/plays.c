@@ -557,12 +557,24 @@ static void trade(char *report, size_t size)
             city_resource_change_export_over(r, 8 - city_resource_export_over(r));
             append(report, size, "- %s exported above 8 (%d in the warehouses).\n", good_name(r), stock);
         }
-        if (houses_use && empire_can_import_resource(r) && !(status & TRADE_STATUS_IMPORT) &&
-            city_finance_treasury() > 2 * city_finance_estimated_wages() + 1000 &&
-            !first_in_use(resource_get_data(r)->industry)) {
+    }
+}
+
+// Import: house goods a route sells that the city does not make (they cost money every time a trader brings them)
+static int import_wanted(resource_type r)
+{
+    int houses_use = r == RESOURCE_POTTERY || r == RESOURCE_FURNITURE || r == RESOURCE_OIL || r == RESOURCE_WINE;
+    return houses_use && empire_can_import_resource(r) && !(city_resource_trade_status(r) & TRADE_STATUS_IMPORT) &&
+        !first_in_use(resource_get_data(r)->industry);
+}
+
+static void import_goods(char *report, size_t size)
+{
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        if (import_wanted(r) && city_finance_treasury() > 2 * city_finance_estimated_wages() + 1000) {
             city_resource_cycle_trade_status(r, TRADE_STATUS_IMPORT);
-            append(report, size, "- %s set to import: the houses use it and the city does not make it.\n",
-                good_name(r));
+            append(report, size, "- %s set to import (about %d Dn a load): the houses use it and the city does not "
+                "make it.\n", good_name(r), trade_price_buy(r, 0));
         }
     }
 }
@@ -664,6 +676,9 @@ static int route_city(int *cost)
         if (!c || !c->in_use || c->type != EMPIRE_CITY_TRADE || c->is_open) {
             continue;
         }
+        if (c->is_sea_trade && !first_in_use(BUILDING_DOCK)) {
+            continue; // ships need a dock; without one the route is money thrown away
+        }
         int useful = 0;
         for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
             building_type t = resource_get_data(r)->industry;
@@ -688,8 +703,14 @@ static void open_route(char *report, size_t size)
     }
     empire_city_open_trade(id, 1);
     building_menu_update();
-    append(report, size, "- opened the trade route to %s for %d Dn: it buys what the land can make.\n",
-        (const char *) empire_city_get_name(empire_city_get(id)), cost);
+    empire_city *ec = empire_city_get(id);
+    int docks = 0;
+    for (building *d = building_first_of_type(BUILDING_DOCK); d; d = d->next_of_type) {
+        docks += d->state == BUILDING_STATE_IN_USE;
+    }
+    append(report, size, "- opened the trade route to %s for %d Dn: it buys what the land can make. It is a %s "
+        "route.\n", (const char *) empire_city_get_name(ec), cost, ec->is_sea_trade ? "sea" : "land");
+    (void) docks;
 }
 
 static void export_industry(resource_type good, char *report, size_t size)
@@ -1007,6 +1028,7 @@ int plays_execute(const play *p, char *report, size_t size)
         case PLAY_FOOD: food(report, size); break;
         case PLAY_MONEY: money(report, size); break;
         case PLAY_TRADE: trade(report, size); break;
+        case PLAY_IMPORT: import_goods(report, size); break;
         case PLAY_HOUSING: housing_expansion(report, size); break;
         case PLAY_TAX: tax_forum(report, size); break;
         case PLAY_ROUTE: open_route(report, size); break;
@@ -1052,7 +1074,14 @@ int plays_candidates(play *out, int max)
     }
     if (n < max) {
         out[n].kind = PLAY_TRADE;
-        snprintf(out[n++].label, sizeof(out[0].label), "trade settings");
+        snprintf(out[n++].label, sizeof(out[0].label), "export what piles up in the warehouses");
+    }
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX && n < max; r++) {
+        if (import_wanted(r) && city_finance_treasury() > 2 * city_finance_estimated_wages() + 1000) {
+            out[n].kind = PLAY_IMPORT;
+            snprintf(out[n++].label, sizeof(out[0].label), "import house goods the city does not make");
+            break;
+        }
     }
     if ((city_labor_unemployment_percentage() < 5 || city_population_open_housing_capacity() < 50) && n < max) {
         out[n].kind = PLAY_HOUSING;
@@ -1147,6 +1176,7 @@ static int rule_rank(const play *p, int urgent)
         case PLAY_LIFT: return 1;
         case PLAY_INDUSTRY: return 2;
         case PLAY_TRADE: return 2;
+        case PLAY_IMPORT: return 3;
         case PLAY_HOUSING: return 3;
         case PLAY_TAX: return 1;
         case PLAY_ROUTE: return 2;
@@ -1177,7 +1207,7 @@ double plays_house_level(void)
 // run (exit code 3); the run is deterministic, so rerunning with the answer added reaches the same point and goes on.
 
 static const char *KIND_NAMES[] = { "nothing", "industry", "lift", "safety", "food", "money", "trade", "housing",
-    "tax_forum", "export", "route", "recipe" };
+    "tax_forum", "export", "route", "recipe", "import" };
 
 static struct {
     char priorities[16][16];
@@ -1188,6 +1218,9 @@ static struct {
     char notes[2048];
     char done[4096];
     char last_done[4096];
+    char applied[2048];
+    double nothing12_level;
+    int nothing12_treasury;
 } llm_plan;
 
 static const char *kind_name(play_kind k)
@@ -1249,6 +1282,14 @@ static void llm_apply(const cJSON *a, char *report, size_t size)
             }
             int status = city_resource_trade_status(r);
             int want = l == 0 ? TRADE_STATUS_EXPORT : l == 1 ? TRADE_STATUS_IMPORT : 0;
+            if (want == TRADE_STATUS_EXPORT && !empire_can_export_resource(r)) {
+                append(report, size, "- export %s refused: no open trade route buys it.\n", good_name(r));
+                continue;
+            }
+            if (want == TRADE_STATUS_IMPORT && !empire_can_import_resource(r)) {
+                append(report, size, "- import %s refused: no open trade route sells it.\n", good_name(r));
+                continue;
+            }
             if (want && !(status & want) && (want == TRADE_STATUS_EXPORT ? empire_can_export_resource(r) :
                 empire_can_import_resource(r))) {
                 city_resource_cycle_trade_status(r, want);
@@ -1298,6 +1339,7 @@ static void llm_year(int quarter, play *c, int n, int tryout_months)
             llm_apply(a, report, sizeof(report));
             cJSON_Delete(a);
         }
+        snprintf(llm_plan.applied, sizeof(llm_plan.applied), "%s", report);
         snprintf(llm_plan.last_done, sizeof(llm_plan.last_done), "%s", llm_plan.done);
         llm_plan.done[0] = 0;
         printf("{\"llm_year\":%d,\"applied\":%s}\n", year, a ? "true" : "false");
@@ -1322,12 +1364,33 @@ static void llm_year(int quarter, play *c, int n, int tryout_months)
         "salary %d, sundries %d (of which stolen %d), tribute %d, interest %d\n\n", fo->income.taxes,
         fo->income.exports, fo->expenses.wages, fo->expenses.construction, fo->expenses.imports, fo->expenses.salary,
         fo->expenses.sundries, city_data.finance.stolen_last_year, fo->expenses.tribute, fo->expenses.interest);
+    append(brief, sizeof(brief), "== trade by good (loads exported / imported, and the money they made or cost; this "
+        "year so far, then last year):\n");
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        int e0 = city_finance_trade_ledger_get_exported(r, 0), e1 = city_finance_trade_ledger_get_exported(r, 1);
+        int i0 = city_finance_trade_ledger_get_imported(r, 0), i1 = city_finance_trade_ledger_get_imported(r, 1);
+        if (e0 || e1 || i0 || i1) {
+            append(brief, sizeof(brief), "- %s: exported %d, imported %d, %+d Dn; last year exported %d, imported %d, "
+                "%+d Dn\n", good_name(r), e0, i0, city_finance_trade_ledger_get_balance(r, 0), e1, i1,
+                city_finance_trade_ledger_get_balance(r, 1));
+        }
+    }
+    append(brief, sizeof(brief), "\n");
+    if (llm_plan.applied[0]) {
+        append(brief, sizeof(brief), "== your settings last year, as the game applied them:\n%s\n", llm_plan.applied);
+    }
     append(brief, sizeof(brief), "== the plays on offer now (kind: label). Tried %d months ahead on a copy of the city, "
         "each alone; doing nothing gives house level %.2f and treasury %d:\n", tryout_months, c[0].level,
         c[0].treasury);
+    append(brief, sizeof(brief), "(slow plays are tried 12 months ahead against doing nothing for 12 months: house "
+        "level %.2f, treasury %d; their money numbers are building costs now, income later)\n",
+        llm_plan.nothing12_level, llm_plan.nothing12_treasury);
     for (int i = 1; i < n; i++) {
-        append(brief, sizeof(brief), "- %s: %s -> house level %+.2f, treasury %+d\n", kind_name(c[i].kind),
-            c[i].label, c[i].level - c[0].level, c[i].treasury - c[0].treasury);
+        int long_run = c[i].months == 12;
+        double base_level = long_run ? llm_plan.nothing12_level : c[0].level;
+        int base_treasury = long_run ? llm_plan.nothing12_treasury : c[0].treasury;
+        append(brief, sizeof(brief), "- %s: %s -> %d months: house level %+.2f, treasury %+d\n",
+            kind_name(c[i].kind), c[i].label, c[i].months, c[i].level - base_level, c[i].treasury - base_treasury);
     }
     snprintf(path, sizeof(path), "%s/pending-year-%d.txt", dir, year);
     f = fopen(path, "w");
@@ -1428,12 +1491,24 @@ void plays_quarter(int quarter, const char *chooser, int tryout_months, void (*r
             for (int i = 0; i < n; i++) {
                 scratch[0] = 0;
                 plays_execute(&c[i], scratch, sizeof(scratch));
-                for (int m = 0; m < tryout_months; m++) {
+                int slow = c[i].kind == PLAY_INDUSTRY || c[i].kind == PLAY_EXPORT || c[i].kind == PLAY_ROUTE ||
+                    c[i].kind == PLAY_TAX;
+                int months_ahead = llm ? (slow ? 12 : tryout_months) : tryout_months;
+                c[i].months = months_ahead;
+                for (int m = 0; m < months_ahead; m++) {
                     run_month();
                 }
                 c[i].score = plays_score();
                 c[i].level = plays_house_level();
                 c[i].treasury = city_finance_treasury();
+                game_file_load_saved_game(copy);
+            }
+            if (llm) { // doing nothing 12 months ahead too, the baseline for the slow plays
+                for (int m = 0; m < 12; m++) {
+                    run_month();
+                }
+                llm_plan.nothing12_level = plays_house_level();
+                llm_plan.nothing12_treasury = city_finance_treasury();
                 game_file_load_saved_game(copy);
             }
             remove(copy);
@@ -1500,11 +1575,15 @@ void plays_quarter(int quarter, const char *chooser, int tryout_months, void (*r
             append(report, sizeof(report), "- the rest waits: this year's budget (%d Dn) is spent.\n", llm_plan.budget);
             break;
         }
+        size_t mark = strlen(report);
         int cost = plays_execute(&c[order[j]], report, sizeof(report));
         spent += cost;
         if (llm) {
             llm_plan.spent += cost;
-            append(llm_plan.done, sizeof(llm_plan.done), "- Q%d %s (%d Dn)\n", quarter % 4 + 1, c[order[j]].label, cost);
+            char first[120] = "";
+            sscanf(report + mark, "- %119[^\n]", first);
+            append(llm_plan.done, sizeof(llm_plan.done), "- Q%d %s (%d Dn): %s\n", quarter % 4 + 1,
+                c[order[j]].label, cost, first[0] ? first : "nothing to report");
         }
         cJSON_AddItemToArray(done, cJSON_CreateString(c[order[j]].label));
     }
