@@ -1449,3 +1449,36 @@ should keep a year's wages before spending.
 
 Verified: rung 1 (927, 0 failures); the free test above. Not run: self-test (plays are not in it; no hooks changed),
 ASan, rungs 3-5.
+
+### Plan: which plays, how they fit together, and in what order (13 December)
+
+**A play's shape.** Each play is one entry in a table, with five parts:
+- `when`: reads the state and says whether it is worth doing now, and why.
+- `cost`: an estimate in Dn.
+- `do`: builds only from shared building blocks.
+- `check`: says next quarter whether it worked, e.g. "the markets stock pottery".
+- `class`: guardrail, growth or income.
+
+The building blocks are: find a site near X on the main roads, join a site to the main roads, clear land, build a
+chain, set storage, set trade, set tax, wages or salary, and a budget check. A play that fails its check gets a
+cooldown, so it does not repeat the same failure every quarter (the 21-25 "no plot for Vegetables" loop). A play
+that spans quarters is a project that stays open until its check passes. Each play has its own on/off switch
+(`FORK_PLAYS_OFF=a,b`), so a bad one is cut without touching the rest.
+
+**Order of work.** Gate after each step: 60-month free test on the saves, house level above left alone, the
+treasury never below zero, and favour not falling.
+1. Make the existing plays modular: the table, the blocks, check, cooldown and projects. Fix the two known faults:
+   the rule chooser keeps a year's wages before spending, and 21-25's weapons road.
+2. Finish the guardrails: mood and theft (tax down when mood is under 40), gods (temple or festival for an angry
+   god), Caesar's requests (send the goods, or a gift), labour (priorities when key services lack workers), and
+   health (doctors or a hospital when health falls).
+3. Held-out test on the untouched Syracuse saves 21-13, 21-15, 21-30 and 21-40.
+4. Growth: water (reservoir and aqueduct), entertainment chains (actor colony with theatre, then amphitheatre),
+   education, desirability (gardens and statues, moving industry away from houses), and rebuilding a block (clear
+   and relay it).
+5. Income: fishing wharves and docks, and second export goods.
+6. Defence: walls, towers, a fort, and a response to invasions. A new map needs this.
+7. Test on a new map, from a grown save of another scenario that Patrik supplies.
+
+That makes about 20 plays. The tryout chooser stays the judge. Later, a model or a rival's character picks from
+the same table.
