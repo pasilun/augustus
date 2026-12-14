@@ -294,6 +294,9 @@ const char *controls_menu(void)
         "reach the target tile (about 20 tiles), not just beside it. The orders below also take the target as x, y.\n"
         "- {\"do\":\"clear_for\",\"type\":NAME,\"x\":..,\"y\":..,\"max_cost\":Dn}: clears the cheapest plot near the target that "
         "holds only trees, rubble, gardens or plazas (never houses or buildings), then builds there.\n"
+        "- {\"do\":\"replace_houses\",\"type\":NAME,\"x\":..,\"y\":..,\"max_houses\":N}: for a building that fits nowhere in a "
+        "dense core: demolishes at most N of the lowest-level houses covering the smallest plot near the target that has "
+        "a road beside it, builds NAME there, and reports the houses and people removed. Judge it with try first.\n"
         "- {\"do\":\"demolish\",\"types\":[NAMES],\"x\":..,\"y\":..,\"radius\":R,\"max\":N}: clears those buildings near the "
         "target and reports what it removed and what it refused.\n"
         "- {\"do\":\"aqueduct\",\"from\":\"reservoir\",\"to\":\"target\",\"x\":..,\"y\":..}: lays an aqueduct from the nearest reservoir "
@@ -724,6 +727,9 @@ int controls_sites(const char *what, int has_tile, int cx, int cy, char *buf, si
                 s.road_gap = needs_road(n->type) ? road_gap(x, y, bsize) : 0;
                 s.kind = s.road_gap == 0 ? 0 : 1;
             } else {
+                if (!holding_vanilla_land_suits(n->type, x, y)) {
+                    continue; // the game would refuse it on this land even after clearing
+                }
                 s.kind = 2;
                 s.road_gap = needs_road(n->type) ? road_gap(x, y, bsize) : 0;
             }
@@ -762,7 +768,7 @@ int controls_sites(const char *what, int has_tile, int cx, int cy, char *buf, si
         append(buf, size, "- (%d,%d): %s", s->x, s->y, s->kind == 0 ? "fits now, road beside it" : s->kind == 1 ?
             "fits now" : "after clearing");
         if (s->kind == 2) {
-            append(buf, size, " %d tiles of trees (about %d Dn; whether the land suits it shows once clear)",
+            append(buf, size, " %d tiles of trees to clear first (about %d Dn; the land suits it)",
                 s->clear_tiles, s->clear_tiles * 2);
         }
         if (s->road_gap > 0 && s->road_gap < 99) {
@@ -879,9 +885,15 @@ int controls_execute(const char *answer, char *report, size_t size)
         }
         const char *what = json_string(order, "do");
         const char *name = json_string(order, "what");
+        const char *tname = json_string(order, "type");
+        if (!*name && strcmp(what, "drag") != 0) {
+            name = tname; // "type" and "what" both name the building
+        }
+        const cJSON *reach = cJSON_GetObjectItemCaseSensitive(order, "reach");
         int block = strcmp(what, "clear_for") == 0 || strcmp(what, "demolish") == 0 || strcmp(what, "send_request") == 0 ||
+            strcmp(what, "replace_houses") == 0 ||
             (strcmp(what, "aqueduct") == 0 && *json_string(order, "from")) ||
-            (strcmp(what, "build") == 0 && !*name && *json_string(order, "type"));
+            (strcmp(what, "build") == 0 && (cJSON_IsTrue(reach) || (!*json_string(order, "what") && *tname)));
         if (block) {
             plays_order(order, report, size);
         } else if (strcmp(what, "build") == 0 || strcmp(what, "drag") == 0) {

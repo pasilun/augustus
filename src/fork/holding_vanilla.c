@@ -470,6 +470,17 @@ int holding_vanilla_fits(building_type type, int x, int y, int size)
     return ok;
 }
 
+// The game's own land rules (meadow for farms, water for clay pits, rock for quarries and mines, trees for timber
+// yards...) without asking whether the plot is clear: for plots that will be cleared first
+int holding_vanilla_land_suits(building_type type, int x, int y)
+{
+    int warning = 0;
+    building_construction_set_type(type, 0);
+    int ok = building_construction_can_place_on_terrain(x, y, &warning);
+    building_construction_clear_type();
+    return ok;
+}
+
 // What a plot is worth for this building: water buildings by the thirsty houses they reach, everything else
 // only by being near the aim. -1: the plot would be useless (a fountain without a reservoir's water).
 static int plot_value(building_type type, int x, int y)

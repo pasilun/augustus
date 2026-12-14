@@ -2000,3 +2000,46 @@ Tool gaps the agents reported (fix before the next campaign):
 - No theater site reaches the dense core on 21-30 or 21-40: entertainment is the main block left (13-28 houses).
 - Food: farms are refused almost everywhere on these saves.
 - Tribute to Rome was up to 2,119 Dn in a quarter, and the agent cannot see why.
+
+### Long-run support and tool gaps (14 December)
+
+For tests that run one model helper per game year (background programs do not survive between turns), and the gaps
+the M3 agents reported. Code: `agent.c`, `plays.c`, `controls.c`, `screens.c`, `holding_vanilla.c`, `tools/agent/`.
+
+**Resume and handover**
+- `c3 quit` saves to `FORK_SIM_SAVE_OUT` and writes `<dir>/state.json` (run save path, governorship start year/month, month of
+  governorship, date, playbook dir, number of resumes). Predictions, journal, history and calls.log are already files in the dir.
+- `tools/agent/start.sh --resume <dir>` restarts the server from the save named in state.json, in the same dir. It keeps
+  month-of-governorship counting (`FORK_AGENT_RESUME=1`), predictions, journal, history.jsonl, calls.log, the playbook dir.
+  It waits for the old pid to exit (never kills it, refuses if it stays) and removes stale request/response files.
+  `FORK_SIMULATE` takes an absolute path for a run save (one line in `simulate.c`).
+- `history.jsonl`: one JSON line at the start and one per `advance` (month of governorship, date, level, people, treasury, mood,
+  favour, ratings, food, tax, wages, this year's and last year's exports, theft, taxes, tribute, interest).
+- `calls.log` is now written by the server: tool, chars in, chars out, month of governorship, game year (no longer by `c3`).
+- `tools/agent/runsum.py <dir>`: one row per game year and the start. Exports and theft are the game year's books.
+
+**Tool gaps**
+- `build` takes `what` or `type` everywhere, with or without `reach`.
+- `clear_for` only picks plots with a road beside them (workers' buildings); else it clears nothing and says so.
+- `sites` for plots with trees now also applies the game's own land rule (meadow, water, rock, trees) before listing;
+  the plain "fits now" plots already used it. A reach/type build below the 500 Dn reserve now says so instead of "no plot".
+- `replace_houses` (`{"do":"replace_houses","type":NAME,"x":X,"y":Y,"max_houses":N,"radius":R}`, in `menu`): demolishes the
+  fewest, humblest houses under the smallest plot near the target that has a road beside it, sends away the homeless figures
+  that stand on it (they block building), builds, and reports houses and people removed. `try` judges it first.
+- `look supply`: when food is under 2 months, a line says which open route sells food and at what price, or that none does.
+- `review`: all predictions 6+ months old, oldest first, at most 20.
+- `advance` explains tribute (profit: larger of a fixed sum by population and 25% of the year's profit, so a rescue loan
+  inflates it) and Rome's rescue loan in words.
+
+**Demo** (`tools/agent/demo.sh`, quit and resume at month 12, month 13 checked; a theater by `replace_houses` after `try`
+(1 house, 64 people)), end of run `runsum.py`:
+
+```
+year     month  level  people  treasury  mood favour  food  exports   theft  calls     chars
+start        1   5.89    1421       165    36     46     3        -       -      -         -
+267 BC      13   5.53    1758      9284    46     44     2      720       0     24     17196
+266 BC      25   5.58    1715      6945    48     42     3      360       0      6      1798
+```
+
+Not done: the food line does not list closed routes; `replace_houses` is not undoable (a demolition that then cannot be built
+over, e.g. no money, is reported); sites for non-clear "after clearing" plots still show only trees (not rubble).

@@ -1168,7 +1168,8 @@ int fork_simulate_run(void (*pump_window_events)(void))
     int no_invasions = getenv("FORK_SIM_NO_INVASIONS") != 0; // design A: no scenario invasions in an old city
     int rule_governor = getenv("FORK_SIM_GOVERNOR") != 0;
     int rule_builder = getenv("FORK_SIM_BUILD") != 0;
-    if (game_file_load_saved_game(dir_get_file_at_location(save, PATH_LOCATION_SAVEGAME)) != FILE_LOAD_SUCCESS) {
+    if (game_file_load_saved_game(save[0] == '/' ? save : dir_get_file_at_location(save, PATH_LOCATION_SAVEGAME)) !=
+        FILE_LOAD_SUCCESS) { // an absolute path is a run save (agent --resume)
         printf("{\"error\":\"cannot load %s\"}\n", save);
         return 1;
     }

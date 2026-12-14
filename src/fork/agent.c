@@ -7,6 +7,7 @@
 #include "fork/screens.h"
 #include "fork/screens_parse.h"
 
+#include "city/data_private.h"
 #include "city/finance.h"
 #include "city/labor.h"
 #include "city/population.h"
@@ -32,6 +33,7 @@ static char playbook[512];
 static void (*month)(void);
 static int messages_seen = -1;
 static int start_year, start_month;
+static int resumed;
 
 static void date_line(char *buf, size_t size)
 {
@@ -242,6 +244,7 @@ static void tool_advance(const char *arg, char *out, size_t size)
     state before, after;
     read_state(&before);
     outside out_before = outside_of(city_finance_overview_this_year());
+    int debt_before = city_data.emperor.debt_state;
     screens_house_need was[16], now[16];
     int n_was = screens_house_needs(was, 16);
     for (int i = 0; i < months; i++) {
@@ -284,6 +287,20 @@ static void tool_advance(const char *arg, char *out, size_t size)
             add(out, size, " -%d loan interest", d_interest);
         }
         add(out, size, ".\n");
+    }
+    if (d_tribute) {
+        add(out, size, "Tribute: Rome takes it once a year, at the year's end. In a year with a profit it is the larger of "
+            "a fixed sum by population (50 Dn under 500 people, 150, 225 over 1,000, 300, 400, 500 over 5,000) and a "
+            "quarter of the year's profit (donations, gifts and Rome's rescue loan count as income). In a year with "
+            "a loss it is 100 or 200 Dn over 1,000 people; nothing if the treasury was empty. This time %d Dn.\n",
+            d_tribute);
+    }
+    if (debt_before == 0 && city_data.emperor.debt_state >= 1) {
+        add(out, size, "Rome's rescue loan: the treasury fell below zero, so Rome paid in a loan (the donation above), "
+            "cut the prosperity rating, and charges interest on it. Falling below zero again costs 5 favour, and a "
+            "year in debt costs 10 more.\n");
+    } else if (debt_before < city_data.emperor.debt_state) {
+        add(out, size, "The treasury is below zero again: Rome costs favour for it (5, then 10 after a year).\n");
     }
     char news[2048] = "";
     screens_messages_summary(news, sizeof(news), &messages_seen);
@@ -492,11 +509,15 @@ static void tool_review(char *out, size_t size)
     cJSON *root = read_book_in(dir, "predictions.json", "predictions");
     cJSON *p;
     int shown = 0;
-    cJSON_ArrayForEach(p, cJSON_GetObjectItem(root, "predictions")) {
+    cJSON_ArrayForEach(p, cJSON_GetObjectItem(root, "predictions")) { // stored oldest first
         int age = agent_months_between((int) cJSON_GetNumberValue(cJSON_GetObjectItem(p, "year")),
             (int) cJSON_GetNumberValue(cJSON_GetObjectItem(p, "month")), now.year, now.month);
         if (age < 6) {
             continue;
+        }
+        if (shown >= 20) {
+            add(out, size, "(more old predictions exist; only the 20 oldest are shown)\n");
+            break;
         }
         shown++;
         add(out, size, "#%d (%s, %d months ago): %s\n   then: house level %.2f, treasury %d, people %d, mood %d\n"
@@ -554,6 +575,87 @@ static void tool_journal(const char *arg, char *out, size_t size)
     cJSON_Delete(root);
 }
 
+// ---- the run's records: state.json (for --resume), history.jsonl (one line per advance), calls.log ----
+
+static int gov_month(void)
+{
+    return agent_months_between(start_year, start_month, game_time_year(), game_time_month()) + 1;
+}
+
+static void write_state(const char *save_path)
+{
+    cJSON *o = cJSON_CreateObject();
+    char date[32];
+    agent_date_text(game_time_year(), game_time_month(), date, sizeof(date));
+    cJSON_AddStringToObject(o, "save", save_path ? save_path : "");
+    cJSON_AddNumberToObject(o, "start_year", start_year);
+    cJSON_AddNumberToObject(o, "start_month", start_month);
+    cJSON_AddNumberToObject(o, "month_of_governorship", gov_month());
+    cJSON_AddNumberToObject(o, "year", game_time_year());
+    cJSON_AddNumberToObject(o, "month", game_time_month());
+    cJSON_AddStringToObject(o, "date", date);
+    cJSON_AddStringToObject(o, "playbook", playbook);
+    cJSON_AddNumberToObject(o, "resumes", resumed);
+    write_book_in(dir, "state.json", o);
+    cJSON_Delete(o);
+}
+
+static void append_line(const char *file, const char *text)
+{
+    char path[640];
+    snprintf(path, sizeof(path), "%s/%s", dir, file);
+    FILE *f = fopen(path, "ab");
+    if (f) {
+        fprintf(f, "%s\n", text);
+        fclose(f);
+    }
+}
+
+static void write_history(int is_start)
+{
+    state s;
+    read_state(&s);
+    const finance_overview *this_y = city_finance_overview_this_year(), *last_y = city_finance_overview_last_year();
+    cJSON *o = cJSON_CreateObject();
+    if (is_start) {
+        cJSON_AddTrueToObject(o, "start");
+    }
+    cJSON_AddNumberToObject(o, "gm_month", gov_month());
+    cJSON_AddNumberToObject(o, "year", s.year);
+    cJSON_AddNumberToObject(o, "month", s.month);
+    char date[32];
+    agent_date_text(s.year, s.month, date, sizeof(date));
+    cJSON_AddStringToObject(o, "date", date);
+    cJSON_AddNumberToObject(o, "level", (int) (s.level * 100 + 0.5) / 100.0);
+    cJSON_AddNumberToObject(o, "people", s.people);
+    cJSON_AddNumberToObject(o, "treasury", s.treasury);
+    cJSON_AddNumberToObject(o, "mood", s.mood);
+    cJSON_AddNumberToObject(o, "favour", city_rating_favor());
+    cJSON_AddNumberToObject(o, "culture", city_rating_culture());
+    cJSON_AddNumberToObject(o, "prosperity", city_rating_prosperity());
+    cJSON_AddNumberToObject(o, "peace", city_rating_peace());
+    cJSON_AddNumberToObject(o, "food", s.food);
+    cJSON_AddNumberToObject(o, "tax", s.tax);
+    cJSON_AddNumberToObject(o, "wages", s.wages);
+    cJSON_AddNumberToObject(o, "exports", this_y->income.exports);
+    cJSON_AddNumberToObject(o, "theft", city_data.finance.stolen_this_year);
+    cJSON_AddNumberToObject(o, "taxes", this_y->income.taxes);
+    cJSON_AddNumberToObject(o, "donated", this_y->income.donated);
+    cJSON_AddNumberToObject(o, "tribute", this_y->expenses.tribute);
+    cJSON_AddNumberToObject(o, "interest", this_y->expenses.interest);
+    cJSON_AddNumberToObject(o, "sundries", this_y->expenses.sundries);
+    cJSON_AddNumberToObject(o, "last_exports", last_y->income.exports);
+    cJSON_AddNumberToObject(o, "last_theft", city_data.finance.stolen_last_year);
+    cJSON_AddNumberToObject(o, "last_taxes", last_y->income.taxes);
+    cJSON_AddNumberToObject(o, "last_tribute", last_y->expenses.tribute);
+    char *text = cJSON_PrintUnformatted(o);
+    if (text) {
+        append_line("history.jsonl", text);
+    }
+    cJSON_free(text);
+    cJSON_Delete(o);
+}
+
 // ---- the server loop ----
 
 static char *read_file(const char *path)
@@ -588,6 +690,9 @@ static void answer(const char *tool, const char *arg, char *out, size_t size)
         tool_try(arg, out, size);
     } else if (strcmp(tool, "advance") == 0) {
         tool_advance(arg, out, size);
+        if (strncmp(out, "ERROR", 5) != 0) {
+            write_history(0);
+        }
     } else if (strcmp(tool, "memory") == 0) {
         tool_memory(arg, out, size);
     } else if (strcmp(tool, "predict") == 0) {
@@ -601,7 +706,12 @@ static void answer(const char *tool, const char *arg, char *out, size_t size)
     } else if (strcmp(tool, "quit") == 0) {
         const char *save_out = getenv("FORK_SIM_SAVE_OUT");
         if (save_out && *save_out) {
-            add(out, size, "Saved %s (%s).\n", save_out, game_file_write_saved_game(save_out) ? "ok" : "failed");
+            int ok = game_file_write_saved_game(save_out);
+            add(out, size, "Saved %s (%s).\n", save_out, ok ? "ok" : "failed");
+            if (ok) {
+                write_state(save_out);
+                add(out, size, "State written to %s/state.json (resume: tools/agent/start.sh --resume %s).\n", dir, dir);
+            }
         }
         add(out, size, "Bye.\n");
         quit_requested = 1;
@@ -639,11 +749,27 @@ int fork_agent_run(void (*run_month)(void))
     month = run_month;
     start_year = game_time_year();
     start_month = game_time_month();
+    const char *resume = getenv("FORK_AGENT_RESUME");
+    if (resume && *resume == '1') { // a resumed run keeps counting months of governorship from its first start
+        cJSON *st = read_book_in(dir, "state.json", "none");
+        const cJSON *sy = cJSON_GetObjectItem(st, "start_year"), *sm = cJSON_GetObjectItem(st, "start_month"),
+            *rs = cJSON_GetObjectItem(st, "resumes");
+        if (cJSON_IsNumber(sy) && cJSON_IsNumber(sm)) {
+            start_year = (int) sy->valuedouble;
+            start_month = (int) sm->valuedouble;
+            resumed = (cJSON_IsNumber(rs) ? (int) rs->valuedouble : 0) + 1;
+        }
+        cJSON_Delete(st);
+    }
     char scratch[256] = "";
     screens_messages_summary(scratch, sizeof(scratch), &messages_seen); // what was already said before we started
     char request[700];
     snprintf(request, sizeof(request), "%s/request.json", dir);
     remove(request);
+    if (!resumed) {
+        write_history(1);
+        write_state("");
+    }
     printf("{\"agent\":\"ready\",\"dir\":\"%s\"}\n", dir);
     fflush(stdout);
     static char out[BIG];
@@ -673,6 +799,12 @@ parsed:
         answer(tool, arg, out, sizeof(out));
 reply:
         agent_truncate(out, sizeof(out), strcmp(tool, "look") == 0 || strcmp(tool, "menu") == 0 ? AGENT_LOOK_MAX : AGENT_RESPONSE_MAX);
+        if (strcmp(tool, "ping") != 0) { // calls.log: tool, characters in, characters out, month of governorship, game year
+            char line[160];
+            snprintf(line, sizeof(line), "%s\t%d\t%d\t%d\t%d", tool, (int) strlen(arg), (int) strlen(out), gov_month(),
+                game_time_year());
+            append_line("calls.log", line);
+        }
         respond(out);
         remove(request);
         free(text);

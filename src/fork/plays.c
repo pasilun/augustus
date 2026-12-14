@@ -36,6 +36,9 @@
 #include "empire/city.h"
 #include "game/file.h"
 #include "game/resource.h"
+#include "figure/figure.h"
+#include "figure/type.h"
+#include "map/figure.h"
 #include "map/grid.h"
 #include "map/road_network.h"
 #include "map/terrain.h"
@@ -322,7 +325,7 @@ static void clear_rect(int x, int y, int s)
 // The cheapest plot near the target that fits after clearing only trees, rubble, gardens or plazas; clears it, builds
 static int clear_for(building_type t, int cx, int cy, int radius, int max_cost, int main_net, char *report, size_t size)
 {
-    int s = size_of(t), best = 1 << 30, bx = 0, by = 0, bcost = 0;
+    int s = size_of(t), best = 1 << 30, bx = 0, by = 0, bcost = 0, no_road = 0;
     for (int dy = -radius; dy <= radius; dy++) {
         for (int dx = -radius; dx <= radius; dx++) {
             int x = cx + dx, y = cy + dy, cost = 0, ok = map_grid_is_inside(x, y, s);
@@ -332,6 +335,10 @@ static int clear_for(building_type t, int cx, int cy, int radius, int max_cost, 
                 }
             }
             if (!ok || cost > max_cost) {
+                continue;
+            }
+            if (needs_workers(t) && !plot_network(x, y, s)) { // no road beside it: nobody could work there
+                no_road++;
                 continue;
             }
             int score = cost * 4 + abs(dx) + abs(dy) + (needs_workers(t) && plot_network(x, y, s) != main_net ? 30 : 0);
@@ -348,6 +355,10 @@ static int clear_for(building_type t, int cx, int cy, int radius, int max_cost, 
         append(report, size, "- clear_for %s: refused: no plot within %d tiles of (%d,%d) is free or holds only trees, "
             "rubble, gardens or plazas for under %d Dn (houses and buildings are never cleared).\n", name, radius, cx, cy,
             max_cost);
+        if (no_road) {
+            append(report, size, "  Nothing cleared: %d clearable plots have no road beside them, so no one could work there "
+                "(lay a road first, or use replace_houses/another site).\n", no_road);
+        }
         explain_no_plot(t, cx, cy, radius, report, size);
         return 0;
     }
@@ -1180,11 +1191,133 @@ static int clear_building(building *b)
     return b->state != BUILDING_STATE_IN_USE || city_finance_treasury() != before;
 }
 
+
+// An entertainment building in a dense core: the plot near the target whose houses are fewest and humblest (and whose
+// other tiles are free or only trees, rubble, gardens), with a road beside it; demolishes those houses, builds there
+static int replace_houses(building_type t, int cx, int cy, int radius, int max_houses, int main_net, char *report,
+    size_t size)
+{
+    const char *name = (const char *) lang_get_building_type_string(t);
+    int s = size_of(t), best = 1 << 30, bx = 0, by = 0, bhouses = 0, bpeople = 0, no_road = 0, too_many = 0, cost = 0;
+    int cost_of = model_get_building(t)->cost;
+    if (city_finance_treasury() < cost_of) {
+        append(report, size, "- replace_houses %s: not enough money (%d Dn); nothing demolished.\n", name, cost_of);
+        return 0;
+    }
+    for (int dy = -radius; dy <= radius; dy++) {
+        for (int dx = -radius; dx <= radius; dx++) {
+            int x = cx + dx, y = cy + dy;
+            if (!map_grid_is_inside(x, y, s) || !holding_vanilla_land_suits(t, x, y)) {
+                continue;
+            }
+            int ids[32], n = 0, people = 0, levels = 0, clear_cost = 0, ok = 1;
+            for (int j = 0; ok && j < s; j++) {
+                for (int i = 0; ok && i < s; i++) {
+                    int id = map_building_at(map_grid_offset(x + i, y + j));
+                    if (id) {
+                        building *b = building_main(building_get(id));
+                        ok = b->state == BUILDING_STATE_IN_USE && building_is_house(b->type) && n < 32;
+                        for (int k = 0; ok && k < n; k++) {
+                            if (ids[k] == b->id) {
+                                id = 0;
+                            }
+                        }
+                        if (ok && id) {
+                            ids[n++] = b->id;
+                            people += b->house_population;
+                            levels += b->type - BUILDING_HOUSE_VACANT_LOT;
+                        }
+                    } else {
+                        ok = clearable_tile(x + i, y + j, &clear_cost);
+                    }
+                }
+            }
+            if (!ok) {
+                continue;
+            }
+            if (n > max_houses) {
+                too_many++;
+                continue;
+            }
+            if (needs_workers(t) && !plot_network(x, y, s)) {
+                no_road++;
+                continue;
+            }
+            int score = people * 10 + n * 40 + levels * 15 + clear_cost * 4 + (abs(dx) + abs(dy)) * 2 +
+                (needs_workers(t) && plot_network(x, y, s) != main_net ? 60 : 0);
+            if (score < best) {
+                best = score;
+                bx = x;
+                by = y;
+                bhouses = n;
+                bpeople = people;
+                cost = clear_cost;
+            }
+        }
+    }
+    if (best == 1 << 30) {
+        append(report, size, "- replace_houses %s: refused, nothing demolished: no plot within %d tiles of (%d,%d) "
+            "needs at most %d houses removed and has a road beside it", name, radius, cx, cy, max_houses);
+        append(report, size, "%s%s.\n", too_many ? " (some plots need more houses removed)" : "",
+            no_road ? " (some have no road beside them)" : "");
+        return 0;
+    }
+    (void) cost;
+    for (int k = 0; k < 2; k++) { // the houses first, then whatever trees or rubble remain
+        for (int j = 0; j < s; j++) {
+            for (int i = 0; i < s; i++) {
+                int id = map_building_at(map_grid_offset(bx + i, by + j));
+                if (id) {
+                    clear_building(building_main(building_get(id)));
+                }
+            }
+        }
+        if (!holding_vanilla_why_not_clear(bx, by, s)) {
+            break;
+        }
+        clear_rect(bx, by, s);
+    }
+    if (holding_vanilla_why_not_clear(bx, by, s)) {
+        append(report, size, "- replace_houses %s at (%d,%d): demolished the houses but the plot is still '%s'; not built.\n",
+            name, bx, by, holding_vanilla_why_not_clear(bx, by, s));
+        return 0;
+    }
+    int sent_away = 0; // the people of a demolished house stand on its tiles as homeless figures and block building
+    for (int j = 0; j < s; j++) {
+        for (int i = 0; i < s; i++) {
+            unsigned int id = map_figure_at(map_grid_offset(bx + i, by + j));
+            while (id) {
+                figure *f = figure_get(id);
+                id = f->next_figure_id_on_same_tile;
+                if (f->type == FIGURE_HOMELESS) {
+                    figure_delete(f);
+                    sent_away++;
+                }
+            }
+        }
+    }
+    int ok = 1;
+    if (needs_workers(t) && plot_network(bx, by, s) != main_net) {
+        ok = connect(bx, by, s, main_net, report, size);
+    }
+    size_t before = strlen(report);
+    ok = ok && controls_build_type(t, bx, by, report, size);
+    if (ok) {
+        append(report, size, "- replace_houses: %d houses (%d people) were demolished for %s at (%d,%d)%s.\n", bhouses,
+            bpeople, name, bx, by, sent_away ? " (the homeless on the plot were sent away)" : "");
+    } else {
+        append(report, size, "- replace_houses: %d houses (%d people) were demolished at (%d,%d) but %s was not built: %s\n",
+            bhouses, bpeople, bx, by, name, strlen(report) > before ? "see above." : "the road did not join.");
+    }
+    return ok;
+}
+
 static int last_build_placed = 1; // the last build step of the recipe in progress placed something
 
 static void recipe_step(const cJSON *step, int tx, int ty, char *report, size_t size)
 {
     const char *what = jstr(step, "do");
+    const char *tname = *jstr(step, "type") ? jstr(step, "type") : jstr(step, "what"); // both spellings work
     int x, y;
     near_point(jstr(step, "near"), tx, ty, &x, &y);
     int radius = jint(step, "radius", 6);
@@ -1213,10 +1346,10 @@ static void recipe_step(const cJSON *step, int tx, int ty, char *report, size_t 
             append(report, size, "- clear: removed %d, refused %d (limit %d).\n", done, refused, max);
         }
     } else if (strcmp(what, "build") == 0) {
-        int t = controls_type_named(jstr(step, "type"));
+        int t = controls_type_named(tname);
         int count = jint(step, "count", 1), placed = 0;
         if (!t) {
-            append(report, size, "- build: no building called '%s'.\n", jstr(step, "type"));
+            append(report, size, "- build: no building called '%s'.\n", tname);
             return;
         }
         int on_road = strcmp(jstr(step, "on"), "road") == 0;
@@ -1258,20 +1391,33 @@ static void recipe_step(const cJSON *step, int tx, int ty, char *report, size_t 
             }
         }
         last_build_placed = placed > 0;
-        append(report, size, "- %s: %d of %d placed near (%d,%d).\n", jstr(step, "type"), placed, count, x, y);
+        if (!placed && !(on_road || s == 1) && city_finance_treasury() <= RESERVE) {
+            append(report, size, "- %s: nothing built: this kind of build keeps a reserve of %d Dn in the treasury (only %d "
+                "now); the plain {\"do\":\"build\",\"what\":NAME,\"x\":..,\"y\":..} has no reserve.\n", tname, RESERVE,
+                city_finance_treasury());
+        }
+        append(report, size, "- %s: %d of %d placed near (%d,%d).\n", tname, placed, count, x, y);
         if (placed < count && s > 1 && !on_road) {
             explain_no_plot((building_type) t, x, y, radius, report, size);
         }
     } else if (strcmp(what, "clear_for") == 0) {
-        int t = controls_type_named(jstr(step, "type"));
+        int t = controls_type_named(tname);
         if (cJSON_IsTrue(cJSON_GetObjectItem(step, "only_if_unplaced")) && last_build_placed) {
             return; // the build step before it already found a plot
         }
         if (!t) {
-            append(report, size, "- clear_for: no building called '%s'.\n", jstr(step, "type"));
+            append(report, size, "- clear_for: no building called '%s'.\n", tname);
         } else {
             clear_for((building_type) t, x, y, jint(step, "radius", REACH), jint(step, "max_cost", 200), main_network(),
                 report, size);
+        }
+    } else if (strcmp(what, "replace_houses") == 0) {
+        int t = controls_type_named(tname);
+        if (!t) {
+            append(report, size, "- replace_houses: no building called '%s'.\n", tname);
+        } else {
+            replace_houses((building_type) t, x, y, jint(step, "radius", 8) > 14 ? 14 : jint(step, "radius", 8),
+                jint(step, "max_houses", 6), main_network(), report, size);
         }
     } else if (strcmp(what, "aqueduct") == 0) {
         aqueduct_line(x, y, report, size);

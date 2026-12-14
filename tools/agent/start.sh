@@ -1,15 +1,33 @@
 #!/bin/sh
-# Starts the game as a tool server in the background. Usage: tools/agent/start.sh <save file name> <dir>
+# Starts the game as a tool server in the background.
+#   tools/agent/start.sh <save file name> <dir>      a new run (the save is in the game folder)
+#   tools/agent/start.sh --resume <dir>              continues a run that ended with `c3 quit` (reads <dir>/state.json)
 # The run save goes to /home/claude/c3runs. Then use: FORK_AGENT_DIR=<dir> tools/agent/c3 <tool> ...
+# A resumed run keeps its dir: month-of-governorship counting, predictions, journal, history.jsonl and calls.log go on.
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-SAVE=${1:?save file name in the game folder}; DIR=${2:?dir}
+RESUME=0
+if [ "$1" = "--resume" ]; then RESUME=1; shift; fi
+if [ $RESUME = 1 ]; then DIR=${1:?dir}; else SAVE=${1:?save file name in the game folder}; DIR=${2:?dir}; fi
 C3_DATA=${C3_DATA:-/home/claude/c3game}
 mkdir -p "$DIR/home" /home/claude/c3runs
 DIR=$(cd "$DIR" && pwd)
-rm -f "$DIR/request.json" "$DIR/response.txt"
+# no old game may still be listening in this dir: wait for it to exit (never kill it)
+if [ -f "$DIR/game.pid" ] && kill -0 "$(cat "$DIR/game.pid")" 2>/dev/null; then
+    for i in $(seq 1 100); do kill -0 "$(cat "$DIR/game.pid")" 2>/dev/null || break; sleep 0.2; done
+    kill -0 "$(cat "$DIR/game.pid")" 2>/dev/null && { echo "the old game (pid $(cat "$DIR/game.pid")) is still running in $DIR; c3 quit first"; exit 1; }
+fi
+if [ $RESUME = 1 ]; then
+    [ -f "$DIR/state.json" ] || { echo "no $DIR/state.json (the run must end with: c3 quit)"; exit 1; }
+    SAVE=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["save"])' "$DIR/state.json")
+    [ -n "$SAVE" ] && [ -f "$SAVE" ] || { echo "state.json names no run save that exists: '$SAVE'"; exit 1; }
+    : "${FORK_AGENT_PLAYBOOK:=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("playbook",""))' "$DIR/state.json")}"
+    : "${FORK_SIM_SAVE_OUT:=$SAVE}"
+fi
+rm -f "$DIR/request.json" "$DIR/request.json.tmp" "$DIR/response.txt" "$DIR/response.tmp"
 echo "$DIR" > /tmp/c3-agent-dir
 cd "$DIR"
 env FORK_SIMULATE="$SAVE" FORK_SIM_GOVERNANCE=agent FORK_AGENT_DIR="$DIR" FORK_LOGIC_ONLY=1 FORK_PLAYLOG=0 \
+    FORK_AGENT_RESUME=$RESUME \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy HOME="$DIR/home" \
     FORK_AGENT_PLAYBOOK="${FORK_AGENT_PLAYBOOK:-$ROOT/tools/plays}" \
     FORK_SIM_SAVE_OUT="${FORK_SIM_SAVE_OUT:-/home/claude/c3runs/agent-$(date +%H%M%S).svx}" \

@@ -32,6 +32,7 @@ void holding_vanilla_city_window(int *x0, int *y0, int *x1, int *y1);
 const char *holding_vanilla_why_not_clear(int x, int y, int size);
 /** The plot is clear and the game would place the type there. */
 int holding_vanilla_fits(building_type type, int x, int y, int size);
+int holding_vanilla_land_suits(building_type type, int x, int y);
 struct cJSON;
 /** Drags a road, aqueduct, wall, housing, clearing... from x1,y1 to x2,y2 of the order, as a player drags it. */
 void holding_vanilla_drag(building_type type, const char *label, const struct cJSON *order, char *report, size_t size);

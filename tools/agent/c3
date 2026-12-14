@@ -26,8 +26,6 @@ def main():
             time.sleep(0.01)
             text = open(resp).read()
             os.remove(resp)
-            with open(os.path.join(d, "calls.log"), "a") as log:  # one line per call: tool, characters in and out
-                log.write("%s\t%d\t%d\n" % (tool, len(arg), len(text)))
             sys.stdout.write(text)
             return 1 if text.startswith("ERROR") else 0
         time.sleep(0.02)

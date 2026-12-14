@@ -21,6 +21,17 @@ run orders act '{"orders":[{"do":"send_request"},{"do":"demolish","types":["well
 run predict predict "House level will pass 6.5 within a year"
 run journal1 journal add "Year 1: built wells; watch the clay."
 for i in 1 2 3 4; do N=4 run advance advance 3; done
+# quit and resume once: month counting, the journal and the history must go on
+"$C3" quit | tail -2
+"$ROOT/tools/agent/start.sh" --resume "$D" || exit 1
+N=3 run resumed look status
+grep -q 'month 13 of your governorship' "$D/out.txt" || { echo "FAILED: month counting did not continue after resume"; exit 1; }
+N=2 run journal3 journal
+# a theater where houses stand: judged with try, then done
+RH='{"orders":[{"do":"replace_houses","type":"theater","x":70,"y":62,"radius":3,"max_houses":4}]}'
+N=4 run tryreplace try 3 "$RH"
+N=4 run replace act "$RH"
+N=3 run supplyfood look "supply"
 N=3 run search memory search money
 run addnote memory add-note '{"id":"demo-note","topic":["demo"],"note":"A test note written by the demo."}'
 run search2 memory search demo
@@ -31,6 +42,7 @@ run journal2 journal
 run final look status
 "$C3" quit | tail -1
 for i in $(seq 1 50); do kill -0 "$(cat "$D/game.pid")" 2>/dev/null || break; sleep 0.2; done
+python3 "$ROOT/tools/agent/runsum.py" "$D" || exit 1
 echo "sizes (chars per call):"; cat "$S" | tr '\n' ';'; echo
 grep -c demo-note "$D/playbook/notes.json" | sed 's/^/test note in the copy: /'
 git -C "$ROOT" diff --stat -- tools/plays | tail -1

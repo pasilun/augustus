@@ -710,6 +710,28 @@ static void supply(char *buf, size_t size)
     if (!shown) {
         append(buf, size, "- no goods are made or stored.\n");
     }
+    if (city_resource_food_supply_months() < 2) { // food is short: which route could sell some
+        int any = 0;
+        for (int i = 0; i < empire_city_get_array_size(); i++) {
+            empire_city *c = empire_city_get(i);
+            if (!c || !c->in_use || c->type != EMPIRE_CITY_TRADE || !c->is_open) {
+                continue;
+            }
+            for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+                if (resource_is_food(r) && c->sells_resource[r]) {
+                    const uint8_t *name = empire_city_get_name(c);
+                    append(buf, size, "%s%s sells %s at %d Dn a load by %s (up to %d a year, %d so far)", any ? "; " :
+                        "FOOD IS SHORT (under 2 months): the open route to ", name ? (const char *) name : "a city",
+                        good_name(r), trade_price_buy(r, !c->is_sea_trade), c->is_sea_trade ? "sea" : "land",
+                        trade_route_limit(c->route_id, r, 0), trade_route_traded(c->route_id, r, 0));
+                    any = 1;
+                }
+            }
+        }
+        append(buf, size, any ? ". Set its trade to import (a trade order).\n" :
+            "FOOD IS SHORT (under 2 months): no open route sells any food; open one that does (look routes) or "
+            "build farms.\n");
+    }
 }
 
 
