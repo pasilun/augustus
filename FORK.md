@@ -1887,3 +1887,45 @@ the city (treasury before the tryout equals the base of the next `advance`).
 40% tribute and quarterly bookkeeping (the plays mode charges it; the agent tool does not); `act recipe` only runs
 when the recipe's `when` holds; no tool-request log yet (M5); one client at a time; the year prints as BC (-268).
 Rungs: 1 (unit) and 2 (self-test) run; 3-5 not.
+
+### M2: Sonnet governs 21-40 through the tools (14 December)
+
+A fresh Sonnet helper governed 21-40 for two game years. It used only `tools/agent/c3`, with the instructions in
+`tools/agent/governor.md` and a copy of the playbook. It never read the code. The tool server was started first
+with `FORK_AGENT_PLAYBOOK` pointing at the copy.
+
+What it did, in its own report:
+- Year 1: built the pottery chain (a clay pit and a workshop), baths, a temple to Venus, two theaters and a small
+  garden strip. A farm attempt failed (no farmland), and a granary it built does nothing useful.
+- Year 2: entertainment and desirability became the block. It tried demolishing houses for an amphitheater with
+  `try`, saw it lost 152 people for no gain, and did not do it. It sent a gift, raised wages to 33 (a `try` showed
+  mood +5), built a school, and added a second clay pit. That clay pit took house level from 6.13 to 6.44 in a
+  quarter.
+- It wrote one note, `clay-throughput`, now merged into `tools/plays/notes.json`.
+
+| | Start | 24 months |
+| --- | --- | --- |
+| House level | 5.89 | 6.22 (peak 6.44 in month 21) |
+| People | 1,421 | 1,973 |
+| Mood | 36 | 51 |
+| Treasury | 165 | 6,099 (the rescue loan arrived in the first quarter) |
+| Favour | 46 | 42 |
+
+For comparison, at 24 months: the yearly llm chooser (run 2) was at 6.61 and the tryout chooser about 6.4-6.6.
+So the agent is not better yet. It is the first run, with no learned playbook and one session.
+
+Cost:
+- 81 tool calls (41 look, 18 act, 8 advance, 7 memory, 3 try, 2 menu), 54,000 characters of tool output (about
+  14,000 tokens), and about 90,000 helper tokens in all. The log of call sizes is in `tools/agent/runs/`.
+- On the Mac through OpenRouter, every call resends the conversation, so the bill grows with calls times context.
+  Before M4 we need:
+  - prompt caching
+  - one context per game year with a short carried summary
+  - batched looks (several screens in one call)
+  - `menu` once, cached
+
+Gaps it found in the tools:
+- `clear_for` is a recipe block but not an order, so `act` refuses it.
+- There is no order to send Caesar's request; the old `send_requests` was only in the llm chooser.
+- Dates print as BC years.
+- The rescue loan arrives without the agent seeing why.
