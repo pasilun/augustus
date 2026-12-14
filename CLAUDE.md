@@ -108,7 +108,7 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 **Start here (14 December):** Patrik decided that Sonnet learns and acts: the code gives it hands, eyes and feedback
 loops, and a playbook of recipes plus cause-and-effect notes grows (FORK.md "Decided: Sonnet learns and acts"). The
-notes are seeded in `tools/plays/notes.json`. Work the four steps in order; step 1 (hands) is first. Learning runs
+notes are seeded in `tools/plays/notes.json`. Step 1 (hands) is built (FORK.md "Hands (14 December)": reach search, clear_for, demolish, aqueduct line, refusal causes; theaters now get built on 21-40; open: clear_for can pick a plot with no road, the aqueduct block is untested, 21-25 under the rule chooser fell from 6.42 to 4.85). Next: steps 2 and 3 together (eyes and playbook), then the learning campaign. Learning runs
 are fresh Sonnet helpers in the cloud.
 
 **Earlier (13 December, bench):** `tools/plays/bench.sh` (one row per save and chooser, ~3.5 minutes) and the first
