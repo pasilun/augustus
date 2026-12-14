@@ -13,7 +13,7 @@ struct cJSON;
 
 #define AGENT_RESPONSE_MAX 3000    /**< characters a tool answers with, unless the screen itself is larger */
 #define AGENT_LOOK_MAX 12000       /**< the most a look (a screen) may answer with */
-#define AGENT_MAX_NOTES 200
+#define AGENT_MAX_NOTES 40
 #define AGENT_MAX_RECIPES 100
 
 /** Reads {"tool":"look","arg":"housing"}. arg may be missing (empty). Returns 1 if a tool name was read. */
@@ -45,5 +45,26 @@ int agent_next_part(const char **cursor, char *out, size_t size);
  * evidence is appended after " | ". The id is kept. Returns 1 if something changed, else error.
  */
 int agent_note_edit(struct cJSON *note, const struct cJSON *fields, char *error, size_t error_size);
+
+/** Moves "confidence" one step (up=1, down=0). Returns 1 moved, 0 already at the top, -1 when down from low (caller removes). */
+int agent_note_step_confidence(struct cJSON *note, int up);
+
+/** Appends drop's evidence to keep's (after " | "), keeps the higher confidence and the larger uses. */
+void agent_note_merge(struct cJSON *keep, const struct cJSON *drop);
+
+/** Percent (0-100) of the words of the shorter note that the other also has. */
+int agent_words_shared(const char *a, const char *b);
+
+/** True when two notes share a topic and at least 40% of their words. */
+int agent_notes_duplicate(const struct cJSON *a, const struct cJSON *b);
+
+/** Writes the tidy report (duplicate pairs, low-confidence notes used 3+ times, count against the cap). Changes nothing. */
+void agent_tidy_report(const struct cJSON *notes, char *out, size_t size);
+
+/** One line per note: id, confidence, uses, topics, first 80 characters. */
+void agent_note_line(const struct cJSON *note, char *out, size_t size);
+
+/** Adds 1 to the "uses" counter of the note. */
+void agent_note_use(struct cJSON *note);
 
 #endif // FORK_AGENT_PARSE_H

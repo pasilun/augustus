@@ -73,6 +73,40 @@ void test_agent(void)
     cJSON_Delete(n1);
     cJSON_Delete(f1);
     cJSON_Delete(f2);
+    {
+        cJSON *a = cJSON_Parse("{\"id\":\"a\",\"topic\":[\"food\"],\"note\":\"Granary near farms keeps food stable\",\"evidence\":\"e1\",\"confidence\":\"low\",\"uses\":1}");
+        cJSON *b = cJSON_Parse("{\"id\":\"b\",\"topic\":[\"food\",\"x\"],\"note\":\"Granary near farms keeps food supply stable\",\"evidence\":\"e2\",\"confidence\":\"high\",\"uses\":4}");
+        cJSON *c = cJSON_Parse("{\"id\":\"c\",\"topic\":[\"money\"],\"note\":\"Granary near farms keeps food stable\"}");
+        CHECK(agent_notes_duplicate(a, b));
+        CHECK(!agent_notes_duplicate(a, c));
+        CHECK(agent_words_shared("tax hurts mood", "wells give water") == 0);
+        CHECK(agent_note_step_confidence(a, 1) == 1 && strcmp(cJSON_GetObjectItem(a, "confidence")->valuestring, "medium") == 0);
+        CHECK(agent_note_step_confidence(a, 0) == 1 && agent_note_step_confidence(a, 0) == -1);
+        CHECK(agent_note_step_confidence(b, 1) == 0);
+        agent_note_merge(a, b);
+        CHECK(strcmp(cJSON_GetObjectItem(a, "evidence")->valuestring, "e1 | e2") == 0);
+        CHECK(strcmp(cJSON_GetObjectItem(a, "confidence")->valuestring, "high") == 0);
+        CHECK(cJSON_GetObjectItem(a, "uses")->valueint == 4);
+        agent_note_use(c);
+        agent_note_use(c);
+        CHECK(cJSON_GetObjectItem(c, "uses")->valueint == 2);
+        char line[300], rep[800];
+        agent_note_line(a, line, sizeof(line));
+        CHECK(strstr(line, "a | high | uses 4 | food | Granary"));
+        cJSON *all = cJSON_CreateArray();
+        cJSON_AddItemToArray(all, cJSON_Parse("{\"id\":\"p\",\"topic\":[\"food\"],\"note\":\"Granary near farms keeps food stable\",\"uses\":3}"));
+        cJSON_AddItemToArray(all, cJSON_Parse("{\"id\":\"q\",\"topic\":[\"food\"],\"note\":\"Granary near farms keeps food stable\"}"));
+        agent_tidy_report(all, rep, sizeof(rep));
+        CHECK(strstr(rep, "p + q") && strstr(rep, "p (uses 3)") && strstr(rep, "2 of 40"));
+        cJSON *full = cJSON_CreateArray();
+        for (int i = 0; i < AGENT_MAX_NOTES; i++) {
+            char t[120];
+            snprintf(t, sizeof(t), "{\"id\":\"n%d\",\"topic\":[\"x\"],\"note\":\"y\"}", i);
+            cJSON_AddItemToArray(full, cJSON_Parse(t));
+        }
+        CHECK(!agent_note_valid(ok, full, error, sizeof(error)) && strstr(error, "playbook full: merge or remove first"));
+        cJSON_Delete(a); cJSON_Delete(b); cJSON_Delete(c); cJSON_Delete(all); cJSON_Delete(full);
+    }
     cJSON_Delete(book);
     cJSON_Delete(ok);
     cJSON_Delete(dup);

@@ -90,7 +90,7 @@ int agent_note_valid(const cJSON *note, const cJSON *book, char *error, size_t e
         return 0;
     }
     if (count(book, "id") >= AGENT_MAX_NOTES) {
-        snprintf(error, error_size, "the notes are full (%d)", AGENT_MAX_NOTES);
+        snprintf(error, error_size, "playbook full: merge or remove first");
         return 0;
     }
     return 1;
@@ -145,6 +145,11 @@ static int has_word(const char *haystack, const char *word)
 
 int agent_search(const cJSON *entries, const char *words, int max, char *out, size_t size)
 {
+    int uses_mark = 0;
+    {
+        const cJSON *first = cJSON_GetArrayItem(entries, 0);
+        uses_mark = first && cJSON_GetObjectItem(first, "id") != 0;
+    }
     int found = 0;
     size_t used = strlen(out);
     const cJSON *e;
@@ -175,6 +180,9 @@ int agent_search(const cJSON *entries, const char *words, int max, char *out, si
             }
         }
         if (any && all) {
+            if (uses_mark) {
+                agent_note_use((cJSON *) e);
+            }
             int n = snprintf(out + used, size - used, "%s\n", text);
             if (n > 0 && used + (size_t) n < size) {
                 used += (size_t) n;
@@ -266,4 +274,174 @@ int agent_note_edit(cJSON *note, const cJSON *fields, char *error, size_t error_
         cJSON_AddStringToObject(note, "evidence", joined);
     }
     return 1;
+}
+
+static int conf_rank(const char *c)
+{
+    return strcmp(c, "high") == 0 ? 2 : strcmp(c, "medium") == 0 ? 1 : 0;
+}
+
+static const char *RANKS[] = { "low", "medium", "high" };
+
+int agent_note_step_confidence(cJSON *note, int up)
+{
+    int r = conf_rank(jstr(note, "confidence"));
+    if (!up && r == 0) {
+        return -1;
+    }
+    if (up && r == 2) {
+        return 0;
+    }
+    cJSON_DeleteItemFromObject(note, "confidence");
+    cJSON_AddStringToObject(note, "confidence", RANKS[r + (up ? 1 : -1)]);
+    return 1;
+}
+
+void agent_note_merge(cJSON *keep, const cJSON *drop)
+{
+    const char *ev = jstr(drop, "evidence");
+    if (*ev) {
+        char joined[1600];
+        const char *old = jstr(keep, "evidence");
+        snprintf(joined, sizeof(joined), "%s%s%.600s", old, *old ? " | " : "", ev);
+        cJSON_DeleteItemFromObject(keep, "evidence");
+        cJSON_AddStringToObject(keep, "evidence", joined);
+    }
+    int r = conf_rank(jstr(drop, "confidence"));
+    if (r > conf_rank(jstr(keep, "confidence"))) {
+        cJSON_DeleteItemFromObject(keep, "confidence");
+        cJSON_AddStringToObject(keep, "confidence", RANKS[r]);
+    }
+    const cJSON *du = cJSON_GetObjectItem(drop, "uses"), *ku = cJSON_GetObjectItem(keep, "uses");
+    if (cJSON_IsNumber(du) && (!cJSON_IsNumber(ku) || du->valueint > ku->valueint)) {
+        cJSON_DeleteItemFromObject(keep, "uses");
+        cJSON_AddNumberToObject(keep, "uses", du->valueint);
+    }
+}
+
+#define MAXW 80
+typedef struct { char w[MAXW][24]; int n; } words_t;
+
+static void split_words(const char *t, words_t *ws)
+{
+    ws->n = 0;
+    while (*t && ws->n < MAXW) {
+        while (*t && !isalnum((unsigned char) *t)) {
+            t++;
+        }
+        size_t k = 0;
+        char word[24];
+        while (*t && isalnum((unsigned char) *t)) {
+            if (k < 23) {
+                word[k++] = (char) tolower((unsigned char) *t);
+            }
+            t++;
+        }
+        word[k] = 0;
+        if (k < 3) {
+            continue;
+        }
+        int dup = 0;
+        for (int i = 0; i < ws->n; i++) {
+            dup |= strcmp(ws->w[i], word) == 0;
+        }
+        if (!dup) {
+            strcpy(ws->w[ws->n++], word);
+        }
+    }
+}
+
+int agent_words_shared(const char *a, const char *b)
+{
+    words_t x, y;
+    split_words(a, &x);
+    split_words(b, &y);
+    int small = x.n < y.n ? x.n : y.n, common = 0;
+    if (!small) {
+        return 0;
+    }
+    for (int i = 0; i < x.n; i++) {
+        for (int j = 0; j < y.n; j++) {
+            if (strcmp(x.w[i], y.w[j]) == 0) {
+                common++;
+                break;
+            }
+        }
+    }
+    return common * 100 / small;
+}
+
+int agent_notes_duplicate(const cJSON *a, const cJSON *b)
+{
+    int shared = 0;
+    const cJSON *ta, *tb;
+    cJSON_ArrayForEach(ta, cJSON_GetObjectItem(a, "topic")) {
+        cJSON_ArrayForEach(tb, cJSON_GetObjectItem(b, "topic")) {
+            shared |= cJSON_IsString(ta) && cJSON_IsString(tb) && strcmp(ta->valuestring, tb->valuestring) == 0;
+        }
+    }
+    return shared && agent_words_shared(jstr(a, "note"), jstr(b, "note")) >= 40;
+}
+
+void agent_tidy_report(const cJSON *notes, char *out, size_t size)
+{
+    size_t used = 0;
+    int pairs = 0, lows = 0, total = cJSON_GetArraySize(notes);
+    out[0] = 0;
+#define ADD(...) do { if (used < size) { int w_ = snprintf(out + used, size - used, __VA_ARGS__); \
+    if (w_ > 0) { used += (size_t) w_; } } } while (0)
+    for (int i = 0; i < total; i++) {
+        for (int j = i + 1; j < total; j++) {
+            const cJSON *a = cJSON_GetArrayItem(notes, i), *b = cJSON_GetArrayItem(notes, j);
+            if (agent_notes_duplicate(a, b)) {
+                if (!pairs) {
+                    ADD("Possible duplicates (memory merge <keep> <drop>):\n");
+                }
+                pairs++;
+                ADD("  %s + %s\n", jstr(a, "id"), jstr(b, "id"));
+            }
+        }
+    }
+    if (!pairs) {
+        ADD("No duplicate candidates.\n");
+    }
+    for (int i = 0; i < total; i++) {
+        const cJSON *n = cJSON_GetArrayItem(notes, i), *u = cJSON_GetObjectItem(n, "uses");
+        if (conf_rank(jstr(n, "confidence")) == 0 && cJSON_IsNumber(u) && u->valueint >= 3) {
+            if (!lows) {
+                ADD("Used 3+ times, still low confidence (confirm, revise or remove):\n");
+            }
+            lows++;
+            ADD("  %s (uses %d)\n", jstr(n, "id"), u->valueint);
+        }
+    }
+    if (!lows) {
+        ADD("No low-confidence notes used 3+ times.\n");
+    }
+    ADD("%d of %d notes.\n", total, AGENT_MAX_NOTES);
+#undef ADD
+}
+
+void agent_note_line(const cJSON *note, char *out, size_t size)
+{
+    char topics[120] = "";
+    const cJSON *t;
+    cJSON_ArrayForEach(t, cJSON_GetObjectItem(note, "topic")) {
+        if (cJSON_IsString(t) && strlen(topics) + strlen(t->valuestring) + 2 < sizeof(topics)) {
+            strcat(topics, topics[0] ? "," : "");
+            strcat(topics, t->valuestring);
+        }
+    }
+    const cJSON *u = cJSON_GetObjectItem(note, "uses");
+    const char *c = jstr(note, "confidence");
+    snprintf(out, size, "%s | %s | uses %d | %s | %.80s\n", jstr(note, "id"), *c ? c : "low",
+        cJSON_IsNumber(u) ? u->valueint : 0, topics, jstr(note, "note"));
+}
+
+void agent_note_use(cJSON *note)
+{
+    const cJSON *u = cJSON_GetObjectItem(note, "uses");
+    int v = cJSON_IsNumber(u) ? u->valueint : 0;
+    cJSON_DeleteItemFromObject(note, "uses");
+    cJSON_AddNumberToObject(note, "uses", v + 1);
 }

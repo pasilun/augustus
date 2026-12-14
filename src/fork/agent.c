@@ -405,6 +405,9 @@ static void tool_memory(const char *arg, char *out, size_t size)
         int r = agent_search(cJSON_GetObjectItem(recipes, "recipes"), rest, 10 - (n > 9 ? 9 : n), found,
             sizeof(found));
         add(out, size, "%d notes, %d recipes match '%s'.\n%s", n, r, rest, found);
+        if (n > 0) {
+            write_book("notes.json", notes);
+        }
         cJSON_Delete(notes);
         cJSON_Delete(recipes);
     } else if (strncmp(arg, "add-note", 8) == 0 || strncmp(arg, "add-recipe", 10) == 0) {
@@ -463,8 +466,68 @@ static void tool_memory(const char *arg, char *out, size_t size)
         }
         cJSON_Delete(fields);
         cJSON_Delete(root);
+    } else if (strncmp(arg, "list", 4) == 0 || strncmp(arg, "tidy", 4) == 0) {
+        cJSON *root = read_book("notes.json", "notes");
+        cJSON *book = cJSON_GetObjectItem(root, "notes");
+        if (strncmp(arg, "list", 4) == 0) {
+            cJSON *n;
+            cJSON_ArrayForEach(n, book) {
+                char line[400];
+                agent_note_line(n, line, sizeof(line));
+                add(out, size, "%s", line);
+            }
+            add(out, size, "%d of %d notes.\n", cJSON_GetArraySize(book), AGENT_MAX_NOTES);
+        } else {
+            char rep[3000];
+            agent_tidy_report(book, rep, sizeof(rep));
+            add(out, size, "%s", rep);
+        }
+        cJSON_Delete(root);
+    } else if (strncmp(arg, "merge", 5) == 0 || strncmp(arg, "confidence", 10) == 0) {
+        int is_merge = strncmp(arg, "merge", 5) == 0;
+        char a[80] = "", b[80] = "";
+        sscanf(rest, "%79s %79s", a, b);
+        cJSON *root = read_book("notes.json", "notes");
+        cJSON *book = cJSON_GetObjectItem(root, "notes"), *ka = 0, *kb = 0, *n;
+        cJSON_ArrayForEach(n, book) {
+            const cJSON *nid = cJSON_GetObjectItem(n, "id");
+            if (cJSON_IsString(nid) && strcmp(nid->valuestring, a) == 0) {
+                ka = n;
+            }
+            if (cJSON_IsString(nid) && strcmp(nid->valuestring, b) == 0) {
+                kb = n;
+            }
+        }
+        if (!ka || (is_merge && (!kb || kb == ka))) {
+            add(out, size, "ERROR: %s (memory list shows ids)\n", is_merge ?
+                "usage: memory merge <keep_id> <drop_id>, two different existing notes" :
+                "usage: memory confidence <id> up|down, with an existing id");
+        } else if (is_merge) {
+            agent_note_merge(ka, kb);
+            cJSON_DetachItemViaPointer(book, kb);
+            cJSON_Delete(kb);
+            add(out, size, write_book("notes.json", root) ? "Merged '%s' into '%s' (%d notes now).\n" :
+                "ERROR: could not write notes.json (%s %s %d)\n", b, a, cJSON_GetArraySize(book));
+        } else if (strcmp(b, "up") && strcmp(b, "down")) {
+            add(out, size, "ERROR: usage: memory confidence <id> up|down\n");
+        } else {
+            int r = agent_note_step_confidence(ka, strcmp(b, "up") == 0);
+            if (r < 0) {
+                cJSON_Delete(cJSON_DetachItemViaPointer(book, ka));
+            }
+            if (!write_book("notes.json", root)) {
+                add(out, size, "ERROR: could not write notes.json\n");
+            } else if (r < 0) {
+                add(out, size, "Note '%s' was at low confidence: removed (%d notes now).\n", a,
+                    cJSON_GetArraySize(book));
+            } else {
+                add(out, size, r ? "Note '%s' confidence moved %s.\n" : "Note '%s' is already at high confidence.\n",
+                    a, b);
+            }
+        }
+        cJSON_Delete(root);
     } else {
-        add(out, size, "ERROR: usage: memory search <words> | add-note <json> | add-recipe <json> | edit-note <id> <json>\n");
+        add(out, size, "ERROR: usage: memory search <words> | list | tidy | merge <keep> <drop> | confidence <id> up|down | add-note <json> | add-recipe <json> | edit-note <id> <json>\n");
     }
 }
 

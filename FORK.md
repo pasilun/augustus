@@ -2043,3 +2043,12 @@ start        1   5.89    1421       165    36     46     3        -       -     
 
 Not done: the food line does not list closed routes; `replace_houses` is not undoable (a demolition that then cannot be built
 over, e.g. no money, is reported); sites for non-clear "after clearing" plots still show only trees (not rubble).
+
+## Playbook clean-up (14 December)
+
+`c3 memory list` (id, confidence, uses, topics, first 80 characters), `merge <keep> <drop>` (evidence appended, higher
+confidence and uses kept), `confidence <id> up|down` (down from low removes the note), `tidy` (duplicate candidates: shared
+topic and 40% of words; low-confidence notes used 3+ times; count against the cap; changes nothing). Notes carry a `uses`
+counter, raised when a search returns them. Cap 40 notes: the 41st is refused with "playbook full: merge or remove first".
+Year-end step added to `tools/agent/governor-learn.md`. Code in `agent_parse.c` (pure, unit-tested) and `tool_memory`.
+Verified: unit tests and the demo; not yet used by a helper run.

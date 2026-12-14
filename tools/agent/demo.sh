@@ -36,6 +36,12 @@ N=3 run search memory search money
 run addnote memory add-note '{"id":"demo-note","topic":["demo"],"note":"A test note written by the demo."}'
 run search2 memory search demo
 run editnote memory edit-note demo-note '{"note":"A revised test note.","evidence":"demo run","confidence":"medium"}'
+run addnote2 memory add-note '{"id":"demo-note2","topic":["demo"],"note":"A test note written by the demo, again."}'
+N=4 run mlist memory list
+N=6 run mtidy memory tidy
+run mconf memory confidence demo-note up
+run mmerge memory merge demo-note demo-note2
+run mdown memory confidence demo-note down
 for i in 1 2; do N=4 run advance6 advance 6; done
 run review review
 run journal2 journal

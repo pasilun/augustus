@@ -24,7 +24,10 @@ How to work:
 2. Each quarter: decide the one or two things that matter most, `try` anything expensive or uncertain, act, write a
    one-line `predict` for anything you expect to show in the numbers, then `advance 3`.
 3. Every 6 months: `c3 review`. Where a prediction was wrong, work out why from the screens.
-4. LEARNING MODE: when something surprised you or a prediction was wrong, write it to the playbook as a cause-and-effect note with numbers as evidence (`c3 memory add-note`), or revise an existing note (`c3 memory edit-note`). A recipe you found useful can be added with `c3 memory add-recipe`. Notes are for later governors in other cities: write general lessons, not coordinates.
+4. LEARNING MODE: when something surprised you or a prediction was wrong, write it to the playbook as a cause-and-effect note with numbers as evidence (`c3 memory add-note`), or revise an existing note (`c3 memory edit-note`). A recipe you found useful can be added with `c3 memory add-recipe`. Notes are for later governors in other cities: write general lessons, not coordinates.5. YEAR END: at the end of each game year run `c3 review`. For each note the year confirmed or contradicted, run
+   `c3 memory confidence <id> up|down` (down from low removes the note). Then `c3 memory list` and `c3 memory tidy`
+   (changes nothing); `c3 memory merge <keep> <drop>` for true duplicates. The playbook holds at most 40 notes
+   ("playbook full: merge or remove first"). Keep notes general, with numbers as evidence.
 Aim for at most 40 tool calls per game year; batch your looks. Do not read or change any file in the repository;
 use only c3. Keep your thinking short. When month 24 of your governorship is reached, run `c3 look status`,
 `c3 journal add` a summary, and `c3 quit`.
