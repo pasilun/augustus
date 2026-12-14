@@ -2196,3 +2196,55 @@ went. Names such as `holding_*` and "province" in the governor's wording stay: t
 **Tests.** Rung 1: `fork_tests` in `build/` and `build-asan/`, 418 checks, 0 failures. Rung 2: the full self-test on
 `Syracusae 03-12-26 21-43.svx`, 42 checks, 0 failures, and on a save with `OLDC` and `EMPM`. `selftest.sh --quick` is accepted and ignored. Rung 3: `screencheck.sh`
 completes. `tools/plays/bench.sh` prints its rows, `tools/agent/demo.sh` runs clean. Not run: rungs 4 and 5.
+
+### Second long test: Sonnet plays 5 years on 21-40, three helpers (14 December)
+
+Setup: Sonnet played and learned itself, with the year-end step in its own instructions
+(`tools/agent/governor-long.md`). There were three helpers: months 1-25, 25-49 and 49-61. Each one resumed the
+saved game. The run started from the 14-note playbook (a copy), with the road-plot fix in place.
+
+| Year | Month | House level | People | Treasury | Mood | Favour | Food | Exports | Theft | Calls |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| start | 1 | 5.89 | 1,421 | 165 | 36 | 46 | 3 | - | - | - |
+| 267 BC | 13 | 6.14 | 1,840 | 8,841 | 47 | 41 | 2 | 720 | 0 | 38 |
+| 266 BC | 25 | 6.10 | 1,872 | 5,810 | 50 | 39 | 3 | 360 | 443 | 24 |
+| 265 BC | 37 | 6.67 | 2,125 | 5,407 | 49 | 34 | 2 | 1,260 | 541 | 13 |
+| 264 BC | 49 | 6.66 | 2,219 | 5,569 | 49 | 32 | 3 | 1,440 | 260 | 33 |
+| 263 BC | 61 | 6.65 | 2,271 | 4,986 | 48 | 25 | 2 | 1,620 | 607 | 13 |
+
+At month 61, compared with other runs:
+
+| Run | House level | People |
+| --- | --- | --- |
+| This run (Sonnet, three helpers) | 6.65 | 2,271 |
+| Tryout chooser | 6.58 | |
+| Yearly Sonnet chooser | 6.59 | |
+| Haiku with Sonnet reviews | 6.18 | 1,969 |
+
+This is the best result on 21-40 so far, by a little, and it has the most people. Exports grew every year.
+
+It failed one guardrail: favour fell from 46 to 25. No gifts after year 2 and no requests to send; the agent did not
+act on it.
+
+**What it did:**
+- Two clay pits and two workshops, and then a market, cleared the pottery group (30 houses to 0 by month 49).
+- Baths, a temple, a library, a wheat farm, prefectures among the houses (looting fell from 10 events to 2),
+  festivals and greening.
+
+**What blocked it:** entertainment. The group grew to 34 houses. Theaters built with `reach` drifted far from the
+houses, `replace_houses` and `clear_for` lowered house level in `try`, so in year 5 it built none. Desirability (15
+houses) also stayed. House level was flat from month 37 to month 61.
+
+**Learning:** 5 notes added (`new-farm-lowers-level`, `pottery-slow-workshop`, `theater-reach-drift`,
+`looting-needs-prefecture-early`, `looting-prefectures-help`), several confidences moved, and 19 notes after tidy. The
+notes are kept in `tools/agent/runs/long2-21-40-notes.json` and not merged yet.
+
+**Cost:** three helpers of about 85k, 81k and 77k tokens, about 245k in all. That is a third of the Haiku-plus-review
+run (about 700k), for a better result.
+
+**Next:**
+1. Entertainment. The agent needs a way to place a theater inside the reach of a dense core. Options: an
+   amphitheater on the edge with a road into the core, plazas, or a planned block. This is the one block left that
+   stops house level rising.
+2. Favour: the brief should show favour falling, with its causes, so the agent can act.
+3. Merge the good notes into the real playbook after a look.

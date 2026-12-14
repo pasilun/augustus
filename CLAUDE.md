@@ -106,7 +106,11 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
-**Start here (14 December, agent system):** The fork is now the LLM city governor; Empire mode and old cities are cut (FORK.md "Cut: Empire mode and old cities"), so ignore older notes below about them. Patrik approved building the agent system (FORK.md "Plan: the agent
+**Start here (14 December, latest):** Sonnet's 5-year run on 21-40 with three helpers is the best so far (house level
+6.65 at month 61 vs tryout 6.58; about 245k helper tokens; FORK.md "Second long test"). Next: entertainment sites in
+dense cores (the one block left), favour falling unnoticed, then merge the good notes.
+
+**Earlier (14 December, agent system):** The fork is now the LLM city governor; Empire mode and old cities are cut (FORK.md "Cut: Empire mode and old cities"), so ignore older notes below about them. Patrik approved building the agent system (FORK.md "Plan: the agent
 system"): the game becomes a tool server (look, act, try, advance, memory) that Sonnet works through like a player,
 via `tools/agent/c3` in the cloud and OpenRouter tool calling on the Mac. Milestones M1-M5. M1 is built (FORK.md "M1: the tool server"); M2's first run is done (FORK.md "M2: Sonnet governs
 21-40 through the tools": house level 5.89 to 6.22 in 2 years, 81 calls, ~90k helper tokens; gaps listed). M2 fixes and the first M3 campaign are done (FORK.md "M3, first
