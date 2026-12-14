@@ -3,7 +3,6 @@
 
 set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/ai.c
-    ${PROJECT_SOURCE_DIR}/src/fork/chronicle.c
     ${PROJECT_SOURCE_DIR}/src/fork/debug.c
     ${PROJECT_SOURCE_DIR}/src/fork/features.c
     ${PROJECT_SOURCE_DIR}/src/fork/debug_parse.c
@@ -30,17 +29,13 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/empire_province.c
     ${PROJECT_SOURCE_DIR}/src/fork/oldcity_plan.c
     ${PROJECT_SOURCE_DIR}/src/fork/oldcity_victory.c
-    ${PROJECT_SOURCE_DIR}/src/fork/emperor.c
-    ${PROJECT_SOURCE_DIR}/src/fork/emperor_rules.c
     ${PROJECT_SOURCE_DIR}/src/fork/fork.c
-    ${PROJECT_SOURCE_DIR}/src/fork/letter.c
     ${PROJECT_SOURCE_DIR}/src/fork/meta.c
     ${PROJECT_SOURCE_DIR}/src/fork/reply.c
     ${PROJECT_SOURCE_DIR}/src/fork/save_ext.c
     ${PROJECT_SOURCE_DIR}/src/fork/selftest.c
     ${PROJECT_SOURCE_DIR}/src/fork/spend_meter.c
     ${PROJECT_SOURCE_DIR}/src/fork/text.c
-    ${PROJECT_SOURCE_DIR}/src/fork/voice.c
     ${PROJECT_SOURCE_DIR}/src/ai/budget.c
     ${PROJECT_SOURCE_DIR}/src/ai/log.c
     ${PROJECT_SOURCE_DIR}/src/ai/provider_llm.c
@@ -83,10 +78,7 @@ macro(fork_setup_targets)
         ${PROJECT_SOURCE_DIR}/test/fork/test_save_ext.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_ai.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_m1.c
-        ${PROJECT_SOURCE_DIR}/test/fork/test_voice.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_decisions.c
-        ${PROJECT_SOURCE_DIR}/src/fork/chronicle.c
-        ${PROJECT_SOURCE_DIR}/src/fork/emperor_rules.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_tools.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_holding_v3.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_screens.c
@@ -97,8 +89,6 @@ macro(fork_setup_targets)
         ${PROJECT_SOURCE_DIR}/src/fork/oldcity_plan.c
         ${PROJECT_SOURCE_DIR}/src/fork/debug_parse.c
         ${PROJECT_SOURCE_DIR}/src/fork/playlog_line.c
-        ${PROJECT_SOURCE_DIR}/src/fork/voice.c
-        ${PROJECT_SOURCE_DIR}/src/fork/letter.c
         ${PROJECT_SOURCE_DIR}/src/fork/save_ext.c
         ${PROJECT_SOURCE_DIR}/src/fork/text.c
         ${PROJECT_SOURCE_DIR}/src/ai/budget.c

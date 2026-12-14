@@ -1,5 +1,6 @@
 #include "fork/text.h"
 
+#include <stdio.h>
 #include <string.h>
 
 // U+00C0..U+00FF without accents; 0 = drop
@@ -85,4 +86,30 @@ void fork_text_clean(char *text)
         in += length;
     }
     *out = 0;
+}
+
+void fork_text_to_rich(char *text, size_t size)
+{
+    char out[FORK_RICH_TEXT_LENGTH * 2];
+    size_t n = 0;
+    int newline = 0;
+    for (const char *in = text; *in && n + 5 < sizeof(out); in++) {
+        if (*in == '\n') {
+            newline = 1;
+            continue;
+        }
+        if (newline) {
+            if (n > 0) {
+                memcpy(out + n, " @P ", 4);
+                n += 4;
+            }
+            newline = 0;
+        }
+        if (*in == '@') {
+            continue;
+        }
+        out[n++] = *in;
+    }
+    out[n] = 0;
+    snprintf(text, size, "%s", out);
 }

@@ -5,17 +5,15 @@
 
 /**
  * @file
- * Replying to the Emperor: a Reply button in the window of any of his letters the governor can
- * still answer (his own letters and the game's notices he wrote), and a small window with the
- * guided replies he offered, "Write your own" (the game's text input) and the messenger fee.
+ * Answering an old city's governor: a Reply button in the window of any of his letters, and a small
+ * window with the answers the game offers (fund, refuse, lighter, heavier, recall).
  */
 
 /**
  * Called from the message dialog's foreground drawing: the open custom message (0 if the message
- * is not custom), the message's text id, date and param1, and the dialog's rectangle.
+ * is not custom) and the dialog's rectangle.
  */
-void fork_reply_draw_button(int custom_message_id, int text_id, int year, int month, int param1,
-    int x, int y, int width, int height);
+void fork_reply_draw_button(int custom_message_id, int x, int y, int width, int height);
 
 /** Opens the reply window for the letter in the open message window (the screen check uses it) */
 void fork_reply_show(void);

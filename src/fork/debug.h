@@ -10,10 +10,6 @@
  *   fork citizen <n> do <deed>       hoard, sell, petition, praise, decry, strike, donate, leave
  *   fork citizens quiet on|off       stop asking the AI for citizen decisions (tests that wait months)
  *   fork citizens list               citizens, moods and grievances to the log
- *   fork emperor trust <0-100>
- *   fork emperor write <action>      a letter now with this action: praise, warn, extend, forgive, none,
- *                                    demand or demand_<good> (open play only)
- *   fork emperor fail                the next letter fails on every attempt (the messenger returns)
  *   fork holdings on|off             switch holdings (features.json) for this session
  *   fork holding grant               the Emperor grants the best town now, past the grant rules
  *   fork holding <n> loyalty <0-100> its governor's loyalty to you
@@ -27,9 +23,6 @@
 typedef enum {
     FORK_DEBUG_NOT_FORK = 0,    /**< Not a fork command: the cheat console's own */
     FORK_DEBUG_INVALID,
-    FORK_DEBUG_EMPEROR_TRUST,
-    FORK_DEBUG_EMPEROR_WRITE,
-    FORK_DEBUG_EMPEROR_FAIL,
     FORK_DEBUG_OLDCITY_SWITCH,      /**< fork oldcity on|off */
     FORK_DEBUG_OLDCITY_KEEP,        /**< fork oldcity keep [builder|cautious|greedy]: keep this city, stay in it */
     FORK_DEBUG_OLDCITY_QUARTER,     /**< fork oldcity quarter: plays a quarter now */
@@ -44,7 +37,7 @@ typedef struct {
     int index;
     int value;                  /**< Mood, trust, or quiet on/off */
     int value2;
-    char word[32];              /**< The Emperor's action */
+    char word[32];              /**< Unused word argument */
 } fork_debug_command_t;
 
 fork_debug_kind fork_debug_parse(const char *line, fork_debug_command_t *out);

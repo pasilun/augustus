@@ -102,7 +102,7 @@ typedef enum {
     WINDOW_TEXT_INPUT,
     WINDOW_USER_PATH_SETUP,
     WINDOW_EDITOR_SELECT_CITY_RESOURCES_FOR_ROUTE,
-    WINDOW_FORK_EMPEROR_REPLY, // empire fork
+    WINDOW_FORK_REPLY, // empire fork
     WINDOW_FORK_OLDCITY // empire fork
 } window_id;
 

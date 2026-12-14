@@ -4,8 +4,6 @@
 
 #include "core/log.h"
 #include "fork/ai.h"
-#include "fork/chronicle.h"
-#include "fork/emperor.h"
 #include "fork/playlog.h"
 #include "fork/simulate.h"
 #include "fork/features.h"
@@ -22,7 +20,6 @@
 #include "fork/spend_meter.h"
 #include "fork/version.h"
 #include "fork/screencheck.h"
-#include "fork/voice.h"
 #include "graphics/window.h"
 
 void fork_init(void)
@@ -33,9 +30,6 @@ void fork_init(void)
     }
     initialized = 1;
     fork_meta_register();
-    fork_chronicle_register();
-    fork_emperor_register();
-    fork_voice_register();
     fork_oldcity_register();
     fork_empire_mode_register();
     fork_features_load();
@@ -54,7 +48,7 @@ void fork_new_game(void)
 void fork_on_month_end(void)
 {
     if (fork_simulate_requested()) {
-        return; // a background city is played as Caesar III alone: no Emperor, citizens or holdings in it
+        return; // a background city is played as Caesar III alone: no citizens or holdings in it
     }
     fork_playlog_line line;
     fork_playlog_begin(&line, "month");
@@ -63,10 +57,8 @@ void fork_on_month_end(void)
     fork_playlog_line_int(&line, "happiness", city_sentiment());
     fork_playlog_line_int(&line, "favour", city_rating_favor());
     fork_playlog_line_int(&line, "tax", city_finance_tax_percentage());
-    fork_playlog_line_int(&line, "trust", fork_emperor_trust());
     fork_playlog_line_int(&line, "old_city", fork_oldcity_get() != 0);
     fork_playlog_write(&line);
-    fork_emperor_month_end();
     fork_oldcity_month_end();
     fork_empire_mode_month_end();
     fork_spend_meter_month_end();
@@ -74,8 +66,7 @@ void fork_on_month_end(void)
 
 void fork_on_frame(void)
 {
-    // Letters open as pop-ups, so deliver them while the player is looking at the city, or at one of
-    // the messages, so his words can replace a notice's text in an open pop-up (new pop-ups queue)
+    // Finished AI answers are handed over while the player is looking at the city or at a message
     if (window_is(WINDOW_CITY) || window_is(WINDOW_CITY_MILITARY) ||
         (window_is(WINDOW_MESSAGE_DIALOG) && !editor_is_active())) {
         fork_ai_poll();
@@ -91,22 +82,6 @@ void fork_on_city_message(int message_type, int param1, int param2)
         fork_holding_child_on_message(message_type); // a background old city: counted for its governor
         return;
     }
-    fork_emperor_on_city_message(message_type, param1, param2);
-}
-
-const lang_message *fork_message_text(const lang_message *msg, int text_id, int year, int month, int param1)
-{
-    return fork_emperor_message_text(msg, text_id, year, month, param1);
-}
-
-void fork_on_gift_sent(int size, int cost)
-{
-    fork_emperor_on_gift(size, cost);
-}
-
-void fork_on_emperor_change(void)
-{
-    fork_emperor_on_emperor_change();
 }
 
 void fork_draw_city_overlay(void)
@@ -132,11 +107,6 @@ void fork_empire_draw_foreground(int x_min, int x_max, int y_max)
 int fork_empire_replaces_info(void)
 {
     return fork_empire_province_replaces_info();
-}
-
-int fork_keeps_favour(void)
-{
-    return fork_emperor_ai_enabled();
 }
 
 void fork_shutdown(void)

@@ -71,7 +71,8 @@ static void test_old_save_without_trailer(void)
 static void test_missing_and_unknown_sections(void)
 {
     // Save written by a build that only knew BETA plus a section this build doesn't know
-    static const fork_save_section GAMMA = { { 'G', 'A', 'M', 'A' }, 1, alpha_size, alpha_save, alpha_load, alpha_reset };
+    // EMPR (the cut Emperor's section) stands for any section this build no longer knows: skipped, never written
+    static const fork_save_section GAMMA = { { 'E', 'M', 'P', 'R' }, 4, alpha_size, alpha_save, alpha_load, alpha_reset };
     fork_save_ext_unregister_all();
     fork_save_ext_register(&GAMMA);
     fork_save_ext_register(&BETA);
@@ -83,7 +84,7 @@ static void test_missing_and_unknown_sections(void)
     beta_reset();
     CHECK(fork_save_ext_read(fp) == 1);
     CHECK(alpha_value == -1);              // missing from the save: reset
-    CHECK(strcmp(beta_text, "kept") == 0); // present: loaded; GAMA skipped
+    CHECK(strcmp(beta_text, "kept") == 0); // present: loaded; EMPR skipped
     fclose(fp);
 }
 

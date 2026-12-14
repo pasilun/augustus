@@ -1,7 +1,6 @@
 #include "fork/debug.h"
 
 #include "core/log.h"
-#include "fork/emperor.h"
 #include "fork/features.h"
 #include "core/dir.h"
 #include "fork/empire_mode.h"
@@ -27,15 +26,6 @@ int fork_debug_command(const char *line)
             return 0;
         case FORK_DEBUG_INVALID:
             return refused(line, "unknown command or bad number; see src/fork/debug.h");
-        case FORK_DEBUG_EMPEROR_TRUST:
-            fork_emperor_debug_trust(cmd.value);
-            break;
-        case FORK_DEBUG_EMPEROR_WRITE:
-            why = fork_emperor_debug_write(cmd.word);
-            break;
-        case FORK_DEBUG_EMPEROR_FAIL:
-            fork_emperor_debug_fail_next();
-            break;
         case FORK_DEBUG_OLDCITY_SWITCH:
             fork_features_set_holdings_v3(cmd.value);
             break;

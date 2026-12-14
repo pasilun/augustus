@@ -1,7 +1,7 @@
 #!/bin/sh
 # Rung 2 of the testing ladder (CLAUDE.md): the in-game self-test, headless, with the mock AI.
 # Usage: tools/test/selftest.sh [--quick] [save file name]   (default: the newest .svx in the game folder)
-# --quick skips the Emperor letters, old cities and Empire mode (they wait in real time); run the full test before
+# --quick skips old cities and Empire mode (they wait in real time); run the full test before
 # any push to empire.
 # Needs: the game built in build/, Xvfb, and the Caesar III files in $C3_DATA
 # (default /home/claude/c3game). In a cloud session the files come from the private repo

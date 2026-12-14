@@ -11,7 +11,7 @@
 #include "fork/holding_proc.h"
 #include "fork/playlog.h"
 #include "fork/text.h"
-#include "fork/voice.h"
+
 #include "game/file.h"
 #include "game/resource.h"
 #include "building/warehouse.h"
@@ -192,10 +192,10 @@ static void post_message(const char *title, const char *text)
         log_error("Old city: unable to create a message", title, 0);
         return;
     }
-    char rich[FORK_VOICE_TEXT_LENGTH];
+    char rich[FORK_RICH_TEXT_LENGTH];
     snprintf(rich, sizeof(rich), "%s", text);
     fork_text_clean(rich);
-    fork_voice_to_rich_text(rich, sizeof(rich));
+    fork_text_to_rich(rich, sizeof(rich));
     char clean_title[96];
     snprintf(clean_title, sizeof(clean_title), "%s", title);
     fork_text_clean(clean_title);
@@ -1404,7 +1404,7 @@ const char *fork_oldcity_post_report(int index)
         error = "he has not yet reported on the city";
     } else {
         // his own voice, from what the copy really did last quarter and his own reason for it: no AI, no cost
-        char text[FORK_VOICE_TEXT_LENGTH > 900 ? 900 : FORK_VOICE_TEXT_LENGTH];
+        char text[FORK_RICH_TEXT_LENGTH > 900 ? 900 : FORK_RICH_TEXT_LENGTH];
         oldcity_plan_report_letter(&city.last, city.prev_population, city.total_built, city.why, city.name,
             city.governor, text, sizeof(text));
         post_letter(text);

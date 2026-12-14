@@ -282,8 +282,7 @@ static void custom_message_stop_video_and_show_message(void)
 static const lang_message *get_custom_or_standard_lang_message(int text_id)
 {
     if (!data.is_custom_message) {
-        return fork_message_text(lang_get_message(text_id), text_id, player_message.year, player_message.month,
-            player_message.param1);
+        return lang_get_message(text_id);
     } else {
         return &data.custom_lang_message;
     }
@@ -754,8 +753,7 @@ static void draw_foreground_normal(void)
         &image_button_close, 1);
     setup_request_button(msg);
     complex_button_draw(&complex_button_dispatch_request);
-    fork_reply_draw_button(data.is_custom_message ? data.text_id : 0, data.text_id, player_message.year,
-        player_message.month, player_message.param1, data.x, data.y,
+    fork_reply_draw_button(data.is_custom_message ? data.text_id : 0, data.x, data.y,
         BLOCK_SIZE * msg->width_blocks, BLOCK_SIZE * msg->height_blocks);
     rich_text_draw_scrollbar();
 }

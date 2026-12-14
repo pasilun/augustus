@@ -25,15 +25,6 @@ static void test_parse(void)
     CHECK(fork_debug_parse("fork oldcity keep", &c) == FORK_DEBUG_OLDCITY_KEEP && c.value == 0);
     CHECK(fork_debug_parse("fork oldcity keep lazy", &c) == FORK_DEBUG_INVALID);
     CHECK(fork_debug_parse("fork oldcity quarter", &c) == FORK_DEBUG_OLDCITY_QUARTER);
-
-    CHECK(fork_debug_parse("fork emperor trust 75", &c) == FORK_DEBUG_EMPEROR_TRUST && c.value == 75);
-    CHECK(fork_debug_parse("fork emperor write demand_wine", &c) == FORK_DEBUG_EMPEROR_WRITE);
-    CHECK(strcmp(c.word, "demand_wine") == 0);
-    CHECK(fork_debug_parse("fork emperor fail", &c) == FORK_DEBUG_EMPEROR_FAIL);
-    CHECK(fork_debug_parse("fork emperor fail now", &c) == FORK_DEBUG_INVALID);
-    // A long word is cut, not overflowed
-    CHECK(fork_debug_parse("fork emperor write aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", &c) == FORK_DEBUG_EMPEROR_WRITE);
-    CHECK(strlen(c.word) == 31);
 }
 
 static void test_line(void)

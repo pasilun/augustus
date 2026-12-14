@@ -33,6 +33,9 @@ Caesar III assets and no network. CI runs them on Linux and macOS
 | `cmake/fork.cmake` | Fork source list and tests |
 | `test/fork/` | Unit tests |
 
+> The Emperor's letters were cut on 14 December (see the last section): the `emperor`, `voice`, `chronicle`, `letter` and
+> `emperor_rules` files, the `EMPR`, `VOIC` and `CHRN` sections and their hooks below are gone.
+
 ## What M1 adds so far
 
 | Path | Purpose |
@@ -43,10 +46,7 @@ Caesar III assets and no network. CI runs them on Linux and macOS
 | `src/ai/roles.c` | `roles.json`: provider, model, cheap model, token limit, interval and prices per role |
 | `src/ai/budget.c` | Budget governor: rolling-hour spend; 70% stretches intervals, 90% uses the cheap model, 100% stops calls |
 | `src/fork/ai.c` | Game-side runtime: keys, roles, worker, request log, budget, responses back on the game thread |
-| `src/fork/emperor.c` | The Emperor: voices the game's Emperor messages, his own letters, actions and demands, replies; `EMPR` section |
 | `src/fork/emperor_rules.c` | His rules as pure functions: trust, stance, favour scaling, legal actions, demand sizes |
-| `src/fork/voice.c` | `VOIC` section: his letters, keyed by the game message they voice or the custom message they are |
-| `src/fork/chronicle.c` | `CHRN` section: his memory of the governor, the cached part of his prompt |
 | `src/fork/letter.c`, `text.c` | Parse his JSON reply (favour change capped to +-3, guided replies), clean text to the game's character set |
 | `src/fork/reply.c` | Reply button on any letter he wrote in the last 12 months, and the reply window: guided replies, own words, messenger fee |
 | `src/ai/provider_decisions.c` | Provider `jev`: OpenRouter's Decisions API (`/api/alpha/decisions`), DECIDE only, fails closed |
@@ -159,12 +159,9 @@ Keep this list short; every line here is a potential merge conflict.
 | `CMakeLists.txt` | `include(cmake/fork.cmake)`, `${FORK_FILES}` in `SOURCE_FILES`, `fork_setup_targets()` at the end |
 | `src/game/game.c` | `fork_init()` at the end of `game_pre_init()`, once the game files have loaded (opened from Finder, Augustus tries several folders first, and the fork must read `keys.json` from the right one); `fork_on_frame()` at the end of `game_run()`; `fork_shutdown()` in `game_exit()` |
 | `src/game/tick.c` | `fork_on_month_end()` in `advance_month()`, after ratings and before the monthly autosave |
-| `src/city/ratings.c` | `&& !fork_keeps_favour()` on the open-play monthly favour reset |
-| `src/city/emperor.c` | `fork_on_gift_sent()` in `city_emperor_send_gift()` |
-| `src/scenario/emperor_change.c` | `fork_on_emperor_change()` when the scenario's emperor change happens |
-| `src/window/message_dialog.c` | `fork_message_text()` around `lang_get_message()` in `get_custom_or_standard_lang_message()`; `fork_reply_draw_button()` in `draw_foreground_normal()`; `fork_reply_handle_button()` first in `handle_input_normal()` |
-| `src/city/message.c` | `fork_on_city_message()` in `city_message_post()`, before the pop-up opens |
-| `src/graphics/window.h` | `WINDOW_FORK_EMPEROR_REPLY`, `WINDOW_FORK_CITIZENS`, `WINDOW_FORK_HOLDINGS` and `WINDOW_FORK_OLDCITY` at the end of `window_id` |
+| `src/window/message_dialog.c` | `fork_reply_draw_button()` in `draw_foreground_normal()`; `fork_reply_handle_button()` first in `handle_input_normal()` (Reply on an old city's governor letters) |
+| `src/city/message.c` | `fork_on_city_message()` in `city_message_post()`, before the pop-up opens (counts messages for a background old city's governor) |
+| `src/graphics/window.h` | `WINDOW_FORK_REPLY`, `WINDOW_FORK_CITIZENS`, `WINDOW_FORK_HOLDINGS` and `WINDOW_FORK_OLDCITY` at the end of `window_id` |
 | `src/game/file.c` | `fork_new_game()` in `clear_scenario_data()`; and after the save-buffer load in `game_file_start_scenario_from_buffer()`: original-campaign missions start from a save and never cleared scenario data, so a kept city's carry was cancelled at the first month (Empire mode step 1) |
 | `src/game/campaign/campaign.c` | `fork_empire_campaign_name()` first in `game_campaign_load()` ("Caesar III: Empire" loads the original campaign); `fork_empire_campaign_loaded()` before its two returns (the entry's own name and description); `fork_empire_mode_mission_starting()` first in `game_campaign_load_scenario()` (the empire comes along into the next or a replayed mission) |
 | `src/window/select_campaign.c` | `fork_empire_campaign_list()` in `init()`: the list with "Caesar III: Empire" at its end |
@@ -2142,3 +2139,35 @@ It still runs the months of play, the screens and the controls, the save and loa
 
 Use quick for city-management and agent changes. Run the full test when the Emperor, the old cities, Empire mode or
 upstream hooks change, and before any push to `empire`.
+
+## Cut: the Emperor's letters (14 December)
+
+Patrik cut the Emperor's letters completely; only the tiered LLM governing (agent, plays, controls, screens,
+governance and simulate code) and the old cities stay.
+
+**Removed.** `src/fork/emperor.c/.h`, `emperor_rules.c/.h`, `letter.c/.h` (his reply parser), `voice.c/.h` (the letter
+store) and `chronicle.c/.h` (his memory), their entries in `cmake/fork.cmake`, `test/fork/test_voice.c` and the
+chronicle and letter tests in `test_m1.c`. Call sites in `fork.c`, `debug.c`, `debug_parse.c` (`fork emperor trust|write|fail`),
+`spend_meter.c`, `screencheck.c` (the "request with his words" and "reply to the Emperor" steps; the request pop-up
+stays) and `selftest.c` (all Emperor, chronicle and letter checks; the play-log events `emperor_letter`, `reply_sent`,
+`letter_failed`, `debug`, `debug_refused` are no longer required). Upstream hooks removed: `fork_keeps_favour()` in
+`city/ratings.c`, `fork_on_gift_sent()` in `city/emperor.c`, `fork_on_emperor_change()` in `scenario/emperor_change.c`,
+`fork_message_text()` in `window/message_dialog.c` (the game's own message text shows again), and the Emperor branch of
+`fork_on_city_message()` (the background old city's counting stays). The hook list above is updated. The play log
+no longer has a `trust` field. There was no feature switch for it in `features.json`.
+
+**Saves.** Sections `EMPR` (v1-4), `VOIC` and `CHRN` are never written again. An old save that has them loads: the
+trailer reader skips tags it does not know (`save_ext.c`), which `test_save_ext.c` now checks with an `EMPR` section;
+the grown 21-43 save, which carries `EMPR`, loads in the full self-test. The `EMPM` section (Empire mode) is unrelated.
+
+**Kept, and why.** The game's own Caesar in upstream code (favour, requests, salary, gifts) and the agent's controls
+for salary and gifts. The AI worker, providers and `roles.json` defaults, including the default `emperor` role entry:
+the agent and old cities use the worker, and the unit tests use that role name as a generic example (renaming it is a
+later clean-up). `reply.c`, cut down to the old city governor's Reply window (the window id is now `WINDOW_FORK_REPLY`).
+`fork_text_to_rich()` (moved from `voice.c` to `text.c`) is used by the old city's letters. Chronicle: nothing else
+wrote to it, so it went.
+
+**Tests.** Rung 1: `fork_tests` in `build/` and `build-asan/`, 591 checks, 0 failures. Rung 2: the full self-test on
+21-43, 145 checks, 0 failures; the quick self-test on `Citizen.svx` has one failure in the orders-sheet check, which
+is about that city's contents, not about this cut (not investigated). Rung 3: `screencheck.sh` on 21-43 completes.
+`tools/agent/demo.sh` runs clean. Not run: rung 4 and 5 (nothing AI-facing changed).

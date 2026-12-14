@@ -3,7 +3,6 @@
 #include "city/message.h"
 #include "core/dir.h"
 #include "core/log.h"
-#include "fork/emperor.h"
 #include "fork/fork.h"
 #include "fork/reply.h"
 #include "fork/empire_mode.h"
@@ -42,8 +41,6 @@ typedef enum {
     STEP_START = 0,
     STEP_CITY,
     STEP_REQUEST_CANNED,
-    STEP_REQUEST_LETTER,
-    STEP_REPLY,
     STEP_EMPIRE,
     STEP_VICTORY,
     STEP_CHOOSE,
@@ -135,13 +132,6 @@ static int start_request(void)
     return scenario_request_force_start(id) ? id : -1;
 }
 
-static int request_letter_ready(void)
-{
-    int text_id = city_message_get_text_id(MESSAGE_CAESAR_REQUESTS_MONEY);
-    int letter = fork_emperor_letter_for_message(0, text_id, game_time_year(), game_time_month(), data.request_id);
-    return letter >= 0 && fork_emperor_can_reply(letter);
-}
-
 void fork_screencheck_on_frame(void)
 {
     if (!data.checked_env) {
@@ -197,24 +187,7 @@ void fork_screencheck_on_frame(void)
                 if (!window_is(WINDOW_MESSAGE_DIALOG)) {
                     fail("the request did not open as a pop-up");
                 }
-                shot("03 request pop-up (the game's text until his words arrive)");
-                next(STEP_REQUEST_LETTER);
-            }
-            break;
-        case STEP_REQUEST_LETTER:
-            if (request_letter_ready() && ready()) {
-                shot("04 request pop-up with his words and the Reply button");
-                fork_reply_show();
-                next(STEP_REPLY);
-            } else if (elapsed_ms() > AI_TIMEOUT_MS) {
-                fail("his words never reached the open pop-up");
-                shot("04 request pop-up after waiting for his words");
-                next(STEP_REPLY);
-            }
-            break;
-        case STEP_REPLY:
-            if (ready()) {
-                shot("05 reply to the Emperor");
+                shot("03 request pop-up");
                 window_empire_show();
                 next(STEP_EMPIRE);
             }

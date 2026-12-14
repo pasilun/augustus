@@ -5,8 +5,8 @@
  * @file
  * Rung 3 of the testing ladder (CLAUDE.md): a scripted tour of the fork's screens for screenshots.
  * Set FORK_SCREENCHECK to a saved game's file name. The game loads it, then each frame steps through:
- * the city view, the Citizens panel, following the most urgent citizen, an Emperor's request as the
- * game's text and then with his words, and the reply window. Each step saves a screenshot (Augustus's
+ * the city view, the Citizens panel, following the most urgent citizen, a request from Caesar as
+ * the game words it, the empire map, old cities and Empire mode. Each step saves a screenshot (Augustus's
  * own display screenshot) and the game quits when done. Run it headless with
  * tools/test/screencheck.sh, with FORK_AI_PROVIDER=mock.
  */

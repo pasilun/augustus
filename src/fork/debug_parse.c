@@ -81,15 +81,6 @@ fork_debug_kind fork_debug_parse(const char *line, fork_debug_command_t *out)
     } else if (count == 3 && strcmp(w[1], "empire") == 0 && (strcmp(w[2], "on") == 0 || strcmp(w[2], "off") == 0)) {
         out->value = strcmp(w[2], "on") == 0;
         out->kind = FORK_DEBUG_EMPIRE_SWITCH;
-    } else if (count >= 3 && strcmp(w[1], "emperor") == 0) {
-        if (count == 4 && strcmp(w[2], "trust") == 0 && number(w[3], 0, 100, &out->value)) {
-            out->kind = FORK_DEBUG_EMPEROR_TRUST;
-        } else if (count == 4 && strcmp(w[2], "write") == 0) {
-            strcpy(out->word, w[3]);
-            out->kind = FORK_DEBUG_EMPEROR_WRITE;
-        } else if (count == 3 && strcmp(w[2], "fail") == 0) {
-            out->kind = FORK_DEBUG_EMPEROR_FAIL;
-        }
     }
     return out->kind;
 }

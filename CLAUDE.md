@@ -114,7 +114,7 @@ learning campaign": with the learned playbook the agent reached 6.56 on 21-40, u
 21-30, beating every earlier run at 24 months). Long-run support and the tool gaps are done (FORK.md "Long-run support and tool gaps": quit/resume, history and
 runsum.py, replace_houses, clear_for roads, review, tribute and loan explained). M4 postponed (Patrik). The playbook clean-up and the first long test are done (FORK.md "The first long test": Haiku playing with Sonnet
 reviews reached 6.18 at 5 years on 21-40, below tryout 6.58; each helper costs ~60k tokens of overhead). Next:
-Sonnet plays (two or three years per helper), fix roadless plots in clear_for and reach, then compare again. No more hand-written plays.
+Sonnet plays (two or three years per helper), fix roadless plots in clear_for and reach, then compare again. No more hand-written plays. **The Emperor's letters were cut (14 December, Patrik): only the tiered LLM governing and the old cities stay; old saves still load (FORK.md "Cut: the Emperor's letters").**
 
 **Earlier (14 December):** Patrik decided that Sonnet learns and acts: the code gives it hands, eyes and feedback
 loops, and a playbook of recipes plus cause-and-effect notes grows (FORK.md "Decided: Sonnet learns and acts"). The
