@@ -106,7 +106,12 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
-**Start here (14 December):** Patrik decided that Sonnet learns and acts: the code gives it hands, eyes and feedback
+**Start here (14 December, agent system):** Patrik approved building the agent system (FORK.md "Plan: the agent
+system"): the game becomes a tool server (look, act, try, advance, memory) that Sonnet works through like a player,
+via `tools/agent/c3` in the cloud and OpenRouter tool calling on the Mac. Milestones M1-M5; M1 (the tool server and
+client) is next or in progress. No more hand-written plays.
+
+**Earlier (14 December):** Patrik decided that Sonnet learns and acts: the code gives it hands, eyes and feedback
 loops, and a playbook of recipes plus cause-and-effect notes grows (FORK.md "Decided: Sonnet learns and acts"). The
 notes are seeded in `tools/plays/notes.json`. Step 1 (hands) is built (FORK.md "Hands (14 December)": reach search, clear_for, demolish, aqueduct line, refusal causes; theaters now get built on 21-40; open: clear_for can pick a plot with no road, the aqueduct block is untested, 21-25 under the rule chooser fell from 6.42 to 4.85). Next: steps 2 and 3 together (eyes and playbook), then the learning campaign. Learning runs
 are fresh Sonnet helpers in the cloud.

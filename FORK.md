@@ -1820,3 +1820,34 @@ Noise is large (runs are not seeded alike); not clearly worse, kept. Recipe `som
 then clear_for) on 21-40 tryout: theaters were built in the runs (e.g. (80,87), (73,40), (71,39) after clear_for,
 (58,54), (65,74)). Known flaw: `clear_for` once picked (78,67) with no road beside it ("not built: no road"); the
 join after clearing is not checked strictly. Aqueduct block built but not exercised by the bench. Dropped: nothing.
+
+### Plan: the agent system (Patrik, 14 December)
+
+This replaces the four steps of "Decided: Sonnet learns and acts". Its tiers, eyes, feedback loops and playbook
+still hold, but they are now delivered as tools in a working session, not one JSON answer a year. Sonnet works
+like a player at the screen: look, act, check the result, look again, write down what it learned.
+
+**Components:**
+1. **The game as a tool server.** The game pauses at a decision point and answers tool calls until told to go on:
+   - look: any advisor, overlay, building panel, map rectangle, housing groups, or a screenshot crop
+   - act: the player's controls and recipes
+   - try: a dry run, or a tryout N months ahead on a copy of the city
+   - advance: run N months, then report what changed
+   - memory: search, add or revise the playbook's recipes and notes
+2. **One interface, two drivers:**
+   - cloud: a command-line client (`tools/agent/c3`) that a Sonnet helper calls through Bash
+   - Patrik's Mac: OpenRouter tool calling inside the game, with the same tools
+3. **The playbook** (`tools/plays/recipes.json`, `notes.json`), reached through the memory tools.
+4. **Evaluation:** the bench with the agent driving; held-out saves; coverage of stuck people; tokens per game year
+   (cloud) and cents per hour (Mac).
+
+**Milestones:**
+- M1: the tool server and the command-line client; a script plays one year through them.
+- M2: a Sonnet helper governs 21-40 for 2 years through the client; tool output is trimmed until a game year is
+  cheap.
+- M3: learning. Yearly predictions, a year-end review that writes notes and recipes, a campaign on 21-25 and 21-40,
+  then the frozen playbook on 21-30 and 21-43.
+- M4: the Mac driver, with cost per hour measured.
+- M5: scope grows from the agent's own tool-request log; code adds tools only from that log.
+
+The hand-written plays stop growing. They stay as the autopilot fallback and as seed recipes.
