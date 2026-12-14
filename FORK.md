@@ -2052,3 +2052,30 @@ topic and 40% of words; low-confidence notes used 3+ times; count against the ca
 counter, raised when a search returns them. Cap 40 notes: the 41st is refused with "playbook full: merge or remove first".
 Year-end step added to `tools/agent/governor-learn.md`. Code in `agent_parse.c` (pure, unit-tested) and `tool_memory`.
 Verified: unit tests and the demo; not yet used by a helper run.
+
+### Plan: the first long test (14 December)
+
+**Question:** does a Sonnet governor that learns over years, and hands its playbook on, beat the automatic tryout
+chooser on cities it never learned on?
+
+**Design:** one helper per game year. Each helper resumes the server (`start.sh --resume`), reads the journal and
+searches the playbook, plays 12 months, does the year-end step (review, confidence, tidy), writes a journal entry
+and quits. Each helper reports back in under 80 words.
+- Phase A, learning, in sequence so lessons carry over: 21-25 for 4 years, then 21-40 for 4 years, both in learning
+  mode on the playbook copy.
+- Phase B, test, in parallel: 21-30 and 21-43 for 4 years each, in test mode with the frozen playbook.
+- Baseline: the tryout chooser at 48 months on all four saves (the bench, with `runsum`-style rows).
+
+**Success:**
+- On both held-out saves, the frozen agent's house level at year 4 beats the tryout chooser's.
+- The treasury never stays below zero; favour stays at 30 or above.
+- The playbook stays at 40 notes or fewer, and merges happen.
+- About 60k helper tokens per game year or less.
+
+**Cost:** 16 helper-years, about 0.8-1.0M helper tokens. A smaller version learns on 21-25 only: 12 helper-years,
+about 0.65M.
+
+**Risks:**
+- An invasion: there are no defence tools. It is recorded if it happens.
+- One run per save is noisy, about 0.3 house level.
+- A helper that runs out of its year's calls stops early. The next helper resumes from the last save.
