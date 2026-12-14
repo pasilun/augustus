@@ -94,8 +94,9 @@ static int plot_network(int x, int y, int size)
 {
     for (int dy = -1; dy <= size; dy++) {
         for (int dx = -1; dx <= size; dx++) {
-            if (dx >= 0 && dx < size && dy >= 0 && dy < size) {
-                continue;
+            if ((dx >= 0 && dx < size && dy >= 0 && dy < size) ||
+                ((dx < 0 || dx >= size) && (dy < 0 || dy >= size))) {
+                continue; // the plot itself, and the four corners (a road there touches only diagonally)
             }
             int px = x + dx, py = y + dy;
             if (map_grid_is_inside(px, py, 1) && map_terrain_is(map_grid_offset(px, py), TERRAIN_ROAD)) {
@@ -222,6 +223,70 @@ static int connect(int x, int y, int size, int main_net, char *report, size_t rs
 
 // ---- Sites: the nearest plot the game accepts, on the city's roads if possible ----
 
+// ---- Plots a building cannot be joined to the city's roads from: remembered for the run ----
+#define BAD_PLOTS 64
+#define JOIN_REACH 8
+static struct { int x, y, s; } bad_plots[BAD_PLOTS];
+static int bad_count;
+
+static int plot_is_bad(int x, int y, int s)
+{
+    for (int i = 0; i < bad_count; i++) {
+        if (x < bad_plots[i].x + bad_plots[i].s && bad_plots[i].x < x + s &&
+            y < bad_plots[i].y + bad_plots[i].s && bad_plots[i].y < y + s) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void mark_bad(int x, int y, int s)
+{
+    if (bad_count < BAD_PLOTS && !plot_is_bad(x, y, s)) {
+        bad_plots[bad_count].x = x;
+        bad_plots[bad_count].y = y;
+        bad_plots[bad_count].s = s;
+        bad_count++;
+    }
+}
+
+// A road of the city's network within a short road's length of the plot's edge
+static int near_main_road(int x, int y, int s, int main_net)
+{
+    for (int ty = y - JOIN_REACH; ty < y + s + JOIN_REACH; ty++) {
+        for (int tx = x - JOIN_REACH; tx < x + s + JOIN_REACH; tx++) {
+            if (map_grid_is_inside(tx, ty, 1) && map_terrain_is(map_grid_offset(tx, ty), TERRAIN_ROAD) &&
+                map_road_network_get(map_grid_offset(tx, ty)) == main_net) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+// Up to three plots near the target that fit and already have a road of the city beside them
+static void list_road_plots(building_type t, int cx, int cy, int radius, int main_net, char *report, size_t rsize)
+{
+    int s = size_of(t), n = 0;
+    for (int r = 0; r <= radius && n < 3; r++) {
+        for (int dy = -r; dy <= r && n < 3; dy++) {
+            for (int dx = -r; dx <= r && n < 3; dx++) {
+                int x = cx + dx, y = cy + dy;
+                if ((abs(dx) != r && abs(dy) != r) || !map_grid_is_inside(x, y, s) || plot_is_bad(x, y, s) ||
+                    holding_vanilla_why_not_clear(x, y, s) || !holding_vanilla_fits(t, x, y, s) ||
+                    plot_network(x, y, s) != main_net) {
+                    continue;
+                }
+                append(report, rsize, n ? ", (%d,%d)" : "  plots that qualify: (%d,%d)", x, y);
+                n++;
+            }
+        }
+    }
+    if (n) {
+        append(report, rsize, ".\n");
+    }
+}
+
 static int find_site(building_type t, int cx, int cy, int radius, int main_net, int *ox, int *oy)
 {
     int size = size_of(t), fallback = 0, fx = 0, fy = 0;
@@ -234,6 +299,10 @@ static int find_site(building_type t, int cx, int cy, int radius, int main_net, 
                 int x = cx + dx, y = cy + dy;
                 if (!map_grid_is_inside(x, y, size) || holding_vanilla_why_not_clear(x, y, size) ||
                     !holding_vanilla_fits(t, x, y, size)) {
+                    continue;
+                }
+                if (needs_workers(t) && main_net &&
+                    (plot_is_bad(x, y, size) || (plot_network(x, y, size) != main_net && !near_main_road(x, y, size, main_net)))) {
                     continue;
                 }
                 if (!needs_workers(t) || plot_network(x, y, size) == main_net) {
@@ -337,8 +406,9 @@ static int clear_for(building_type t, int cx, int cy, int radius, int max_cost, 
             if (!ok || cost > max_cost) {
                 continue;
             }
-            if (needs_workers(t) && !plot_network(x, y, s)) { // no road beside it: nobody could work there
-                no_road++;
+            if (needs_workers(t) && main_net &&
+                (plot_is_bad(x, y, s) || (plot_network(x, y, s) != main_net && !near_main_road(x, y, s, main_net)))) {
+                no_road++; // no road of the city beside it or a short road away: nobody could work there
                 continue;
             }
             int score = cost * 4 + abs(dx) + abs(dy) + (needs_workers(t) && plot_network(x, y, s) != main_net ? 30 : 0);
@@ -356,10 +426,18 @@ static int clear_for(building_type t, int cx, int cy, int radius, int max_cost, 
             "rubble, gardens or plazas for under %d Dn (houses and buildings are never cleared).\n", name, radius, cx, cy,
             max_cost);
         if (no_road) {
-            append(report, size, "  Nothing cleared: %d clearable plots have no road beside them, so no one could work there "
-                "(lay a road first, or use replace_houses/another site).\n", no_road);
+            append(report, size, "  Nothing cleared: no plot with a road to the city within %d tiles (%d clearable plots "
+                "have none); lay a road first, or use replace_houses/another site.\n", radius, no_road);
+            list_road_plots(t, cx, cy, radius, main_net, report, size);
         }
         explain_no_plot(t, cx, cy, radius, report, size);
+        return 0;
+    }
+    if (needs_workers(t) && main_net && plot_network(bx, by, s) != main_net && !connect(bx, by, s, main_net, report, size)) {
+        mark_bad(bx, by, s);
+        append(report, size, "- clear_for %s at (%d,%d): no road joins it to the city; nothing cleared, plot skipped from now on.\n",
+            name, bx, by);
+        list_road_plots(t, cx, cy, radius, main_net, report, size);
         return 0;
     }
     if (bcost) {
@@ -367,6 +445,7 @@ static int clear_for(building_type t, int cx, int cy, int radius, int max_cost, 
     }
     int ok = 0;
     if (holding_vanilla_why_not_clear(bx, by, s)) {
+        mark_bad(bx, by, s);
         append(report, size, "- clear_for %s at (%d,%d): clearing left '%s'; not built.\n", name, bx, by,
             holding_vanilla_why_not_clear(bx, by, s));
     } else {
@@ -374,6 +453,9 @@ static int clear_for(building_type t, int cx, int cy, int radius, int max_cost, 
         ok = 1;
         if (needs_workers(t) && plot_network(bx, by, s) != main_net) {
             ok = connect(bx, by, s, main_net, report, size);
+            if (!ok) {
+                mark_bad(bx, by, s);
+            }
         }
         ok = ok && controls_build_type(t, bx, by, report, size);
         if (ok && needs_workers(t)) {
@@ -443,9 +525,14 @@ static int place(building_type t, int cx, int cy, int radius, int main_net, char
         append(report, size, "- no plot for %s within %d tiles of (%d,%d).\n",
             (const char *) lang_get_building_type_string(t), radius, cx, cy);
         explain_no_plot(t, cx, cy, radius, report, size);
+        if (needs_workers(t) && main_net) {
+            append(report, size, "  no plot with a road to the city within %d tiles of (%d,%d).\n", radius, cx, cy);
+            list_road_plots(t, cx, cy, radius, main_net, report, size);
+        }
         return 0;
     }
     if (found == 2 && needs_workers(t) && !connect(x, y, size_of(t), main_net, report, size)) {
+        mark_bad(x, y, size_of(t));
         return 0; // a road first, so someone can work there
     }
     if (!controls_build_type(t, x, y, report, size)) {
