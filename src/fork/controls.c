@@ -289,6 +289,14 @@ const char *controls_menu(void)
         "where it fits with a road beside it.\n"
         "- {\"do\":\"drag\",\"what\":DRAG,\"x1\":..,\"y1\":..,\"x2\":..,\"y2\":..}: drags between the two tiles as a player "
         "does (roads and aqueducts find their way; housing, clearing, gardens and plazas fill the rectangle).\n"
+        "- recipe blocks (in a recipe's steps): {\"do\":\"build\",\"type\":NAME,\"near\":\"target\",\"reach\":true} finds the nearest "
+        "plot anywhere its walkers would reach the target (about 20 tiles), not just beside it.\n"
+        "- {\"do\":\"clear_for\",\"type\":NAME,\"near\":\"target\",\"max_cost\":Dn}: clears the cheapest plot near the target that "
+        "holds only trees, rubble, gardens or plazas (never houses or buildings), then builds there.\n"
+        "- {\"do\":\"demolish\",\"types\":[NAMES],\"near\":\"target\",\"radius\":R,\"max\":N}: clears those buildings near the "
+        "target and reports what it removed and what it refused.\n"
+        "- {\"do\":\"aqueduct\",\"from\":\"reservoir\",\"to\":\"target\"}: lays an aqueduct from the nearest reservoir to the "
+        "target and says whether it joined.\n"
         "- {\"do\":\"labour\",\"sector\":SECTOR,\"priority\":1-9 or 0 to remove}\n"
         "- {\"do\":\"festival\",\"god\":GOD,\"size\":\"small|large|grand\"}\n"
         "- {\"do\":\"open_route\",\"city\":CITY}: opens a trade route, paying its cost.\n"
@@ -391,6 +399,11 @@ static void suggest(building_type type, int x, int y, int size, char *report, si
         }
     }
     append(report, rsize, found ? "" : "; no plot within %d tiles fits it with a road beside it", SUGGEST_RADIUS);
+}
+
+void controls_suggest(int type, int x, int y, char *report, size_t size)
+{
+    suggest((building_type) type, x, y, building_properties_for_type((building_type) type)->size, report, size);
 }
 
 static int placed_workers; // the workers the buildings placed since the last reset need (for the dry run)

@@ -1799,3 +1799,24 @@ Later: military and laying out whole housing blocks.
 3. **Playbook:** `notes.json` seeded from what the runs taught, and predictions in the yearly answers.
 4. **Learning campaign:** Sonnet helpers learn on 21-25 and 21-40, then the frozen playbook is tested on 21-30
    and 21-43.
+
+## Hands (14 December)
+
+Step 1 of "Sonnet learns and acts". Blocks in recipe steps (`src/fork/plays.c`), listed in `controls_menu`:
+- `build` with `"reach":true`: radius raised to 20 tiles (REACH), nearest plot first, on the city's roads. The lift
+  play falls back to the same reach when 8 tiles find nothing. No road-distance data was used.
+- `clear_for` (`type`, `near`, `radius` default 20, `max_cost` default 200, `only_if_unplaced` to run only when the
+  build step before found nothing): cheapest plot where only trees, shrubs, rubble, gardens or plazas stand (never
+  houses, buildings, plain roads, water, rock); clears the footprint, joins the road, builds.
+- `demolish` (alias of `clear`): reports "removed N, refused M", and each refusal.
+- `aqueduct` (`near` target): drag from the reservoir's side nearest the target; reports joined, stops short, or
+  refused (no reservoir, nothing laid).
+- Refusals: `place`, recipe `build` and `clear_for` now add "why: mostly <cause> (n of the plots tried)" and up to
+  three nearest plots (`controls_suggest`, wrapping `suggest`).
+
+Bench (60 months, house level y5; before / after): 21-25 rule 6.42/4.85, tryout 5.69/5.72; 21-30 rule 5.78/5.77,
+tryout 6.00/5.80; 21-40 rule 1.71/1.63 (both collapse), tryout 6.58/6.58; 21-43 rule 5.20/6.38, tryout 6.90/6.59.
+Noise is large (runs are not seeded alike); not clearly worse, kept. Recipe `some_entertainment` (theater by reach,
+then clear_for) on 21-40 tryout: theaters were built in the runs (e.g. (80,87), (73,40), (71,39) after clear_for,
+(58,54), (65,74)). Known flaw: `clear_for` once picked (78,67) with no road beside it ("not built: no road"); the
+join after clearing is not checked strictly. Aqueduct block built but not exercised by the bench. Dropped: nothing.

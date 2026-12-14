@@ -25,6 +25,9 @@ int controls_sites(const char *what, int has_tile, int cx, int cy, char *buf, si
 /** Builds a type at an exact tile as the build order does (checks, charges); appends a line. Returns 1 if built. */
 int controls_build_type(int type, int x, int y, char *report, size_t size);
 
+/** Appends '; it fits at (x,y), ...' with up to three plots near x,y where the type fits with a road beside it. */
+void controls_suggest(int type, int x, int y, char *report, size_t size);
+
 /** The sites screen for a building type, if the province allows it. */
 int controls_sites_for_type(int type, char *buf, size_t size);
 

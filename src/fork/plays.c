@@ -39,6 +39,7 @@
 #include "map/grid.h"
 #include "map/road_network.h"
 #include "map/terrain.h"
+#include "map/property.h"
 
 #include "cJSON/cJSON.h"
 
@@ -253,6 +254,176 @@ static int find_site(building_type t, int cx, int cy, int radius, int main_net, 
     return 0;
 }
 
+// Walkers wander along the city's roads from their building: a plot within this many tiles of the target is in reach
+#define REACH 20
+
+// Why no plot: the commonest cause among the plots within the radius, in the player's words
+static void explain_no_plot(building_type t, int cx, int cy, int radius, char *report, size_t size)
+{
+    int s = size_of(t), counts[8] = {0};
+    static const char *names[8] = {"houses and other buildings stand there", "roads run there", "water", "rock",
+        "trees (clear them first)", "the land is not clear (gardens, rubble)", "the game does not allow it on this land",
+        "the plots that fit have no road of the city beside them"};
+    for (int dy = -radius; dy <= radius; dy++) {
+        for (int dx = -radius; dx <= radius; dx++) {
+            int x = cx + dx, y = cy + dy;
+            if (!map_grid_is_inside(x, y, s)) {
+                continue;
+            }
+            const char *why = holding_vanilla_why_not_clear(x, y, s);
+            int k = !why ? (holding_vanilla_fits(t, x, y, s) ? 7 : 6) : strstr(why, "building") ? 0 :
+                strstr(why, "road") ? 1 : strstr(why, "water") ? 2 : strstr(why, "rock") ? 3 :
+                strstr(why, "trees") ? 4 : 5;
+            counts[k]++;
+        }
+    }
+    int best = 0;
+    for (int k = 1; k < 8; k++) {
+        best = counts[k] > counts[best] ? k : best;
+    }
+    append(report, size, "  why: mostly %s (%d of the plots tried)", names[best], counts[best]);
+    controls_suggest(t, cx, cy, report, size);
+    append(report, size, ".\n");
+}
+
+// Land a player may clear for a building: trees, shrubs, rubble, gardens and plazas; never houses or buildings
+static int clearable_tile(int x, int y, int *cost)
+{
+    if (!map_grid_is_inside(x, y, 1)) {
+        return 0;
+    }
+    int o = map_grid_offset(x, y);
+    if (map_terrain_is(o, TERRAIN_BUILDING | TERRAIN_WATER | TERRAIN_ROCK | TERRAIN_AQUEDUCT)) {
+        return 0;
+    }
+    if (map_terrain_is(o, TERRAIN_ROAD)) {
+        if (!map_property_is_plaza_earthquake_or_overgrown_garden(o) || map_building_at(o)) {
+            return 0; // a plain road stays
+        }
+        *cost += 2;
+        return 1;
+    }
+    if (map_terrain_is(o, TERRAIN_TREE | TERRAIN_SHRUB | TERRAIN_RUBBLE | TERRAIN_GARDEN)) {
+        *cost += 2;
+        return 1;
+    }
+    return map_terrain_is(o, TERRAIN_NOT_CLEAR) ? 0 : 1;
+}
+
+static void clear_rect(int x, int y, int s)
+{
+    building_construction_set_type(BUILDING_CLEAR_LAND, 0);
+    building_construction_start(x, y, map_grid_offset(x, y));
+    building_construction_update(x + s - 1, y + s - 1, map_grid_offset(x + s - 1, y + s - 1));
+    building_construction_place();
+    building_construction_clear_type();
+}
+
+// The cheapest plot near the target that fits after clearing only trees, rubble, gardens or plazas; clears it, builds
+static int clear_for(building_type t, int cx, int cy, int radius, int max_cost, int main_net, char *report, size_t size)
+{
+    int s = size_of(t), best = 1 << 30, bx = 0, by = 0, bcost = 0;
+    for (int dy = -radius; dy <= radius; dy++) {
+        for (int dx = -radius; dx <= radius; dx++) {
+            int x = cx + dx, y = cy + dy, cost = 0, ok = map_grid_is_inside(x, y, s);
+            for (int j = 0; ok && j < s; j++) {
+                for (int i = 0; ok && i < s; i++) {
+                    ok = clearable_tile(x + i, y + j, &cost);
+                }
+            }
+            if (!ok || cost > max_cost) {
+                continue;
+            }
+            int score = cost * 4 + abs(dx) + abs(dy) + (needs_workers(t) && plot_network(x, y, s) != main_net ? 30 : 0);
+            if (score < best) {
+                best = score;
+                bx = x;
+                by = y;
+                bcost = cost;
+            }
+        }
+    }
+    const char *name = (const char *) lang_get_building_type_string(t);
+    if (best == 1 << 30) {
+        append(report, size, "- clear_for %s: refused: no plot within %d tiles of (%d,%d) is free or holds only trees, "
+            "rubble, gardens or plazas for under %d Dn (houses and buildings are never cleared).\n", name, radius, cx, cy,
+            max_cost);
+        explain_no_plot(t, cx, cy, radius, report, size);
+        return 0;
+    }
+    if (bcost) {
+        clear_rect(bx, by, s);
+    }
+    int ok = 0;
+    if (holding_vanilla_why_not_clear(bx, by, s)) {
+        append(report, size, "- clear_for %s at (%d,%d): clearing left '%s'; not built.\n", name, bx, by,
+            holding_vanilla_why_not_clear(bx, by, s));
+    } else {
+        append(report, size, "- cleared the plot (about %d Dn) for %s at (%d,%d).\n", bcost, name, bx, by);
+        ok = 1;
+        if (needs_workers(t) && plot_network(bx, by, s) != main_net) {
+            ok = connect(bx, by, s, main_net, report, size);
+        }
+        ok = ok && controls_build_type(t, bx, by, report, size);
+        if (ok && needs_workers(t)) {
+            connect(bx, by, s, main_net, report, size);
+        }
+    }
+    return ok;
+}
+
+// An aqueduct from the nearest reservoir towards the target; says whether it ends up joined to a reservoir
+static void aqueduct_line(int tx, int ty, char *report, size_t size)
+{
+    building *res = 0;
+    int best = 1 << 30;
+    for (building *b = building_first_of_type(BUILDING_RESERVOIR); b; b = b->next_of_type) {
+        int d = abs(b->x - tx) + abs(b->y - ty);
+        if (b->state == BUILDING_STATE_IN_USE && d < best) {
+            best = d;
+            res = b;
+        }
+    }
+    if (!res) {
+        append(report, size, "- aqueduct: refused: the city has no reservoir to start from.\n");
+        return;
+    }
+    // start beside the reservoir, on the side nearest the target
+    int sx = res->x, sy = res->y, bd = 1 << 30;
+    for (int dy = -1; dy <= 3; dy++) {
+        for (int dx = -1; dx <= 3; dx++) {
+            int x = res->x + dx, y = res->y + dy;
+            if ((dx >= 0 && dx <= 2 && dy >= 0 && dy <= 2) || !map_grid_is_inside(x, y, 1) ||
+                map_terrain_is(map_grid_offset(x, y), TERRAIN_BUILDING | TERRAIN_WATER | TERRAIN_ROCK)) {
+                continue;
+            }
+            int d = abs(x - tx) + abs(y - ty);
+            if (d < bd) {
+                bd = d;
+                sx = x;
+                sy = y;
+            }
+        }
+    }
+    int before = city_finance_treasury();
+    building_construction_set_type(BUILDING_AQUEDUCT, 0);
+    building_construction_start(sx, sy, map_grid_offset(sx, sy));
+    building_construction_update(tx, ty, map_grid_offset(tx, ty));
+    building_construction_place();
+    building_construction_clear_type();
+    int cost = before - city_finance_treasury();
+    int start = map_terrain_is(map_grid_offset(sx, sy), TERRAIN_AQUEDUCT);
+    int end = map_terrain_is(map_grid_offset(tx, ty), TERRAIN_AQUEDUCT);
+    if (!cost && !end) {
+        append(report, size, "- aqueduct from the reservoir at (%d,%d) to (%d,%d): refused: the game laid nothing "
+            "(water, rock, buildings or houses in the way, or not enough money).\n", res->x, res->y, tx, ty);
+        return;
+    }
+    append(report, size, "- aqueduct from the reservoir at (%d,%d) to (%d,%d): %s, %d Dn; %s.\n", res->x, res->y, tx, ty,
+        start && end ? "joined, laid end to end" : start ? "laid from the reservoir but stops short of the target" :
+        "laid, but does not touch the reservoir", cost, end ? "the target tile has water" : "the target tile has no aqueduct");
+}
+
 static int place(building_type t, int cx, int cy, int radius, int main_net, char *report, size_t size)
 {
     int x, y;
@@ -260,6 +431,7 @@ static int place(building_type t, int cx, int cy, int radius, int main_net, char
     if (!found) {
         append(report, size, "- no plot for %s within %d tiles of (%d,%d).\n",
             (const char *) lang_get_building_type_string(t), radius, cx, cy);
+        explain_no_plot(t, cx, cy, radius, report, size);
         return 0;
     }
     if (found == 2 && needs_workers(t) && !connect(x, y, size_of(t), main_net, report, size)) {
@@ -437,7 +609,9 @@ static void lift(int reason, char *report, size_t size)
     if (t == BUILDING_FOUNTAIN && !map_terrain_is(map_grid_offset(g->cx, g->cy), TERRAIN_RESERVOIR_RANGE)) {
         t = BUILDING_WELL;
     }
-    place(t, g->cx, g->cy, 8, main_net, report, size);
+    if (!place(t, g->cx, g->cy, 8, main_net, report, size) && t != BUILDING_WELL && t != BUILDING_FOUNTAIN) {
+        place(t, g->cx, g->cy, REACH, main_net, report, size); // the walkers' reach, not a fixed 8 tiles
+    }
     if (t == BUILDING_THEATER && !first_in_use(BUILDING_ACTOR_COLONY)) {
         place(BUILDING_ACTOR_COLONY, g->cx, g->cy, 15, main_net, report, size);
     }
@@ -1006,14 +1180,16 @@ static int clear_building(building *b)
     return b->state != BUILDING_STATE_IN_USE || city_finance_treasury() != before;
 }
 
+static int last_build_placed = 1; // the last build step of the recipe in progress placed something
+
 static void recipe_step(const cJSON *step, int tx, int ty, char *report, size_t size)
 {
     const char *what = jstr(step, "do");
     int x, y;
     near_point(jstr(step, "near"), tx, ty, &x, &y);
     int radius = jint(step, "radius", 6);
-    if (strcmp(what, "clear") == 0) {
-        int max = jint(step, "max", 1), done = 0;
+    if (strcmp(what, "clear") == 0 || strcmp(what, "demolish") == 0) {
+        int max = jint(step, "max", 1), done = 0, refused = 0;
         const cJSON *types = cJSON_GetObjectItem(step, "types");
         const cJSON *name;
         cJSON_ArrayForEach(name, types) {
@@ -1024,12 +1200,17 @@ static void recipe_step(const cJSON *step, int tx, int ty, char *report, size_t 
                     if (clear_building(b)) {
                         done++;
                         append(report, size, "- cleared %s at (%d,%d).\n", name->valuestring, bx, by);
+                    } else {
+                        refused++;
+                        append(report, size, "- refused: %s at (%d,%d) could not be cleared.\n", name->valuestring, bx, by);
                     }
                 }
             }
         }
-        if (!done) {
+        if (!done && !refused) {
             append(report, size, "- clear: nothing of those kinds within %d tiles of (%d,%d).\n", radius, x, y);
+        } else {
+            append(report, size, "- clear: removed %d, refused %d (limit %d).\n", done, refused, max);
         }
     } else if (strcmp(what, "build") == 0) {
         int t = controls_type_named(jstr(step, "type"));
@@ -1040,6 +1221,10 @@ static void recipe_step(const cJSON *step, int tx, int ty, char *report, size_t 
         }
         int on_road = strcmp(jstr(step, "on"), "road") == 0;
         int s = size_of(t);
+        const cJSON *reach = cJSON_GetObjectItem(step, "reach");
+        if (cJSON_IsTrue(reach) && radius < REACH) {
+            radius = REACH; // anywhere its walkers would reach the target, nearest plot first
+        }
         if (on_road || s == 1) { // tile by tile, nearest first, on clear land or on road tiles
             for (int r = 0; r <= radius && placed < count; r++) {
                 for (int dy = -r; dy <= r && placed < count; dy++) {
@@ -1072,7 +1257,24 @@ static void recipe_step(const cJSON *step, int tx, int ty, char *report, size_t 
                 placed++;
             }
         }
+        last_build_placed = placed > 0;
         append(report, size, "- %s: %d of %d placed near (%d,%d).\n", jstr(step, "type"), placed, count, x, y);
+        if (placed < count && s > 1 && !on_road) {
+            explain_no_plot((building_type) t, x, y, radius, report, size);
+        }
+    } else if (strcmp(what, "clear_for") == 0) {
+        int t = controls_type_named(jstr(step, "type"));
+        if (cJSON_IsTrue(cJSON_GetObjectItem(step, "only_if_unplaced")) && last_build_placed) {
+            return; // the build step before it already found a plot
+        }
+        if (!t) {
+            append(report, size, "- clear_for: no building called '%s'.\n", jstr(step, "type"));
+        } else {
+            clear_for((building_type) t, x, y, jint(step, "radius", REACH), jint(step, "max_cost", 200), main_network(),
+                report, size);
+        }
+    } else if (strcmp(what, "aqueduct") == 0) {
+        aqueduct_line(x, y, report, size);
     } else if (strcmp(what, "storage") == 0) {
         resource_type r = RESOURCE_NONE;
         for (resource_type k = RESOURCE_MIN; k < RESOURCE_MAX; k++) {
