@@ -8,6 +8,7 @@
 #include "fork/screens.h"
 #include "fork/controls.h"
 #include "fork/plays.h"
+#include "fork/agent.h"
 #include "empire/city.h"
 #include "game/resource.h"
 #include "city/ratings.h"
@@ -1063,6 +1064,9 @@ static int governance_run(const char *mode, int months, void (*pump_window_event
     int use_llm = strncmp(mode, "llm", 3) == 0 || vanilla || look;
     int careless = strstr(mode, "careless") != 0;
     int idle = strcmp(mode, "none") == 0;
+    if (strcmp(mode, "agent") == 0) { // the game as a tool server (agent.c)
+        return fork_agent_run(plays_run_month);
+    }
     if (strcmp(mode, "strategist") == 0) {
         return strategist_run(months);
     }

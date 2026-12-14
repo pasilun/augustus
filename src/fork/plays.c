@@ -1041,12 +1041,12 @@ static void housing_expansion(char *report, size_t size)
 // "near" is "target" (the largest group of houses with that reason), "granary" or "warehouse" (the nearest in use).
 
 static cJSON *recipe_book;
+static int recipe_loaded;
 
 static const cJSON *recipe_list(void)
 {
-    static int loaded;
-    if (!loaded) {
-        loaded = 1;
+    if (!recipe_loaded) {
+        recipe_loaded = 1;
         const char *path = getenv("FORK_PLAYS_RECIPES");
         FILE *f = path ? fopen(path, "rb") : 0;
         if (f) {
@@ -1307,6 +1307,35 @@ static void recipe_execute(int index, char *report, size_t size)
     cJSON_ArrayForEach(step, cJSON_GetObjectItem(r, "steps")) {
         recipe_step(step, cx, cy, report, size);
     }
+}
+
+int plays_recipe_run(const char *name, char *report, size_t size)
+{
+    const cJSON *list = recipe_list();
+    int i = 0;
+    const cJSON *r;
+    cJSON_ArrayForEach(r, list) {
+        if (strcmp(jstr(r, "name"), name) == 0) {
+            int cx, cy, people;
+            if (!recipe_ready(r, &cx, &cy, &people)) {
+                append(report, size, "- recipe '%s' does not apply now (its 'when' is not met: treasury or target "
+                    "group).\n", name);
+                return 1;
+            }
+            recipe_execute(i, report, size);
+            return 1;
+        }
+        i++;
+    }
+    return 0;
+}
+
+void plays_recipes_reload(void)
+{
+    // the book is read again from FORK_PLAYS_RECIPES on the next use
+    cJSON_Delete(recipe_book);
+    recipe_book = 0;
+    recipe_loaded = 0;
 }
 
 static int recipe_candidates(play *out, int n, int max)

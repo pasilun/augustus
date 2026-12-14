@@ -1851,3 +1851,39 @@ like a player at the screen: look, act, check the result, look again, write down
 - M5: scope grows from the agent's own tool-request log; code adds tools only from that log.
 
 The hand-written plays stop growing. They stay as the autopilot fallback and as seed recipes.
+
+### M1: the tool server (14 December)
+
+The game as a tool server and a command-line client (plan: "Plan: the agent system"). Files: `src/fork/agent.c`
+(server and tools), `src/fork/agent_parse.c` (pure: request parsing, truncation, note and recipe checks; unit-tested in
+`test/fork/test_agent.c`), `tools/agent/c3`, `start.sh`, `demo.sh`. Hooks: three lines in `simulate.c`
+(`FORK_SIM_GOVERNANCE=agent`), `plays_recipe_run`, `plays_recipes_reload` in `plays.c`.
+
+**Start:** `tools/agent/start.sh "Syracusae 03-12-26 21-40.svx" /tmp/agent1` (background, headless; run save goes to
+`/home/claude/c3runs`; prints `ready`), then `FORK_AGENT_DIR=/tmp/agent1 tools/agent/c3 <tool> ...` (start.sh also
+writes the dir to `/tmp/c3-agent-dir`, so the variable is optional). Files in the dir: `request.json` (client writes
+`{"tool":..,"arg":..}`), `response.txt` (game writes atomically), `game.pid`, `game.log`. The city never moves except by
+`advance`. `c3 quit` saves to `FORK_SIM_SAVE_OUT` and exits. `FORK_AGENT_PLAYBOOK=<dir>` points memory and recipes at
+copies (default `tools/plays`).
+
+| Tool | Example output | Chars in demo |
+| --- | --- | --- |
+| `look status` | `Date: year -268, month 11 ... Treasury 165 Dn. Tax 7%` + people, house level, ratings | 193 |
+| `look <screen>` (housing, risk, supply, chain X, overlay N x0 y0 x1 y1, map, building x y, stores, routes, sites X) | `Housing ...: 44 houses, 1421 people; average house level 5.89` | 1,468 (housing) |
+| `menu` | the controls sheet | 5,103 (cap 12,000) |
+| `act {"orders":[..]}` / `act recipe <name>` | `- tax set to 8%.` | 17 / 96 |
+| `dry {"plan":[..]}` | the dry-run report | not in demo |
+| `try <months> <json or recipe>` | 3 lines: with it, doing nothing, difference; the city is restored | 312 |
+| `advance <1-12>` | `Now year -267, month 2. Treasury 8851 (+8686). House level 5.88 (-0.01). People 1470 (+49)...` + messages, housing groups changed | 199-500 |
+| `memory search <words>` | `4 notes, 0 recipes match 'money'.` + entries (max 10) | 1,241 |
+| `memory add-note <json>` / `add-recipe <json>` | `Added note 'demo-note' (10 now).` | 33 |
+
+Responses are cut at 3,000 characters (looks and menu 12,000) at a line end with `(cut: N more lines)`. The demo
+(`tools/agent/demo.sh`, 3 seconds, one year on 21-40) runs every tool but `dry` without errors; the tryout restores
+the city (treasury before the tryout equals the base of the next `advance`).
+
+**Not done:** editing or removing notes and recipes (add only; duplicate ids refused; caps 200 notes, 100 recipes);
+`look` for pictures; the sites screen is only what the look parser knows; `advance` skips the plays mode's
+40% tribute and quarterly bookkeeping (the plays mode charges it; the agent tool does not); `act recipe` only runs
+when the recipe's `when` holds; no tool-request log yet (M5); one client at a time; the year prints as BC (-268).
+Rungs: 1 (unit) and 2 (self-test) run; 3-5 not.

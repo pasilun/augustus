@@ -40,4 +40,11 @@ void plays_quarter(int quarter, const char *chooser, int tryout_months, void (*r
 /** The score a tryout keeps: a citizen's average house level, less penalties for breaking the guardrails. */
 double plays_score(void);
 
+/** Runs the named recipe from FORK_PLAYS_RECIPES now (report gets its steps); 0 if there is no such recipe. */
+int plays_recipe_run(const char *name, char *report, size_t size);
+/** Forget the recipe book so the file is read again (after the agent appended a recipe). */
+void plays_recipes_reload(void);
+/** The average house level of the citizens (people-weighted). */
+double plays_house_level(void);
+
 #endif // FORK_PLAYS_H
