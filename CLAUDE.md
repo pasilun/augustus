@@ -109,8 +109,10 @@ and the whole conversation so far. So cost grows with the number of steps and th
 **Start here (14 December, agent system):** Patrik approved building the agent system (FORK.md "Plan: the agent
 system"): the game becomes a tool server (look, act, try, advance, memory) that Sonnet works through like a player,
 via `tools/agent/c3` in the cloud and OpenRouter tool calling on the Mac. Milestones M1-M5. M1 is built (FORK.md "M1: the tool server"); M2's first run is done (FORK.md "M2: Sonnet governs
-21-40 through the tools": house level 5.89 to 6.22 in 2 years, 81 calls, ~90k helper tokens; gaps listed). Next: fix
-the listed tool gaps, cut calls per year (batched looks, yearly context), then M3 learning. No more hand-written plays.
+21-40 through the tools": house level 5.89 to 6.22 in 2 years, 81 calls, ~90k helper tokens; gaps listed). M2 fixes and the first M3 campaign are done (FORK.md "M3, first
+learning campaign": with the learned playbook the agent reached 6.56 on 21-40, up from 6.22, and 6.69 on held-out
+21-30, beating every earlier run at 24 months). Next: fix the tool gaps listed there (entertainment sites in dense
+cores, farms, clear_for roads), a second campaign, then M4 (Mac driver). No more hand-written plays.
 
 **Earlier (14 December):** Patrik decided that Sonnet learns and acts: the code gives it hands, eyes and feedback
 loops, and a playbook of recipes plus cause-and-effect notes grows (FORK.md "Decided: Sonnet learns and acts"). The

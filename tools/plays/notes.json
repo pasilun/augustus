@@ -97,6 +97,46 @@
    "note": "One clay pit feeds a pottery workshop only slowly (5 clay/yr early); a second clay pit lifted house level 6.13 to 6.44 in a quarter as pottery-blocked houses fell 16 to 8. Clay pits need clay land near water: the refusal says so.",
    "evidence": "21-xx cold start: no pottery chain, 30 houses blocked; chain built month 11, level 5.89 to 6.44 by 22 months.",
    "confidence": "medium"
+  },
+  {
+   "id": "pottery-chain-works",
+   "topic": [
+    "housing",
+    "industry"
+   ],
+   "note": "When houses stall on needing pottery, a clay pit plus a pottery workshop (even 20+ tiles from the houses, on one connected road, with a market in reach of a warehouse) clears the group in about 6-9 months: the group fell 20 to 3 houses and house level rose 5.05 to 5.68 in 12 months. The workshop runs at only 56-76% at first and holds spare clay, so a second workshop pays.",
+   "evidence": "21-25 governed run, months 1-13: clay pit+workshop built month 1; pottery group 20->8 houses by month 10, ->3 by month 13.",
+   "confidence": "medium"
+  },
+  {
+   "id": "reach-build-drifts",
+   "topic": [
+    "tools",
+    "building"
+   ],
+   "note": "build with reach:true on a dense city can place the building far from the target (a market meant for one block landed 8+ tiles away) or find no plot at all for 2x2 buildings (theater): when houses fill the land, check the placed coordinates and prefer clear_for or sites lists; a new service may need houses demolished.",
+   "evidence": "21-25 run month 10-13: theater reach at (70,60) found no plot with a road; market ordered near (66,60) landed at (58,53).",
+   "confidence": "medium"
+  },
+  {
+   "id": "unemployment-mood",
+   "topic": [
+    "mood",
+    "labour"
+   ],
+   "note": "A growing city with few workplaces drifts to 25% unemployed and mood falls about 7-11 points per quarter even at 7-9% tax; mood then triggers theft (about 200 Dn a quarter). Industry and service buildings that need workers matter for calm as much as for goods.",
+   "evidence": "21-25 run months 7-13: unemployed 9% to 25%, mood 83 to 54, sundries -216 and -199.",
+   "confidence": "low"
+  },
+  {
+   "id": "level-falls-when-mood-falls",
+   "topic": [
+    "housing",
+    "mood"
+   ],
+   "note": "After the pottery fix lifted house level, it slid back (5.83 to 5.67 in 5 months) while mood sat at 45-49 with 30% unemployed, 36 months without festivals and desirability groups growing (11 to 13 houses); a small festival gave only +1 mood. Fix calm and desirability (gardens, jobs) before the next goods play, because looting and collapses undo the gains.",
+   "evidence": "21-25 run months 19-24: level 5.83 -> 5.67, mood 46 -> 49, gods mood 36, tryouts predicted a fall in every variant.",
+   "confidence": "low"
   }
  ]
 }

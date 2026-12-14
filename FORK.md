@@ -1954,3 +1954,49 @@ Fixes for the gaps the first Sonnet run found. Code: `agent.c`, `agent_parse.c` 
 
 Not done: the order blocks give no target default (x,y are required); `reach` only matters for 1-tile and sized builds the recipe
 way; a new run in the same dir right after `quit` can answer from the old game, so wait for it to exit (demo.sh does).
+
+### M3, first learning campaign (14 December)
+
+Setup:
+- One Sonnet helper per city, two game years each, through `c3` only.
+- Instructions: `tools/agent/governor-learn.md` and `tools/agent/governor-test.md`.
+- Learning on 21-25: the helper could add and revise notes in a playbook copy. Then the playbook was frozen.
+- Tests on 21-40 (governed once before, in M2, with no learned playbook) and on 21-30 (never used for anything).
+
+House level at month 24:
+
+| City | Run | Start | Month 24 | People | Treasury | Earlier best at month 24 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 21-25 | learning | 5.05 | 5.67 (peak 5.83) | 752 to 1,248 | 5,039 to 2,973 | llm chooser 6.57, tryout about 5.5-6.0 |
+| 21-40 | test, frozen playbook | 5.89 | 6.56 | 1,421 to 2,228 | 165 to 5,513 (rescue loan) | M2 agent without the playbook 6.22; llm chooser 6.61 |
+| 21-30 | test, held out | 5.91 | 6.69 | 1,330 to 1,882 | 2,208 to 799 | tryout about 5.7-6.0 |
+
+- On 21-40 the playbook helped: 6.22 without it, 6.56 with it. The `pottery-chain-works` note and the second clay
+  pit came straight from earlier runs.
+- On 21-30, a city nothing was tuned on, the agent beat every earlier result at 24 months (6.69). Its treasury
+  fell by about 250 Dn a quarter, so the money is not yet sustainable.
+- The learning run itself (21-25) was weaker than the old llm chooser. It spent its first year learning what
+  land allows farms and clay pits.
+- These are single runs, and the numbers move by about 0.3 between runs.
+
+Notes learned on 21-25 and merged into `tools/plays/notes.json`: `pottery-chain-works`, `reach-build-drifts`,
+`unemployment-mood` and `level-falls-when-mood-falls`.
+
+Cost:
+
+| Run | Calls | Characters of tool output | Helper tokens |
+| --- | --- | --- | --- |
+| 21-25 | 60 | see `tools/agent/runs/` | about 105k |
+| 21-40 | 30 | | about 92k |
+| 21-30 | 25 | | about 88k |
+
+Most of each helper's tokens are its own context, not the tool output.
+
+Tool gaps the agents reported (fix before the next campaign):
+- `build` with `reach` needs `"type"` while a plain build takes `"what"`; the menu should accept both.
+- `clear_for` clears a plot and then no road reaches it.
+- `sites` says clay pits and farms "fit now" on land that does not allow them.
+- `review` printed only 5 predictions.
+- No theater site reaches the dense core on 21-30 or 21-40: entertainment is the main block left (13-28 houses).
+- Food: farms are refused almost everywhere on these saves.
+- Tribute to Rome was up to 2,119 Dn in a quarter, and the agent cannot see why.
