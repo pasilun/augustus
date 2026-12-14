@@ -2079,3 +2079,49 @@ about 0.65M.
 - An invasion: there are no defence tools. It is recorded if it happens.
 - One run per save is noisy, about 0.3 house level.
 - A helper that runs out of its year's calls stops early. The next helper resumes from the last save.
+
+### The first long test: Haiku plays, Sonnet reviews, 5 years on 21-40 (14 December)
+
+Setup: one Haiku helper per game year (`tools/agent/player.md`: at most 25 calls, journal first, advance 6 months
+at a time, no playbook edits), then one Sonnet helper per year end (`tools/agent/reviewer.md`: review predictions,
+adjust confidence, add notes, merge, and write "lessons for next year" in the journal). It used `start.sh
+--resume` between helpers and a playbook copy starting from the 14 merged notes. There was no final review of
+year 5.
+
+`runsum.py`:
+
+| Year | Month | House level | People | Treasury | Mood | Favour | Food | Exports | Theft | Calls |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| start | 1 | 5.89 | 1,421 | 165 | 36 | 46 | 3 | - | - | - |
+| 267 BC | 13 | 5.65 | 1,745 | 9,023 | 52 | 41 | 3 | 720 | 0 | 55 |
+| 266 BC | 25 | 5.77 | 1,919 | 6,572 | 47 | 39 | 3 | 720 | 0 | 37 |
+| 265 BC | 37 | 6.37 | 1,974 | 6,446 | 47 | 36 | 3 | 1,620 | 993 | 26 |
+| 264 BC | 49 | 6.42 | 1,964 | 5,550 | 47 | 34 | 6 | 1,440 | 1,275 | 38 |
+| 263 BC | 61 | 6.18 | 1,969 | 5,348 | 48 | 32 | 6 | 1,440 | 399 | 9 |
+
+The calls column includes the reviewers' calls.
+
+At month 61 this run reached house level 6.18. The tryout chooser reached 6.58 and the yearly Sonnet chooser 6.59.
+The Sonnet tool agent reached 6.56 at month 24 alone. So Haiku playing is clearly weaker:
+- In year 1 it found no clay site, which Sonnet found at once, and the level fell.
+- Its builds often failed on plots with no road (`clear_for` cleared the same roadless plot at (78,67) twice).
+- It once used `act` where it meant a tryout.
+- Favour drifted from 46 to 32.
+- The money held: the treasury stayed above 5,000 all five years.
+
+The Sonnet reviews worked as designed. They added 8 notes (now 22), raised and lowered confidence against the
+predictions, merged one pair, and wrote lessons the next player read. Some notes are wrong for this map, e.g.
+`clay-needs-land` claims no clay land, but Sonnet runs found clay at (51,20). So the reviewed notes are kept in
+`tools/agent/runs/long-21-40-notes.json` and not merged into the real playbook.
+
+**Cost:**
+- About 425k Haiku tokens (5 players, about 84k each) and 272k Sonnet tokens (4 reviews, about 68k each).
+- A reviewer used 4 tool calls and still 68k tokens. Each helper's fixed overhead (its own instructions and tools)
+  is about 60k tokens, and that, not the game, dominates. The cost lever is fewer helpers, not fewer calls.
+- In price terms Haiku is cheaper per token, but in this session the split saved little.
+
+**Lessons:**
+1. The model that plays matters more than the reviewer. Haiku with a good playbook is not yet good enough.
+2. The fixed overhead per helper dominates the cost. Fewer, longer helpers (two or three years each, with the
+   journal) are cheaper. On the Mac, with prompt caching through OpenRouter, the overhead mostly disappears.
+3. The tools still let builds land on plots with no road: `clear_for`, and `reach` for markets and libraries.

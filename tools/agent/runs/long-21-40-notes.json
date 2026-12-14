@@ -1,0 +1,139 @@
+{
+	"notes":	[{
+			"id":	"tax-theft",
+			"topic":	["money", "mood"],
+			"note":	"Tax above about 9% while mood is under 45 brings theft that can cost more than the extra tax (600-2,000 Dn a year).",
+			"evidence":	"21-25 and 21-43 runs, 12-13 December: sundries 1,069-2,061 Dn in years with mood 37-42.",
+			"confidence":	"medium"
+		}, {
+			"id":	"dock-workers",
+			"topic":	["trade", "labour"],
+			"note":	"A dock far from houses gets no workers and never trades; put it on the shore plot nearest the houses.",
+			"evidence":	"21-25: a dock at (86,28) had 0 of 12 workers for 3 years; at (52,17) it traded by year 3.",
+			"confidence":	"high"
+		}, {
+			"id":	"sea-route-dock",
+			"topic":	["trade"],
+			"note":	"A sea route earns nothing until the city has a working dock; opening one without a dock wastes its cost.",
+			"evidence":	"21-25, llm run 2: two routes opened (1,000 Dn), exports 0 for 3 years.",
+			"confidence":	"high"
+		}, {
+			"id":	"export-income",
+			"topic":	["trade", "money"],
+			"note":	"An export that is already selling is income; stopping it loses that income at once. Import costs are a separate line and must not be read as trade losses.",
+			"evidence":	"21-40 llm run 1: all exports stopped in year 2 cost 720 Dn a year.",
+			"confidence":	"high"
+		}, {
+			"id":	"pottery-lag",
+			"topic":	["industry", "housing"],
+			"note":	"A new pottery chain reaches the markets about two quarters after its workshop gets clay; house level follows a quarter or two later.",
+			"evidence":	"21-40 llm run 2: workshop in Q1, markets stock it from Q2, waiting houses 1,339 to 238 within the year.",
+			"uses":	2,
+			"confidence":	"medium"
+		}, {
+			"id":	"road-island",
+			"topic":	["industry", "roads"],
+			"note":	"A workshop or producer on a road network not joined to the city's never delivers; check the chain report and join the road.",
+			"evidence":	"21-43: the pottery workshop sat on a road island until the industry play joined it.",
+			"confidence":	"high",
+			"uses":	1
+		}, {
+			"id":	"rescue-loan",
+			"topic":	["money"],
+			"note":	"The first time the treasury goes below zero Rome sends a one-off rescue loan (about 9,000 Dn); later debt angers Caesar and can end in his army.",
+			"evidence":	"21-40 runs, year 1; one 21-43 run fell to favour 0 and 16 people.",
+			"confidence":	"high"
+		}, {
+			"id":	"imports-drain",
+			"topic":	["money", "trade"],
+			"note":	"Importing house goods and meat costs money on every load (furniture about 200, meat about 44 Dn); a city without exports runs dry within a year or two.",
+			"evidence":	"21-43 rule run: imports 3,660 Dn in year 1 took the treasury to 0.",
+			"confidence":	"high"
+		}, {
+			"id":	"desirability-greening",
+			"topic":	["housing", "desirability"],
+			"note":	"Plazas on the roads, gardens and small statues around the densest stuck cluster lift houses held back by desirability.",
+			"evidence":	"green_the_core recipe: house level up on 4 of 4 saves at 60 months, two of them held out.",
+			"confidence":	"high"
+		}, {
+			"id":	"pottery-chain-works",
+			"topic":	["housing", "industry"],
+			"note":	"When houses stall on needing pottery, a clay pit plus a pottery workshop (even 20+ tiles from the houses, on one connected road, with a market in reach of a warehouse) clears the group in about 6-9 months: the group fell 20 to 3 houses and house level rose 5.05 to 5.68 in 12 months. The workshop runs at only 56-76% at first and holds spare clay, so a second workshop pays.",
+			"evidence":	"21-25 governed run, months 1-13: clay pit+workshop built month 1; pottery group 20->8 houses by month 10, ->3 by month 13. | 21-xx cold start: no pottery chain, 30 houses blocked; chain built month 11, level 5.89 to 6.44 by 22 months.",
+			"uses":	2,
+			"confidence":	"medium"
+		}, {
+			"id":	"reach-build-drifts",
+			"topic":	["tools", "building"],
+			"note":	"build with reach:true on a dense city can place the building far from the target (a market meant for one block landed 8+ tiles away) or find no plot at all for 2x2 buildings (theater): when houses fill the land, check the placed coordinates and prefer clear_for or sites lists; a new service may need houses demolished.",
+			"evidence":	"21-25 run month 10-13: theater reach at (70,60) found no plot with a road; market ordered near (66,60) landed at (58,53).",
+			"confidence":	"medium"
+		}, {
+			"id":	"unemployment-mood",
+			"topic":	["mood", "labour"],
+			"note":	"A growing city with few workplaces drifts to 25% unemployed and mood falls about 7-11 points per quarter even at 7-9% tax; mood then triggers theft (about 200 Dn a quarter). Industry and service buildings that need workers matter for calm as much as for goods.",
+			"evidence":	"21-25 run months 7-13: unemployed 9% to 25%, mood 83 to 54, sundries -216 and -199.",
+			"confidence":	"low"
+		}, {
+			"id":	"level-falls-when-mood-falls",
+			"topic":	["housing", "mood"],
+			"note":	"After the pottery fix lifted house level, it slid back (5.83 to 5.67 in 5 months) while mood sat at 45-49 with 30% unemployed, 36 months without festivals and desirability groups growing (11 to 13 houses); a small festival gave only +1 mood. Fix calm and desirability (gardens, jobs) before the next goods play, because looting and collapses undo the gains.",
+			"evidence":	"21-25 run months 19-24: level 5.83 -> 5.67, mood 46 -> 49, gods mood 36, tryouts predicted a fall in every variant.",
+			"confidence":	"low"
+		}, {
+			"id":	"temple-clears-group",
+			"topic":	["housing", "culture"],
+			"note":	"A temple near a stuck block of houses lifts that group within a few months; it is a cheap, reliable fix for a religion block.",
+			"evidence":	"Temple of Ceres: group of 6 houses cleared by month 7, though city house level still fell 5.89 to 5.65 as other blocks stalled.",
+			"confidence":	"high"
+		}, {
+			"id":	"bath-partial",
+			"topic":	["housing"],
+			"note":	"One bathhouse rarely clears a bath-blocked group; expect a part of it (4 to 3 blocked) and check coverage before a second.",
+			"evidence":	"Bath at month 1: blocked group fell only 4 to 3; tryout showed +0.04 level.",
+			"confidence":	"medium"
+		}, {
+			"id":	"low-treasury-plain-build",
+			"topic":	["tools", "money"],
+			"note":	"Reach builds keep a 500 Dn reserve and refuse when the treasury is low; use a plain build with coordinates then.",
+			"evidence":	"Year 1 start treasury 165: reach builds refused, plain build worked.",
+			"confidence":	"medium"
+		}, {
+			"id":	"clay-needs-land",
+			"topic":	["industry"],
+			"note":	"A clay pit needs clay-bearing land; when many sites are refused, the pottery chain is impossible there, so import pottery or serve that block another way.",
+			"evidence":	"10 sites refused in year 1; 31 houses stayed blocked on pottery, level fell 5.89 to 5.65.",
+			"confidence":	"medium"
+		}, {
+			"id":	"pottery-needs-market",
+			"topic":	["industry", "housing"],
+			"note":	"A working pottery chain does not lift houses until a market with pottery stands near them; pottery output was 1 unit by month 19 and the 31 blocked houses stayed blocked. Build the market and a warehouse near the blocked group when the workshop opens.",
+			"evidence":	"Year 2: clay pit and workshop built, house level 5.65 to 5.77 only, 31 houses still blocked at month 25.",
+			"uses":	1,
+			"confidence":	"high"
+		}, {
+			"id":	"storage-orders-warehouse-only",
+			"topic":	["tools", "industry"],
+			"note":	"Storage orders apply to warehouses and granaries only, not markets; to steer goods to a market area put a warehouse near it.",
+			"evidence":	"Year 2: order aimed at a market was refused.",
+			"confidence":	"medium"
+		}, {
+			"id":	"mood-falls-with-growth",
+			"topic":	["mood", "housing"],
+			"note":	"Mood fell 53 to 47 while people grew 1745 to 1919 and tribute took 2400 Dn; add temples or entertainment and watch food before it slips under 3 months.",
+			"evidence":	"Year 2 numbers; looting and a fire reported.",
+			"confidence":	"low"
+		}, {
+			"id":	"market-then-level",
+			"topic":	["housing", "industry"],
+			"note":	"House level climbs steadily once the goods chain, a market that stocks it and the culture buildings for blocked groups are all in place; expect about +0.6 over a year, with people up about 3% and mood flat or lower.",
+			"evidence":	"Months 25-37: house level 5.77 to 6.37, people 1919 to 1974, mood 47 to 47, treasury 6483 to 6446 after pottery, market, theater, library and gardens.",
+			"confidence":	"high"
+		}, {
+			"id":	"drift-after-gains",
+			"topic":	["housing", "planning"],
+			"note":	"After the big blocked groups clear, house level moves only a few hundredths a year; predict a hold within 0.1, not a rise, and spend on food, reserve and mood instead.",
+			"evidence":	"Years 3-4: house level 6.37 to 6.42 (peak 6.53) with treasury 5000-6000 and mood 46-47; predicted 6.5 hold, got 6.42.",
+			"confidence":	"medium"
+		}]
+}
