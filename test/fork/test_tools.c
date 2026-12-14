@@ -1,30 +1,19 @@
 #include "test.h"
 
-#include "fork/debug.h"
+#include "fork/holding_supply.h"
 #include "fork/playlog.h"
 
 #include <string.h>
 
-static void test_parse(void)
+static void test_supply(void)
 {
-    fork_debug_command_t c;
-    CHECK(fork_debug_parse("addmoney 500", &c) == FORK_DEBUG_NOT_FORK);
-    CHECK(fork_debug_parse("", &c) == FORK_DEBUG_NOT_FORK);
-    CHECK(fork_debug_parse("fork", &c) == FORK_DEBUG_INVALID);
-    CHECK(fork_debug_parse("fork oldcity add 2", &c) == FORK_DEBUG_OLDCITY_ADD && c.value == 2 && c.value2 == 0);
-    CHECK(fork_debug_parse("fork oldcity add 3 greedy", &c) == FORK_DEBUG_OLDCITY_ADD && c.value2 == 2);
-    CHECK(fork_debug_parse("fork oldcity add 0", &c) == FORK_DEBUG_INVALID);
-    CHECK(fork_debug_parse("fork oldcity add 1 lazy", &c) == FORK_DEBUG_INVALID);
-    CHECK(fork_debug_parse("fork empire on", &c) == FORK_DEBUG_EMPIRE_SWITCH && c.value == 1);
-    CHECK(fork_debug_parse("fork empire maybe", &c) == FORK_DEBUG_INVALID);
-    CHECK(fork_debug_parse("fork dance", &c) == FORK_DEBUG_INVALID);
-
-    CHECK(fork_debug_parse("fork citizen 2 mood 10", &c) == FORK_DEBUG_INVALID); // cut 5 December
-    CHECK(fork_debug_parse("fork holding grant", &c) == FORK_DEBUG_INVALID);      // cut 5 December
-    CHECK(fork_debug_parse("fork oldcity keep cautious", &c) == FORK_DEBUG_OLDCITY_KEEP && c.value == 1);
-    CHECK(fork_debug_parse("fork oldcity keep", &c) == FORK_DEBUG_OLDCITY_KEEP && c.value == 0);
-    CHECK(fork_debug_parse("fork oldcity keep lazy", &c) == FORK_DEBUG_INVALID);
-    CHECK(fork_debug_parse("fork oldcity quarter", &c) == FORK_DEBUG_OLDCITY_QUARTER);
+    // Syracusae: 13 oil workshops and one olive farm: the farm comes first, not a fourteenth workshop
+    CHECK(holding_supply_short(13, 1));
+    CHECK(holding_supply_short(1, 0));    // a workshop and no raw material at all
+    CHECK(!holding_supply_short(1, 1));   // one to one is fed
+    CHECK(!holding_supply_short(2, 3));
+    CHECK(!holding_supply_short(0, 0));
+    CHECK(holding_supply_short(2, -1));   // nonsense counts count as none
 }
 
 static void test_line(void)
@@ -65,6 +54,6 @@ static void test_line(void)
 
 void test_tools(void)
 {
-    test_parse();
+    test_supply();
     test_line();
 }

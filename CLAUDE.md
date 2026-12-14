@@ -1,7 +1,7 @@
 # Caesar III Empire Fork
 
-A fork of Augustus (Caesar III, C/SDL2) adding an empire layer and AI characters: the Emperor,
-rivals, governors and notable citizens. Fun for Patrik first, then open source. Default branch
+A fork of Augustus (Caesar III, C/SDL2) where an LLM learns to govern a city (tools, plays, a playbook). The empire layer and AI characters
+(Emperor, rivals, old cities, Empire mode) are cut. Fun for Patrik first, then open source. Default branch
 `empire`.
 
 - Design Pitch: https://claude.ai/artifact/NkKcrHETXMZMCUgsvhn5KR
@@ -55,8 +55,8 @@ report says which rungs ran and which did not.
 | Rung | What | Catches | Cost | When |
 | --- | --- | --- | --- | --- |
 | 1. Unit tests | `fork_tests` in `build/` and `build-asan/` (ASan, UBSan) | Rules, parsing, save sections, caps | Seconds | Every change |
-| 2. Self-test | `tools/test/selftest.sh [save]`: the real game, headless, mock AI, on a grown save | Hooks into the game, game state, save round trips, citizens and walkers, the Emperor's flow | About 2 minutes | Any change to hooks, save sections, AI flow or code that reads game state; before every push to `empire`. `--quick` (about 2 seconds) skips the Emperor letters, old cities and Empire mode, which wait in real time; use it for city-management changes and run the full test (about 5 minutes) when those parts or upstream hooks change |
-| 3. Screen check | `tools/test/screencheck.sh [save] [WxH]`: a scripted tour (city, Citizens panel, Follow, an Emperor request before and after his words, the reply window), screenshots read by Claude | Layout, overlaps, text that doesn't fit, windows that don't open | Minutes | Any change to something drawn: windows, buttons, panels, messages |
+| 2. Self-test | `tools/test/selftest.sh [save]`: the real game, headless, mock AI, on a grown save | Hooks into the game, game state, save round trips, citizens and walkers | About 2 minutes | Any change to hooks, save sections, AI flow or code that reads game state; before every push to `empire`. Use `--quick` (seconds). Almost never run the full test (Patrik, 14 December): only when Patrik asks or before a push to `empire` |
+| 3. Screen check | `tools/test/screencheck.sh [save] [WxH]`: a scripted tour (city, Citizens panel, Follow, a request pop-up, the empire map), screenshots read by Claude | Layout, overlaps, text that doesn't fit, windows that don't open | Minutes | Any change to something drawn: windows, buttons, panels, messages |
 | 4. Live AI check | A handful of real calls through the OpenRouter tools in chat (not the game, which can't reach OpenRouter from the cloud) | Prompt quality, legal-menu wording, model picks and costs | Cents | Any prompt, persona, menu or model change; then the writer agent reviews the outputs |
 | 5. Play | Patrik plays on his Mac with his key | Fun, feel, pacing, real letters in context | An evening | End of each milestone, and when rungs 1-4 can't answer "is it better?" |
 
@@ -106,7 +106,7 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
-**Start here (14 December, agent system):** Patrik approved building the agent system (FORK.md "Plan: the agent
+**Start here (14 December, agent system):** The fork is now the LLM city governor; Empire mode and old cities are cut (FORK.md "Cut: Empire mode and old cities"), so ignore older notes below about them. Patrik approved building the agent system (FORK.md "Plan: the agent
 system"): the game becomes a tool server (look, act, try, advance, memory) that Sonnet works through like a player,
 via `tools/agent/c3` in the cloud and OpenRouter tool calling on the Mac. Milestones M1-M5. M1 is built (FORK.md "M1: the tool server"); M2's first run is done (FORK.md "M2: Sonnet governs
 21-40 through the tools": house level 5.89 to 6.22 in 2 years, 81 calls, ~90k helper tokens; gaps listed). M2 fixes and the first M3 campaign are done (FORK.md "M3, first

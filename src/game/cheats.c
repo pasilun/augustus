@@ -16,7 +16,6 @@
 #include "core/lang.h"
 #include "core/string.h"
 #include "empire/city.h"
-#include "fork/debug.h"
 #include "figure/figure.h"
 #include "figuretype/crime.h"
 #include "game/tick.h"
@@ -444,7 +443,6 @@ void game_cheat_parse_command(uint8_t *command)
             (*execute_command[i])(command + next_arg);
         }
     }
-    fork_debug_command((const char *) command); // fork: "fork ..." commands, see src/fork/debug.h
 }
 int game_cheat_extra_legions(void)
 {

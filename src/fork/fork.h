@@ -1,9 +1,6 @@
 #ifndef FORK_FORK_H
 #define FORK_FORK_H
 
-#include "core/lang.h"
-#include "input/hotkey.h"
-#include "input/mouse.h"
 
 /**
  * @file
@@ -23,20 +20,8 @@ void fork_on_month_end(void);
 /** Called every frame after the game ticks: hands finished AI responses to the game */
 void fork_on_frame(void);
 
-/** Called at the end of city_message_post for every message the game posts */
-void fork_on_city_message(int message_type, int param1, int param2);
-
 /** Called while drawing the city view's foreground: the spend meter */
 void fork_draw_city_overlay(void);
-
-/** The empire window: first in its input handling (the holding's manage button). Returns 1 if used. */
-int fork_empire_handle_input(const mouse *m, const hotkeys *h);
-/** The empire map, after its cities: a pennant on each holding */
-void fork_empire_draw_markers(int x_offset, int y_offset);
-/** The end of the empire window's foreground: the manage button for a selected holding */
-void fork_empire_draw_foreground(int x_min, int x_max, int y_max);
-/** In window/empire.c draw_foreground(): an old city's panel is shown, so the game's own city info is skipped */
-int fork_empire_replaces_info(void);
 
 /** Called once when the game exits */
 void fork_shutdown(void);

@@ -19,7 +19,6 @@ void test_ai(void);
 void test_m1(void);
 void test_decisions(void);
 void test_tools(void);
-void test_holding_v3(void);
 void test_screens(void);
 void test_agent(void);
 

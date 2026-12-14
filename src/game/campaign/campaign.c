@@ -1,4 +1,3 @@
-#include "fork/empire_mode.h"
 #include "game/campaign.h"
 
 #include "core/file.h"
@@ -76,7 +75,6 @@ static void get_custom_campaign_data(const char *filename)
 
 int game_campaign_load(const char *filename)
 {
-    filename = fork_empire_campaign_name(filename); // empire fork: Empire mode plays the original campaign
     if (!filename || !*filename) {
         game_campaign_clear();
         return 0;
@@ -84,7 +82,6 @@ int game_campaign_load(const char *filename)
 
     if (strcmp(filename, data.file_name) == 0) {
         data.active = 1;
-        fork_empire_campaign_loaded(&data.campaign); // empire fork: its own name and description
         return 1;
     }
 
@@ -100,7 +97,6 @@ int game_campaign_load(const char *filename)
     if (data.active) {
         snprintf(data.file_name, FILE_NAME_MAX, "%s", filename);
     }
-    fork_empire_campaign_loaded(&data.campaign); // empire fork: its own name and description
     return data.active;
 }
 
@@ -222,7 +218,6 @@ const campaign_mission_info *game_campaign_advance_mission(int last_scenario_id)
 
 int game_campaign_load_scenario(int scenario_id)
 {
-    fork_empire_mode_mission_starting(); // empire fork: the empire comes along into the next or replayed mission
     if (!data.active) {
         return 0;
     }

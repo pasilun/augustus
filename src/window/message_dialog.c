@@ -11,8 +11,6 @@
 #include "editor/editor.h"
 #include "empire/city.h"
 #include "figure/formation.h"
-#include "fork/fork.h"
-#include "fork/reply.h"
 #include "game/settings.h"
 #include "widget/complex_button.h"
 #include "graphics/graphics.h"
@@ -753,8 +751,6 @@ static void draw_foreground_normal(void)
         &image_button_close, 1);
     setup_request_button(msg);
     complex_button_draw(&complex_button_dispatch_request);
-    fork_reply_draw_button(data.is_custom_message ? data.text_id : 0, data.x, data.y,
-        BLOCK_SIZE * msg->width_blocks, BLOCK_SIZE * msg->height_blocks);
     rich_text_draw_scrollbar();
 }
 
@@ -819,9 +815,6 @@ static int handle_input_video(const mouse *m_dialog, const lang_message *msg, co
 
 static int handle_input_normal(const mouse *m_dialog, const lang_message *msg)
 {
-    if (fork_reply_handle_button(m_dialog)) {
-        return 1;
-    }
     if (rich_text_handle_mouse(m_dialog)) {
         return 1;
     }

@@ -1,5 +1,5 @@
 #include "fork/holding_sim.h"
-#include "fork/holding_proto.h"
+#include "fork/holding_supply.h"
 
 #include "building/building.h"
 #include "building/construction.h"

@@ -6,11 +6,6 @@
 #include "fork/ai.h"
 #include "fork/playlog.h"
 #include "fork/simulate.h"
-#include "fork/features.h"
-#include "fork/holding_child.h"
-#include "fork/empire_mode.h"
-#include "fork/empire_province.h"
-#include "fork/oldcity.h"
 #include "city/finance.h"
 #include "city/population.h"
 #include "city/ratings.h"
@@ -30,9 +25,6 @@ void fork_init(void)
     }
     initialized = 1;
     fork_meta_register();
-    fork_oldcity_register();
-    fork_empire_mode_register();
-    fork_features_load();
     fork_ai_init();
     log_info("Empire fork initialized", FORK_VERSION, 0);
 }
@@ -40,8 +32,6 @@ void fork_init(void)
 void fork_new_game(void)
 {
     fork_save_ext_reset_all();
-    fork_empire_mode_on_new_game();
-    fork_oldcity_on_new_game();
     fork_playlog_note("game_started", 0, 0);
 }
 
@@ -57,10 +47,7 @@ void fork_on_month_end(void)
     fork_playlog_line_int(&line, "happiness", city_sentiment());
     fork_playlog_line_int(&line, "favour", city_rating_favor());
     fork_playlog_line_int(&line, "tax", city_finance_tax_percentage());
-    fork_playlog_line_int(&line, "old_city", fork_oldcity_get() != 0);
     fork_playlog_write(&line);
-    fork_oldcity_month_end();
-    fork_empire_mode_month_end();
     fork_spend_meter_month_end();
 }
 
@@ -73,15 +60,6 @@ void fork_on_frame(void)
     }
     fork_screencheck_on_frame();
     fork_framelog_on_frame();
-    fork_oldcity_on_frame();
-}
-
-void fork_on_city_message(int message_type, int param1, int param2)
-{
-    if (fork_holding_child_requested()) {
-        fork_holding_child_on_message(message_type); // a background old city: counted for its governor
-        return;
-    }
 }
 
 void fork_draw_city_overlay(void)
@@ -89,30 +67,9 @@ void fork_draw_city_overlay(void)
     fork_spend_meter_draw(); // only with FORK_SPEND_METER=1: a developer's display
 }
 
-int fork_empire_handle_input(const mouse *m, const hotkeys *h)
-{
-    return fork_empire_province_handle_input(m, h);
-}
-
-void fork_empire_draw_markers(int x_offset, int y_offset)
-{
-    fork_empire_province_draw_markers(x_offset, y_offset);
-}
-
-void fork_empire_draw_foreground(int x_min, int x_max, int y_max)
-{
-    fork_empire_province_draw_foreground(x_min, x_max, y_max);
-}
-
-int fork_empire_replaces_info(void)
-{
-    return fork_empire_province_replaces_info();
-}
-
 void fork_shutdown(void)
 {
     fork_playlog_note("game_closed", 0, 0);
     fork_playlog_close();
-    fork_oldcity_shutdown();
     fork_ai_shutdown();
 }

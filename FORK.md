@@ -33,8 +33,9 @@ Caesar III assets and no network. CI runs them on Linux and macOS
 | `cmake/fork.cmake` | Fork source list and tests |
 | `test/fork/` | Unit tests |
 
-> The Emperor's letters were cut on 14 December (see the last section): the `emperor`, `voice`, `chronicle`, `letter` and
-> `emperor_rules` files, the `EMPR`, `VOIC` and `CHRN` sections and their hooks below are gone.
+> The Emperor's letters and, later the same day, Empire mode and old cities were cut on 14 December (see the last two
+> sections). Older sections below that describe `emperor`, `voice`, `chronicle`, `letter`, `emperor_rules`, `oldcity*`,
+> `empire_mode`, `empire_province`, `reply`, `features`, `debug*` and `holding_child/proc/proto` are history.
 
 ## What M1 adds so far
 
@@ -47,12 +48,9 @@ Caesar III assets and no network. CI runs them on Linux and macOS
 | `src/ai/budget.c` | Budget governor: rolling-hour spend; 70% stretches intervals, 90% uses the cheap model, 100% stops calls |
 | `src/fork/ai.c` | Game-side runtime: keys, roles, worker, request log, budget, responses back on the game thread |
 | `src/fork/emperor_rules.c` | His rules as pure functions: trust, stance, favour scaling, legal actions, demand sizes |
-| `src/fork/letter.c`, `text.c` | Parse his JSON reply (favour change capped to +-3, guided replies), clean text to the game's character set |
-| `src/fork/reply.c` | Reply button on any letter he wrote in the last 12 months, and the reply window: guided replies, own words, messenger fee |
+| `src/fork/text.c` | Clean model text to the game's character set |
 | `src/ai/provider_decisions.c` | Provider `jev`: OpenRouter's Decisions API (`/api/alpha/decisions`), DECIDE only, fails closed |
 | `src/fork/spend_meter.c` | The spend meter: a developer's display only (`FORK_SPEND_METER=1`); one message when the hourly AI limit is reached |
-| `src/fork/features.c` | `features.json` on/off switches (`holdings_v3`, `v3_growth`, `v3_invasions`) |
-| `src/fork/debug.c`, `debug_parse.c` | Debug commands in the cheat console (`fork ...`), used by the self-test too; they still pass the legal menu |
 | `src/fork/playlog.c`, `playlog_line.c` | The play log: one JSON line per notable event in `fork_play.jsonl`, for the Playtest Log |
 
 ### Configuration
@@ -159,24 +157,14 @@ Keep this list short; every line here is a potential merge conflict.
 | `CMakeLists.txt` | `include(cmake/fork.cmake)`, `${FORK_FILES}` in `SOURCE_FILES`, `fork_setup_targets()` at the end |
 | `src/game/game.c` | `fork_init()` at the end of `game_pre_init()`, once the game files have loaded (opened from Finder, Augustus tries several folders first, and the fork must read `keys.json` from the right one); `fork_on_frame()` at the end of `game_run()`; `fork_shutdown()` in `game_exit()` |
 | `src/game/tick.c` | `fork_on_month_end()` in `advance_month()`, after ratings and before the monthly autosave |
-| `src/window/message_dialog.c` | `fork_reply_draw_button()` in `draw_foreground_normal()`; `fork_reply_handle_button()` first in `handle_input_normal()` (Reply on an old city's governor letters) |
-| `src/city/message.c` | `fork_on_city_message()` in `city_message_post()`, before the pop-up opens (counts messages for a background old city's governor) |
-| `src/graphics/window.h` | `WINDOW_FORK_REPLY`, `WINDOW_FORK_CITIZENS`, `WINDOW_FORK_HOLDINGS` and `WINDOW_FORK_OLDCITY` at the end of `window_id` |
-| `src/game/file.c` | `fork_new_game()` in `clear_scenario_data()`; and after the save-buffer load in `game_file_start_scenario_from_buffer()`: original-campaign missions start from a save and never cleared scenario data, so a kept city's carry was cancelled at the first month (Empire mode step 1) |
-| `src/game/campaign/campaign.c` | `fork_empire_campaign_name()` first in `game_campaign_load()` ("Caesar III: Empire" loads the original campaign); `fork_empire_campaign_loaded()` before its two returns (the entry's own name and description); `fork_empire_mode_mission_starting()` first in `game_campaign_load_scenario()` (the empire comes along into the next or a replayed mission) |
-| `src/window/select_campaign.c` | `fork_empire_campaign_list()` in `init()`: the list with "Caesar III: Empire" at its end |
+| `src/game/file.c` | `fork_new_game()` in `clear_scenario_data()` |
 | `src/platform/SDL2/augustus.c` | after `game_init()`: run `fork_selftest_run()` if `FORK_SELFTEST` is set |
 | `src/game/file_io.c` | write the trailer after the standard save; read it after loading from file or buffer |
-| `src/window/empire.c` | `fork_empire_handle_input()` first in `handle_input()`; `fork_empire_draw_markers()` after the cities in `draw_map()`; `fork_empire_draw_foreground()` at the end of `draw_foreground()`; `draw_object_info()` wrapped in `if (!fork_empire_replaces_info())` (an old city's panel replaces the city info); the trade list: `refresh_sidebar_city_entries()` appends an entry per old city (`fork_empire_sidebar_count/matches`, `province` field on `sidebar_city_entry`), `draw_sidebar_city_item()` and `on_sidebar_city_click()` hand a province entry to `fork_empire_sidebar_draw/click` |
-| `src/window/empire_sidebar_sort.c` | `province` field on its copy of `sidebar_city_entry`; `sidebar_city_sorter()` hands any pair with a province to `fork_empire_sidebar_compare()` |
-| `src/game/cheats.c` | `fork_debug_command()` at the end of `game_cheat_parse_command()`: lines starting `fork` |
 | `src/core/image.c` | `image_logic_only()` (`FORK_LOGIC_ONLY`, honoured only with `FORK_SIMULATE`); in `image_load_climate()` an early return after `prepare_images()`: the index, no pixels, atlas or textures |
 | `src/assets/image.c` | early return in `asset_image_load_all()` when `image_logic_only()`: asset ids from the XML, no pixels |
 | `src/core/random.c` | `random_fix_stdlib_seed()`: stops `random_from_stdlib()` reseeding from the wall clock (background cities) |
 | `src/platform/log.c` | under `FORK_SIMULATE` the log is `augustus-log-background.txt`, so a background city never empties the player's log |
 | `src/window/city.c` | `fork_draw_city_overlay()` in `draw_foreground()` (only the developer's spend meter since the fit pass; the input hook is gone) |
-| `src/window/victory_dialog.c` | `fork_victory_draw()` at the end of `draw_foreground()` and `fork_victory_handle_input()` first in `handle_input()`: "Accept, and leave a governor here" (holdings v3); in Empire mode it catches a click on the dialog's own Accept, whose position (80,240 480x20) is copied from `victory_buttons[0]`: check it after upstream merges |
-| `src/window/building/figures.c` | `fork_figure_info_draw()` at the end of `draw_normal_figure()`: the notable citizen a walker serves |
 
 ## Fixes to upstream code
 
@@ -317,7 +305,7 @@ the game's own rules. Switches in `features.json`: `holdings_v3` and `v3_growth`
 - **Lost:** three quarters in a row in revolt (mood < 20), starving and emptying, deep in debt (< -1000) or under 50
   people; a warning after the first. A disaster (6+ buildings lost, or 15% of people) is reported at once; a
   routine letter otherwise (see Letters).
-- **Save:** `OLDC` v2 (Empire mode step 1): an i32 count, then per city the state and its save as below; v1 (an
+- **Save (history; the section is no longer written, see the last section):** `OLDC` v2 (Empire mode step 1): an i32 count, then per city the state and its save as below; v1 (an
   i32 flag and one city) loads as a list of one. Only cities playing on are saved: a city kept from a victory joins
   the list when the next mission starts, so saving between the promotion and the next mission does not keep it.
   `OLDC` v1 was: an i32 flag; then the state as a JSON object (bounded to 32 KB, every field clamped on
@@ -2171,3 +2159,40 @@ wrote to it, so it went.
 21-43, 145 checks, 0 failures; the quick self-test on `Citizen.svx` has one failure in the orders-sheet check, which
 is about that city's contents, not about this cut (not investigated). Rung 3: `screencheck.sh` on 21-43 completes.
 `tools/agent/demo.sh` runs clean. Not run: rung 4 and 5 (nothing AI-facing changed).
+
+## Cut: Empire mode and old cities (14 December)
+
+Patrik: all he wants now is the LLM learning to govern a city. The rest of the fork's empire layer is cut.
+
+**Removed.** `src/fork/oldcity.c/.h`, `oldcity_plan.c/.h`, `oldcity_victory.c/.h` (the "leave a governor here" choice and
+recall window), `empire_mode.c/.h` (the "Caesar III: Empire" entry), `empire_province.c/.h` (provinces, their panel of
+standing orders, goods once a year, the province outline and sidebar entries), `reply.c/.h` (the Reply window),
+`features.c/.h` (`features.json`: nothing uses a switch any more), `debug.c/.h` and `debug_parse.c` (the `fork ...`
+cheat-console commands were all old-city and Empire ones), `holding_child.c/.h` (the old city's background copy),
+`holding_proc.c/.h` (its process and pipes) and `test/fork/test_holding_v3.c`. Switches gone: `empire_mode`,
+`empire_goods`, `empire_provinces`, `holdings_v3`, `v3_growth`, `v3_invasions`. `fork_text_to_rich()` (only the old
+city's letters used it) went with its test. Self-test: `run_oldcity`, `run_oldcity_keep_paths`, `run_empire_step1`
+and the old-city play-log events are gone, and so is `--quick` / `FORK_SELFTEST_QUICK` (nothing waits in real time
+any more: the self-test takes seconds). Screen check: it is now the city, a request pop-up and the empire map.
+The play log lost the `old_city` field of its `month` line. `WINDOW_FORK_REPLY` and `WINDOW_FORK_OLDCITY` left `window_id`.
+
+**Upstream hooks removed** (the hook list above is updated): `message_dialog.c` (Reply button), `city/message.c`
+(`fork_on_city_message()`, and with it the function in `fork.c`), `campaign.c` and `select_campaign.c` (the campaign
+entry), `window/empire.c` and `empire_sidebar_sort.c` (markers, panel, sidebar entries, input), `victory_dialog.c`,
+`cheats.c` (`fork_debug_command()`), and in `file.c` the second `fork_new_game()` call after loading a mission from
+a save (it existed only to cancel a kept city's carry).
+
+**Saves.** Sections `OLDC` (v1-2), `EMPM`, `EMPR`, `VOIC` and `CHRN` are never written again. An old save that has
+them loads: the trailer reader skips tags it does not know (`save_ext.c`, tested in `test_save_ext.c`); the grown saves
+(`b1-r1.svx` and others carry `OLDC` and `EMPM`) load in the self-test. A save made now has only `META`.
+
+**Kept, and why.** Everything the governing system calls: `agent*`, `plays`, `controls`, `screens*`, `simulate` (its
+headless month stepping, `fork_background_setup/run_month`), `holding_sim`, `holding_play`, `holding_vanilla`,
+`holding_advisors`, `sim_exams`, `playlog`, `meta`, `save_ext`, `spend_meter`, `text` (model text cleaning), the AI
+worker and providers. The one pure function of `holding_proto.c` that `holding_sim.c` uses, `holding_supply_short()`
+(farm before another workshop), moved to `holding_supply.c/.h` with its unit test; the old command and report protocol
+went. Names such as `holding_*` and "province" in the governor's wording stay: they are the governing system's own.
+
+**Tests.** Rung 1: `fork_tests` in `build/` and `build-asan/`, 418 checks, 0 failures. Rung 2: the full self-test on
+`Syracusae 03-12-26 21-43.svx`, 42 checks, 0 failures, and on a save with `OLDC` and `EMPM`. `selftest.sh --quick` is accepted and ignored. Rung 3: `screencheck.sh`
+completes. `tools/plays/bench.sh` prints its rows, `tools/agent/demo.sh` runs clean. Not run: rungs 4 and 5.

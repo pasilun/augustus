@@ -324,19 +324,6 @@ static void test_text_clean(void)
     CHECK(strcmp(text, "broken  tail  x") == 0);
 }
 
-static void test_text_rich(void)
-{
-    char text[FORK_RICH_TEXT_LENGTH];
-    snprintf(text, sizeof(text), "Mail me @ Rome.@P\nNext line");
-    fork_text_to_rich(text, sizeof(text));
-    CHECK(strchr(text, '@') && strstr(text, " @P Next line"));
-    CHECK(strstr(text, "@ Rome") == 0); // stray codes removed
-    CHECK(strstr(text, "@P\n") == 0);
-    snprintf(text, sizeof(text), "\nLeading newline");
-    fork_text_to_rich(text, sizeof(text));
-    CHECK(strcmp(text, "Leading newline") == 0);
-}
-
 void test_m1(void)
 {
     test_request_system_and_copy();
@@ -347,5 +334,4 @@ void test_m1(void)
     test_llm_provider();
     test_worker();
     test_text_clean();
-    test_text_rich();
 }

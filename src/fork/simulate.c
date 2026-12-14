@@ -1,6 +1,5 @@
 #include "fork/simulate.h"
 
-#include "fork/holding_child.h"
 #include "fork/holding_sim.h"
 #include "fork/holding_play.h"
 #include "fork/holding_vanilla.h"
@@ -1160,9 +1159,6 @@ int fork_simulate_run(void (*pump_window_events)(void))
     const char *save = getenv("FORK_SIMULATE");
     const char *months_text = getenv("FORK_SIM_MONTHS");
     int months = months_text ? atoi(months_text) : 12;
-    if (fork_holding_child_requested()) {
-        return fork_holding_child_run(pump_window_events); // holdings v3: an old city, played for the game
-    }
     double start = now_ms();
     fork_background_setup();
     int no_invasions = getenv("FORK_SIM_NO_INVASIONS") != 0; // design A: no scenario invasions in an old city
