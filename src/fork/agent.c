@@ -31,6 +31,15 @@ static char dir[512];
 static char playbook[512];
 static void (*month)(void);
 static int messages_seen = -1;
+static int start_year, start_month;
+
+static void date_line(char *buf, size_t size)
+{
+    char date[32];
+    agent_date_text(game_time_year(), game_time_month(), date, sizeof(date));
+    snprintf(buf, size, "%s (month %d of your governorship)", date,
+        agent_months_between(start_year, start_month, game_time_year(), game_time_month()) + 1);
+}
 
 static void add(char *buf, size_t size, const char *format, ...)
 {
@@ -66,14 +75,31 @@ static void tool_status(char *out, size_t size)
 {
     state s;
     read_state(&s);
-    add(out, size, "Date: year %d, month %d (0 = January). Treasury %d Dn. Tax %d%%, wages %d Dn.\n", s.year,
-        s.month, s.treasury, s.tax, s.wages);
+    char date[96];
+    date_line(date, sizeof(date));
+    add(out, size, "Date: %s. Treasury %d Dn. Tax %d%%, wages %d Dn.\n", date, s.treasury, s.tax, s.wages);
     add(out, size, "People %d, house level %.2f, mood %d, food for %d months.\n", s.people, s.level, s.mood, s.food);
     add(out, size, "Ratings: culture %d, prosperity %d, peace %d, favour %d.\n", city_rating_culture(),
         city_rating_prosperity(), city_rating_peace(), city_rating_favor());
 }
 
+static void look_one(const char *arg, char *out, size_t size);
+
 static void tool_look(const char *arg, char *out, size_t size)
+{
+    if (strchr(arg, ';')) { // several screens in one answer
+        const char *cursor = arg;
+        char part[200];
+        while (agent_next_part(&cursor, part, sizeof(part))) {
+            add(out, size, "== %s\n", part);
+            look_one(part, out, size);
+        }
+        return;
+    }
+    look_one(arg, out, size);
+}
+
+static void look_one(const char *arg, char *out, size_t size)
 {
     while (*arg == ' ') {
         arg++;
@@ -196,6 +222,16 @@ static void tool_try(const char *arg, char *out, size_t size)
         with.people - without.people, with.mood - without.mood, before.level, before.treasury);
 }
 
+typedef struct {
+    int donated, tribute, sundries, interest;
+} outside;
+
+static outside outside_of(const finance_overview *f)
+{
+    outside o = { f->income.donated, f->expenses.tribute, f->expenses.sundries, f->expenses.interest };
+    return o;
+}
+
 static void tool_advance(const char *arg, char *out, size_t size)
 {
     int months = atoi(arg);
@@ -205,6 +241,7 @@ static void tool_advance(const char *arg, char *out, size_t size)
     }
     state before, after;
     read_state(&before);
+    outside out_before = outside_of(city_finance_overview_this_year());
     screens_house_need was[16], now[16];
     int n_was = screens_house_needs(was, 16);
     for (int i = 0; i < months; i++) {
@@ -215,10 +252,39 @@ static void tool_advance(const char *arg, char *out, size_t size)
     }
     read_state(&after);
     int n_now = screens_house_needs(now, 16);
-    add(out, size, "Now year %d, month %d. Treasury %d (%+d). House level %.2f (%+.2f). People %d (%+d). Mood %d "
-        "(%+d). Food %d months.\n", after.year, after.month, after.treasury, after.treasury - before.treasury,
+    char date[96];
+    date_line(date, sizeof(date));
+    add(out, size, "Now %s. Treasury %d (%+d). House level %.2f (%+.2f). People %d (%+d). Mood %d "
+        "(%+d). Food %d months.\n", date, after.treasury, after.treasury - before.treasury,
         after.level, after.level - before.level, after.people, after.people - before.people, after.mood,
         after.mood - before.mood, after.food);
+    outside here = outside_of(city_finance_overview_this_year());
+    if (after.year != before.year) { // the year turned: add what the old year ended with
+        outside last = outside_of(city_finance_overview_last_year());
+        here.donated += last.donated - out_before.donated;
+        here.sundries += last.sundries - out_before.sundries;
+        here.tribute += last.tribute - out_before.tribute;
+        here.interest += last.interest - out_before.interest;
+        out_before = (outside) { 0, 0, 0, 0 };
+    }
+    int d_in = here.donated - out_before.donated, d_tribute = here.tribute - out_before.tribute,
+        d_sundry = here.sundries - out_before.sundries, d_interest = here.interest - out_before.interest;
+    if (d_in || d_tribute || d_sundry || d_interest) {
+        add(out, size, "Other money:");
+        if (d_in) {
+            add(out, size, " +%d donations and gifts", d_in);
+        }
+        if (d_sundry) {
+            add(out, size, " -%d sundries (theft, fines, gifts sent)", d_sundry);
+        }
+        if (d_tribute) {
+            add(out, size, " -%d tribute to Rome", d_tribute);
+        }
+        if (d_interest) {
+            add(out, size, " -%d loan interest", d_interest);
+        }
+        add(out, size, ".\n");
+    }
     char news[2048] = "";
     screens_messages_summary(news, sizeof(news), &messages_seen);
     add(out, size, "Messages: %s", *news ? news : "none\n");
@@ -250,12 +316,18 @@ static void tool_advance(const char *arg, char *out, size_t size)
     }
 }
 
+static int write_book_in(const char *base, const char *file, const cJSON *root);
+static int write_book(const char *file, const cJSON *root)
+{
+    return write_book_in(playbook, file, root);
+}
+
 // ---- memory ----
 
-static cJSON *read_book(const char *file, const char *key)
+static cJSON *read_book_in(const char *base, const char *file, const char *key)
 {
     char path[640];
-    snprintf(path, sizeof(path), "%s/%s", playbook, file);
+    snprintf(path, sizeof(path), "%s/%s", base, file);
     FILE *f = fopen(path, "rb");
     cJSON *root = 0;
     if (f) {
@@ -275,10 +347,15 @@ static cJSON *read_book(const char *file, const char *key)
     return root;
 }
 
-static int write_book(const char *file, const cJSON *root)
+static cJSON *read_book(const char *file, const char *key)
+{
+    return read_book_in(playbook, file, key);
+}
+
+static int write_book_in(const char *base, const char *file, const cJSON *root)
 {
     char path[640], tmp[660];
-    snprintf(path, sizeof(path), "%s/%s", playbook, file);
+    snprintf(path, sizeof(path), "%s/%s", base, file);
     snprintf(tmp, sizeof(tmp), "%s.tmp", path);
     char *text = cJSON_Print(root);
     FILE *f = text ? fopen(tmp, "wb") : 0;
@@ -340,9 +417,141 @@ static void tool_memory(const char *arg, char *out, size_t size)
         }
         cJSON_Delete(entry);
         cJSON_Delete(root);
+    } else if (strncmp(arg, "edit-note", 9) == 0) {
+        char id[80] = "";
+        int k = 0;
+        while (*rest && *rest != ' ' && k < 79) {
+            id[k++] = *rest++;
+        }
+        while (*rest == ' ') {
+            rest++;
+        }
+        cJSON *root = read_book("notes.json", "notes");
+        cJSON *note = 0, *n;
+        cJSON_ArrayForEach(n, cJSON_GetObjectItem(root, "notes")) {
+            const cJSON *nid = cJSON_GetObjectItem(n, "id");
+            if (cJSON_IsString(nid) && strcmp(nid->valuestring, id) == 0) {
+                note = n;
+            }
+        }
+        cJSON *fields = cJSON_Parse(rest);
+        if (!note) {
+            add(out, size, "ERROR: no note with id '%s' (memory search <words> shows ids)\n", id);
+        } else if (!agent_note_edit(note, fields, error, sizeof(error))) {
+            add(out, size, "ERROR: %s\n", error);
+        } else if (write_book("notes.json", root)) {
+            add(out, size, "Revised note '%s'.\n", id);
+        } else {
+            add(out, size, "ERROR: could not write %s/notes.json\n", playbook);
+        }
+        cJSON_Delete(fields);
+        cJSON_Delete(root);
     } else {
-        add(out, size, "ERROR: usage: memory search <words> | memory add-note <json> | memory add-recipe <json>\n");
+        add(out, size, "ERROR: usage: memory search <words> | add-note <json> | add-recipe <json> | edit-note <id> <json>\n");
     }
+}
+
+// ---- predictions and the journal (kept in the agent dir, not the playbook) ----
+
+static void tool_predict(const char *arg, char *out, size_t size)
+{
+    while (*arg == ' ') {
+        arg++;
+    }
+    if (!*arg) {
+        add(out, size, "ERROR: usage: predict '<what you expect, and by when>'\n");
+        return;
+    }
+    state s;
+    read_state(&s);
+    cJSON *root = read_book_in(dir, "predictions.json", "predictions");
+    cJSON *list = cJSON_GetObjectItem(root, "predictions");
+    char date[32];
+    agent_date_text(s.year, s.month, date, sizeof(date));
+    cJSON *p = cJSON_CreateObject();
+    cJSON_AddNumberToObject(p, "id", cJSON_GetArraySize(list) + 1);
+    cJSON_AddStringToObject(p, "text", arg);
+    cJSON_AddStringToObject(p, "date", date);
+    cJSON_AddNumberToObject(p, "year", s.year);
+    cJSON_AddNumberToObject(p, "month", s.month);
+    cJSON_AddNumberToObject(p, "level", (int) (s.level * 100 + 0.5) / 100.0);
+    cJSON_AddNumberToObject(p, "treasury", s.treasury);
+    cJSON_AddNumberToObject(p, "people", s.people);
+    cJSON_AddNumberToObject(p, "mood", s.mood);
+    cJSON_AddItemToArray(list, p);
+    int id = cJSON_GetArraySize(list);
+    add(out, size, write_book_in(dir, "predictions.json", root) ? "Stored prediction %d (%s). Check it with: review\n" :
+        "ERROR: could not store prediction %d (%s)\n", id, date);
+    cJSON_Delete(root);
+}
+
+static void tool_review(char *out, size_t size)
+{
+    state now;
+    read_state(&now);
+    cJSON *root = read_book_in(dir, "predictions.json", "predictions");
+    cJSON *p;
+    int shown = 0;
+    cJSON_ArrayForEach(p, cJSON_GetObjectItem(root, "predictions")) {
+        int age = agent_months_between((int) cJSON_GetNumberValue(cJSON_GetObjectItem(p, "year")),
+            (int) cJSON_GetNumberValue(cJSON_GetObjectItem(p, "month")), now.year, now.month);
+        if (age < 6) {
+            continue;
+        }
+        shown++;
+        add(out, size, "#%d (%s, %d months ago): %s\n   then: house level %.2f, treasury %d, people %d, mood %d\n"
+            "   now:  house level %.2f, treasury %d, people %d, mood %d\n",
+            (int) cJSON_GetNumberValue(cJSON_GetObjectItem(p, "id")), cJSON_GetObjectItem(p, "date")->valuestring,
+            age, cJSON_GetObjectItem(p, "text")->valuestring, cJSON_GetNumberValue(cJSON_GetObjectItem(p, "level")),
+            (int) cJSON_GetNumberValue(cJSON_GetObjectItem(p, "treasury")),
+            (int) cJSON_GetNumberValue(cJSON_GetObjectItem(p, "people")),
+            (int) cJSON_GetNumberValue(cJSON_GetObjectItem(p, "mood")), now.level, now.treasury, now.people, now.mood);
+    }
+    if (!shown) {
+        add(out, size, "No prediction is 6 months old yet (%d stored).\n",
+            cJSON_GetArraySize(cJSON_GetObjectItem(root, "predictions")));
+    }
+    cJSON_Delete(root);
+}
+
+static void tool_journal(const char *arg, char *out, size_t size)
+{
+    while (*arg == ' ') {
+        arg++;
+    }
+    cJSON *root = read_book_in(dir, "journal.json", "entries");
+    cJSON *list = cJSON_GetObjectItem(root, "entries");
+    if (strncmp(arg, "add", 3) == 0 && (arg[3] == ' ' || !arg[3])) {
+        const char *text = arg + 3;
+        while (*text == ' ') {
+            text++;
+        }
+        if (!*text) {
+            add(out, size, "ERROR: usage: journal add '<text>'\n");
+        } else {
+            char date[96];
+            date_line(date, sizeof(date));
+            cJSON *e = cJSON_CreateObject();
+            cJSON_AddStringToObject(e, "date", date);
+            cJSON_AddStringToObject(e, "text", text);
+            cJSON_AddItemToArray(list, e);
+            add(out, size, write_book_in(dir, "journal.json", root) ? "Journal entry %d added.\n" :
+                "ERROR: could not write the journal (%d)\n", cJSON_GetArraySize(list));
+        }
+    } else if (*arg) {
+        add(out, size, "ERROR: usage: journal | journal add '<text>'\n");
+    } else {
+        int n = cJSON_GetArraySize(list);
+        if (!n) {
+            add(out, size, "The journal is empty.\n");
+        }
+        for (int i = n > 10 ? n - 10 : 0; i < n; i++) {
+            const cJSON *e = cJSON_GetArrayItem(list, i);
+            add(out, size, "[%s] %s\n", cJSON_GetObjectItem(e, "date")->valuestring,
+                cJSON_GetObjectItem(e, "text")->valuestring);
+        }
+    }
+    cJSON_Delete(root);
 }
 
 // ---- the server loop ----
@@ -381,6 +590,12 @@ static void answer(const char *tool, const char *arg, char *out, size_t size)
         tool_advance(arg, out, size);
     } else if (strcmp(tool, "memory") == 0) {
         tool_memory(arg, out, size);
+    } else if (strcmp(tool, "predict") == 0) {
+        tool_predict(arg, out, size);
+    } else if (strcmp(tool, "review") == 0) {
+        tool_review(out, size);
+    } else if (strcmp(tool, "journal") == 0) {
+        tool_journal(arg, out, size);
     } else if (strcmp(tool, "ping") == 0) {
         add(out, size, "ready\n");
     } else if (strcmp(tool, "quit") == 0) {
@@ -391,7 +606,7 @@ static void answer(const char *tool, const char *arg, char *out, size_t size)
         add(out, size, "Bye.\n");
         quit_requested = 1;
     } else {
-        add(out, size, "ERROR: no tool '%s'. Tools: look, act, menu, dry, try, advance, memory, quit\n", tool);
+        add(out, size, "ERROR: no tool '%s'. Tools: look, act, menu, dry, try, advance, memory, predict, review, journal, quit\n", tool);
     }
 }
 
@@ -422,6 +637,8 @@ int fork_agent_run(void (*run_month)(void))
     snprintf(recipes, sizeof(recipes), "%s/recipes.json", playbook);
     setenv("FORK_PLAYS_RECIPES", recipes, 1);
     month = run_month;
+    start_year = game_time_year();
+    start_month = game_time_month();
     char scratch[256] = "";
     screens_messages_summary(scratch, sizeof(scratch), &messages_seen); // what was already said before we started
     char request[700];

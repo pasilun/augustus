@@ -3,6 +3,8 @@
 
 #include <stddef.h>
 
+struct cJSON;
+
 /**
  * @file
  * The automatic city manager (FORK.md "Decided: plays the game carries out"): plays the game carries out competently
@@ -41,6 +43,10 @@ void plays_quarter(int quarter, const char *chooser, int tryout_months, void (*r
 double plays_score(void);
 
 /** Runs the named recipe from FORK_PLAYS_RECIPES now (report gets its steps); 0 if there is no such recipe. */
+/** Runs one recipe block as an order ({"do":"clear_for"|"demolish"|"aqueduct"|"build" with type, x, y, ...} or
+ * {"do":"send_request"}). Returns 1 if it was a block. */
+int plays_order(const struct cJSON *order, char *report, size_t size);
+
 int plays_recipe_run(const char *name, char *report, size_t size);
 /** Forget the recipe book so the file is read again (after the agent appended a recipe). */
 void plays_recipes_reload(void);

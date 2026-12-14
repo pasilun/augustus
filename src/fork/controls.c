@@ -1,4 +1,5 @@
 #include "fork/controls.h"
+#include "fork/plays.h"
 
 #include "fork/holding_play.h"
 #include "fork/holding_vanilla.h"
@@ -289,14 +290,15 @@ const char *controls_menu(void)
         "where it fits with a road beside it.\n"
         "- {\"do\":\"drag\",\"what\":DRAG,\"x1\":..,\"y1\":..,\"x2\":..,\"y2\":..}: drags between the two tiles as a player "
         "does (roads and aqueducts find their way; housing, clearing, gardens and plazas fill the rectangle).\n"
-        "- recipe blocks (in a recipe's steps): {\"do\":\"build\",\"type\":NAME,\"near\":\"target\",\"reach\":true} finds the nearest "
-        "plot anywhere its walkers would reach the target (about 20 tiles), not just beside it.\n"
-        "- {\"do\":\"clear_for\",\"type\":NAME,\"near\":\"target\",\"max_cost\":Dn}: clears the cheapest plot near the target that "
+        "- {\"do\":\"build\",\"type\":NAME,\"x\":..,\"y\":..,\"reach\":true}: finds the nearest plot anywhere its walkers would "
+        "reach the target tile (about 20 tiles), not just beside it. The orders below also take the target as x, y.\n"
+        "- {\"do\":\"clear_for\",\"type\":NAME,\"x\":..,\"y\":..,\"max_cost\":Dn}: clears the cheapest plot near the target that "
         "holds only trees, rubble, gardens or plazas (never houses or buildings), then builds there.\n"
-        "- {\"do\":\"demolish\",\"types\":[NAMES],\"near\":\"target\",\"radius\":R,\"max\":N}: clears those buildings near the "
+        "- {\"do\":\"demolish\",\"types\":[NAMES],\"x\":..,\"y\":..,\"radius\":R,\"max\":N}: clears those buildings near the "
         "target and reports what it removed and what it refused.\n"
-        "- {\"do\":\"aqueduct\",\"from\":\"reservoir\",\"to\":\"target\"}: lays an aqueduct from the nearest reservoir to the "
-        "target and says whether it joined.\n"
+        "- {\"do\":\"aqueduct\",\"from\":\"reservoir\",\"to\":\"target\",\"x\":..,\"y\":..}: lays an aqueduct from the nearest reservoir "
+        "to the target and says whether it joined.\n"
+        "- {\"do\":\"send_request\"}: sends every open request of Caesar's that the warehouses can fill now.\n"
         "- {\"do\":\"labour\",\"sector\":SECTOR,\"priority\":1-9 or 0 to remove}\n"
         "- {\"do\":\"festival\",\"god\":GOD,\"size\":\"small|large|grand\"}\n"
         "- {\"do\":\"open_route\",\"city\":CITY}: opens a trade route, paying its cost.\n"
@@ -877,7 +879,12 @@ int controls_execute(const char *answer, char *report, size_t size)
         }
         const char *what = json_string(order, "do");
         const char *name = json_string(order, "what");
-        if (strcmp(what, "build") == 0 || strcmp(what, "drag") == 0) {
+        int block = strcmp(what, "clear_for") == 0 || strcmp(what, "demolish") == 0 || strcmp(what, "send_request") == 0 ||
+            (strcmp(what, "aqueduct") == 0 && *json_string(order, "from")) ||
+            (strcmp(what, "build") == 0 && !*name && *json_string(order, "type"));
+        if (block) {
+            plays_order(order, report, size);
+        } else if (strcmp(what, "build") == 0 || strcmp(what, "drag") == 0) {
             const named_type *n = type_named(name);
             if (!n && (strcmp(name, "road") == 0 || strcmp(name, "clear_land") == 0 || strcmp(name, "clear") == 0)) {
                 static named_type extra;

@@ -1309,6 +1309,38 @@ static void recipe_execute(int index, char *report, size_t size)
     }
 }
 
+int plays_order(const cJSON *order, char *report, size_t size)
+{
+    const char *what = jstr(order, "do");
+    if (strcmp(what, "send_request") == 0) {
+        int sent = 0, open = 0;
+        for (unsigned id = 0; id < scenario_request_count_total(); id++) {
+            if (!scenario_request_is_ongoing(id)) {
+                continue;
+            }
+            open++;
+            if (scenario_request_can_comply(id)) {
+                scenario_request_dispatch(id);
+                sent++;
+                append(report, size, "- sent Caesar's request %u.\n", id);
+            }
+        }
+        if (!sent) {
+            append(report, size, open ? "- send_request: %d open request(s), the warehouses cannot fill any yet.\n" :
+                "- send_request: Caesar has no open request.\n", open);
+        }
+        return 1;
+    }
+    const char *near = jstr(order, "near");
+    int has_xy = cJSON_IsNumber(cJSON_GetObjectItem(order, "x")) && cJSON_IsNumber(cJSON_GetObjectItem(order, "y"));
+    if (!has_xy && strcmp(near, "granary") && strcmp(near, "warehouse")) {
+        append(report, size, "- %s: give the target tile as \"x\" and \"y\" (or \"near\":\"granary\"/\"warehouse\").\n", what);
+        return 1;
+    }
+    recipe_step(order, jint(order, "x", 0), jint(order, "y", 0), report, size);
+    return 1;
+}
+
 int plays_recipe_run(const char *name, char *report, size_t size)
 {
     const cJSON *list = recipe_list();

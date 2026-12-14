@@ -31,4 +31,19 @@ int agent_recipe_valid(const struct cJSON *recipe, const struct cJSON *book, cha
 /** Appends up to max entries (notes or recipes) that match every word, to out as JSON lines. Returns the count. */
 int agent_search(const struct cJSON *entries, const char *words, int max, char *out, size_t size);
 
+/** The date as the player sees it: "May 268 BC" (year < 0 is BC, month 0 = January). */
+void agent_date_text(int year, int month, char *out, size_t size);
+
+/** Months from (y0,m0) to (y1,m1). */
+int agent_months_between(int y0, int m0, int y1, int m1);
+
+/** Takes the next ';'-separated part from *cursor (trimmed) into out; advances the cursor. Returns 0 when no part is left. */
+int agent_next_part(const char **cursor, char *out, size_t size);
+
+/**
+ * Revises a note in place from {"note":..,"confidence":low|medium|high,"evidence":..}: note and confidence replace,
+ * evidence is appended after " | ". The id is kept. Returns 1 if something changed, else error.
+ */
+int agent_note_edit(struct cJSON *note, const struct cJSON *fields, char *error, size_t error_size);
+
 #endif // FORK_AGENT_PARSE_H

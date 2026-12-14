@@ -1929,3 +1929,28 @@ Gaps it found in the tools:
 - There is no order to send Caesar's request; the old `send_requests` was only in the llm chooser.
 - Dates print as BC years.
 - The rescue loan arrives without the agent seeing why.
+
+### M2 fixes: orders, batched looks, predictions, journal (14 December)
+
+Fixes for the gaps the first Sonnet run found. Code: `agent.c`, `agent_parse.c` (pure parts, unit-tested), `plays_order` in
+`plays.c`, one dispatch line in `controls.c`. All are in `menu` and in `tools/agent/demo.sh` (runs clean).
+
+- **Recipe blocks as orders** (`act`, `try`, `dry`): `{"do":"clear_for","type":"theater","x":60,"y":60,"max_cost":200}`,
+  `{"do":"demolish","types":["well"],"x":60,"y":60,"radius":2,"max":1}`, `{"do":"build","type":"well","x":60,"y":60,"reach":true}`,
+  `{"do":"aqueduct","from":"reservoir","to":"target","x":60,"y":60}`. The target is x,y (or `"near":"granary"|"warehouse"`).
+  The old `build` with `what` is unchanged.
+- **Caesar's request:** `act {"orders":[{"do":"send_request"}]}` -> `- sent Caesar's request 0.` or `- send_request: Caesar has no open request.`
+- **Batched looks:** `c3 look "status; housing; advisor finance"` -> screens one after another, each after a `== name` line (cap 12,000 chars).
+- **Dates:** `Date: Dec 268 BC (month 1 of your governorship)` in `look status` and `advance` (month 1 = the server's start).
+- **Other money:** `advance` adds `Other money: +9000 donations and gifts -100 tribute to Rome.` (donations, sundries = theft, fines and
+  gifts sent, tribute, loan interest) from the finance overview's this-year fields, also across a year change.
+- **Notes:** `c3 memory edit-note <id> '{"note":"...","evidence":"...","confidence":"high"}'` -> `Revised note 'id'.` Note and
+  confidence replace; evidence is appended after " | "; the id stays.
+- **Predictions:** `c3 predict 'House level passes 6.5 within a year'` -> `Stored prediction 1 (Dec 268 BC).` with a snapshot (house
+  level, treasury, people, mood); `c3 review` prints those 6 or more months old: `#1 (Dec 268 BC, 24 months ago): ... then: ... now: ...`.
+  Kept in `predictions.json` in the agent dir.
+- **Journal:** `c3 journal add 'Year 1: built wells; watch the clay.'` -> `Journal entry 1 added.`; `c3 journal` prints the last 10 as
+  `[Dec 268 BC (month 1 of your governorship)] text`. Kept in `journal.json` in the agent dir.
+
+Not done: the order blocks give no target default (x,y are required); `reach` only matters for 1-tile and sized builds the recipe
+way; a new run in the same dir right after `quit` can answer from the old game, so wait for it to exit (demo.sh does).

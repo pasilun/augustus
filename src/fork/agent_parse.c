@@ -185,3 +185,85 @@ int agent_search(const cJSON *entries, const char *words, int max, char *out, si
     }
     return found;
 }
+
+void agent_date_text(int year, int month, char *out, size_t size)
+{
+    static const char *names[12] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+    if (month < 0 || month > 11) {
+        month = 0;
+    }
+    if (year < 0) {
+        snprintf(out, size, "%s %d BC", names[month], -year);
+    } else {
+        snprintf(out, size, "%s %d AD", names[month], year);
+    }
+}
+
+int agent_months_between(int y0, int m0, int y1, int m1)
+{
+    return (y1 * 12 + m1) - (y0 * 12 + m0);
+}
+
+int agent_next_part(const char **cursor, char *out, size_t size)
+{
+    const char *p = *cursor;
+    while (*p == ' ' || *p == ';' || *p == '\n') {
+        p++;
+    }
+    if (!*p) {
+        *cursor = p;
+        return 0;
+    }
+    const char *end = p;
+    while (*end && *end != ';') {
+        end++;
+    }
+    const char *last = end;
+    while (last > p && (last[-1] == ' ' || last[-1] == '\n')) {
+        last--;
+    }
+    size_t n = (size_t) (last - p);
+    if (n >= size) {
+        n = size - 1;
+    }
+    memcpy(out, p, n);
+    out[n] = 0;
+    *cursor = end;
+    return 1;
+}
+
+int agent_note_edit(cJSON *note, const cJSON *fields, char *error, size_t error_size)
+{
+    if (!cJSON_IsObject(fields)) {
+        snprintf(error, error_size, "give the fields as JSON: {\"note\":..,\"evidence\":..,\"confidence\":..}");
+        return 0;
+    }
+    const char *text = jstr(fields, "note"), *evidence = jstr(fields, "evidence"), *conf = jstr(fields, "confidence");
+    if (!*text && !*evidence && !*conf) {
+        snprintf(error, error_size, "nothing to change; give \"note\", \"evidence\" or \"confidence\"");
+        return 0;
+    }
+    if (strlen(text) > 600) {
+        snprintf(error, error_size, "\"note\" is over 600 characters; say it shorter");
+        return 0;
+    }
+    if (*conf && strcmp(conf, "low") && strcmp(conf, "medium") && strcmp(conf, "high")) {
+        snprintf(error, error_size, "\"confidence\" is low, medium or high");
+        return 0;
+    }
+    if (*text) {
+        cJSON_ReplaceItemInObject(note, "note", cJSON_CreateString(text));
+    }
+    if (*conf) {
+        cJSON_DeleteItemFromObject(note, "confidence");
+        cJSON_AddStringToObject(note, "confidence", conf);
+    }
+    if (*evidence) {
+        char joined[1600];
+        const char *old = jstr(note, "evidence");
+        snprintf(joined, sizeof(joined), "%s%s%.600s", old, *old ? " | " : "", evidence);
+        cJSON_DeleteItemFromObject(note, "evidence");
+        cJSON_AddStringToObject(note, "evidence", joined);
+    }
+    return 1;
+}

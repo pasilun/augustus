@@ -4,7 +4,7 @@ import json, os, sys, time
 
 def main():
     if len(sys.argv) < 2:
-        print("usage: c3 <tool> [args...]   tools: look act menu dry try advance memory quit", file=sys.stderr)
+        print("usage: c3 <tool> [args...]   tools: look act menu dry try advance memory predict review journal quit", file=sys.stderr)
         return 1
     d = os.environ.get("FORK_AGENT_DIR") or (open("/tmp/c3-agent-dir").read().strip() if os.path.exists("/tmp/c3-agent-dir") else "")
     if not d:
