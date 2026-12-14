@@ -1741,3 +1741,61 @@ to Patrik is short.
    tryout checks it on two saves, and it goes into `tools/plays/recipes.json`.
 5. **New plays:** water (reservoir and aqueduct), school and library, the actor colony with its theater as a chain,
    and festivals for an angry god. Each is kept only if the bench does not get worse.
+
+### Decided: Sonnet learns and acts (Patrik, 14 December)
+
+This replaces "Plan: continuing in the cloud". Hand-written plays do not scale: house level is about 6 of 19, and
+water, the army, requests, festivals, scenario goals and founding a city are untouched. From now on the code gives
+Sonnet hands, eyes and feedback. Sonnet decides and learns, and the playbook carries what it learns from city to
+city.
+
+**Tiers:**
+- Strategist (Sonnet; Opus when stuck), yearly: goals, priorities, budget, settings, and a prediction.
+- Operator (Haiku or Sonnet), quarterly: carries out the plan with recipes and blocks, and handles small surprises.
+- Learner (Sonnet), after each year: compares prediction with outcome, then writes or edits recipes and notes.
+- The game (free): guardrails, execution, dry run, tryout.
+
+**Hands:** the player's controls (`controls.c`), plus reliability helpers, the remaining code work:
+- a site search over the building's walker reach, not a fixed 8 tiles
+- clear-for-site and demolish-near
+- an aqueduct line from a reservoir
+- every refusal names the cause and the nearest valid plots
+
+Later: military and laying out whole housing blocks.
+
+**Eyes:**
+- The advisor screens, overlays, housing groups, risks and chains as text.
+- Reading game state for what the screens lack: walker reach, stock flows.
+- A cropped city screenshot (`cityshot.sh`), on demand only, for layout questions; about 1,500-2,000 tokens.
+
+**Feedback loops:**
+1. The action report.
+2. The dry run.
+3. The tryout.
+4. Since last time: groups, books and ratings.
+5. Year on year: books, trade by good.
+6. City to city: which recipes helped on which saves.
+
+**Playbook** (`tools/plays/`):
+- `recipes.json`: how to do something, from the blocks.
+- `notes.json`: why. Short cause-and-effect notes, each with evidence (run, numbers) and a confidence.
+- How notes change:
+  - Each yearly answer states a prediction, and the learner checks it a year later.
+  - A surprise leads to a new or revised note.
+  - A note used in a decision that worked gains confidence; a contradicted one is revised.
+  - Only notes relevant to the situation go into a brief, and the file has a size cap.
+
+**Measure:**
+- House level on the bench saves, and the same playbook on held-out saves.
+- Coverage: the share of stuck people whose reason has a recipe that works.
+
+**Cost:**
+- Play: recipes run free, and a yearly Sonnet decision is under 1 cent.
+- Development: the blocks once, then learning runs as Sonnet helpers in the cloud.
+
+**Steps:**
+1. **Hands:** audit the controls and add the reliability helpers. Turn hand plays into recipes where they fit.
+2. **Eyes:** the yearly brief gains since-last-time, relevant notes and an on-demand screenshot crop.
+3. **Playbook:** `notes.json` seeded from what the runs taught, and predictions in the yearly answers.
+4. **Learning campaign:** Sonnet helpers learn on 21-25 and 21-40, then the frozen playbook is tested on 21-30
+   and 21-43.

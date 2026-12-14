@@ -106,7 +106,12 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
-**Start here (13 December, bench):** `tools/plays/bench.sh` (one row per save and chooser, ~3.5 minutes) and the first
+**Start here (14 December):** Patrik decided that Sonnet learns and acts: the code gives it hands, eyes and feedback
+loops, and a playbook of recipes plus cause-and-effect notes grows (FORK.md "Decided: Sonnet learns and acts"). The
+notes are seeded in `tools/plays/notes.json`. Work the four steps in order; step 1 (hands) is first. Learning runs
+are fresh Sonnet helpers in the cloud.
+
+**Earlier (13 December, bench):** `tools/plays/bench.sh` (one row per save and chooser, ~3.5 minutes) and the first
 play fixes are in FORK.md "Benchmark and play fixes" (road join fix, theft guardrail and wages reserve kept; tree
 clearing dropped; theaters on 21-40 still missing). Next: steps 3-5 of FORK.md "Handover (13 December, end of
 session)". Open question for Patrik: run Sonnet tests on his Mac through the game's own provider by default?
