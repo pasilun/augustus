@@ -845,6 +845,8 @@ static void run_empire_step1(const char *saved)
     remove(bare);
 }
 
+static int selftest_quick; // FORK_SELFTEST_QUICK: the AI and old-city events are not produced
+
 static void check_playlog(void)
 {
     const char *path = fork_playlog_path();
@@ -876,8 +878,12 @@ static void check_playlog(void)
     check(lines > 0 && malformed == 0, "every play log line is one JSON object");
     for (size_t i = 0; i < sizeof(EVENTS) / sizeof(EVENTS[0]); i++) {
         char what[96];
+        int needed = !selftest_quick || strcmp(EVENTS[i], "game_started") == 0 || strcmp(EVENTS[i], "month") == 0 ||
+            strcmp(EVENTS[i], "game_saved") == 0;
         snprintf(what, sizeof(what), "the play log has a %s line", EVENTS[i]);
-        check(found[i] > 0, what);
+        if (needed) {
+            check(found[i] > 0, what);
+        }
     }
 }
 
@@ -963,7 +969,15 @@ int fork_selftest_run(void (*pump_window_events)(void))
     int months = game_time_total_months();
     check(months >= start_months + SELFTEST_MONTHS, "ran game months");
 
-    int emperor = fork_emperor_ai_enabled();
+    // FORK_SELFTEST_QUICK=1: skip the parts that wait in real time for the AI worker or the old cities' background
+    // copy (the Emperor's letters, old cities, Empire mode); city management, screens, controls and saves still run
+    const char *quick_text = getenv("FORK_SELFTEST_QUICK");
+    int quick = quick_text && *quick_text && *quick_text != '0';
+    selftest_quick = quick;
+    if (quick) {
+        printf("[fork selftest] quick: Emperor letters, old cities and Empire mode skipped\n");
+    }
+    int emperor = !quick && fork_emperor_ai_enabled();
     int letters = 0, chronicle = 0;
     if (emperor) {
         check(wait_for_ai(), "AI worker finished");
@@ -1061,7 +1075,9 @@ int fork_selftest_run(void (*pump_window_events)(void))
     if (grown && *grown) {
         run_screens();
         run_controls();
-        run_oldcity();
+        if (!quick) {
+            run_oldcity();
+        }
     }
     char oldcity_name[OLDCITY_NAME_LENGTH] = "";
     int oldcity_quarters = -1, oldcity_save_len = 0, oldcity_people = 0;
@@ -1116,10 +1132,10 @@ int fork_selftest_run(void (*pump_window_events)(void))
     check(game_file_load_saved_game(filename) == FILE_LOAD_SUCCESS, "load second save");
     check(fork_meta_save_count() == saves + 2, "META save count after the second save restored from file");
 
-    if (oldcity_quarters >= 0) {
+    if (oldcity_quarters >= 0 && !quick) {
         run_oldcity_keep_paths(filename, name);
     }
-    if (grown && *grown) {
+    if (grown && *grown && !quick) {
         run_empire_step1(dir_get_file_at_location(grown, PATH_LOCATION_SAVEGAME));
     }
     remove(filename);

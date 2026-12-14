@@ -2125,3 +2125,20 @@ predictions, merged one pair, and wrote lessons the next player read. Some notes
 2. The fixed overhead per helper dominates the cost. Fewer, longer helpers (two or three years each, with the
    journal) are cheaper. On the Mac, with prompt caching through OpenRouter, the overhead mostly disappears.
 3. The tools still let builds land on plots with no road: `clear_for`, and `reach` for markets and libraries.
+
+### A quick self-test (14 December)
+
+The full self-test takes about 5 minutes but only about 8 seconds of processor time. The rest is waiting in real
+time for the AI worker (the Emperor's letters) and for the old cities' background copy. Each wait polls every 20
+ms, for up to 2 minutes per check.
+
+`tools/test/selftest.sh --quick [save]` sets `FORK_SELFTEST_QUICK=1`. It skips:
+- the Emperor's letters
+- the old cities
+- Empire mode step 1
+
+It still runs the months of play, the screens and the controls, the save and load round trips, and the play log
+(only its game events). It takes about 1.5 seconds and passes 46 checks on 21-43; the full test passes 222.
+
+Use quick for city-management and agent changes. Run the full test when the Emperor, the old cities, Empire mode or
+upstream hooks change, and before any push to `empire`.
