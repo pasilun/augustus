@@ -1719,3 +1719,25 @@ under 40 and tax is above 5%). The rule chooser keeps a year's wages in reserve 
 clearing trees and rubble for a plot when `find_site` finds nothing: no gain seen (21-40 tryout 6.88 with it, 6.58
 without, but treasury and the other saves a wash), so the code is removed; the theater gap on 21-40 stays open. The
 rule chooser still collapses 21-40 and stays below tryout; the tryout chooser is the one to build on.
+
+### Plan: continuing in the cloud (14 December)
+
+Patrik: keep working in cloud sessions. The cloud cannot reach OpenRouter from the game. So a model governor runs as
+a fresh Sonnet helper that sees only the yearly briefs (`tools/plays/llm/run.sh` and `brief.sh`) and writes
+`year-N.json`. It never reads the code. That is 5 short turns per save, about 30-50k helper tokens, and no chat
+pasting.
+
+Each step is one helper with a tight brief. `tools/plays/bench.sh` is the gate. Results go in FORK.md, and the reply
+to Patrik is short.
+1. **Fix the regressions the bench showed:** 21-25 tryout fell from 5.96 to 5.69 (treasury 6,319 to 520); the rule
+   chooser collapses on 21-40 and went into debt on 21-43. Find the cause in the quarter reports and books, fix it
+   or revert, then rerun the bench.
+2. **Theater and other lift sites:** when nothing fits within 8 tiles, look further along the road network as far
+   as the building's walkers reach. If still nothing fits, use the plaza-on-road trick or replace one low house next
+   to the group: a player does this, and the tryout judges it. The gate is 21-40's entertainment group.
+3. **The model governor in the cloud:** a Sonnet helper governs 21-25 (now with docks) and 21-30 (held out) for 5
+   years through the briefs. Compare with tryout on the bench rows.
+4. **The learner loop:** for a stuck group no play covers, a helper writes a recipe from the building blocks, the
+   tryout checks it on two saves, and it goes into `tools/plays/recipes.json`.
+5. **New plays:** water (reservoir and aqueduct), school and library, the actor colony with its theater as a chain,
+   and festivals for an angry god. Each is kept only if the bench does not get worse.
