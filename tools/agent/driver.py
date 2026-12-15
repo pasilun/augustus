@@ -105,6 +105,7 @@ class Run:
         self.script_pos = st.get("script_pos", 0)
         self.used = st.get("used", {})    # year -> number of strategist calls on request
         self.ask = ""                     # the turn model's escalation reason this quarter
+        self.turn_now = self.turns_done + 1
 
     def save_state(self):
         json.dump({"turns": self.turns_done, "dollars": self.dollars, "stats": self.stats, "plan": self.plan,
@@ -238,10 +239,13 @@ class Run:
             if o:
                 if isinstance(o, str):
                     o = json.loads(o)
-                return self.c3("act", json.dumps({"orders": o} if isinstance(o, list) else o))
-            if r:
-                return self.c3("act", "recipe " + str(r))
-            return "ERROR: give orders or recipe"
+                out = self.c3("act", json.dumps({"orders": o} if isinstance(o, list) else o))
+            elif r:
+                out = self.c3("act", "recipe " + str(r))
+            else:
+                return "ERROR: give orders or recipe"
+            self.ledger_add(o if isinstance(o, list) else (o.get("orders", []) if isinstance(o, dict) else []), r, out)
+            return out
         if name == "memory_search":
             return self.c3("memory", "search", str(g("words")))
         if name == "escalate":
@@ -365,10 +369,12 @@ class Run:
         j = self.journal_tail()
         notes = self.notes_for(housing)
         return ("Turn %d (quarter %d of year %d; %d turns in all). Every turn ends with three months passing.\n\n"
-                "== Plan (latest review)\n%s\n\n%s\n\n"
+                "== Plan (latest review)\n%s\n\n== Trends (end of each quarter)\n%s\n\n"
+                "== Your orders and what followed (judge your own work: did it move the group it aimed at?)\n%s\n\n%s\n\n"
                 "== Last advance report\n%s\n\n== Your last journal entries\n%s\n\n"
                 "== Playbook notes that match the housing problems\n%s\n") % (
-            turn, (turn - 1) % QUARTERS + 1, (turn - 1) // QUARTERS + 1, self.a.years * QUARTERS, self.plan or "(none yet: act on the biggest housing group, money and food)", look,
+            turn, (turn - 1) % QUARTERS + 1, (turn - 1) // QUARTERS + 1, self.a.years * QUARTERS, self.plan or "(none yet: act on the biggest housing group, money and food)",
+            self.trends_text(), self.ledger_text(), look,
             r[0]["text"] if r else "(none yet)",
             "\n".join(j) if j else "(none yet)", "\n".join(notes) if notes else "(no match)")
 
@@ -379,8 +385,9 @@ class Run:
                 "memory_confidence it up or down; you may add ONE short general note (memory_add_note) for a real surprise. "
                 "Then journal_add one entry that starts 'Lessons and plan for next year:' with what worked, what did not and "
                 "two or three concrete priorities, then end_turn. Put all tool calls in the first reply.\n\n"
+                "== Trends\n%s\n\n== Orders this year and what followed\n%s\n\n"
                 "== review (predictions)\n%s\n\n== memory tidy\n%s\n\n== The year's advance reports\n%s\n") % (
-            turn, self.c3("review")[:2500], self.c3("memory", "tidy")[:1500], reps)
+            turn, self.trends_text(4), self.ledger_text(4), self.c3("review")[:2500], self.c3("memory", "tidy")[:1500], reps)
 
     def strategist_message(self, turn, why):
         reps = "\n\n".join(r["text"][:1200] for r in self.reports(4)) or "(none)"
@@ -388,12 +395,102 @@ class Run:
                 "confidence of notes this year confirmed or contradicted, add a short general note for a surprise, merge "
                 "true duplicates), then journal_add one entry that starts 'Plan for next year:' with two or three concrete "
                 "priorities that answer the reason, then end_turn. You have two replies, so put all tool calls in the "
-                "first.\n\n== status\n%s\n\n== review (predictions)\n%s\n\n== memory list\n%s\n\n== memory tidy\n%s\n\n"
+                "first.\n\n== status\n%s\n\n== Trends\n%s\n\n== Orders and what followed (last 12 quarters)\n%s\n\n== review (predictions)\n%s\n\n== memory list\n%s\n\n== memory tidy\n%s\n\n"
                 "== The latest advance reports\n%s\n\n== Plan so far\n%s\n") % (
-            turn, why, self.c3("look", "status")[:1500], self.c3("review")[:2500], self.c3("memory", "list")[:2500],
+            turn, why, self.c3("look", "status")[:1500], self.trends_text(12), self.ledger_text(12), self.c3("review")[:2500], self.c3("memory", "list")[:2500],
             self.c3("memory", "tidy")[:1500], reps, self.plan or "(none)")
 
-    # ---- triggers for the strategist
+    # ---- feedback: what the governor did and what changed (facts from the game, no rules)
+    def ledger_add(self, orders, recipe, out):
+        h = self.history()
+        rec = {"turn": self.turn_now, "month": h[-1].get("gm_month") if h else None, "recipe": recipe or "",
+               "orders": [{k: v for k, v in o.items() if k in ("do", "what", "type", "x", "y", "value", "reach")}
+                          for o in orders if isinstance(o, dict)],
+               "result": [l.strip() for l in (out or "").splitlines() if l.strip().startswith("-")][:12]}
+        with open(os.path.join(self.dir, "ledger.jsonl"), "a") as f:
+            f.write(json.dumps(rec) + "\n")
+
+    def ledger(self):
+        p = os.path.join(self.dir, "ledger.jsonl")
+        return [json.loads(l) for l in open(p)] if os.path.exists(p) else []
+
+    @staticmethod
+    def need_name(text):
+        t = re.sub(r"\s+", " ", text).strip()
+        t = re.sub(r"^This house cannot evolve[.,]?\s*(as it\s+|It\s+)?", "", t, flags=re.I)
+        t = re.sub(r"^You need to improve the ", "improve the ", t)
+        return t[:70]
+
+    @classmethod
+    def needs_map(cls, row):
+        return {cls.need_name(g["text"]): g["houses"] for g in (row or {}).get("needs", [])}
+
+    def trends_text(self, n=8):
+        h = [r for r in self.history() if "level" in r][-(n + 1):]
+        if not h:
+            return "(no history yet)"
+        lines = ["date | house level | people | treasury (change) | income/expenses this year | unemployed | biggest waiting group"]
+        prev = None
+        for r in h:
+            d = "" if prev is None else " (%+d)" % (r["treasury"] - prev["treasury"])
+            top = max(r.get("needs", []), key=lambda g: g["houses"], default=None)
+            lines.append("%s | %.2f | %d | %d%s | %s/%s | %s%% | %s" % (
+                r.get("date", "?"), r["level"], r.get("people", 0), r["treasury"], d, r.get("income", "?"),
+                r.get("expenses", "?"), r.get("unemployment", "?"),
+                ("%d houses: %s" % (top["houses"], self.need_name(top["text"])[:60])) if top else "-"))
+            prev = r
+        return "\n".join(lines)
+
+    def ledger_text(self, quarters=8):
+        """Each recent turn: the orders, where things landed (and how far from the aim), and what changed by the next quarter."""
+        led = self.ledger()
+        if not led:
+            return "(no orders yet)"
+        h = [r for r in self.history() if "level" in r]
+        by_month = {r.get("gm_month"): i for i, r in enumerate(h)}
+        first = max(1, self.turn_now - quarters)
+        out, counts = [], {}
+        for e in led:
+            for o in e["orders"]:
+                k = (o.get("do"), o.get("what") or o.get("type"), o.get("x"), o.get("y"))
+                if k[1]:
+                    counts[k] = counts.get(k, 0) + 1
+        for t in range(first, self.turn_now):
+            es = [e for e in led if e["turn"] == t]
+            if not es:
+                continue
+            aims = [(o["x"], o["y"]) for e in es for o in e["orders"] if isinstance(o.get("x"), int) and isinstance(o.get("y"), int)]
+            parts = []
+            for e in es:
+                if e["recipe"]:
+                    parts.append("recipe " + e["recipe"])
+                for o in e["orders"]:
+                    what = o.get("what") or o.get("type") or o.get("value", "")
+                    k = (o.get("do"), o.get("what") or o.get("type"), o.get("x"), o.get("y"))
+                    rep = counts.get(k, 1)
+                    parts.append("%s %s%s%s" % (o.get("do"), what, " aimed at (%s,%s)" % (o["x"], o["y"]) if "x" in o else "",
+                                               " [ordered %d times in this run]" % rep if rep > 1 else ""))
+                for l in e["result"]:
+                    m = re.search(r"\bat \((\d+),(\d+)\)", l)
+                    off = ""
+                    if m and aims and re.search(r"built|cleared", l) and "not built" not in l and "tiles from" not in l:
+                        x, y = int(m.group(1)), int(m.group(2))
+                        dist = min(abs(x - a) + abs(y - b) for a, b in aims)
+                        off = " [%d tiles from the aim%s]" % (dist, ", far" if dist > 8 else "")
+                    parts.append("  " + l[:150] + off)
+            # what changed over the quarter after the turn
+            i = by_month.get(es[0]["month"])
+            change = ""
+            if i is not None and i + 1 < len(h):
+                a, b = h[i], h[i + 1]
+                na, nb = self.needs_map(a), self.needs_map(b)
+                moved = ["%s %d->%d" % (k[:55], na.get(k, 0), nb.get(k, 0)) for k in sorted(set(na) | set(nb), key=lambda k: -max(na.get(k, 0), nb.get(k, 0)))[:4]]
+                change = "  => next quarter: house level %.2f->%.2f, treasury %+d; waiting groups: %s" % (
+                    a["level"], b["level"], b["treasury"] - a["treasury"], "; ".join(moved) or "-")
+            out.append("Turn %d:\n  " % t + "\n  ".join(parts) + ("\n" + change if change else ""))
+        return "\n".join(out) or "(no orders in the last %d turns)" % quarters
+
+    # ---- the strategist
     def history(self):
         p = os.path.join(self.dir, "history.jsonl")
         if not os.path.exists(p):
@@ -442,6 +539,7 @@ class Run:
             try:
                 while self.turns_done < total:
                     turn = self.turns_done + 1
+                    self.turn_now = turn
                     self.conversation(self.a.model, system, self.play_message(turn), PLAY_TOOLS, turn, "play")
                     rep = self.c3("advance", str(MONTHS))
                     open(os.path.join(self.dir, "reports.jsonl"), "a").write(json.dumps({"turn": turn, "text": rep}) + "\n")
@@ -449,6 +547,7 @@ class Run:
                         stopped = "advance failed: " + rep[:100]
                         break
                     self.turns_done = turn
+                    self.turn_now = turn + 1
                     self.save_state()
                     status = [l for l in self.c3("look", "status").splitlines() if l.strip() and not l.startswith("==")]
                     print("turn %d done: %s" % (turn, " / ".join(status[:2])[:220] if status else rep.splitlines()[0][:160]))

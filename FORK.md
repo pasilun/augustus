@@ -2360,3 +2360,15 @@ The workflow now saves the playbook at the end of every run (also after a failur
 ### Sonnet reviews every 3 years (15 December, Patrik)
 
 `--strategist-every` now defaults to 3 (workflow input and `run_cities.sh` too); `escalate` stays. In a 5-year run Sonnet reviews at the end of year 3, plus any escalation. Reason: in the 5-year run with no fixed triggers Haiku never escalated and house level slid from 6.67 to 6.51 in years 4-5. Not yet run.
+
+### Feedback: trends and an order ledger (15 December)
+
+Why: in the 10-year run (49502263771) Haiku ordered "theater near (66,62)" almost every quarter; `clear_for` placed each one 10-25 tiles away, so the waiting houses stayed waiting while upkeep and workers drained the city (treasury 9,000 to 56, house level 6.65 at year 4 to 5.67 at year 6). Each turn is a fresh conversation, so nothing showed it the repeat.
+
+Built (eyes, no rules):
+- `history.jsonl` rows now also carry income and expenses this year, wages, construction, unemployment and the housing screen's groups (`needs`: text, houses, declining).
+- The driver writes `ledger.jsonl` (each act: orders and result lines). Every turn's message has "Trends" (last 8 quarters: level, people, treasury and its change, income/expenses, unemployment, biggest waiting group) and "Your orders and what followed" (each order, how many times it was ordered in the run, where it landed and how many tiles from the aim, then the next quarter's level, treasury and waiting-group counts before -> after). The year-end review sees 4 quarters, the strategist 12.
+- `clear_for` reports the distance from the aim and how many garden and plaza tiles it removed.
+- Workflow input `fresh_playbook` (a baseline from the code's playbook; it does not save).
+
+Checked: fork_tests 418/0, selftest --quick 42/0, offline scripted driver test, and a scripted run showing the ledger (theaters 16-25 tiles from the aim, groups 30->30). Not yet run with a model.

@@ -440,6 +440,17 @@ static int clear_for(building_type t, int cx, int cy, int radius, int max_cost, 
         list_road_plots(t, cx, cy, radius, main_net, report, size);
         return 0;
     }
+    int gardens = 0, plazas = 0;
+    for (int j = 0; j < s; j++) {
+        for (int i = 0; i < s; i++) {
+            int o = map_grid_offset(bx + i, by + j);
+            if (map_terrain_is(o, TERRAIN_GARDEN)) {
+                gardens++;
+            } else if (map_terrain_is(o, TERRAIN_ROAD)) {
+                plazas++;
+            }
+        }
+    }
     if (bcost) {
         clear_rect(bx, by, s);
     }
@@ -449,7 +460,13 @@ static int clear_for(building_type t, int cx, int cy, int radius, int max_cost, 
         append(report, size, "- clear_for %s at (%d,%d): clearing left '%s'; not built.\n", name, bx, by,
             holding_vanilla_why_not_clear(bx, by, s));
     } else {
-        append(report, size, "- cleared the plot (about %d Dn) for %s at (%d,%d).\n", bcost, name, bx, by);
+        append(report, size, "- cleared the plot (about %d Dn) for %s at (%d,%d), %d tiles from (%d,%d)", bcost, name, bx, by,
+            abs(bx - cx) + abs(by - cy), cx, cy);
+        if (gardens || plazas) {
+            append(report, size, "; removed %d garden and %d plaza tiles (the houses around lose their desirability)",
+                gardens, plazas);
+        }
+        append(report, size, ".\n");
         ok = 1;
         if (needs_workers(t) && plot_network(bx, by, s) != main_net) {
             ok = connect(bx, by, s, main_net, report, size);

@@ -27,6 +27,9 @@ on:
       reasoning:
         description: Reasoning effort (low, medium, high or empty = off)
         default: ''
+      fresh_playbook:
+        description: Start from the playbook in the code (tools/plays) instead of the saved one, and do not save (a baseline run)
+        default: 'false'
       max_dollars:
         description: Spending limit per city, in dollars
         default: '0.10'
@@ -100,13 +103,13 @@ jobs:
         run: |
           export C3_DATA="$RUNNER_TEMP/c3game"
           # start from the playbook saved by the last run, if there is one
-          [ -f c3-data/playbook/notes.json ] && export PLAYBOOK="$GITHUB_WORKSPACE/c3-data/playbook" && echo "starting from the saved playbook: $(grep -c '"id"' c3-data/playbook/notes.json) notes"
+          [ "${{ inputs.fresh_playbook }}" != "true" ] && [ -f c3-data/playbook/notes.json ] && export PLAYBOOK="$GITHUB_WORKSPACE/c3-data/playbook" && echo "starting from the saved playbook: $(grep -c '"id"' c3-data/playbook/notes.json) notes"
           mapfile -t SAVE_LIST < <(printf '%s\n' "$SAVES" | tr ',' '\n' | sed 's/^ *//; s/ *$//' | grep -v '^$')
           cd augustus
           tools/agent/run_cities.sh "$GITHUB_WORKSPACE/results" "${SAVE_LIST[@]}"
 
       - name: Save the playbook (private repo)
-        if: always()
+        if: always() && inputs.fresh_playbook != 'true'
         run: |
           set -e
           N=$(ls -d results/*/playbook 2>/dev/null | head -1)

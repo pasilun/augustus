@@ -711,6 +711,22 @@ static void write_history(int is_start)
     cJSON_AddNumberToObject(o, "last_theft", city_data.finance.stolen_last_year);
     cJSON_AddNumberToObject(o, "last_taxes", last_y->income.taxes);
     cJSON_AddNumberToObject(o, "last_tribute", last_y->expenses.tribute);
+    cJSON_AddNumberToObject(o, "income", this_y->income.total);
+    cJSON_AddNumberToObject(o, "expenses", this_y->expenses.total);
+    cJSON_AddNumberToObject(o, "wages_paid", this_y->expenses.wages);
+    cJSON_AddNumberToObject(o, "construction", this_y->expenses.construction);
+    cJSON_AddNumberToObject(o, "unemployment", city_labor_unemployment_percentage());
+    // the housing screen's groups (what houses wait for), so a turn can see whether its work moved them
+    static screens_house_need needs[8];
+    int nn = screens_house_needs(needs, 8);
+    cJSON *ga = cJSON_AddArrayToObject(o, "needs");
+    for (int k = 0; k < nn; k++) {
+        cJSON *g = cJSON_CreateObject();
+        cJSON_AddStringToObject(g, "text", needs[k].text);
+        cJSON_AddNumberToObject(g, "houses", needs[k].houses);
+        cJSON_AddNumberToObject(g, "declining", needs[k].declining);
+        cJSON_AddItemToArray(ga, g);
+    }
     char *text = cJSON_PrintUnformatted(o);
     if (text) {
         append_line("history.jsonl", text);
