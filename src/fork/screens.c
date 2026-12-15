@@ -227,6 +227,25 @@ static void finance(char *buf, size_t size)
             f->expenses.wages, f->expenses.construction, f->expenses.interest, f->expenses.salary,
             f->expenses.sundries, f->expenses.tribute, f->expenses.total, f->net_in_out, f->balance);
     }
+    // The money line: last year's books are the whole year, so read the run-rate from them
+    const finance_overview *l = years[0];
+    if (l->expenses.total > 0) {
+        const char *names_e[] = { "imports", "wages", "construction", "interest", "salary", "sundries", "tribute" };
+        int vals[] = { l->expenses.imports, l->expenses.wages, l->expenses.construction, l->expenses.interest,
+            l->expenses.salary, l->expenses.sundries, l->expenses.tribute };
+        int big = 0;
+        for (int i = 1; i < 7; i++) {
+            big = vals[i] > vals[big] ? i : big;
+        }
+        append(buf, size, "Money: last year income %d, spending %d (biggest line: %s %d), net %+d. One year's spending is "
+            "%d Dn; the treasury holds %.1f years of it.", l->income.total, l->expenses.total, names_e[big], vals[big],
+            l->net_in_out, l->expenses.total, (double) city_finance_treasury() / l->expenses.total);
+        if (l->net_in_out < 0) {
+            append(buf, size, " At that net the treasury lasts %d more quarters.",
+                (int) ((double) city_finance_treasury() / (-l->net_in_out / 4.0)));
+        }
+        append(buf, size, "\n");
+    }
 }
 
 static const char *trade_setting(resource_type r)

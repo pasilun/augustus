@@ -434,6 +434,25 @@
    "note": "A build at a hand-picked x,y is refused when no road touches the plot ('not built: no road beside the plot'), so the goods or service the house group waits for never arrives and house level stays flat. Do not pick coordinates from the map by eye: take them from the 'sites <building>' list, or use clear_for / build with reach, which only choose a plot a road reaches; after any build, check the act result for 'not built' before ending the turn and retry the same turn with a listed site.",
    "evidence": "21-40 tiered run, 5 years: 8 'not built: no road beside the plot' refusals in the truncated log (market 2, wheat_farm 2, clay_pit 2, pottery_workshop 1, theater 1), every year; house level flat near 6.7 from year 3. That this is the main cause of the flat level is a hypothesis, not tested.",
    "confidence": "low"
+  },
+  {
+   "id": "rule-treasury",
+   "topic": [
+    "money",
+    "treasury",
+    "tax",
+    "wages",
+    "income",
+    "expenses",
+    "finance",
+    "imports",
+    "exports",
+    "statues",
+    "gardens"
+   ],
+   "note": "Keep a reserve of about one year's spending (the Money line says how many years the treasury holds). If the treasury fell over the last two quarters, find the biggest spending line first; do not add staffed buildings until it is explained. Levers, cheapest first: tax collectors (forum) reaching untaxed houses; tax up to 8-9% (each 1% above 8% costs about 4 mood points; below mood 45 robbers start); stop imports that are not lifting a waiting group (furniture 200 Dn a load); sell what a route buys (weapons, oil). To lift desirability use statues, gardens and plazas: no workers, almost no running cost. One run on 21-40 held 6,500 Dn this way; another that built staffed venues and raised tax stepwise drained to 336.",
+   "evidence": "game rules (city/finance.c, city/sentiment.c) plus runs 49565441469 and 49569602654 on 21-40",
+   "confidence": "high"
   }
  ]
 }

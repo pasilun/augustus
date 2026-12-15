@@ -175,8 +175,10 @@ class Run:
         else:
             if not self.key:
                 raise SystemExit("OPENROUTER_API_KEY is not set")
+            # the strategist runs years apart, so a cache mark on its prompt would only pay the write premium
+            mark = {"cache_control": {"type": "ephemeral"}} if kind != "plan" else {}
             body = {"model": model, "messages": [{"role": "system", "content": [
-                        {"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]}] + self.cached(messages),
+                        dict({"type": "text", "text": system}, **mark)]}] + (self.cached(messages) if kind != "plan" else messages),
                     "tools": tools, "tool_choice": "auto", "usage": {"include": True},
                     "max_tokens": {"plan": 900, "review": 1000}.get(kind, 1200)}
             if self.a.reasoning:
@@ -353,13 +355,16 @@ class Run:
                         words += [w for w in ws if w not in words]
         return words
 
-    def rules_text(self):
+    CORE_RULES = ("rule-evolve-check", "rule-money-first", "rule-unchanged-order", "rule-treasury", "rule-tax-income",
+                  "rule-wages-cost", "rule-entertainment-points", "rule-market-supply", "rule-food")
+
+    def rules_text(self, core_only=False):
         """The fixed game-rule notes (rule-...), once in the cached system prompt instead of in every turn."""
         try:
             notes = json.load(open(os.path.join(self.a.playbook, "notes.json"))).get("notes", [])
         except (OSError, ValueError):
             return ""
-        rules = [n for n in notes if str(n.get("id", "")).startswith("rule-")]
+        rules = [n for n in notes if str(n.get("id", "")).startswith("rule-") and (not core_only or n["id"] in self.CORE_RULES)]
         return ("\n# Game rules (from the game's code; fixed)\n" + "\n".join("- %s: %s" % (n["id"], n["note"]) for n in rules) + "\n") if rules else ""
 
     ALWAYS = ()
@@ -551,7 +556,7 @@ class Run:
 
     def strategist(self, turn, system, why):
         # the strategist only plans and tidies notes: no controls sheet in its prompt (it never gives orders)
-        short = open(os.path.join(HERE, "driver-system.md")).read() + "\n" + self.rules_text()
+        short = open(os.path.join(HERE, "driver-system.md")).read() + "\n" + self.rules_text(core_only=True)
         self.conversation(self.a.review_model, short, self.strategist_message(turn, why), STRATEGIST_TOOLS, turn, "plan")
         self.save_state()
 
