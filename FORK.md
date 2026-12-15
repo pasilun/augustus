@@ -2338,3 +2338,9 @@ More Haiku, less Sonnet inside the same $0.10 for 5 years (`tools/agent/driver.p
   call about $0.02-0.025 (first one pays cache write), 2 scheduled = $0.05. Total about $0.11-0.12 before triggers, so the limit
   will likely cut the last turns or a trigger call; lower `strategist_every` use (4) or raise `max_dollars` if so. Not tested:
   real calls; read the first real TOTALS line.
+
+### First tiered run and the build cache (15 December)
+
+Run 49493246677 (Haiku quarters, Sonnet every 2 years or on a trigger, $0.10 limit, 21-40): house level 5.89 to 6.72 at month 49 (6.68 at 55), treasury about 5,500, mood 47, food 4 months. 67 model calls: Haiku 64 ($0.045), Sonnet 3 ($0.049), total $0.0937; 2.6 minutes of game time. The run stopped at month 55 of 60 because the next plan call would pass the limit. Sonnet was called twice by the "level fell two quarters" trigger. Haiku reached 6.7 and then stayed flat (housing group unchanged); the journal says so. Verified from the Actions log; not compared across repeated runs.
+
+The workflow now caches `augustus/build` by the code commit (actions/cache), so a repeat run on the same commit skips the build (about 50 s). Packages are still installed each run. Unverified until the second run on one commit shows a cache hit.

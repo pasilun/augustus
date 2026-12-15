@@ -1,4 +1,4 @@
-# Copy this file to .github/workflows/govern.yml in a PRIVATE repository (see README.md next to it).
+# Lives in the private pasilun/c3-data repo (data_repo: same). Source: pasilun/augustus tools/agent/ci/govern.yml.
 name: Govern cities
 on:
   workflow_dispatch:
@@ -53,12 +53,28 @@ jobs:
       - name: Install build packages
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-mixer-dev libcurl4-openssl-dev
 
+      - name: Find the code version
+        id: ver
+        working-directory: augustus
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the build (same code, same build)
+        id: buildcache
+        uses: actions/cache@v4
+        with:
+          path: augustus/build
+          key: build-${{ runner.os }}-${{ steps.ver.outputs.sha }}
+
       - name: Build the game
+        if: steps.buildcache.outputs.cache-hit != 'true'
         working-directory: augustus
         run: |
           cmake -B build -DCMAKE_BUILD_TYPE=Release
           cmake --build build -j 4 --target augustus
-          [ -e build/assets ] || ln -s ../res/assets build/assets
+
+      - name: Link the assets
+        working-directory: augustus
+        run: '[ -e build/assets ] || ln -s ../res/assets build/assets'
 
       - name: Unpack the game data
         run: |
