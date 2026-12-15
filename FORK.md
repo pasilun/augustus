@@ -2287,3 +2287,10 @@ journal, note add, confidence up all ran; runsum table and totals line printed; 
 **Not tested:** any real OpenRouter call (request shape, cache_control on a content block, `usage.cost` and `cached_tokens`
 field names, reasoning_details echo, tool-call JSON quirks, retries), the workflow itself on GitHub (package list copied from
 fork-tests.yml; Release build; data unpack), and the quality of `driver-system.md` as a prompt.
+
+### The workflow is installed (15 December)
+
+`Govern cities` now lives in the private `pasilun/c3-data` as `.github/workflows/govern.yml` (commit f3dcdca). Its
+defaults are `data_repo: same` and a small first run: 1 year on 21-40, a $1 limit, Sonnet 5.5, low reasoning. It
+needs the repository secret `OPENROUTER_API_KEY`, which Patrik adds. The source stays in
+`tools/agent/ci/govern.yml`, so copy changes across by hand.
