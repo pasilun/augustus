@@ -2248,3 +2248,42 @@ run (about 700k), for a better result.
    stops house level rising.
 2. Favour: the brief should show favour falling, with its causes, so the agent can act.
 3. Merge the good notes into the real playbook after a look.
+
+### The lean driver (15 December)
+
+`tools/agent/driver.py` (Python 3, standard library only) replaces the Claude Code helpers: one process plays a city through
+`c3` with an OpenRouter model, with no growing transcript. Built to run in GitHub Actions (`tools/agent/ci/`).
+
+**Design.** Half-year turns. Each turn is a fresh conversation: system prompt = `tools/agent/driver-system.md` (short: goal,
+guardrails, how to work a turn) + the game's `menu` sheet (fetched once; marked `cache_control: ephemeral`, so turns 2+ read it
+from cache), then one user message the driver builds. Model tools (OpenAI-style function tools via chat completions):
+`look`, `try`, `act` (orders or recipe), `memory_search`, `predict`, `journal_add`, `end_turn`. Several calls per reply run in
+order; at most 6 replies per turn; `end_turn` or the limit runs `c3 advance 6`. Every second turn a review turn (tools:
+`memory_add_note`, `memory_edit_note`, `memory_confidence`, `memory_merge`, `journal_add`, `end_turn`; no advance) with
+`--review-model`. `usage: {include: true}` is requested; `--reasoning low|medium|high` sets `reasoning.effort`; reasoning
+details are echoed back inside a turn. `--max-dollars` stops cleanly before the next call. The key is read from
+`OPENROUTER_API_KEY` only.
+
+**Per-turn user message:** `look "status; housing; ratings; advisor finance"`, the last advance report, the last 3 journal
+entries, and up to 10 playbook notes found by keyword searches for the housing groups' reasons (temple, food, pottery, ...).
+**Review message:** `c3 review`, `memory list`, `memory tidy`, the year's two advance reports.
+
+**Files in RUNDIR:** `driver.jsonl` (per call: turn, kind, model, input/output/cached tokens, cost, seconds, tool names),
+`trace.jsonl` (every message of every conversation), `reports.jsonl`, `driver_state.json` (turns done, spend; resume
+continues it), `summary.txt` (runsum table + `TOTALS:` line), plus the server's own `history.jsonl`, `journal.json`, etc.
+Re-running with the same `--dir` resumes (`start.sh --resume`) up to `--years` in total.
+
+**Run:** `tools/agent/driver.py --save "Syracusae 03-12-26 21-40.svx" --dir RUN --years 5 --playbook PB [--max-dollars 3]
+[--reasoning low] [--model ID] [--review-model ID]`. Several cities: `YEARS=5 MODEL=... tools/agent/run_cities.sh OUT "a.svx" "b.svx"`.
+Parallel games each get their own playbook copy: the server reads and rewrites `notes.json` whole, so a shared playbook would
+lose notes (no file locking exists). Notes are merged by hand afterwards. `--model scripted:FILE` replays a JSON list of
+tool-call lists (`[[{"name":"look","arguments":{"text":"status"}}], ...]`), then `end_turn`, for offline tests.
+CI: `tools/agent/ci/govern.yml` and `README.md` (install in a private repo; secrets `OPENROUTER_API_KEY`, `C3_DATA_TOKEN`).
+`start.sh` no longer fails when `/home/claude/c3runs` cannot be made.
+
+**Tested here (scripted model, no network):** 1 year on 21-40 (2 play turns, 1 review): look, try, memory search, act, predict,
+journal, note add, confidence up all ran; runsum table and totals line printed; resume to 2 years continued turn counting;
+`run_cities.sh` with 21-40 and 21-25 in parallel. `build/fork_tests`: 418 checks, 0 failures. Workflow YAML parses (pyyaml).
+**Not tested:** any real OpenRouter call (request shape, cache_control on a content block, `usage.cost` and `cached_tokens`
+field names, reasoning_details echo, tool-call JSON quirks, retries), the workflow itself on GitHub (package list copied from
+fork-tests.yml; Release build; data unpack), and the quality of `driver-system.md` as a prompt.

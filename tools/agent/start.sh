@@ -9,7 +9,7 @@ RESUME=0
 if [ "$1" = "--resume" ]; then RESUME=1; shift; fi
 if [ $RESUME = 1 ]; then DIR=${1:?dir}; else SAVE=${1:?save file name in the game folder}; DIR=${2:?dir}; fi
 C3_DATA=${C3_DATA:-/home/claude/c3game}
-mkdir -p "$DIR/home" /home/claude/c3runs
+mkdir -p "$DIR/home"; mkdir -p /home/claude/c3runs 2>/dev/null
 DIR=$(cd "$DIR" && pwd)
 # no old game may still be listening in this dir: wait for it to exit (never kill it)
 if [ -f "$DIR/game.pid" ] && kill -0 "$(cat "$DIR/game.pid")" 2>/dev/null; then

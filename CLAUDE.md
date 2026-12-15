@@ -106,6 +106,8 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
+**Start here (15 December):** runs now go through the lean driver, `tools/agent/driver.py` (FORK.md "The lean driver (15 December)"), built for GitHub Actions and untested against a real model.
+
 **Start here (14 December, latest):** Sonnet's 5-year run on 21-40 with three helpers is the best so far (house level
 6.65 at month 61 vs tryout 6.58; about 245k helper tokens; FORK.md "Second long test"). Next: entertainment sites in
 dense cores (the one block left), favour falling unnoticed, then merge the good notes.

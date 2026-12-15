@@ -1,0 +1,97 @@
+# Copy this file to .github/workflows/govern.yml in a PRIVATE repository (see README.md next to it).
+name: Govern cities
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch of pasilun/augustus to build
+        default: empire-step2
+      data_repo:
+        description: Private repo with the game data (c3data.zip.part-a*); use "same" if this workflow lives in that repo
+        default: pasilun/c3-data
+      saves:
+        description: Save files to govern, one per line or comma-separated
+        default: Syracusae 03-12-26 21-40.svx
+      years:
+        description: Game years to govern
+        default: '5'
+      model:
+        description: Governor model (OpenRouter id)
+        default: anthropic/claude-sonnet-5.5
+      review_model:
+        description: Year-end review model (empty = same as governor)
+        default: ''
+      reasoning:
+        description: Reasoning effort (low, medium, high or empty)
+        default: low
+      max_dollars:
+        description: Spending limit per city, in dollars
+        default: '3'
+
+jobs:
+  govern:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - name: Check out the game code (public)
+        uses: actions/checkout@v4
+        with:
+          repository: pasilun/augustus
+          ref: ${{ inputs.branch }}
+          path: augustus
+
+      - name: Check out the game data (private)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.data_repo == 'same' && github.repository || inputs.data_repo }}
+          token: ${{ secrets.C3_DATA_TOKEN || github.token }}
+          path: c3-data
+
+      - name: Install build packages
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-mixer-dev libcurl4-openssl-dev
+
+      - name: Build the game
+        working-directory: augustus
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j 4 --target augustus
+          [ -e build/assets ] || ln -s ../res/assets build/assets
+
+      - name: Unpack the game data
+        run: |
+          mkdir -p "$RUNNER_TEMP/c3game"
+          if ls c3-data/c3data.zip.part-a* >/dev/null 2>&1; then cat c3-data/c3data.zip.part-a* > "$RUNNER_TEMP/c3data.zip"
+          else cp c3-data/c3data.zip "$RUNNER_TEMP/c3data.zip"; fi
+          unzip -q "$RUNNER_TEMP/c3data.zip" -d "$RUNNER_TEMP/c3game"
+          ls "$RUNNER_TEMP/c3game" | wc -l
+
+      - name: Govern the cities
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          YEARS: ${{ inputs.years }}
+          MODEL: ${{ inputs.model }}
+          REVIEW_MODEL: ${{ inputs.review_model }}
+          REASONING: ${{ inputs.reasoning }}
+          MAX_DOLLARS: ${{ inputs.max_dollars }}
+          SAVES: ${{ inputs.saves }}
+        run: |
+          export C3_DATA="$RUNNER_TEMP/c3game"
+          mapfile -t SAVE_LIST < <(printf '%s\n' "$SAVES" | tr ',' '\n' | sed 's/^ *//; s/ *$//' | grep -v '^$')
+          cd augustus
+          tools/agent/run_cities.sh "$GITHUB_WORKSPACE/results" "${SAVE_LIST[@]}"
+
+      - name: Summary
+        if: always()
+        run: |
+          [ -f results/all-summaries.txt ] && { echo '```'; cat results/all-summaries.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: governor-runs
+          path: |
+            results
+            !results/**/*.svx
+            !results/**/home/**
+          retention-days: 30
