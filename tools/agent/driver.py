@@ -6,9 +6,8 @@
 
 Tiered: --model (cheap, default Haiku) plays every quarter (at most 4 replies, each turn ends with `c3 advance 3`) and, at
 each year end, makes a short review call (at most 2 replies) that writes "Lessons and plan for next year: ...". --review-model
-(default Sonnet) is the strategist: one combined review-and-plan call (at most 2 replies, "Plan for next year: ...") at the end of
-a quarter in which the turn model called `escalate` (its own judgement, no fixed rules; at most 2 per game year), and optionally
-every --strategist-every years (default 3; 0 = only on request). The latest plan heads every turn's message. Each call is a
+(default Sonnet) is the strategist: one combined review-and-plan call (one reply, "Plan for next year: ...") at the end of
+every --strategist-every years (default 3; 0 = never, Haiku alone). The latest plan heads every turn's message. Each call is a
 fresh conversation: cached system prompt (driver-system.md + the game's controls sheet), then one user message. --max-dollars
 (default 0.10) is checked against an estimate before every call.
 --model scripted:FILE replays canned replies.
@@ -24,9 +23,10 @@ LOOK_CHARS = 2500      # a look result is cut here: every later reply in the tur
 REVIEW_REPLIES = 2
 PLAN_REPLIES = 1      # the strategist puts all its tool calls in one reply
 QUARTERS = 4          # turns per game year
-MAX_ESCALATIONS = 2   # per game year; a guard on cost, the model decides when
 PLAN_STARTS = ("plan for next year", "lessons and plan for next year")
 NUDGE = "You have not acted this turn. Act on the plan, or explain why not."
+LESSONS_NUDGE = ("This is the year's last turn. Before you end it, call journal_add with one entry starting 'Lessons and plan "
+                 "for next year:' (what worked, what did not, two or three priorities). It heads every turn of next year.")
 # $ per million tokens: input, output, cache read, cache write
 PRICES = {"haiku": (0.10, 0.50, 0.01, 0.125), "sonnet": (2.0, 10.0, 0.10, 2.5)}
 def price(model, kind=""):
@@ -51,9 +51,6 @@ PLAY_TOOLS = [
        {"orders": {"description": "a JSON list of order objects (see the controls sheet)"}, "recipe": S("recipe name")}),
     fn("memory_search", "Search playbook notes and recipes by words.", {"words": S("words")}, ["words"]),
     fn("predict", "Record a prediction to be checked later.", {"text": S("what you expect")}, ["text"]),
-    fn("escalate", "Ask the stronger strategist model to review the city and the playbook at the end of this quarter. Use it when "
-       "you are stuck, a plan keeps failing, or something is getting worse and you do not understand why. It costs about 5 times a turn.",
-       {"reason": S("what you tried, what you see, what you need advice on")}, ["reason"]),
     JOURNAL, END]
 STRATEGIST_TOOLS = [
     fn("memory_add_note", "Add a general playbook note (no coordinates; numbers as evidence).",
@@ -106,7 +103,6 @@ class Run:
         self.secs = st.get("secs", 0.0)
         self.script_pos = st.get("script_pos", 0)
         self.used = st.get("used", {})    # year -> number of strategist calls on request
-        self.ask = ""                     # the turn model's escalation reason this quarter
         self.turn_now = self.turns_done + 1
 
     def save_state(self):
@@ -263,11 +259,6 @@ class Run:
             return out
         if name == "memory_search":
             return self.c3("memory", "search", str(g("words")))
-        if name == "escalate":
-            if review:
-                return "ERROR: not available here"
-            self.ask = str(g("reason", "no reason given"))[:600]
-            return "Noted: the strategist reviews at the end of this quarter."
         if name == "predict":
             return self.c3("predict", str(g("text")))
         if name == "journal_add":
@@ -296,7 +287,8 @@ class Run:
         review = kind in ("review", "plan")
         limit = PLAN_REPLIES if kind == "plan" else REVIEW_REPLIES if review else MAX_REPLIES
         tag = {"review": "r", "plan": "S"}.get(kind, "")
-        acted = journaled = nudged = False
+        acted = journaled = nudged = lessons = asked_lessons = False
+        yearend = kind == "play" and turn % QUARTERS == 0
         short = model.split("/")[-1]
         month = turn * MONTHS
         for n in range(limit):
@@ -315,6 +307,9 @@ class Run:
                     if not review and not acted and not journaled and not nudged:
                         nudged = True
                         out = NUDGE
+                    elif yearend and not lessons and not asked_lessons:
+                        asked_lessons = True
+                        out = LESSONS_NUDGE
                     else:
                         done = True
                         out = "Turn ends."
@@ -333,6 +328,7 @@ class Run:
                     acted = True
                 if name == "journal_add":
                     journaled = True
+                    lessons = lessons or str(args.get("text", "")).lstrip().lower().startswith(PLAN_STARTS) if isinstance(args, dict) else lessons
                 messages.append({"role": "tool", "tool_call_id": c["id"], "content": out or "(no output)"})
                 parts.append("%s(%s) -> %s" % (name, re.sub(r"\s+", " ", raw)[:70], re.sub(r"\s+", " ", out or "")[:80]))
             print("[m%02d%s] %s: %s" % (month, tag, short, " | ".join(parts)))
@@ -438,10 +434,10 @@ class Run:
 
     def strategist_message(self, turn, why):
         learned = "\n".join(l for l in self.c3("memory", "list").splitlines() if "rule-" not in l)[:1500]
-        return ("Strategist review and plan (turn %d; reason: %s). You have ONE reply: put every tool call in it. Tidy the "
-                "learned notes if worthwhile (confidence up or down from the evidence below, one short general note for a "
-                "surprise, merge true duplicates; the rule- notes are fixed), and journal_add one entry that starts 'Plan for "
-                "next year:' with two or three concrete priorities that answer the reason.\n\n== status\n%s\n\n"
+        return ("Strategist review and plan (turn %d; reason: %s). You have ONE reply: put every tool call in it. Make "
+                "your FIRST call journal_add with one entry that starts 'Plan for next year:' and two or three concrete "
+                "priorities that answer the reason. Then, if worthwhile, tidy the learned notes (confidence up or down from "
+                "the evidence below, one short general note for a surprise, merge true duplicates; the rule- notes are fixed).\n\n== status\n%s\n\n"
                 "== Trends\n%s\n\n== Orders and what followed (last 6 quarters)\n%s\n\n== Predictions\n%s\n\n"
                 "== Learned notes\n%s\n\n== Plan so far\n%s\n") % (
             turn, why, self.c3("look", "status")[:800], self.trends_text(8), self.ledger_text(6), self.c3("review")[:1000],
@@ -563,14 +559,7 @@ class Run:
         year = (turn - 1) // QUARTERS + 1
         yearend = turn % QUARTERS == 0
         # the year-end review is part of the year's last play turn (fewer calls)
-        ask, self.ask = self.ask, ""
-        used = self.used.setdefault(str(year), [])
         why = []
-        if ask and len(used) < MAX_ESCALATIONS:
-            used.append(turn)
-            why.append("the turn model asked: " + ask)
-        elif ask:
-            print("[m%02d] escalation refused (already %d this year): %s" % (turn * MONTHS, MAX_ESCALATIONS, ask[:80]))
         if yearend and self.a.strategist_every > 0 and year % self.a.strategist_every == 0:
             why.append("scheduled, every %d years" % self.a.strategist_every)
         if not why:
@@ -633,8 +622,8 @@ def main():
     p.add_argument("--dir", required=True)
     p.add_argument("--years", type=int, default=5)
     p.add_argument("--model", default="anthropic/claude-haiku-5.5", help="plays every quarter and writes the yearly review")
-    p.add_argument("--review-model", default="anthropic/claude-sonnet-5.5", help="strategist: review-and-plan when the turn model escalates (and every --strategist-every years if set)")
-    p.add_argument("--strategist-every", type=int, default=3, help="years between scheduled strategist calls (0 = only when the turn model escalates)")
+    p.add_argument("--review-model", default="anthropic/claude-sonnet-5.5", help="strategist: review-and-plan every --strategist-every years")
+    p.add_argument("--strategist-every", type=int, default=3, help="years between scheduled strategist calls (0 = never: the turn model plays alone)")
     p.add_argument("--playbook", required=True)
     p.add_argument("--max-dollars", type=float, default=0.10, help="for the whole run")
     p.add_argument("--reasoning", default="", help="low|medium|high; default off")

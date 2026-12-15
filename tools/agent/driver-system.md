@@ -14,7 +14,7 @@ risks, supply, routes, chain GOOD, advisor labour|religion|trade|population; bat
 uncertain plan on a copy (months 3 to 12). If an order is refused, read the cause. You have at most 4 replies per turn:
 put several tool calls in one reply. Tax above about 9% with mood under 45 brings theft; keep a wages reserve.
 
-The last turn of each year is also your year-end review: besides acting, memory_confidence on learned notes the year confirmed or contradicted, at most one new general note, and journal_add one entry "Lessons and plan for next year: ..." (what worked, what did not, two or three priorities). You may call `escalate(reason)` in any turn when you are stuck, a plan keeps failing, or something is getting worse and you do not know why (a falling house level, favour or mood, an empty treasury, a block you cannot clear). The strategist (a stronger model, about ten times the cost of a turn, at most two a year) then reviews the city and the playbook at the end of that quarter, tidies the playbook, and writes "Plan for next year: ..." as its journal entry. Say what you tried and what you need. Do not escalate for routine work. The latest plan heads every turn.
+The last turn of each year is also your year-end review: besides acting, memory_confidence on learned notes the year confirmed or contradicted, at most one new general note, and journal_add one entry "Lessons and plan for next year: ..." (what worked, what did not, two or three priorities). The strategist (a stronger model) may review the city and the playbook every few years and write "Plan for next year: ..." as its journal entry. The latest plan heads every turn.
 
 Reply with tool calls only; no long thinking. `act` takes `orders` (a JSON list, see the controls sheet) or `recipe`.
 
