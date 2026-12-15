@@ -2294,3 +2294,26 @@ fork-tests.yml; Release build; data unpack), and the quality of `driver-system.m
 defaults are `data_repo: same` and a small first run: 1 year on 21-40, a $1 limit, Sonnet 5.5, low reasoning. It
 needs the repository secret `OPENROUTER_API_KEY`, which Patrik adds. The source stays in
 `tools/agent/ci/govern.yml`, so copy changes across by hand.
+
+### Tiered driver on a budget (15 December)
+
+First Actions run: 1 year of 21-40 took 13 s and $0.06 with Sonnet, but only 5 calls: turns ended after barely acting, house
+level fell 5.89 to 5.53. Budget: 5 years at most $0.10. `driver.py` is now tiered:
+- `--model` (default Haiku 5.5, reasoning off) plays each half-year turn, at most 4 replies. If it calls `end_turn` with no
+  `act`/`try` and no `journal_add`, the driver answers once "You have not acted this turn. Act on the plan, or explain why not."
+- Once a year `--review-model` (default Sonnet 5.5) makes ONE call (at most 2 replies): status, `c3 review`, memory list and
+  tidy, the year's reports; memory tools plus a journal entry "Plan for next year: ...". That plan heads every turn message of
+  the next year (kept in `driver_state.json`; resume keeps it).
+- `--max-dollars` (default 0.10, whole run): before each call the cost is estimated from message size and tool/system size
+  (cache read price once the model has been called, else cache write; 500 or 1500 output tokens); over the limit the run stops
+  cleanly (quit, runsum, TOTALS). System prompt and tool lists are identical per model, so they cache. Per-call log has
+  cached and cache_write tokens.
+- Stdout log for the Actions log: `[m07] haiku-5.5: tool(args) -> result` per reply, a status line per turn, then runsum, the
+  TOTALS line (calls per model, input/cached/cache-write/output tokens, dollars, minutes) and the last journal entry.
+  `run_cities.sh` now prints each city's whole log. `govern.yml` defaults: Haiku, Sonnet review, no reasoning, $0.10; the
+  c3-data copy was updated by hand.
+Tested offline (scripted): nudge fires once, plan appears in the next turn's message, tiny limit stops before the first call,
+log and TOTALS print, resume works; `fork_tests` 418 checks, 0 failures. Not tested: real calls (cache_write_tokens field name,
+real costs). Estimate for 5 years: Haiku 10 turns x ~3 calls about $0.02-0.03; Sonnet 5 reviews about $0.02 each (first one
+pays the cache write), so about $0.12-0.15 and the limit may cut the last review: watch the first real TOTALS.
+

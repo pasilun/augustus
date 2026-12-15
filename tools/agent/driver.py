@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """driver.py: a lean governor loop for the c3 tool server (no Claude Code helper, no growing transcript).
 
-  driver.py --save "Syracusae 03-12-26 21-40.svx" --dir RUNDIR --years 5 --model anthropic/claude-sonnet-5.5 \
-            --review-model anthropic/claude-sonnet-5.5 --playbook DIR [--max-dollars 3] [--reasoning low]
+  driver.py --save "Syracusae 03-12-26 21-40.svx" --dir RUNDIR --years 5 --model anthropic/claude-haiku-5.5 \
+            --review-model anthropic/claude-sonnet-5.5 --playbook DIR [--max-dollars 0.10] [--reasoning low]
 
-Half-year turns, each a fresh conversation: cached system prompt (driver-system.md + the game's controls sheet), then one
-user message the driver builds. Every second turn a review turn follows. --model scripted:FILE replays canned replies.
+Tiered: --model (cheap, default Haiku) plays every half-year turn (at most 4 replies); once a year --review-model (default
+Sonnet) makes ONE combined review-and-plan call (at most 2 replies) whose "Plan for next year: ..." journal entry heads the
+next turns' messages. Each call is a fresh conversation: cached system prompt (driver-system.md + the game's controls sheet),
+then one user message. --max-dollars (default 0.10) is checked against an estimate before every call.
+--model scripted:FILE replays canned replies.
 The API key is read from OPENROUTER_API_KEY only and is never printed or written."""
 import argparse, json, os, re, shutil, subprocess, sys, time, urllib.error, urllib.request
 
@@ -13,7 +16,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 C3 = os.path.join(HERE, "c3")
 URL = "https://openrouter.ai/api/v1/chat/completions"
-MAX_REPLIES = 6
+MAX_REPLIES = 4
+REVIEW_REPLIES = 2
+NUDGE = "You have not acted this turn. Act on the plan, or explain why not."
+# $ per million tokens: input, output, cache read, cache write
+PRICES = {"haiku": (0.10, 0.50, 0.01, 0.125), "sonnet": (2.0, 10.0, 0.10, 2.5)}
+def price(model):
+    return PRICES["haiku" if ("haiku" in model or model.startswith("scripted")) else "sonnet"]
 MONTHS = 6
 
 def fn(name, desc, props, req=()):
@@ -44,7 +53,9 @@ REVIEW_TOOLS = [
     fn("memory_confidence", "Raise or lower a note's confidence.",
        {"id": S("note id"), "direction": {"type": "string", "enum": ["up", "down"]}}, ["id", "direction"]),
     fn("memory_merge", "Merge a duplicate note into another.", {"keep": S("id"), "drop": S("id")}, ["keep", "drop"]),
-    JOURNAL, END]
+    fn("journal_add", "Add a journal entry. Required: one entry starting 'Plan for next year:' with two or three concrete "
+       "priorities. It is shown to the player first, every turn of next year.", {"text": S("the entry")}, ["text"]),
+    END]
 
 class Spent(Exception):
     pass
@@ -55,26 +66,30 @@ class Run:
         self.dir = os.path.abspath(a.dir)
         os.makedirs(self.dir, exist_ok=True)
         self.env = dict(os.environ, FORK_AGENT_DIR=self.dir)
-        self.dollars = self.calls = self.tin = self.tout = 0
+        self.dollars = 0
+        self.stats = {}   # model -> calls, in, cached, cw (cache write), out, dollars
+        self.warm = {}    # model -> its system prompt was sent before (so a cache read is expected)
+        self.plan = ""
         self.secs = 0.0
         self.t0 = time.time()
         self.script = None
         if a.model.startswith("scripted:"):
             self.script = json.load(open(a.model[9:]))
+            a.review_model = a.model
         self.key = os.environ.get("OPENROUTER_API_KEY", "")
         self.log = open(os.path.join(self.dir, "driver.jsonl"), "a")
         self.sp = os.path.join(self.dir, "driver_state.json")
         st = json.load(open(self.sp)) if os.path.exists(self.sp) else {}
         self.turns_done = st.get("turns", 0)
         self.dollars = st.get("dollars", 0)
-        self.calls = st.get("calls", 0)
-        self.tin, self.tout = st.get("tin", 0), st.get("tout", 0)
+        self.stats = st.get("stats", {})
+        self.plan = st.get("plan", "")
         self.secs = st.get("secs", 0.0)
         self.script_pos = st.get("script_pos", 0)
 
     def save_state(self):
-        json.dump({"turns": self.turns_done, "dollars": self.dollars, "calls": self.calls, "tin": self.tin,
-                   "tout": self.tout, "secs": self.secs, "script_pos": self.script_pos}, open(self.sp, "w"))
+        json.dump({"turns": self.turns_done, "dollars": self.dollars, "stats": self.stats, "plan": self.plan,
+                   "secs": self.secs, "script_pos": self.script_pos}, open(self.sp, "w"))
 
     # ---- the game
     def c3(self, *args):
@@ -125,8 +140,9 @@ class Run:
         raise SystemExit("model call failed: " + err)
 
     def model_call(self, model, system, messages, tools, turn, kind):
-        if self.dollars >= self.a.max_dollars:
-            raise Spent()
+        est = self.estimate(model, system, messages, tools, kind)
+        if self.dollars + est > self.a.max_dollars:
+            raise Spent("next %s call would cost about $%.4f" % (kind, est))
         t = time.time()
         if self.script is not None:
             if self.script_pos < len(self.script):
@@ -143,29 +159,44 @@ class Run:
                 raise SystemExit("OPENROUTER_API_KEY is not set")
             body = {"model": model, "messages": [{"role": "system", "content": [
                         {"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]}] + messages,
-                    "tools": tools, "tool_choice": "auto", "usage": {"include": True}, "max_tokens": 6000}
+                    "tools": tools, "tool_choice": "auto", "usage": {"include": True},
+                    "max_tokens": 1500 if kind == "review" else 1200}
             if self.a.reasoning:
                 body["reasoning"] = {"effort": self.a.reasoning}
             j = self.post(body)
             msg = j["choices"][0]["message"]
             usage = j.get("usage") or {}
         secs = time.time() - t
-        cached = (usage.get("prompt_tokens_details") or {}).get("cached_tokens", 0)
-        cost = usage.get("cost") or 0
-        self.calls += 1
-        self.tin += usage.get("prompt_tokens", 0)
-        self.tout += usage.get("completion_tokens", 0)
+        det = usage.get("prompt_tokens_details") or {}
+        cached, cw = det.get("cached_tokens", 0), det.get("cache_write_tokens", 0)
+        pin, pout = usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0)
+        cost = usage.get("cost")
+        if cost is None:
+            p = price(model)
+            cost = ((pin - cached - cw) * p[0] + pout * p[1] + cached * p[2] + cw * p[3]) / 1e6
+        self.warm[model] = True
+        st = self.stats.setdefault(model, {"calls": 0, "in": 0, "cached": 0, "cw": 0, "out": 0, "dollars": 0})
+        for k, v in (("calls", 1), ("in", pin), ("cached", cached), ("cw", cw), ("out", pout), ("dollars", cost)):
+            st[k] += v
         self.dollars += cost
         self.secs += secs
         names = [c["function"]["name"] for c in msg.get("tool_calls") or []]
-        self.log.write(json.dumps({"turn": turn, "kind": kind, "model": model, "input": usage.get("prompt_tokens", 0),
-                                   "output": usage.get("completion_tokens", 0), "cached": cached, "cost": round(cost, 5),
+        self.log.write(json.dumps({"turn": turn, "kind": kind, "model": model, "input": pin,
+                                   "output": pout, "cached": cached, "cache_write": cw, "cost": round(cost, 5),
                                    "seconds": round(secs, 1), "tools": names}) + "\n")
         self.log.flush()
         keep = {k: msg[k] for k in ("role", "content", "tool_calls", "reasoning_details") if msg.get(k) is not None}
         keep.setdefault("role", "assistant")
         keep.setdefault("content", "")
         return keep
+
+    def estimate(self, model, system, messages, tools, kind):
+        """Upper-ish estimate of one call's cost in dollars, from the size of what is sent."""
+        p = price(model)
+        fixed = (len(system) + len(json.dumps(tools))) / 3.5   # cached after the first call to this model
+        var = len(json.dumps(messages)) / 3.5
+        out = 1500 if kind == "review" else 500
+        return (fixed * (p[2] if self.warm.get(model) else p[3]) + var * p[0] + out * p[1]) / 1e6
 
     # ---- tools
     def run_tool(self, name, a, review):
@@ -196,6 +227,8 @@ class Run:
         if name == "predict":
             return self.c3("predict", str(g("text")))
         if name == "journal_add":
+            if review and str(g("text")).lstrip().lower().startswith("plan for next year"):
+                self.plan = str(g("text")).strip()
             return self.c3("journal", "add", str(g("text")))
         if name == "memory_add_note":
             note = {k: g(k) for k in ("id", "topic", "note", "evidence", "confidence") if g(k) != ""}
@@ -210,31 +243,50 @@ class Run:
         return "ERROR: unknown tool " + name
 
     def conversation(self, model, system, user, tools, turn, kind):
-        """Several replies; tool calls run in order; ends on end_turn or after MAX_REPLIES."""
+        """Several replies; tool calls run in order; ends on end_turn or after the reply limit."""
         messages = [{"role": "user", "content": user}]
         review = kind == "review"
-        for n in range(MAX_REPLIES):
+        limit = REVIEW_REPLIES if review else MAX_REPLIES
+        acted = journaled = nudged = False
+        short = model.split("/")[-1]
+        month = (turn - 1) * MONTHS + 1
+        for n in range(limit):
             msg = self.model_call(model, system, messages, tools, turn, kind)
             messages.append(msg)
             calls = msg.get("tool_calls") or []
             if not calls:
+                print("[m%02d] %s: (no tool call)" % (month, short))
                 break
             done = False
+            parts = []
             for c in calls:
                 name = c["function"]["name"]
+                raw = c["function"].get("arguments") or "{}"
                 if name == "end_turn":
-                    done = True
-                    messages.append({"role": "tool", "tool_call_id": c["id"], "content": "Turn ends."})
+                    if not review and not acted and not journaled and not nudged:
+                        nudged = True
+                        out = NUDGE
+                    else:
+                        done = True
+                        out = "Turn ends."
+                    messages.append({"role": "tool", "tool_call_id": c["id"], "content": out})
+                    parts.append("end_turn() -> " + out[:80])
                     continue
                 if done:
                     messages.append({"role": "tool", "tool_call_id": c["id"], "content": "Not run: the turn had ended."})
                     continue
                 try:
-                    args = json.loads(c["function"].get("arguments") or "{}")
+                    args = json.loads(raw)
                     out = self.run_tool(name, args, review)
                 except (ValueError, TypeError) as e:
                     out = "ERROR: bad arguments (%s)" % type(e).__name__
+                if name in ("act", "try"):
+                    acted = True
+                if name == "journal_add":
+                    journaled = True
                 messages.append({"role": "tool", "tool_call_id": c["id"], "content": out or "(no output)"})
+                parts.append("%s(%s) -> %s" % (name, re.sub(r"\s+", " ", raw)[:70], re.sub(r"\s+", " ", out or "")[:80]))
+            print("[m%02d] %s: %s" % (month, short, " | ".join(parts)))
             if done:
                 break
         with open(os.path.join(self.dir, "trace.jsonl"), "a") as f:  # what the model saw and did, for reading later
@@ -286,43 +338,49 @@ class Run:
         r = self.reports(1)
         j = self.journal_tail()
         notes = self.notes_for(housing)
-        return ("Turn %d (half year %d of %d).\n\n%s\n\n== Last advance report\n%s\n\n== Your last journal entries\n%s\n\n"
+        return ("Turn %d (half year %d of %d).\n\n== Plan for this year (from the year-end review)\n%s\n\n%s\n\n"
+                "== Last advance report\n%s\n\n== Your last journal entries\n%s\n\n"
                 "== Playbook notes that match the housing problems\n%s\n") % (
-            turn, turn, self.a.years * 2, look, r[0]["text"] if r else "(none yet)",
+            turn, turn, self.a.years * 2, self.plan or "(none yet: act on the biggest housing group, money and food)", look,
+            r[0]["text"] if r else "(none yet)",
             "\n".join(j) if j else "(none yet)", "\n".join(notes) if notes else "(no match)")
 
     def review_message(self, turn):
-        reps = "\n\n".join(r["text"] for r in self.reports(2)) or "(none)"
-        return ("Year-end review (turn %d). Update the playbook: raise or lower the confidence of notes this year confirmed or "
-                "contradicted, add a short general note for anything that surprised you (no coordinates; numbers as "
-                "evidence), merge true duplicates, and journal_add a summary and two or three lessons for next year.\n\n"
-                "== review (predictions)\n%s\n\n== memory list\n%s\n\n== memory tidy\n%s\n\n== The year's advance reports\n%s\n") % (
-            turn, self.c3("review"), self.c3("memory", "list"), self.c3("memory", "tidy"), reps)
+        reps = "\n\n".join(r["text"][:1500] for r in self.reports(2)) or "(none)"
+        return ("Year-end review and plan (turn %d). Tidy the playbook if worthwhile (raise or lower the confidence of notes "
+                "this year confirmed or contradicted, add a short general note for a surprise, merge true duplicates), then "
+                "journal_add one entry that starts 'Plan for next year:' with two or three concrete priorities, then "
+                "end_turn. You have two replies, so put all tool calls in the first.\n\n"
+                "== status\n%s\n\n== review (predictions)\n%s\n\n== memory list\n%s\n\n== memory tidy\n%s\n\n"
+                "== The year's advance reports\n%s\n") % (
+            turn, self.c3("look", "status")[:1500], self.c3("review")[:2500], self.c3("memory", "list")[:2500],
+            self.c3("memory", "tidy")[:1500], reps)
 
     # ---- the loop
     def main(self):
-        resumed = self.start_game()
+        self.start_game()
+        stopped = ""
         try:
             system = open(os.path.join(HERE, "driver-system.md")).read() + "\n# Controls (from the game)\n" + self.c3("menu") + "\n"
             total = self.a.years * 2
-            stopped = ""
             try:
                 while self.turns_done < total:
                     turn = self.turns_done + 1
                     self.conversation(self.a.model, system, self.play_message(turn), PLAY_TOOLS, turn, "play")
                     rep = self.c3("advance", str(MONTHS))
                     open(os.path.join(self.dir, "reports.jsonl"), "a").write(json.dumps({"turn": turn, "text": rep}) + "\n")
-                    print("turn %d: %s" % (turn, rep.splitlines()[0][:160] if rep else ""))
                     if rep.startswith("ERROR"):
                         stopped = "advance failed: " + rep[:100]
                         break
                     self.turns_done = turn
                     self.save_state()
+                    status = [l for l in self.c3("look", "status").splitlines() if l.strip() and not l.startswith("==")]
+                    print("turn %d done: %s" % (turn, " / ".join(status[:2])[:220] if status else rep.splitlines()[0][:160]))
                     if turn % 2 == 0:
                         self.conversation(self.a.review_model, system, self.review_message(turn), REVIEW_TOOLS, turn, "review")
                         self.save_state()
-            except Spent:
-                stopped = "stopped: spent $%.2f of the $%.2f allowed" % (self.dollars, self.a.max_dollars)
+            except Spent as e:
+                stopped = "stopped before the limit of $%.4f (spent $%.4f; %s)" % (self.a.max_dollars, self.dollars, e)
             self.save_state()
             self.finish(stopped)
         finally:
@@ -332,9 +390,14 @@ class Run:
     def finish(self, stopped):
         rs = subprocess.run([sys.executable, os.path.join(HERE, "runsum.py"), self.dir], capture_output=True, text=True)
         mins = (time.time() - self.t0) / 60
-        totals = "TOTALS: %d model calls, %d input + %d output tokens, $%.4f, %.1f minutes this session (%.1f in model calls)%s" % (
-            self.calls, self.tin, self.tout, self.dollars, mins, self.secs / 60, "; " + stopped if stopped else "")
-        text = (rs.stdout or rs.stderr).rstrip() + "\n" + totals + "\n"
+        tot = {k: sum(v[k] for v in self.stats.values()) for k in ("calls", "in", "cached", "cw", "out")}
+        by = ", ".join("%s %d" % (m.split("/")[-1], v["calls"]) for m, v in self.stats.items())
+        totals = ("TOTALS: %d model calls (%s), input %d (cached %d, cache write %d), output %d tokens, $%.4f, "
+                  "%.1f minutes this session (%.1f in model calls)%s") % (
+            tot["calls"], by, tot["in"], tot["cached"], tot["cw"], tot["out"], self.dollars, mins, self.secs / 60,
+            "; " + stopped if stopped else "")
+        last = self.journal_tail(1)
+        text = (rs.stdout or rs.stderr).rstrip() + "\n" + totals + "\nLast journal entry: " + (last[0] if last else "(none)") + "\n"
         open(os.path.join(self.dir, "summary.txt"), "w").write(text)
         print(text, end="")
 
@@ -343,11 +406,11 @@ def main():
     p.add_argument("--save", required=True)
     p.add_argument("--dir", required=True)
     p.add_argument("--years", type=int, default=5)
-    p.add_argument("--model", default="anthropic/claude-sonnet-5.5")
-    p.add_argument("--review-model", default=None)
+    p.add_argument("--model", default="anthropic/claude-haiku-5.5", help="plays every half-year turn")
+    p.add_argument("--review-model", default="anthropic/claude-sonnet-5.5", help="one review-and-plan call per year")
     p.add_argument("--playbook", required=True)
-    p.add_argument("--max-dollars", type=float, default=3.0)
-    p.add_argument("--reasoning", default="")
+    p.add_argument("--max-dollars", type=float, default=0.10, help="for the whole run")
+    p.add_argument("--reasoning", default="", help="low|medium|high; default off")
     a = p.parse_args()
     a.review_model = a.review_model or a.model
     Run(a).main()

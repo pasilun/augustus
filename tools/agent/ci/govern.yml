@@ -16,17 +16,17 @@ on:
         description: Game years to govern
         default: '5'
       model:
-        description: Governor model (OpenRouter id)
-        default: anthropic/claude-sonnet-5.5
+        description: Turn model (OpenRouter id), plays every half year
+        default: anthropic/claude-haiku-5.5
       review_model:
-        description: Year-end review model (empty = same as governor)
-        default: ''
+        description: Year-end review-and-plan model, one call a year
+        default: anthropic/claude-sonnet-5.5
       reasoning:
-        description: Reasoning effort (low, medium, high or empty)
-        default: low
+        description: Reasoning effort (low, medium, high or empty = off)
+        default: ''
       max_dollars:
         description: Spending limit per city, in dollars
-        default: '3'
+        default: '0.10'
 
 jobs:
   govern:

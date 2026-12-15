@@ -106,6 +106,8 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
+**Start here (15 December, latest):** the driver is tiered on a $0.10 budget: Haiku plays turns, Sonnet reviews and plans once a year (FORK.md "Tiered driver on a budget"); offline-tested only, read the first real TOTALS line.
+
 **Start here (15 December):** runs now go through the lean driver, `tools/agent/driver.py` (FORK.md "The lean driver (15 December)"), built for GitHub Actions and untested against a real model.
 
 **Start here (14 December, latest):** Sonnet's 5-year run on 21-40 with three helpers is the best so far (house level
