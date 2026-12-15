@@ -31,6 +31,9 @@ on:
         description: Spending limit per city, in dollars
         default: '0.10'
 
+permissions:
+  contents: write
+
 jobs:
   govern:
     runs-on: ubuntu-24.04
@@ -96,9 +99,25 @@ jobs:
           SAVES: ${{ inputs.saves }}
         run: |
           export C3_DATA="$RUNNER_TEMP/c3game"
+          # start from the playbook saved by the last run, if there is one
+          [ -f c3-data/playbook/notes.json ] && export PLAYBOOK="$GITHUB_WORKSPACE/c3-data/playbook" && echo "starting from the saved playbook: $(grep -c '"id"' c3-data/playbook/notes.json) notes"
           mapfile -t SAVE_LIST < <(printf '%s\n' "$SAVES" | tr ',' '\n' | sed 's/^ *//; s/ *$//' | grep -v '^$')
           cd augustus
           tools/agent/run_cities.sh "$GITHUB_WORKSPACE/results" "${SAVE_LIST[@]}"
+
+      - name: Save the playbook (private repo)
+        if: always()
+        run: |
+          set -e
+          N=$(ls -d results/*/playbook 2>/dev/null | head -1)
+          [ -n "$N" ] || { echo "no playbook to save"; exit 0; }
+          cd c3-data
+          mkdir -p playbook && cp "../$N"/notes.json "../$N"/recipes.json playbook/ 2>/dev/null || true
+          git config user.name "govern workflow" && git config user.email "actions@users.noreply.github.com"
+          git add playbook
+          git diff --cached --quiet && { echo "playbook unchanged"; exit 0; }
+          git commit -qm "Playbook after run ${{ github.run_id }}"
+          git pull -q --rebase && git push -q && echo "playbook saved: $(grep -c '"id"' playbook/notes.json) notes"
 
       - name: Summary
         if: always()

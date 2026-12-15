@@ -137,6 +137,17 @@
    "note": "After the pottery fix lifted house level, it slid back (5.83 to 5.67 in 5 months) while mood sat at 45-49 with 30% unemployed, 36 months without festivals and desirability groups growing (11 to 13 houses); a small festival gave only +1 mood. Fix calm and desirability (gardens, jobs) before the next goods play, because looting and collapses undo the gains.",
    "evidence": "21-25 run months 19-24: level 5.83 -> 5.67, mood 46 -> 49, gods mood 36, tryouts predicted a fall in every variant.",
    "confidence": "low"
+  },
+  {
+   "id": "no-road-no-build",
+   "topic": [
+    "building",
+    "roads",
+    "housing"
+   ],
+   "note": "A build at a hand-picked x,y is refused when no road touches the plot ('not built: no road beside the plot'), so the goods or service the house group waits for never arrives and house level stays flat. Do not pick coordinates from the map by eye: take them from the 'sites <building>' list, or use clear_for / build with reach, which only choose a plot a road reaches; after any build, check the act result for 'not built' before ending the turn and retry the same turn with a listed site.",
+   "evidence": "21-40 tiered run, 5 years: 8 'not built: no road beside the plot' refusals in the truncated log (market 2, wheat_farm 2, clay_pit 2, pottery_workshop 1, theater 1), every year; house level flat near 6.7 from year 3. That this is the main cause of the flat level is a hypothesis, not tested.",
+   "confidence": "low"
   }
  ]
 }
