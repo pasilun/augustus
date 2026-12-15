@@ -6,9 +6,9 @@
 
 Tiered: --model (cheap, default Haiku) plays every quarter (at most 4 replies, each turn ends with `c3 advance 3`) and, at
 each year end, makes a short review call (at most 2 replies) that writes "Lessons and plan for next year: ...". --review-model
-(default Sonnet) is the strategist: one combined review-and-plan call (at most 2 replies, "Plan for next year: ...") every
---strategist-every years, or at a quarter end when a trigger fires (house level fell two quarters in a row, treasury below
-zero, favour under 30), at most once per trigger kind per year. The latest plan heads every turn's message. Each call is a
+(default Sonnet) is the strategist: one combined review-and-plan call (at most 2 replies, "Plan for next year: ...") at the end of
+a quarter in which the turn model called `escalate` (its own judgement, no fixed rules; at most 2 per game year), and optionally
+every --strategist-every years (default 0 = only on request). The latest plan heads every turn's message. Each call is a
 fresh conversation: cached system prompt (driver-system.md + the game's controls sheet), then one user message. --max-dollars
 (default 0.10) is checked against an estimate before every call.
 --model scripted:FILE replays canned replies.
@@ -22,7 +22,7 @@ URL = "https://openrouter.ai/api/v1/chat/completions"
 MAX_REPLIES = 4
 REVIEW_REPLIES = 2
 QUARTERS = 4          # turns per game year
-FAVOUR_MIN = 30
+MAX_ESCALATIONS = 2   # per game year; a guard on cost, the model decides when
 PLAN_STARTS = ("plan for next year", "lessons and plan for next year")
 NUDGE = "You have not acted this turn. Act on the plan, or explain why not."
 # $ per million tokens: input, output, cache read, cache write
@@ -49,6 +49,9 @@ PLAY_TOOLS = [
        {"orders": {"description": "a JSON list of order objects (see the controls sheet)"}, "recipe": S("recipe name")}),
     fn("memory_search", "Search playbook notes and recipes by words.", {"words": S("words")}, ["words"]),
     fn("predict", "Record a prediction to be checked later.", {"text": S("what you expect")}, ["text"]),
+    fn("escalate", "Ask the stronger strategist model to review the city and the playbook at the end of this quarter. Use it when "
+       "you are stuck, a plan keeps failing, or something is getting worse and you do not understand why. It costs about 5 times a turn.",
+       {"reason": S("what you tried, what you see, what you need advice on")}, ["reason"]),
     JOURNAL, END]
 STRATEGIST_TOOLS = [
     fn("memory_add_note", "Add a general playbook note (no coordinates; numbers as evidence).",
@@ -100,7 +103,8 @@ class Run:
         self.plan = st.get("plan", "")
         self.secs = st.get("secs", 0.0)
         self.script_pos = st.get("script_pos", 0)
-        self.used = st.get("used", {})    # year -> trigger kinds already answered by a strategist call
+        self.used = st.get("used", {})    # year -> number of strategist calls on request
+        self.ask = ""                     # the turn model's escalation reason this quarter
 
     def save_state(self):
         json.dump({"turns": self.turns_done, "dollars": self.dollars, "stats": self.stats, "plan": self.plan,
@@ -240,6 +244,11 @@ class Run:
             return "ERROR: give orders or recipe"
         if name == "memory_search":
             return self.c3("memory", "search", str(g("words")))
+        if name == "escalate":
+            if review:
+                return "ERROR: not available here"
+            self.ask = str(g("reason", "no reason given"))[:600]
+            return "Noted: the strategist reviews at the end of this quarter."
         if name == "predict":
             return self.c3("predict", str(g("text")))
         if name == "journal_add":
@@ -397,22 +406,6 @@ class Run:
                 pass
         return out
 
-    def triggers(self, turn):
-        """Trigger kinds that fire at this quarter end, as {kind: text}."""
-        h = self.history()
-        out = {}
-        if len(h) >= 3 and h[-1].get("level") is not None and h[-3]["level"] > h[-2]["level"] > h[-1]["level"]:
-            out["level"] = "house level fell two quarters in a row (%.2f, %.2f, %.2f)" % (
-                h[-3]["level"], h[-2]["level"], h[-1]["level"])
-        if h and h[-1].get("treasury", 0) < 0:
-            out["treasury"] = "treasury below zero (%d)" % h[-1]["treasury"]
-        if h and h[-1].get("favour", 100) < FAVOUR_MIN:
-            out["favour"] = "favour under %d (%d)" % (FAVOUR_MIN, h[-1]["favour"])
-        fake = os.environ.get("DRIVER_TEST_TRIGGER", "")   # test only: "TURN:kind"
-        if fake.split(":")[0] == str(turn) and ":" in fake:
-            out[fake.split(":")[1]] = "test trigger"
-        return out
-
     def strategist(self, turn, system, why):
         self.conversation(self.a.review_model, system, self.strategist_message(turn, why), STRATEGIST_TOOLS, turn, "plan")
         self.save_state()
@@ -423,14 +416,20 @@ class Run:
         if yearend:   # the cheap review first, so the strategist sees its lesson
             self.conversation(self.a.model, system, self.review_message(turn), REVIEW_TOOLS, turn, "review")
             self.save_state()
+        ask, self.ask = self.ask, ""
         used = self.used.setdefault(str(year), [])
-        fired = {k: t for k, t in self.triggers(turn).items() if k not in used}
-        scheduled = yearend and self.a.strategist_every > 0 and year % self.a.strategist_every == 0
-        if not fired and not scheduled:
+        why = []
+        if ask and len(used) < MAX_ESCALATIONS:
+            used.append(turn)
+            why.append("the turn model asked: " + ask)
+        elif ask:
+            print("[m%02d] escalation refused (already %d this year): %s" % (turn * MONTHS, MAX_ESCALATIONS, ask[:80]))
+        if yearend and self.a.strategist_every > 0 and year % self.a.strategist_every == 0:
+            why.append("scheduled, every %d years" % self.a.strategist_every)
+        if not why:
             return
-        why = "; ".join(["trigger " + k + ": " + t for k, t in fired.items()] + (["scheduled, every %d years" % self.a.strategist_every] if scheduled else []))
-        print("[m%02d] strategist called: %s" % (turn * MONTHS, why))
-        used.extend(fired)
+        why = "; ".join(why)
+        print("[m%02d] strategist called: %s" % (turn * MONTHS, why[:200]))
         self.strategist(turn, system, why)
 
     # ---- the loop
@@ -482,8 +481,8 @@ def main():
     p.add_argument("--dir", required=True)
     p.add_argument("--years", type=int, default=5)
     p.add_argument("--model", default="anthropic/claude-haiku-5.5", help="plays every quarter and writes the yearly review")
-    p.add_argument("--review-model", default="anthropic/claude-sonnet-5.5", help="strategist: review-and-plan every --strategist-every years or on a trigger")
-    p.add_argument("--strategist-every", type=int, default=2, help="years between scheduled strategist calls (0 = triggers only)")
+    p.add_argument("--review-model", default="anthropic/claude-sonnet-5.5", help="strategist: review-and-plan when the turn model escalates (and every --strategist-every years if set)")
+    p.add_argument("--strategist-every", type=int, default=0, help="years between scheduled strategist calls (0 = only when the turn model escalates)")
     p.add_argument("--playbook", required=True)
     p.add_argument("--max-dollars", type=float, default=0.10, help="for the whole run")
     p.add_argument("--reasoning", default="", help="low|medium|high; default off")

@@ -19,11 +19,11 @@ on:
         description: Turn model (OpenRouter id), plays every quarter and writes the yearly review
         default: anthropic/claude-haiku-5.5
       review_model:
-        description: Strategist model, review-and-plan every strategist_every years or on a trigger
+        description: Strategist model, review-and-plan when the turn model escalates (and every strategist_every years if set)
         default: anthropic/claude-sonnet-5.5
       strategist_every:
-        description: Years between scheduled strategist calls (0 = triggers only)
-        default: '2'
+        description: Years between scheduled strategist calls (0 = only when the turn model escalates)
+        default: '0'
       reasoning:
         description: Reasoning effort (low, medium, high or empty = off)
         default: ''
