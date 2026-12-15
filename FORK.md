@@ -2372,3 +2372,16 @@ Built (eyes, no rules):
 - Workflow input `fresh_playbook` (a baseline from the code's playbook; it does not save).
 
 Checked: fork_tests 418/0, selftest --quick 42/0, offline scripted driver test, and a scripted run showing the ledger (theaters 16-25 tiles from the aim, groups 30->30). Not yet run with a model.
+
+### Cross-run learning test (15 December): the learned playbook did not help
+
+Four 10-year runs on 21-40, $0.20 limit each (all stopped at year 7.5-8.5: the longer turn messages cost more). Learning runs 1-3 each start from the playbook the previous run saved; the baseline uses the code's playbook and saves nothing.
+
+| run | notes at start | level y4 | level last full year | treasury then |
+| --- | --- | --- | --- | --- |
+| baseline 49525962285 | 14 | 6.60 | 6.68 (y8) | 4,203 |
+| learning 1 49525942155 | 18 | 6.17 | 5.72 (y8) | 666 |
+| learning 2 49527499980 | 19 | 6.69 | 6.67 (y7) | 3,442 |
+| learning 3 49528590008 | 23 | 6.37 | 5.61 (y8) | 828 |
+
+Two of three learning runs collapsed in years 5-8 with the treasury draining; the baseline did not. The playbook grew 14 to 27 notes, mostly descriptive and overlapping (three on pottery, three on a draining treasury), and `idle-treasury` (high) tells the player to spend a fixed share each quarter. One run per setup, so noise is not measured; the result is a warning, not a proof. The saved playbook (c3-data `playbook/`, 27 notes) is left as it is.
