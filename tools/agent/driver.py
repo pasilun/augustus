@@ -20,7 +20,9 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 C3 = os.path.join(HERE, "c3")
 URL = "https://openrouter.ai/api/v1/chat/completions"
 MAX_REPLIES = 4
+LOOK_CHARS = 2500      # a look result is cut here: every later reply in the turn sends it again
 REVIEW_REPLIES = 2
+PLAN_REPLIES = 1      # the strategist puts all its tool calls in one reply
 QUARTERS = 4          # turns per game year
 MAX_ESCALATIONS = 2   # per game year; a guard on cost, the model decides when
 PLAN_STARTS = ("plan for next year", "lessons and plan for next year")
@@ -178,7 +180,7 @@ class Run:
             if not self.key:
                 raise SystemExit("OPENROUTER_API_KEY is not set")
             body = {"model": model, "messages": [{"role": "system", "content": [
-                        {"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]}] + messages,
+                        {"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]}] + self.cached(messages),
                     "tools": tools, "tool_choice": "auto", "usage": {"include": True},
                     "max_tokens": {"plan": 1500, "review": 1000}.get(kind, 1200)}
             if self.a.reasoning:
@@ -211,11 +213,23 @@ class Run:
         keep.setdefault("content", "")
         return keep
 
+    @staticmethod
+    def cached(messages):
+        """The turn so far with a cache mark on its last user or tool message, so the next reply reads it at the cache price."""
+        out = list(messages)
+        for i in range(len(out) - 1, -1, -1):
+            m = out[i]
+            if m.get("role") in ("user", "tool") and isinstance(m.get("content"), str) and m["content"]:
+                out[i] = dict(m, content=[{"type": "text", "text": m["content"], "cache_control": {"type": "ephemeral"}}])
+                break
+        return out
+
     def estimate(self, model, system, messages, tools, kind):
         """Upper-ish estimate of one call's cost in dollars, from the size of what is sent."""
         p = price(model, kind)
         fixed = (len(system) + len(json.dumps(tools))) / 3.5   # cached after the first call to this model
-        var = len(json.dumps(messages)) / 3.5
+        last = len(json.dumps(messages[-1:])) / 3.5            # only the newest message is new; the rest was cached
+        var = last + (len(json.dumps(messages)) / 3.5 - last) * p[2] / p[0]
         out = {"plan": 1500, "review": 800}.get(kind, 500)
         return (fixed * (p[2] if self.warm.get(model) else p[3]) + var * p[0] + out * p[1]) / 1e6
 
@@ -224,7 +238,8 @@ class Run:
         g = lambda k, d="": a.get(k, d) if isinstance(a, dict) else d
         js = lambda v: v if isinstance(v, str) else json.dumps(v)
         if name == "look":
-            return self.c3("look", str(g("text", "status")))
+            out = self.c3("look", str(g("text", "status")))
+            return out if len(out) <= LOOK_CHARS else out[:LOOK_CHARS] + "\n(cut at %d characters: ask for fewer screens at a time)" % LOOK_CHARS
         if name == "try":
             plan = g("plan")
             plan = plan.strip() if isinstance(plan, str) else plan
@@ -256,7 +271,7 @@ class Run:
         if name == "predict":
             return self.c3("predict", str(g("text")))
         if name == "journal_add":
-            if review and str(g("text")).lstrip().lower().startswith(PLAN_STARTS):
+            if (review or self.turn_now % QUARTERS == 0) and str(g("text")).lstrip().lower().startswith(PLAN_STARTS):
                 self.plan = str(g("text")).strip()
             return self.c3("journal", "add", str(g("text")))
         if name == "memory_add_note":
@@ -279,7 +294,7 @@ class Run:
         """Several replies; tool calls run in order; ends on end_turn or after the reply limit."""
         messages = [{"role": "user", "content": user}]
         review = kind in ("review", "plan")
-        limit = REVIEW_REPLIES if review else MAX_REPLIES
+        limit = PLAN_REPLIES if kind == "plan" else REVIEW_REPLIES if review else MAX_REPLIES
         tag = {"review": "r", "plan": "S"}.get(kind, "")
         acted = journaled = nudged = False
         short = model.split("/")[-1]
@@ -342,7 +357,16 @@ class Run:
                         words += [w for w in ws if w not in words]
         return words
 
-    ALWAYS = ("rule evolve check", "rule money first", "rule unchanged order")
+    def rules_text(self):
+        """The fixed game-rule notes (rule-...), once in the cached system prompt instead of in every turn."""
+        try:
+            notes = json.load(open(os.path.join(self.a.playbook, "notes.json"))).get("notes", [])
+        except (OSError, ValueError):
+            return ""
+        rules = [n for n in notes if str(n.get("id", "")).startswith("rule-")]
+        return ("\n# Game rules (from the game's code; fixed)\n" + "\n".join("- %s: %s" % (n["id"], n["note"]) for n in rules) + "\n") if rules else ""
+
+    ALWAYS = ()
 
     def notes_for(self, housing):
         """Three core game rules every turn, then the notes matching the housing groups, as 'id (confidence): note'."""
@@ -360,11 +384,11 @@ class Run:
                         seen.add(("r", n["name"]))
                         out.append("recipe %s: %s" % (n["name"], str(n.get("why", ""))[:300]))
                     continue
-                if not n.get("id") or n.get("id") in seen or (w in self.ALWAYS and n.get("id") != "rule-" + w[5:].replace(" ", "-")):
+                if not n.get("id") or str(n.get("id")).startswith("rule-") or n.get("id") in seen or (w in self.ALWAYS and n.get("id") != "rule-" + w[5:].replace(" ", "-")):
                     continue
                 seen.add(n.get("id"))
                 out.append("%s (%s): %s" % (n.get("id"), n.get("confidence", "?"), n.get("note", "")[:600]))
-        return out[:12]
+        return out[:6]
 
     def journal_tail(self, n=4):
         entries = []
@@ -384,18 +408,22 @@ class Run:
     def play_message(self, turn):
         look = self.c3("look", "status; housing; ratings; advisor finance")
         housing = look.split("== housing", 1)[-1].split("== ratings", 1)[0]
-        r = self.reports(1)
         j = self.journal_tail()
         notes = self.notes_for(housing)
+        yearend = turn % QUARTERS == 0
+        extra = ("\n\n== Last turn of the year: also review it\nBesides acting, judge the year from the trends and your orders: "
+                 "memory_confidence up or down on a learned note the year confirmed or contradicted, at most ONE new general "
+                 "note (memory_add_note) for a real surprise, and journal_add one entry that starts 'Lessons and plan for "
+                 "next year:' (what worked, what did not, two or three priorities). It heads every turn of next year.\n"
+                 "Predictions to check:\n%s") % self.c3("review")[:1200] if yearend else ""
         return ("Turn %d (quarter %d of year %d; %d turns in all). Every turn ends with three months passing.\n\n"
                 "== Plan (latest review)\n%s\n\n== Trends (end of each quarter)\n%s\n\n"
                 "== Your orders and what followed (judge your own work: did it move the group it aimed at?)\n%s\n\n%s\n\n"
-                "== Last advance report\n%s\n\n== Your last journal entries\n%s\n\n"
-                "== Playbook notes that match the housing problems\n%s\n") % (
+                "== Your last journal entries\n%s\n\n"
+                "== Learned playbook notes that match the housing problems (the game rules are in your instructions)\n%s%s\n") % (
             turn, (turn - 1) % QUARTERS + 1, (turn - 1) // QUARTERS + 1, self.a.years * QUARTERS, self.plan or "(none yet: act on the biggest housing group, money and food)",
-            self.trends_text(), self.ledger_text(), look,
-            r[0]["text"] if r else "(none yet)",
-            "\n".join(j) if j else "(none yet)", "\n".join(notes) if notes else "(no match)")
+            self.trends_text(6), self.ledger_text(4), look,
+            "\n".join(j) if j else "(none yet)", "\n".join(notes) if notes else "(no match)", extra)
 
     def review_message(self, turn):
         """Short year-end review for the cheap model."""
@@ -409,15 +437,15 @@ class Run:
             turn, self.trends_text(4), self.ledger_text(4), self.c3("review")[:2500], self.c3("memory", "tidy")[:1500], reps)
 
     def strategist_message(self, turn, why):
-        reps = "\n\n".join(r["text"][:1200] for r in self.reports(4)) or "(none)"
-        return ("Strategist review and plan (turn %d; reason: %s). Tidy the playbook if worthwhile (raise or lower the "
-                "confidence of notes this year confirmed or contradicted, add a short general note for a surprise, merge "
-                "true duplicates), then journal_add one entry that starts 'Plan for next year:' with two or three concrete "
-                "priorities that answer the reason, then end_turn. You have two replies, so put all tool calls in the "
-                "first.\n\n== status\n%s\n\n== Trends\n%s\n\n== Orders and what followed (last 12 quarters)\n%s\n\n== review (predictions)\n%s\n\n== memory list\n%s\n\n== memory tidy\n%s\n\n"
-                "== The latest advance reports\n%s\n\n== Plan so far\n%s\n") % (
-            turn, why, self.c3("look", "status")[:1500], self.trends_text(12), self.ledger_text(12), self.c3("review")[:2500], self.c3("memory", "list")[:2500],
-            self.c3("memory", "tidy")[:1500], reps, self.plan or "(none)")
+        learned = "\n".join(l for l in self.c3("memory", "list").splitlines() if "rule-" not in l)[:1500]
+        return ("Strategist review and plan (turn %d; reason: %s). You have ONE reply: put every tool call in it. Tidy the "
+                "learned notes if worthwhile (confidence up or down from the evidence below, one short general note for a "
+                "surprise, merge true duplicates; the rule- notes are fixed), and journal_add one entry that starts 'Plan for "
+                "next year:' with two or three concrete priorities that answer the reason.\n\n== status\n%s\n\n"
+                "== Trends\n%s\n\n== Orders and what followed (last 6 quarters)\n%s\n\n== Predictions\n%s\n\n"
+                "== Learned notes\n%s\n\n== Plan so far\n%s\n") % (
+            turn, why, self.c3("look", "status")[:800], self.trends_text(8), self.ledger_text(6), self.c3("review")[:1000],
+            learned or "(none)", self.plan or "(none)")
 
     # ---- feedback: what the governor did and what changed (facts from the game, no rules)
     def ledger_add(self, orders, recipe, out):
@@ -503,7 +531,10 @@ class Run:
             if i is not None and i + 1 < len(h):
                 a, b = h[i], h[i + 1]
                 na, nb = self.needs_map(a), self.needs_map(b)
-                moved = ["%s %d->%d" % (k[:55], na.get(k, 0), nb.get(k, 0)) for k in sorted(set(na) | set(nb), key=lambda k: -max(na.get(k, 0), nb.get(k, 0)))[:4]]
+                keys = sorted(set(na) | set(nb), key=lambda k: -max(na.get(k, 0), nb.get(k, 0)))
+                moved = ["%s %d->%d" % (k[:55], na.get(k, 0), nb.get(k, 0)) for k in keys if na.get(k, 0) != nb.get(k, 0)][:4]
+                if not moved and keys:
+                    moved = ["none changed (biggest: %s %d)" % (keys[0][:55], na.get(keys[0], nb.get(keys[0], 0)))]
                 change = "  => next quarter: house level %.2f->%.2f, treasury %+d; waiting groups: %s" % (
                     a["level"], b["level"], b["treasury"] - a["treasury"], "; ".join(moved) or "-")
             out.append("Turn %d:\n  " % t + "\n  ".join(parts) + ("\n" + change if change else ""))
@@ -529,9 +560,7 @@ class Run:
     def quarter_end(self, turn, system):
         year = (turn - 1) // QUARTERS + 1
         yearend = turn % QUARTERS == 0
-        if yearend:   # the cheap review first, so the strategist sees its lesson
-            self.conversation(self.a.model, system, self.review_message(turn), REVIEW_TOOLS, turn, "review")
-            self.save_state()
+        # the year-end review is part of the year's last play turn (fewer calls)
         ask, self.ask = self.ask, ""
         used = self.used.setdefault(str(year), [])
         why = []
@@ -553,13 +582,16 @@ class Run:
         self.start_game()
         stopped = ""
         try:
-            system = open(os.path.join(HERE, "driver-system.md")).read() + "\n# Controls (from the game)\n" + self.c3("menu") + "\n"
+            system = (open(os.path.join(HERE, "driver-system.md")).read() + "\n# Controls (from the game)\n" + self.c3("menu") +
+                      "\n" + self.rules_text())
+            print("system prompt: %d characters, %d game rules (cached)" % (len(system), system.count("\n- rule-")))
             total = self.a.years * QUARTERS
             try:
                 while self.turns_done < total:
                     turn = self.turns_done + 1
                     self.turn_now = turn
-                    self.conversation(self.a.model, system, self.play_message(turn), PLAY_TOOLS, turn, "play")
+                    tools = PLAY_TOOLS if turn % QUARTERS else PLAY_TOOLS[:-1] + [t for t in REVIEW_TOOLS if t["function"]["name"] in ("memory_add_note", "memory_confidence")] + PLAY_TOOLS[-1:]
+                    self.conversation(self.a.model, system, self.play_message(turn), tools, turn, "play")
                     rep = self.c3("advance", str(MONTHS))
                     open(os.path.join(self.dir, "reports.jsonl"), "a").write(json.dumps({"turn": turn, "text": rep}) + "\n")
                     if rep.startswith("ERROR"):

@@ -2397,3 +2397,13 @@ Run 49550526213 (rule playbook, 10 years, $0.20, fresh): house level 6.01 y1, 6.
 ### The housing screen says what exactly is short (15 December)
 
 Each housing group now carries a Detail line read from the houses and the stores. Entertainment groups: the average points the houses have and need, and how many houses each venue reaches (theater, amphitheater, gladiators, tavern); the Fix names the venue that closes the gap (theater, then amphitheater, then gladiator school, then tavern) and says a second theater adds nothing. The old fix text ("a theater and an actor colony") was wrong and is gone. Goods groups: workshops (and how many have workers), loads in warehouses, and markets holding the good, so the first zero shows where the chain stops. Checked offline on 21-40 (pottery: 0 workshops, 0 loads, 0 of 5 markets); the entertainment detail is not yet seen in a run.
+
+### Cost cuts (15 December)
+
+The last 10-year run cost $0.199 for ~9.5 years: Haiku $0.137 (134 calls, ~8k uncached input tokens each, because every reply re-sent the turn so far at full price), Sonnet $0.062 (2 calls). Changes:
+1. The newest user or tool message of each call carries a cache mark, so the next reply in the same turn reads the turn so far at the cache price.
+2. The 25 `rule-` notes are in the cached system prompt (16k characters in all) instead of every turn message; the turn shows up to 6 learned notes only.
+3. A look result is cut at 2,500 characters; turns show 6 quarters of trends and 4 of the ledger, the ledger lists only waiting groups that changed, and the last advance report is gone. A turn-4 message went from about 2,700 to 1,900 tokens.
+4. The strategist has one reply and a smaller brief (status, 8 quarters of trends, 6 of the ledger, predictions, learned notes, plan).
+5. No separate year-end review call: the year's last play turn also reviews the year (memory tools added to that turn) and its "Lessons and plan for next year" entry becomes the plan.
+Offline: scripted test passes (5 play replies, 0 review, 1 plan; the Q4 entry becomes the plan). Not yet verified that OpenRouter honours the cache mark on tool messages; the first run's cached-token count will show it.
