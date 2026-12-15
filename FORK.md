@@ -2356,3 +2356,7 @@ What the first tiered run learned (from its log, 21 journal entries): playbook 1
 New seed note `no-road-no-build` (confidence low) in `tools/plays/notes.json`: hand-picked build coordinates are refused when no road touches the plot; use the `sites` list or `reach`/`clear_for` and check the act result for "not built". The evidence is 8 refusals in the first tiered run's log; that it is the main cause of the flat house level is a hypothesis.
 
 The workflow now saves the playbook at the end of every run (also after a failure or the limit) to `playbook/` in the private c3-data repo, and the next run starts from it when it exists. It is saved once per run, not each turn, so a run killed mid-way (timeout) loses its notes. With several cities in one run only the first city's playbook is saved. Unverified until a run shows "playbook saved".
+
+### Sonnet reviews every 3 years (15 December, Patrik)
+
+`--strategist-every` now defaults to 3 (workflow input and `run_cities.sh` too); `escalate` stays. In a 5-year run Sonnet reviews at the end of year 3, plus any escalation. Reason: in the 5-year run with no fixed triggers Haiku never escalated and house level slid from 6.67 to 6.51 in years 4-5. Not yet run.

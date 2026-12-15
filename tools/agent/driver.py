@@ -8,7 +8,7 @@ Tiered: --model (cheap, default Haiku) plays every quarter (at most 4 replies, e
 each year end, makes a short review call (at most 2 replies) that writes "Lessons and plan for next year: ...". --review-model
 (default Sonnet) is the strategist: one combined review-and-plan call (at most 2 replies, "Plan for next year: ...") at the end of
 a quarter in which the turn model called `escalate` (its own judgement, no fixed rules; at most 2 per game year), and optionally
-every --strategist-every years (default 0 = only on request). The latest plan heads every turn's message. Each call is a
+every --strategist-every years (default 3; 0 = only on request). The latest plan heads every turn's message. Each call is a
 fresh conversation: cached system prompt (driver-system.md + the game's controls sheet), then one user message. --max-dollars
 (default 0.10) is checked against an estimate before every call.
 --model scripted:FILE replays canned replies.
@@ -482,7 +482,7 @@ def main():
     p.add_argument("--years", type=int, default=5)
     p.add_argument("--model", default="anthropic/claude-haiku-5.5", help="plays every quarter and writes the yearly review")
     p.add_argument("--review-model", default="anthropic/claude-sonnet-5.5", help="strategist: review-and-plan when the turn model escalates (and every --strategist-every years if set)")
-    p.add_argument("--strategist-every", type=int, default=0, help="years between scheduled strategist calls (0 = only when the turn model escalates)")
+    p.add_argument("--strategist-every", type=int, default=3, help="years between scheduled strategist calls (0 = only when the turn model escalates)")
     p.add_argument("--playbook", required=True)
     p.add_argument("--max-dollars", type=float, default=0.10, help="for the whole run")
     p.add_argument("--reasoning", default="", help="low|medium|high; default off")
