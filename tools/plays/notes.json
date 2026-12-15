@@ -211,14 +211,17 @@
   {
    "id": "rule-food",
    "topic": [
-    "food",
     "farm",
+    "food",
     "granary",
+    "import",
     "market",
-    "wheat",
-    "meadow"
+    "meadow",
+    "meat",
+    "vegetables",
+    "wheat"
    ],
-   "note": "Houses eat half their population in food per month. Farms need meadow beside them; wheat makes 1.6 loads a month at full staff, other farms 0.8. Food goes farm, granary (100 Dn, 6 workers), market, house, all on one road network. 'Food for N months' falling means production or delivery is short; a second food type also lifts mood (+12).",
+   "note": "Houses eat half their population in food a month (food goes farm, granary, market, house on one road network). Keep 'food in store' at 4 months or more: below that, build a farm on a plot 'sites wheat_farm' lists (the build order lays a road of up to 4 tiles itself), or import food a route sells (open the route first). A second food type (vegetables, fruit, meat) is needed from grand insula and adds +12 mood; the housing screen's Food line says how many houses get 2 types. Wheat makes 1.6 loads a month at full staff, other farms 0.8.",
    "evidence": "game rules (Augustus source): city/resource.c; building/industry.c; construction.c",
    "confidence": "high"
   },

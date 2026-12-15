@@ -45,6 +45,9 @@ double plays_score(void);
 /** Runs the named recipe from FORK_PLAYS_RECIPES now (report gets its steps); 0 if there is no such recipe. */
 /** Runs one recipe block as an order ({"do":"clear_for"|"demolish"|"aqueduct"|"build" with type, x, y, ...} or
  * {"do":"send_request"}). Returns 1 if it was a block. */
+/** Lays a road from the plot to the city's roads when one is within `reach` tiles; 1 when joined. */
+int plays_join_road(int x, int y, int size, int reach, char *report, size_t rsize);
+
 int plays_order(const struct cJSON *order, char *report, size_t size);
 
 int plays_recipe_run(const char *name, char *report, size_t size);

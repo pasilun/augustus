@@ -221,6 +221,23 @@ static int connect(int x, int y, int size, int main_net, char *report, size_t rs
     return 0;
 }
 
+// For the build order: a plot whose only fault is a missing road gets one, if a city road is within `reach` tiles
+int plays_join_road(int x, int y, int size, int reach, char *report, size_t rsize)
+{
+    int net = main_network();
+    if (!net) {
+        return 0;
+    }
+    int near = 0;
+    for (int ty = y - reach; ty < y + size + reach && !near; ty++) {
+        for (int tx = x - reach; tx < x + size + reach && !near; tx++) {
+            near = map_grid_is_inside(tx, ty, 1) && map_terrain_is(map_grid_offset(tx, ty), TERRAIN_ROAD) &&
+                map_road_network_get(map_grid_offset(tx, ty)) == net;
+        }
+    }
+    return near && connect(x, y, size, net, report, rsize);
+}
+
 // ---- Sites: the nearest plot the game accepts, on the city's roads if possible ----
 
 // ---- Plots a building cannot be joined to the city's roads from: remembered for the run ----

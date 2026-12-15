@@ -411,6 +411,8 @@ void controls_suggest(int type, int x, int y, char *report, size_t size)
     suggest((building_type) type, x, y, building_properties_for_type((building_type) type)->size, report, size);
 }
 
+#define JOIN_ROAD_REACH 4 // a missing road this short is laid by the build order itself
+
 static int placed_workers; // the workers the buildings placed since the last reset need (for the dry run)
 
 static void build(const named_type *n, int x, int y, char *report, size_t size)
@@ -433,9 +435,13 @@ static void build(const named_type *n, int x, int y, char *report, size_t size)
         append(report, size, ".\n");
         return;
     }
+    if (!has_road(n->type, x, y, bsize) && plays_join_road(x, y, bsize, JOIN_ROAD_REACH, report, size) &&
+        has_road(n->type, x, y, bsize)) {
+        append(report, size, "- (the road above was laid so that %s can be worked)\n", n->name);
+    }
     if (!has_road(n->type, x, y, bsize)) {
-        append(report, size, "- %s at (%d,%d): not built: no road beside the plot, so no one could work there",
-            n->name, x, y);
+        append(report, size, "- %s at (%d,%d): not built: no road beside the plot within %d tiles of the city's roads, so no one could work there",
+            n->name, x, y, JOIN_ROAD_REACH);
         suggest(n->type, x, y, bsize, report, size);
         append(report, size, ".\n");
         return;

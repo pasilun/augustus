@@ -528,6 +528,49 @@ static void fix_for(house_group *g)
 static house_group *last_groups;
 static int last_n;
 
+// One line on food: months in store, granary stock by type, farms and their workers, food types the houses get, imports
+static void food_line(char *buf, size_t size)
+{
+    static const building_type farms[] = { BUILDING_WHEAT_FARM, BUILDING_VEGETABLE_FARM, BUILDING_FRUIT_FARM,
+        BUILDING_PIG_FARM, BUILDING_WHARF };
+    int nfarms = 0, staffed = 0, houses = 0, two = 0;
+    for (int k = 0; k < 5; k++) {
+        for (building *b = building_first_of_type(farms[k]); b; b = b->next_of_type) {
+            if (b->state == BUILDING_STATE_IN_USE) {
+                nfarms++;
+                staffed += b->num_workers >= model_get_building(farms[k])->laborers;
+            }
+        }
+    }
+    for (int i = 1; i < building_count(); i++) {
+        building *b = building_get(i);
+        if (b->state == BUILDING_STATE_IN_USE && b->house_size && b->house_population > 0) {
+            houses++;
+            two += b->data.house.num_foods >= 2;
+        }
+    }
+    append(buf, size, "Food: %d months in store; granaries hold", city_resource_food_supply_months());
+    int any = 0;
+    for (int r = RESOURCE_MIN_FOOD; r < RESOURCE_MAX_FOOD; r++) {
+        int n = city_resource_count_food_on_granaries((resource_type) r);
+        if (n) {
+            append(buf, size, "%s %s %d", any ? "," : "", good_name((resource_type) r), n);
+            any = 1;
+        }
+    }
+    append(buf, size, "%s; %d farms or wharves (%d fully staffed); %d of %d houses get 2 or more food types (grand insula "
+        "needs 2; each extra type adds mood).", any ? "" : " nothing", nfarms, staffed, two, houses);
+    any = 0;
+    for (int r = RESOURCE_MIN_FOOD; r < RESOURCE_MAX_FOOD; r++) {
+        if (empire_can_import_resource(r) || empire_can_import_resource_potentially(r)) {
+            append(buf, size, "%s %s (%s)", any ? "," : " A route sells:", good_name((resource_type) r),
+                empire_can_import_resource(r) ? "route open: set an import" : "route closed: open it first");
+            any = 1;
+        }
+    }
+    append(buf, size, any ? ".\n" : " No route sells food.\n");
+}
+
 static void housing(char *buf, size_t size)
 {
     static house_group groups[80];
@@ -597,6 +640,7 @@ static void housing(char *buf, size_t size)
     append(buf, size, "Housing (from each house's info panel): %d houses, %d people; a citizen's average house level %.2f "
         "(0 small tent ... 19 luxury palace). Groups by what the houses need next, those that will decline first, then "
         "the cheapest fix:\n", houses, people, people ? (double) level_people / people : 0.0);
+    food_line(buf, size);
     for (int k = 0; k < n && k < 12; k++) {
         house_group *g = &groups[k];
         append(buf, size, "- %s%d houses, %d people: %s\n  Fix: %s", g->declining ? "WILL DECLINE: " : "", g->houses,
