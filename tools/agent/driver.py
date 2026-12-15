@@ -182,7 +182,7 @@ class Run:
             body = {"model": model, "messages": [{"role": "system", "content": [
                         {"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]}] + self.cached(messages),
                     "tools": tools, "tool_choice": "auto", "usage": {"include": True},
-                    "max_tokens": {"plan": 1500, "review": 1000}.get(kind, 1200)}
+                    "max_tokens": {"plan": 900, "review": 1000}.get(kind, 1200)}
             if self.a.reasoning:
                 body["reasoning"] = {"effort": self.a.reasoning}
             j = self.post(body)
@@ -230,7 +230,7 @@ class Run:
         fixed = (len(system) + len(json.dumps(tools))) / 3.5   # cached after the first call to this model
         last = len(json.dumps(messages[-1:])) / 3.5            # only the newest message is new; the rest was cached
         var = last + (len(json.dumps(messages)) / 3.5 - last) * p[2] / p[0]
-        out = {"plan": 1500, "review": 800}.get(kind, 500)
+        out = {"plan": 900, "review": 800}.get(kind, 500)
         return (fixed * (p[2] if self.warm.get(model) else p[3]) + var * p[0] + out * p[1]) / 1e6
 
     # ---- tools
@@ -554,7 +554,9 @@ class Run:
         return out
 
     def strategist(self, turn, system, why):
-        self.conversation(self.a.review_model, system, self.strategist_message(turn, why), STRATEGIST_TOOLS, turn, "plan")
+        # the strategist only plans and tidies notes: no controls sheet in its prompt (it never gives orders)
+        short = open(os.path.join(HERE, "driver-system.md")).read() + "\n" + self.rules_text()
+        self.conversation(self.a.review_model, short, self.strategist_message(turn, why), STRATEGIST_TOOLS, turn, "plan")
         self.save_state()
 
     def quarter_end(self, turn, system):
