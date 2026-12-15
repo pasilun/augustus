@@ -16,7 +16,7 @@ for S in "$@"; do
     cp "${PLAYBOOK:-$ROOT/tools/plays}"/notes.json "${PLAYBOOK:-$ROOT/tools/plays}"/recipes.json "$OUT/$N/playbook/" 2>/dev/null
     python3 "$ROOT/tools/agent/driver.py" --save "$S" --dir "$OUT/$N/run" --playbook "$OUT/$N/playbook" \
         --years "${YEARS:-5}" --model "${MODEL:-anthropic/claude-haiku-5.5}" --review-model "${REVIEW_MODEL:-anthropic/claude-sonnet-5.5}" \
-        --max-dollars "${MAX_DOLLARS:-0.10}" ${REASONING:+--reasoning "$REASONING"} > "$OUT/$N/driver.out" 2>&1 &
+        --strategist-every "${STRATEGIST_EVERY:-2}" --max-dollars "${MAX_DOLLARS:-0.10}" ${REASONING:+--reasoning "$REASONING"} > "$OUT/$N/driver.out" 2>&1 &
     PIDS+=($!); NAMES+=("$N")
 done
 FAIL=0

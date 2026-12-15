@@ -16,11 +16,14 @@ on:
         description: Game years to govern
         default: '5'
       model:
-        description: Turn model (OpenRouter id), plays every half year
+        description: Turn model (OpenRouter id), plays every quarter and writes the yearly review
         default: anthropic/claude-haiku-5.5
       review_model:
-        description: Year-end review-and-plan model, one call a year
+        description: Strategist model, review-and-plan every strategist_every years or on a trigger
         default: anthropic/claude-sonnet-5.5
+      strategist_every:
+        description: Years between scheduled strategist calls (0 = triggers only)
+        default: '2'
       reasoning:
         description: Reasoning effort (low, medium, high or empty = off)
         default: ''
@@ -71,6 +74,7 @@ jobs:
           YEARS: ${{ inputs.years }}
           MODEL: ${{ inputs.model }}
           REVIEW_MODEL: ${{ inputs.review_model }}
+          STRATEGIST_EVERY: ${{ inputs.strategist_every }}
           REASONING: ${{ inputs.reasoning }}
           MAX_DOLLARS: ${{ inputs.max_dollars }}
           SAVES: ${{ inputs.saves }}

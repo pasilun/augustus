@@ -106,7 +106,7 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
-**Start here (15 December, latest):** the driver is tiered on a $0.10 budget: Haiku plays turns, Sonnet reviews and plans once a year (FORK.md "Tiered driver on a budget"); offline-tested only, read the first real TOTALS line.
+**Start here (15 December, latest):** the driver now plays quarterly turns with Haiku, a Haiku review each year end, and Sonnet only every 2 years or on a trigger (level down two quarters, treasury < 0, favour < 30), $0.10 budget (FORK.md "Quarterly Haiku, rarer Sonnet"); offline-tested only (`tools/agent/test_driver.sh`), read the first real TOTALS line.
 
 **Start here (15 December):** runs now go through the lean driver, `tools/agent/driver.py` (FORK.md "The lean driver (15 December)"), built for GitHub Actions and untested against a real model.
 

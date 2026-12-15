@@ -2317,3 +2317,24 @@ log and TOTALS print, resume works; `fork_tests` 418 checks, 0 failures. Not tes
 real costs). Estimate for 5 years: Haiku 10 turns x ~3 calls about $0.02-0.03; Sonnet 5 reviews about $0.02 each (first one
 pays the cache write), so about $0.12-0.15 and the limit may cut the last review: watch the first real TOTALS.
 
+
+### Quarterly Haiku, rarer Sonnet (15 December)
+
+More Haiku, less Sonnet inside the same $0.10 for 5 years (`tools/agent/driver.py`, `driver-system.md`, `ci/govern.yml`, `run_cities.sh`):
+- Haiku (`--model`) plays QUARTERLY turns: 4 a year, each at most 4 replies, each ending with `c3 advance 3` (the "not acted"
+  nudge stays). At each year end a short Haiku review call (at most 2 replies): `c3 review`, the year's reports and `memory
+  tidy`; tools limited to confidence, one new note, journal. It must write "Lessons and plan for next year: ...".
+- Sonnet (`--review-model`) is the strategist, the combined review-and-plan as before ("Plan for next year: ..."), called after
+  the Haiku review every `--strategist-every` years (default 2; 0 = triggers only) OR at any quarter end when a trigger fires
+  (from `history.jsonl`): house level fell two quarters in a row, treasury below zero, favour under 30. At most one Sonnet
+  call per trigger kind per year (kept in `driver_state.json`); the stdout log says `strategist called: trigger ...`. One
+  Sonnet call covers all triggers of that quarter end. The latest plan, Haiku's or Sonnet's, heads every turn message.
+- Budget check (`--max-dollars` 0.10) and caching as before; TOTALS now shows calls and dollars per model.
+- Offline test: `tools/agent/test_driver.sh` (needs the game data): 1 year = 4 turns + 1 Haiku review, a trigger firing a
+  Sonnet call (also fired for real on 21-40, level 5.89, 5.88, 5.84), and a tiny budget stopping before the first call. Passes.
+  `DRIVER_TEST_TRIGGER=TURN:kind` forces a trigger (test only).
+- Cost estimate for 5 years from prices (Haiku $0.10/M in, $0.50/M out, cache read $0.01/M; Sonnet $2/$10, cache read $0.10):
+  a Haiku call is about $0.001 (6k in, 1k out), a turn about 3 calls = $0.003, 20 turns $0.055; 5 Haiku reviews $0.01; a Sonnet
+  call about $0.02-0.025 (first one pays cache write), 2 scheduled = $0.05. Total about $0.11-0.12 before triggers, so the limit
+  will likely cut the last turns or a trigger call; lower `strategist_every` use (4) or raise `max_dollars` if so. Not tested:
+  real calls; read the first real TOTALS line.

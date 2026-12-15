@@ -4,10 +4,13 @@
   driver.py --save "Syracusae 03-12-26 21-40.svx" --dir RUNDIR --years 5 --model anthropic/claude-haiku-5.5 \
             --review-model anthropic/claude-sonnet-5.5 --playbook DIR [--max-dollars 0.10] [--reasoning low]
 
-Tiered: --model (cheap, default Haiku) plays every half-year turn (at most 4 replies); once a year --review-model (default
-Sonnet) makes ONE combined review-and-plan call (at most 2 replies) whose "Plan for next year: ..." journal entry heads the
-next turns' messages. Each call is a fresh conversation: cached system prompt (driver-system.md + the game's controls sheet),
-then one user message. --max-dollars (default 0.10) is checked against an estimate before every call.
+Tiered: --model (cheap, default Haiku) plays every quarter (at most 4 replies, each turn ends with `c3 advance 3`) and, at
+each year end, makes a short review call (at most 2 replies) that writes "Lessons and plan for next year: ...". --review-model
+(default Sonnet) is the strategist: one combined review-and-plan call (at most 2 replies, "Plan for next year: ...") every
+--strategist-every years, or at a quarter end when a trigger fires (house level fell two quarters in a row, treasury below
+zero, favour under 30), at most once per trigger kind per year. The latest plan heads every turn's message. Each call is a
+fresh conversation: cached system prompt (driver-system.md + the game's controls sheet), then one user message. --max-dollars
+(default 0.10) is checked against an estimate before every call.
 --model scripted:FILE replays canned replies.
 The API key is read from OPENROUTER_API_KEY only and is never printed or written."""
 import argparse, json, os, re, shutil, subprocess, sys, time, urllib.error, urllib.request
@@ -18,12 +21,16 @@ C3 = os.path.join(HERE, "c3")
 URL = "https://openrouter.ai/api/v1/chat/completions"
 MAX_REPLIES = 4
 REVIEW_REPLIES = 2
+QUARTERS = 4          # turns per game year
+FAVOUR_MIN = 30
+PLAN_STARTS = ("plan for next year", "lessons and plan for next year")
 NUDGE = "You have not acted this turn. Act on the plan, or explain why not."
 # $ per million tokens: input, output, cache read, cache write
 PRICES = {"haiku": (0.10, 0.50, 0.01, 0.125), "sonnet": (2.0, 10.0, 0.10, 2.5)}
-def price(model):
-    return PRICES["haiku" if ("haiku" in model or model.startswith("scripted")) else "sonnet"]
-MONTHS = 6
+def price(model, kind=""):
+    scripted = model.startswith("scripted")
+    return PRICES["sonnet" if ("sonnet" in model or (scripted and kind == "plan")) else "haiku"]
+MONTHS = 3
 
 def fn(name, desc, props, req=()):
     return {"type": "function", "function": {"name": name, "description": desc,
@@ -43,7 +50,7 @@ PLAY_TOOLS = [
     fn("memory_search", "Search playbook notes and recipes by words.", {"words": S("words")}, ["words"]),
     fn("predict", "Record a prediction to be checked later.", {"text": S("what you expect")}, ["text"]),
     JOURNAL, END]
-REVIEW_TOOLS = [
+STRATEGIST_TOOLS = [
     fn("memory_add_note", "Add a general playbook note (no coordinates; numbers as evidence).",
        {"id": S("short-id"), "topic": {"type": "array", "items": {"type": "string"}}, "note": S("the lesson"),
         "evidence": S("numbers"), "confidence": {"type": "string", "enum": ["low", "medium", "high"]}}, ["id", "topic", "note"]),
@@ -56,6 +63,13 @@ REVIEW_TOOLS = [
     fn("journal_add", "Add a journal entry. Required: one entry starting 'Plan for next year:' with two or three concrete "
        "priorities. It is shown to the player first, every turn of next year.", {"text": S("the entry")}, ["text"]),
     END]
+# the yearly Haiku review may only change confidence, add one note and write its journal entry
+REVIEW_TOOLS = [t for t in STRATEGIST_TOOLS if t["function"]["name"] in
+                ("memory_add_note", "memory_confidence", "journal_add", "end_turn")]
+REVIEW_TOOLS = [dict(t, function=dict(t["function"], description="Add a journal entry. Required: one entry starting "
+                    "'Lessons and plan for next year:' (what worked, what did not, two or three priorities). It is shown to the "
+                    "player first, every turn of next year.")) if t["function"]["name"] == "journal_add" else t
+                for t in REVIEW_TOOLS]
 
 class Spent(Exception):
     pass
@@ -86,10 +100,11 @@ class Run:
         self.plan = st.get("plan", "")
         self.secs = st.get("secs", 0.0)
         self.script_pos = st.get("script_pos", 0)
+        self.used = st.get("used", {})    # year -> trigger kinds already answered by a strategist call
 
     def save_state(self):
         json.dump({"turns": self.turns_done, "dollars": self.dollars, "stats": self.stats, "plan": self.plan,
-                   "secs": self.secs, "script_pos": self.script_pos}, open(self.sp, "w"))
+                   "secs": self.secs, "script_pos": self.script_pos, "used": self.used}, open(self.sp, "w"))
 
     # ---- the game
     def c3(self, *args):
@@ -160,7 +175,7 @@ class Run:
             body = {"model": model, "messages": [{"role": "system", "content": [
                         {"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]}] + messages,
                     "tools": tools, "tool_choice": "auto", "usage": {"include": True},
-                    "max_tokens": 1500 if kind == "review" else 1200}
+                    "max_tokens": {"plan": 1500, "review": 1000}.get(kind, 1200)}
             if self.a.reasoning:
                 body["reasoning"] = {"effort": self.a.reasoning}
             j = self.post(body)
@@ -172,10 +187,11 @@ class Run:
         pin, pout = usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0)
         cost = usage.get("cost")
         if cost is None:
-            p = price(model)
+            p = price(model, kind)
             cost = ((pin - cached - cw) * p[0] + pout * p[1] + cached * p[2] + cw * p[3]) / 1e6
         self.warm[model] = True
-        st = self.stats.setdefault(model, {"calls": 0, "in": 0, "cached": 0, "cw": 0, "out": 0, "dollars": 0})
+        key = ("%s (scripted)" % ("sonnet" if kind == "plan" else "haiku")) if self.script is not None else model
+        st = self.stats.setdefault(key, {"calls": 0, "in": 0, "cached": 0, "cw": 0, "out": 0, "dollars": 0})
         for k, v in (("calls", 1), ("in", pin), ("cached", cached), ("cw", cw), ("out", pout), ("dollars", cost)):
             st[k] += v
         self.dollars += cost
@@ -192,10 +208,10 @@ class Run:
 
     def estimate(self, model, system, messages, tools, kind):
         """Upper-ish estimate of one call's cost in dollars, from the size of what is sent."""
-        p = price(model)
+        p = price(model, kind)
         fixed = (len(system) + len(json.dumps(tools))) / 3.5   # cached after the first call to this model
         var = len(json.dumps(messages)) / 3.5
-        out = 1500 if kind == "review" else 500
+        out = {"plan": 1500, "review": 800}.get(kind, 500)
         return (fixed * (p[2] if self.warm.get(model) else p[3]) + var * p[0] + out * p[1]) / 1e6
 
     # ---- tools
@@ -227,7 +243,7 @@ class Run:
         if name == "predict":
             return self.c3("predict", str(g("text")))
         if name == "journal_add":
-            if review and str(g("text")).lstrip().lower().startswith("plan for next year"):
+            if review and str(g("text")).lstrip().lower().startswith(PLAN_STARTS):
                 self.plan = str(g("text")).strip()
             return self.c3("journal", "add", str(g("text")))
         if name == "memory_add_note":
@@ -245,17 +261,18 @@ class Run:
     def conversation(self, model, system, user, tools, turn, kind):
         """Several replies; tool calls run in order; ends on end_turn or after the reply limit."""
         messages = [{"role": "user", "content": user}]
-        review = kind == "review"
+        review = kind in ("review", "plan")
         limit = REVIEW_REPLIES if review else MAX_REPLIES
+        tag = {"review": "r", "plan": "S"}.get(kind, "")
         acted = journaled = nudged = False
         short = model.split("/")[-1]
-        month = (turn - 1) * MONTHS + 1
+        month = turn * MONTHS
         for n in range(limit):
             msg = self.model_call(model, system, messages, tools, turn, kind)
             messages.append(msg)
             calls = msg.get("tool_calls") or []
             if not calls:
-                print("[m%02d] %s: (no tool call)" % (month, short))
+                print("[m%02d%s] %s: (no tool call)" % (month, tag, short))
                 break
             done = False
             parts = []
@@ -286,7 +303,7 @@ class Run:
                     journaled = True
                 messages.append({"role": "tool", "tool_call_id": c["id"], "content": out or "(no output)"})
                 parts.append("%s(%s) -> %s" % (name, re.sub(r"\s+", " ", raw)[:70], re.sub(r"\s+", " ", out or "")[:80]))
-            print("[m%02d] %s: %s" % (month, short, " | ".join(parts)))
+            print("[m%02d%s] %s: %s" % (month, tag, short, " | ".join(parts)))
             if done:
                 break
         with open(os.path.join(self.dir, "trace.jsonl"), "a") as f:  # what the model saw and did, for reading later
@@ -317,7 +334,7 @@ class Run:
                     out.append(line[:400])
         return out[:10]
 
-    def journal_tail(self, n=3):
+    def journal_tail(self, n=4):
         entries = []
         for line in self.c3("journal").splitlines():
             if line.startswith("["):
@@ -338,23 +355,83 @@ class Run:
         r = self.reports(1)
         j = self.journal_tail()
         notes = self.notes_for(housing)
-        return ("Turn %d (half year %d of %d).\n\n== Plan for this year (from the year-end review)\n%s\n\n%s\n\n"
+        return ("Turn %d (quarter %d of year %d; %d turns in all). Every turn ends with three months passing.\n\n"
+                "== Plan (latest review)\n%s\n\n%s\n\n"
                 "== Last advance report\n%s\n\n== Your last journal entries\n%s\n\n"
                 "== Playbook notes that match the housing problems\n%s\n") % (
-            turn, turn, self.a.years * 2, self.plan or "(none yet: act on the biggest housing group, money and food)", look,
+            turn, (turn - 1) % QUARTERS + 1, (turn - 1) // QUARTERS + 1, self.a.years * QUARTERS, self.plan or "(none yet: act on the biggest housing group, money and food)", look,
             r[0]["text"] if r else "(none yet)",
             "\n".join(j) if j else "(none yet)", "\n".join(notes) if notes else "(no match)")
 
     def review_message(self, turn):
-        reps = "\n\n".join(r["text"][:1500] for r in self.reports(2)) or "(none)"
-        return ("Year-end review and plan (turn %d). Tidy the playbook if worthwhile (raise or lower the confidence of notes "
-                "this year confirmed or contradicted, add a short general note for a surprise, merge true duplicates), then "
-                "journal_add one entry that starts 'Plan for next year:' with two or three concrete priorities, then "
-                "end_turn. You have two replies, so put all tool calls in the first.\n\n"
-                "== status\n%s\n\n== review (predictions)\n%s\n\n== memory list\n%s\n\n== memory tidy\n%s\n\n"
-                "== The year's advance reports\n%s\n") % (
-            turn, self.c3("look", "status")[:1500], self.c3("review")[:2500], self.c3("memory", "list")[:2500],
-            self.c3("memory", "tidy")[:1500], reps)
+        """Short year-end review for the cheap model."""
+        reps = "\n\n".join(r["text"][:1000] for r in self.reports(4)) or "(none)"
+        return ("Year-end review (turn %d). Look back at the year. If the review shows a note was confirmed or contradicted, "
+                "memory_confidence it up or down; you may add ONE short general note (memory_add_note) for a real surprise. "
+                "Then journal_add one entry that starts 'Lessons and plan for next year:' with what worked, what did not and "
+                "two or three concrete priorities, then end_turn. Put all tool calls in the first reply.\n\n"
+                "== review (predictions)\n%s\n\n== memory tidy\n%s\n\n== The year's advance reports\n%s\n") % (
+            turn, self.c3("review")[:2500], self.c3("memory", "tidy")[:1500], reps)
+
+    def strategist_message(self, turn, why):
+        reps = "\n\n".join(r["text"][:1200] for r in self.reports(4)) or "(none)"
+        return ("Strategist review and plan (turn %d; reason: %s). Tidy the playbook if worthwhile (raise or lower the "
+                "confidence of notes this year confirmed or contradicted, add a short general note for a surprise, merge "
+                "true duplicates), then journal_add one entry that starts 'Plan for next year:' with two or three concrete "
+                "priorities that answer the reason, then end_turn. You have two replies, so put all tool calls in the "
+                "first.\n\n== status\n%s\n\n== review (predictions)\n%s\n\n== memory list\n%s\n\n== memory tidy\n%s\n\n"
+                "== The latest advance reports\n%s\n\n== Plan so far\n%s\n") % (
+            turn, why, self.c3("look", "status")[:1500], self.c3("review")[:2500], self.c3("memory", "list")[:2500],
+            self.c3("memory", "tidy")[:1500], reps, self.plan or "(none)")
+
+    # ---- triggers for the strategist
+    def history(self):
+        p = os.path.join(self.dir, "history.jsonl")
+        if not os.path.exists(p):
+            return []
+        out = []
+        for l in open(p):
+            try:
+                out.append(json.loads(l))
+            except ValueError:
+                pass
+        return out
+
+    def triggers(self, turn):
+        """Trigger kinds that fire at this quarter end, as {kind: text}."""
+        h = self.history()
+        out = {}
+        if len(h) >= 3 and h[-1].get("level") is not None and h[-3]["level"] > h[-2]["level"] > h[-1]["level"]:
+            out["level"] = "house level fell two quarters in a row (%.2f, %.2f, %.2f)" % (
+                h[-3]["level"], h[-2]["level"], h[-1]["level"])
+        if h and h[-1].get("treasury", 0) < 0:
+            out["treasury"] = "treasury below zero (%d)" % h[-1]["treasury"]
+        if h and h[-1].get("favour", 100) < FAVOUR_MIN:
+            out["favour"] = "favour under %d (%d)" % (FAVOUR_MIN, h[-1]["favour"])
+        fake = os.environ.get("DRIVER_TEST_TRIGGER", "")   # test only: "TURN:kind"
+        if fake.split(":")[0] == str(turn) and ":" in fake:
+            out[fake.split(":")[1]] = "test trigger"
+        return out
+
+    def strategist(self, turn, system, why):
+        self.conversation(self.a.review_model, system, self.strategist_message(turn, why), STRATEGIST_TOOLS, turn, "plan")
+        self.save_state()
+
+    def quarter_end(self, turn, system):
+        year = (turn - 1) // QUARTERS + 1
+        yearend = turn % QUARTERS == 0
+        if yearend:   # the cheap review first, so the strategist sees its lesson
+            self.conversation(self.a.model, system, self.review_message(turn), REVIEW_TOOLS, turn, "review")
+            self.save_state()
+        used = self.used.setdefault(str(year), [])
+        fired = {k: t for k, t in self.triggers(turn).items() if k not in used}
+        scheduled = yearend and self.a.strategist_every > 0 and year % self.a.strategist_every == 0
+        if not fired and not scheduled:
+            return
+        why = "; ".join(["trigger " + k + ": " + t for k, t in fired.items()] + (["scheduled, every %d years" % self.a.strategist_every] if scheduled else []))
+        print("[m%02d] strategist called: %s" % (turn * MONTHS, why))
+        used.extend(fired)
+        self.strategist(turn, system, why)
 
     # ---- the loop
     def main(self):
@@ -362,7 +439,7 @@ class Run:
         stopped = ""
         try:
             system = open(os.path.join(HERE, "driver-system.md")).read() + "\n# Controls (from the game)\n" + self.c3("menu") + "\n"
-            total = self.a.years * 2
+            total = self.a.years * QUARTERS
             try:
                 while self.turns_done < total:
                     turn = self.turns_done + 1
@@ -376,9 +453,7 @@ class Run:
                     self.save_state()
                     status = [l for l in self.c3("look", "status").splitlines() if l.strip() and not l.startswith("==")]
                     print("turn %d done: %s" % (turn, " / ".join(status[:2])[:220] if status else rep.splitlines()[0][:160]))
-                    if turn % 2 == 0:
-                        self.conversation(self.a.review_model, system, self.review_message(turn), REVIEW_TOOLS, turn, "review")
-                        self.save_state()
+                    self.quarter_end(turn, system)
             except Spent as e:
                 stopped = "stopped before the limit of $%.4f (spent $%.4f; %s)" % (self.a.max_dollars, self.dollars, e)
             self.save_state()
@@ -391,7 +466,7 @@ class Run:
         rs = subprocess.run([sys.executable, os.path.join(HERE, "runsum.py"), self.dir], capture_output=True, text=True)
         mins = (time.time() - self.t0) / 60
         tot = {k: sum(v[k] for v in self.stats.values()) for k in ("calls", "in", "cached", "cw", "out")}
-        by = ", ".join("%s %d" % (m.split("/")[-1], v["calls"]) for m, v in self.stats.items())
+        by = ", ".join("%s %d calls $%.4f" % (m.split("/")[-1], v["calls"], v["dollars"]) for m, v in self.stats.items())
         totals = ("TOTALS: %d model calls (%s), input %d (cached %d, cache write %d), output %d tokens, $%.4f, "
                   "%.1f minutes this session (%.1f in model calls)%s") % (
             tot["calls"], by, tot["in"], tot["cached"], tot["cw"], tot["out"], self.dollars, mins, self.secs / 60,
@@ -406,8 +481,9 @@ def main():
     p.add_argument("--save", required=True)
     p.add_argument("--dir", required=True)
     p.add_argument("--years", type=int, default=5)
-    p.add_argument("--model", default="anthropic/claude-haiku-5.5", help="plays every half-year turn")
-    p.add_argument("--review-model", default="anthropic/claude-sonnet-5.5", help="one review-and-plan call per year")
+    p.add_argument("--model", default="anthropic/claude-haiku-5.5", help="plays every quarter and writes the yearly review")
+    p.add_argument("--review-model", default="anthropic/claude-sonnet-5.5", help="strategist: review-and-plan every --strategist-every years or on a trigger")
+    p.add_argument("--strategist-every", type=int, default=2, help="years between scheduled strategist calls (0 = triggers only)")
     p.add_argument("--playbook", required=True)
     p.add_argument("--max-dollars", type=float, default=0.10, help="for the whole run")
     p.add_argument("--reasoning", default="", help="low|medium|high; default off")
