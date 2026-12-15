@@ -357,6 +357,9 @@ typedef struct {
     char text[200];
     char fix[160];
     int cost, workers;
+    long ent_have, ent_need;                              // entertainment points the houses have, and need to evolve
+    int theater, amph, glad, tavern;                      // houses each venue reaches
+    char detail[360];                                     // what exactly is short, read from the houses and stores
 } house_group;
 
 static int cost_of(building_type t)
@@ -424,6 +427,56 @@ static void lower(const char *in, char *out, size_t size)
     out[i] = 0;
 }
 
+// Entertainment: the points these houses have and need, which venues reach them, and the venue that closes the gap
+static void entertainment_fix(house_group *g)
+{
+    int n = g->houses ? g->houses : 1;
+    int have = (int) (g->ent_have / n), need = (int) (g->ent_need / n);
+    snprintf(g->detail, sizeof(g->detail), "These houses have %d entertainment points on average and need %d. Reached by: "
+        "theater %d of %d houses (10 points), amphitheater %d (10, or 15 with gladiators: %d), tavern %d (10-15, needs wine)",
+        have, need, g->theater, g->houses, g->amph, g->glad, g->tavern);
+    if (g->theater * 2 < g->houses) {
+        price("a theater on a road through these houses (its actor serves houses within 2 tiles of its walk)",
+            BUILDING_THEATER, BUILDING_NONE, BUILDING_NONE, g);
+    } else if (g->amph * 2 < g->houses) {
+        price("an amphitheater on a road through these houses (+10 points); a second theater adds nothing",
+            BUILDING_AMPHITHEATER, BUILDING_NONE, BUILDING_NONE, g);
+    } else if (g->glad * 2 < g->houses) {
+        price("a gladiator school on the roads (+5 points at the amphitheater); more theaters add nothing",
+            BUILDING_GLADIATOR_SCHOOL, BUILDING_NONE, BUILDING_NONE, g);
+    } else {
+        price("a tavern with wine in reach (+10, +15 with meat or fish), or an arena", BUILDING_TAVERN, BUILDING_NONE,
+            BUILDING_NONE, g);
+    }
+}
+
+// A good the houses lack: where the chain stops (workshops, warehouse stock, markets holding it)
+static void goods_detail(house_group *g)
+{
+    if (!g->good) {
+        return;
+    }
+    int markets = 0, holding = 0, shops = 0, staffed = 0;
+    for (building *b = building_first_of_type(BUILDING_MARKET); b; b = b->next_of_type) {
+        if (b->state == BUILDING_STATE_IN_USE) {
+            markets++;
+            holding += b->resources[g->good] > 0;
+        }
+    }
+    building_type ws = g->good == RESOURCE_POTTERY ? BUILDING_POTTERY_WORKSHOP : g->good == RESOURCE_FURNITURE ?
+        BUILDING_FURNITURE_WORKSHOP : g->good == RESOURCE_OIL ? BUILDING_OIL_WORKSHOP : BUILDING_WINE_WORKSHOP;
+    for (building *b = building_first_of_type(ws); b; b = b->next_of_type) {
+        if (b->state == BUILDING_STATE_IN_USE) {
+            shops++;
+            staffed += b->num_workers > 0;
+        }
+    }
+    snprintf(g->detail, sizeof(g->detail), "%s: %d workshops (%d with workers), %d loads in warehouses, %d of %d markets "
+        "hold it. The chain stops at the first zero: workshop, then warehouse stock, then a market on the same roads as "
+        "that warehouse", good_name(g->good), shops, staffed, city_resource_count_warehouses_amount(g->good), holding,
+        markets);
+}
+
 static void fix_for(house_group *g)
 {
     char t[200];
@@ -458,9 +511,7 @@ static void fix_for(house_group *g)
     } else if (strstr(t, "school") || strstr(t, "educat")) {
         price("a school in reach", BUILDING_SCHOOL, BUILDING_NONE, BUILDING_NONE, g);
     } else if (strstr(t, "entertain") || strstr(t, "theat") || strstr(t, "amphith")) {
-        price(has_building(BUILDING_ACTOR_COLONY) ? "a theater in reach" : "a theater and an actor colony",
-            BUILDING_THEATER, has_building(BUILDING_ACTOR_COLONY) ? BUILDING_NONE : BUILDING_ACTOR_COLONY,
-            BUILDING_NONE, g);
+        entertainment_fix(g);
     } else if (strstr(t, "fountain")) {
         price("a fountain on land in a reservoir's range near them", BUILDING_FOUNTAIN, BUILDING_NONE, BUILDING_NONE,
             g);
@@ -513,11 +564,19 @@ static void housing(char *buf, size_t size)
         }
         g->houses++;
         g->people += b->house_population;
+        int next = b->subtype.house_level < HOUSE_MAX ? b->subtype.house_level + 1 : HOUSE_MAX;
+        g->ent_have += b->data.house.entertainment;
+        g->ent_need += model_get_house(g->declining ? b->subtype.house_level : next)->entertainment;
+        g->theater += b->data.house.theater > 0;
+        g->amph += b->data.house.amphitheater_actor > 0;
+        g->glad += b->data.house.amphitheater_gladiator > 0;
+        g->tavern += b->house_tavern_wine_access > 0;
         g->sx += b->x;
         g->sy += b->y;
     }
     for (int k = 0; k < n; k++) {
         fix_for(&groups[k]);
+        goods_detail(&groups[k]);
     }
     last_groups = groups;
     last_n = n;
@@ -544,6 +603,9 @@ static void housing(char *buf, size_t size)
             g->people, g->text, g->fix);
         if (g->cost < 99999 && (g->cost || g->workers)) {
             append(buf, size, " (about %d Dn, %d workers)", g->cost, g->workers);
+        }
+        if (g->detail[0]) {
+            append(buf, size, ".\n  Detail: %s", g->detail);
         }
         append(buf, size, ". Houses at");
         for (int i = 0; i < g->houses && i < 3; i++) {
