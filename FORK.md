@@ -2385,3 +2385,9 @@ Four 10-year runs on 21-40, $0.20 limit each (all stopped at year 7.5-8.5: the l
 | learning 3 49528590008 | 23 | 6.37 | 5.61 (y8) | 828 |
 
 Two of three learning runs collapsed in years 5-8 with the treasury draining; the baseline did not. The playbook grew 14 to 27 notes, mostly descriptive and overlapping (three on pottery, three on a draining treasury), and `idle-treasury` (high) tells the player to spend a fixed share each quarter. One run per setup, so noise is not measured; the result is a warning, not a proof. The saved playbook (c3-data `playbook/`, 27 notes) is left as it is.
+
+### A playbook from the game's rules (15 December)
+
+`tools/plays/notes.json` is rewritten: 25 `rule-` notes taken from the Augustus source (house ladder, entertainment points, walker reach, workers, wages, tax, mood, markets, food, chains, water, desirability, religion, favour, debt, fire), each "when X, do Y, because Z" with the source file in its evidence; plus 7 earlier notes that still hold (docks, exports, imports, road island, no road, reach drift). The other learned notes are dropped from the seed. The driver refuses edits, merges and confidence-down on `rule-` notes, always shows rule-evolve-check, rule-money-first and rule-unchanged-order, and prints notes as "id (confidence): text" instead of JSON.
+
+Facts that change earlier advice: a theater covers houses with workers alone (no actors' colony needed); theater + amphitheater without gladiators is 20 entertainment points, below the 25 an insula needs (a gladiator school or a tavern with wine closes it); a market fetches goods only from a warehouse on its road network.

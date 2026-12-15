@@ -262,6 +262,10 @@ class Run:
         if name == "memory_add_note":
             note = {k: g(k) for k in ("id", "topic", "note", "evidence", "confidence") if g(k) != ""}
             return self.c3("memory", "add-note", json.dumps(note))
+        fixed = lambda i: str(i).startswith("rule-")   # game-rule notes come from the source and stay as written
+        if name == "memory_edit_note" and fixed(g("id")) or name == "memory_merge" and fixed(g("drop")) or \
+                name == "memory_confidence" and fixed(g("id")) and g("direction") == "down":
+            return "ERROR: rule- notes are the game's own rules and cannot be changed; add a separate note instead"
         if name == "memory_edit_note":
             f = {k: g(k) for k in ("note", "evidence", "confidence") if g(k) != ""}
             return self.c3("memory", "edit-note", str(g("id")), json.dumps(f))
@@ -338,14 +342,29 @@ class Run:
                         words += [w for w in ws if w not in words]
         return words
 
+    ALWAYS = ("rule evolve check", "rule money first", "rule unchanged order")
+
     def notes_for(self, housing):
+        """Three core game rules every turn, then the notes matching the housing groups, as 'id (confidence): note'."""
         seen, out = set(), []
-        for w in self.keywords(housing):
+        for w in list(self.ALWAYS) + self.keywords(housing):
             for line in self.c3("memory", "search", w).splitlines():
-                if line.startswith("{") and line not in seen:
-                    seen.add(line)
-                    out.append(line[:400])
-        return out[:10]
+                if not line.startswith("{"):
+                    continue
+                try:
+                    n = json.loads(line)
+                except ValueError:
+                    continue
+                if "name" in n and "id" not in n:   # a recipe
+                    if ("r", n["name"]) not in seen:
+                        seen.add(("r", n["name"]))
+                        out.append("recipe %s: %s" % (n["name"], str(n.get("why", ""))[:300]))
+                    continue
+                if not n.get("id") or n.get("id") in seen or (w in self.ALWAYS and n.get("id") != "rule-" + w[5:].replace(" ", "-")):
+                    continue
+                seen.add(n.get("id"))
+                out.append("%s (%s): %s" % (n.get("id"), n.get("confidence", "?"), n.get("note", "")[:600]))
+        return out[:12]
 
     def journal_tail(self, n=4):
         entries = []

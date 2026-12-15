@@ -1,14 +1,366 @@
 {
  "notes": [
   {
-   "id": "tax-theft",
+   "id": "rule-evolve-check",
+   "topic": [
+    "housing",
+    "evolve",
+    "devolve",
+    "desirability"
+   ],
+   "note": "A house evolves when its desirability reaches its level's evolve value AND it already has every need of the NEXT level; it devolves when desirability falls to its devolve value or it lacks a need of its OWN level. So find the one need the housing screen names for a group and supply exactly that; other services do nothing for that group.",
+   "evidence": "game rules (Augustus source): building/house_evolution.c",
+   "confidence": "high"
+  },
+  {
+   "id": "rule-ladder-hovel-casa",
+   "topic": [
+    "housing",
+    "water",
+    "temple",
+    "food",
+    "entertainment",
+    "school",
+    "bathhouse",
+    "pottery",
+    "casa",
+    "hovel"
+   ],
+   "note": "Ladder (need, then evolve desirability): small hovel: latrine or fountain water, 1 god's temple, 1 food, des 8. Large hovel: + entertainment 10, des 12. Small casa: + school or library, des 16. Large casa: fountain water (latrine no longer enough), bathhouse, pottery, des 20.",
+   "evidence": "game rules (Augustus source): building/properties.c",
+   "confidence": "high"
+  },
+  {
+   "id": "rule-ladder-insula",
+   "topic": [
+    "housing",
+    "insula",
+    "entertainment",
+    "furniture",
+    "oil",
+    "health",
+    "doctor",
+    "library",
+    "barber",
+    "food"
+   ],
+   "note": "Ladder: small insula: entertainment 25, des 25. Medium insula: + doctor or hospital, furniture, des 32. Large insula: school AND library, barber, oil, des 40, and room to grow to 2x2. Grand insula: entertainment 35, 2 food types, des 48.",
+   "evidence": "game rules (Augustus source): building/properties.c",
+   "confidence": "high"
+  },
+  {
+   "id": "rule-ladder-villa",
+   "topic": [
+    "housing",
+    "villa",
+    "wine",
+    "temple",
+    "academy",
+    "hospital",
+    "entertainment",
+    "tax"
+   ],
+   "note": "Ladder: small villa: temples of 2 gods, wine, entertainment 35, des 53. Medium villa: entertainment 40, doctor AND hospital, des 58. Large villa: academy, entertainment 45, des 63, room for 3x3. Grand villa: 3 gods, 3 food types, entertainment 50, des 68. Per person a villa pays about 3x an insula's tax.",
+   "evidence": "game rules (Augustus source): building/properties.c",
+   "confidence": "high"
+  },
+  {
+   "id": "rule-entertainment-points",
+   "topic": [
+    "entertainment",
+    "theater",
+    "amphitheater",
+    "gladiator",
+    "tavern",
+    "insula"
+   ],
+   "note": "Entertainment points add up per house: theater 10; amphitheater 10, or 15 while gladiators from a gladiator school perform; tavern 10 with wine, 15 with wine and meat or fish; best of arena (10-20) or colosseum (15-25); hippodrome 30. Theater + amphitheater without gladiators is only 20, short of the 25 an insula needs: add a gladiator school (75 Dn, 8 workers) or a tavern with wine.",
+   "evidence": "game rules (Augustus source): building/house_service.c:83-139",
+   "confidence": "high"
+  },
+  {
+   "id": "rule-venue-coverage",
+   "topic": [
+    "entertainment",
+    "theater",
+    "coverage",
+    "walker",
+    "road"
+   ],
+   "note": "A theater covers houses as soon as it has its 8 workers: its actor walks about 34 tiles of road and serves houses within 2 tiles of that path; coverage lasts about 6 months after the last visit. No actors' colony is needed for that. A second theater on streets the first already walks adds nothing; put a venue on a road that runs through the waiting block.",
+   "evidence": "game rules (Augustus source): figure/service.c; figuretype/entertainer.c",
+   "confidence": "high"
+  },
+  {
+   "id": "rule-walker-range",
+   "topic": [
+    "walker",
+    "road",
+    "market",
+    "temple",
+    "school",
+    "bathhouse",
+    "doctor",
+    "barber",
+    "coverage"
+   ],
+   "note": "Service walkers (priests, teachers, barbers, bath workers, doctors, market traders) walk about 25 tiles of road; entertainers and tax collectors about 34; prefects and engineers about 43. They serve houses within 2 tiles of their path. A building whose road reaches the waiting houses only after a long detour will never serve them.",
+   "evidence": "game rules (Augustus source): figuretype/service.c; figure/service.c",
+   "confidence": "high"
+  },
+  {
+   "id": "rule-staffing",
+   "topic": [
+    "workers",
+    "labour",
+    "unemployment",
+    "staff",
+    "walker"
+   ],
+   "note": "Walkers leave every 3 days at full staff, every 15 at half, never at 0 workers; workshops and farms produce in proportion to their staff. A building gets no workers until its walkers or labour seekers reach houses. When labour is short, every new building takes workers from the others.",
+   "evidence": "game rules (Augustus source): building/figure.c:125-141; city/labor.c",
+   "confidence": "high"
+  },
+  {
+   "id": "rule-workers-needed",
+   "topic": [
+    "workers",
+    "labour",
+    "theater",
+    "market",
+    "temple",
+    "bathhouse",
+    "school",
+    "farm",
+    "workshop"
+   ],
+   "note": "Workers needed: theater 8, amphitheater 12, gladiator school 8, market 5, small temple 2, large temple 5, bathhouse 10, barber 2, doctor 5, hospital 30, school 10, library 20, academy 30, farm, clay pit and each workshop 10, granary and warehouse 6, prefecture 6, engineers' post 5, forum 6, fountain 4, tavern 8. Wells, gardens, plazas and statues need none.",
+   "evidence": "game rules (Augustus source): building/properties.c",
+   "confidence": "high"
+  },
+  {
+   "id": "rule-labour-pool",
+   "topic": [
+    "workers",
+    "labour",
+    "unemployment",
+    "priority"
+   ],
+   "note": "About 60% of working-age plebs work. When there are too few, workers are shared round-robin by category (food 4, engineering 3, prefects 3, industry 2, entertainment, health, education and religion 1 each) unless you set labour priorities. Check the labour advisor before adding staffed buildings; give food and the chain you need priority.",
+   "evidence": "game rules (Augustus source): city/labor.c:135-145,227",
+   "confidence": "high"
+  },
+  {
+   "id": "rule-wages-cost",
    "topic": [
     "money",
-    "mood"
+    "wages",
+    "workers",
+    "treasury",
+    "finance"
    ],
-   "note": "Tax above about 9% while mood is under 45 brings theft that can cost more than the extra tax (600-2,000 Dn a year).",
-   "evidence": "21-25 and 21-43 runs, 12-13 December: sundries 1,069-2,061 Dn in years with mood 37-42.",
-   "confidence": "medium"
+   "note": "Wages cost the wage level x employed workers / 10 per year: at 30 Dn and 1,000 workers, 3,000 Dn a year. Every staffed building raises this whether or not it helps any house, so a building that moved no waiting group is a pure cost; temples and monuments may also cost monthly upkeep on harder levels.",
+   "evidence": "game rules (Augustus source): city/finance.c:345-351; building.c:1027",
+   "confidence": "high"
+  },
+  {
+   "id": "rule-tax-income",
+   "topic": [
+    "money",
+    "tax",
+    "forum",
+    "income",
+    "treasury",
+    "finance"
+   ],
+   "note": "Tax: each house pays monthly people x its tax multiplier x the tax rate, but only if a forum or senate tax collector passed in the last ~3 months (they walk about 34 tiles). Houses never visited pay nothing, so a forum (75 Dn, 6 workers) by untaxed houses is the cheapest new income. Multipliers: hovel and casa 2, insula 3-4, villa 9-11.",
+   "evidence": "game rules (Augustus source): city/finance.c:270-343",
+   "confidence": "high"
+  },
+  {
+   "id": "rule-mood-levers",
+   "topic": [
+    "mood",
+    "tax",
+    "wages",
+    "unemployment",
+    "theft",
+    "crime"
+   ],
+   "note": "Mood (houses up to grand insula): each 1% tax above 8% costs about 4 points and each 1% below gives 4; each Dn of wages below Rome's costs 3, above gives 2; each point of unemployment above 5% costs 1; extra food types and entertainment add. When mood is below 45, robbers steal about treasury/40 (up to ~400) at a time; below 30, looters raid stores.",
+   "evidence": "game rules (Augustus source): city/sentiment.c; figuretype/crime.c",
+   "confidence": "high"
+  },
+  {
+   "id": "rule-market-supply",
+   "topic": [
+    "market",
+    "pottery",
+    "furniture",
+    "oil",
+    "wine",
+    "food",
+    "warehouse",
+    "granary",
+    "goods"
+   ],
+   "note": "A market's trader delivers what its houses need for the next level. The market fetches food from the nearest granary and goods from the nearest warehouse on the same road network, and only after houses have asked for a good. Before adding markets, check that a warehouse on the same roads holds the good; a market with an empty warehouse delivers nothing.",
+   "evidence": "game rules (Augustus source): building/distribution.c; building/market.c; figure/service.c",
+   "confidence": "high"
+  },
+  {
+   "id": "rule-food",
+   "topic": [
+    "food",
+    "farm",
+    "granary",
+    "market",
+    "wheat",
+    "meadow"
+   ],
+   "note": "Houses eat half their population in food per month. Farms need meadow beside them; wheat makes 1.6 loads a month at full staff, other farms 0.8. Food goes farm, granary (100 Dn, 6 workers), market, house, all on one road network. 'Food for N months' falling means production or delivery is short; a second food type also lifts mood (+12).",
+   "evidence": "game rules (Augustus source): city/resource.c; building/industry.c; construction.c",
+   "confidence": "high"
+  },
+  {
+   "id": "rule-goods-chains",
+   "topic": [
+    "pottery",
+    "furniture",
+    "oil",
+    "wine",
+    "clay",
+    "workshop",
+    "warehouse",
+    "chain",
+    "industry"
+   ],
+   "note": "Chains: clay pit (needs water within 3 tiles), pottery workshop; timber yard, furniture; olive farm, oil; vineyard, wine. A workshop at full staff turns one load of raw material into one load of goods every 40 days, then a warehouse, then a market. Producers stop when no workshop on their road network has room. Expect 1-3 months before houses see it.",
+   "evidence": "game rules (Augustus source): building/industry.c; game/resource.c",
+   "confidence": "high"
+  },
+  {
+   "id": "rule-water",
+   "topic": [
+    "water",
+    "fountain",
+    "well",
+    "reservoir",
+    "aqueduct"
+   ],
+   "note": "Water reach: well 2 tiles, latrines 3, fountain 4. A fountain needs 4 workers and a reservoir within 10 tiles fed by aqueduct. Small hovels need latrines or a fountain; from large casa only a fountain counts.",
+   "evidence": "game rules (Augustus source): map/water_supply.c; building/house_evolution.c",
+   "confidence": "high"
+  },
+  {
+   "id": "rule-desirability",
+   "topic": [
+    "desirability",
+    "garden",
+    "plaza",
+    "statue",
+    "temple",
+    "industry",
+    "warehouse"
+   ],
+   "note": "Desirability adds up from every source in range: large temple +14 (5 tiles), medium statue +10, plaza +4 (on roads), small temple +4, garden +3, small statue +3. Bad: dock -8, reservoir -6, warehouse -5, workshops -4, granary -4, clay pit -3, market -2 (6 tiles), school and prefecture -2. Keep industry and storage 3+ tiles away from houses that need more desirability.",
+   "evidence": "game rules (Augustus source): map/desirability.c; building/properties.c",
+   "confidence": "high"
+  },
+  {
+   "id": "rule-religion",
+   "topic": [
+    "religion",
+    "temple",
+    "gods",
+    "housing"
+   ],
+   "note": "Houses need temples of 1 god from large shack, of 2 different gods from small villa, 3 from grand villa. A second temple of the same god counts once. Ceres and Venus temples also hand out market goods.",
+   "evidence": "game rules (Augustus source): building/house_service.c:154-169; figure/service.c",
+   "confidence": "high"
+  },
+  {
+   "id": "rule-education-health",
+   "topic": [
+    "education",
+    "school",
+    "library",
+    "academy",
+    "health",
+    "doctor",
+    "hospital",
+    "barber",
+    "bathhouse"
+   ],
+   "note": "Small casa: school or library. Large casa: bathhouse. Medium insula: doctor or hospital. Large insula: school AND library, plus a barber. Medium villa: doctor AND hospital. Large villa: academy.",
+   "evidence": "game rules (Augustus source): building/properties.c",
+   "confidence": "high"
+  },
+  {
+   "id": "rule-favour",
+   "topic": [
+    "favour",
+    "caesar",
+    "tribute",
+    "gift",
+    "request"
+   ],
+   "note": "Favour falls 2 every year by itself; unpaid tribute costs 3, 5, then 8; a request sent in time gives +8, late +4, missed -3 then -5; gifts give +3/+5/+10 (less if repeated within a year). A treasury at or below zero at year end means no tribute is paid.",
+   "evidence": "game rules (Augustus source): city/ratings.c:551-640; city/emperor.c; scenario/request.c",
+   "confidence": "high"
+  },
+  {
+   "id": "rule-debt",
+   "topic": [
+    "money",
+    "debt",
+    "loan",
+    "treasury"
+   ],
+   "note": "Below 0 Dn: the first time Rome sends a rescue loan; debt costs 10% a year; at -5,000 nothing can be built; a second debt costs favour (-5, then -10 and favour capped at 10).",
+   "evidence": "game rules (Augustus source): city/emperor.c:51-110; city/finance.c:353",
+   "confidence": "high"
+  },
+  {
+   "id": "rule-fire-collapse",
+   "topic": [
+    "fire",
+    "collapse",
+    "engineer",
+    "prefect",
+    "risk"
+   ],
+   "note": "Without an engineer passing within 2 tiles, a building collapses after about 6-12 months; without a prefect, fire risk grows (tents and shacks fastest). Both walk about 43 tiles of road. New blocks need both.",
+   "evidence": "game rules (Augustus source): building/maintenance.c:170-236",
+   "confidence": "high"
+  },
+  {
+   "id": "rule-money-first",
+   "topic": [
+    "money",
+    "treasury",
+    "income",
+    "expenses",
+    "finance",
+    "exports"
+   ],
+   "note": "Income is tax (only from covered houses) plus exports; costs are wages, imports, construction and tribute. If the treasury falls every quarter, compare income and expenses this year before building more services: add tax coverage or an export first, and do not add staffed buildings that have not moved a waiting group.",
+   "evidence": "game rules (Augustus source): city/finance.c",
+   "confidence": "high"
+  },
+  {
+   "id": "rule-unchanged-order",
+   "topic": [
+    "repeat",
+    "order",
+    "refused",
+    "theater",
+    "market",
+    "build"
+   ],
+   "note": "An order that did not move its waiting group in the following quarter will not move it the second time either. Read the waiting house's panel (look 'building x y') for the exact missing need, and check whether a walker of the right kind reaches that street, before building again.",
+   "evidence": "game rules (Augustus source): building/house_evolution.c (needs come from the house's own level)",
+   "confidence": "high"
   },
   {
    "id": "dock-workers",
@@ -40,16 +392,6 @@
    "confidence": "high"
   },
   {
-   "id": "pottery-lag",
-   "topic": [
-    "industry",
-    "housing"
-   ],
-   "note": "A new pottery chain reaches the markets about two quarters after its workshop gets clay; house level follows a quarter or two later.",
-   "evidence": "21-40 llm run 2: workshop in Q1, markets stock it from Q2, waiting houses 1,339 to 238 within the year.",
-   "confidence": "medium"
-  },
-  {
    "id": "road-island",
    "topic": [
     "industry",
@@ -57,15 +399,6 @@
    ],
    "note": "A workshop or producer on a road network not joined to the city's never delivers; check the chain report and join the road.",
    "evidence": "21-43: the pottery workshop sat on a road island until the industry play joined it.",
-   "confidence": "high"
-  },
-  {
-   "id": "rescue-loan",
-   "topic": [
-    "money"
-   ],
-   "note": "The first time the treasury goes below zero Rome sends a one-off rescue loan (about 9,000 Dn); later debt angers Caesar and can end in his army.",
-   "evidence": "21-40 runs, year 1; one 21-43 run fell to favour 0 and 16 people.",
    "confidence": "high"
   },
   {
@@ -79,36 +412,6 @@
    "confidence": "high"
   },
   {
-   "id": "desirability-greening",
-   "topic": [
-    "housing",
-    "desirability"
-   ],
-   "note": "Plazas on the roads, gardens and small statues around the densest stuck cluster lift houses held back by desirability.",
-   "evidence": "green_the_core recipe: house level up on 4 of 4 saves at 60 months, two of them held out.",
-   "confidence": "high"
-  },
-  {
-   "id": "clay-throughput",
-   "topic": [
-    "industry",
-    "housing"
-   ],
-   "note": "One clay pit feeds a pottery workshop only slowly (5 clay/yr early); a second clay pit lifted house level 6.13 to 6.44 in a quarter as pottery-blocked houses fell 16 to 8. Clay pits need clay land near water: the refusal says so.",
-   "evidence": "21-xx cold start: no pottery chain, 30 houses blocked; chain built month 11, level 5.89 to 6.44 by 22 months.",
-   "confidence": "medium"
-  },
-  {
-   "id": "pottery-chain-works",
-   "topic": [
-    "housing",
-    "industry"
-   ],
-   "note": "When houses stall on needing pottery, a clay pit plus a pottery workshop (even 20+ tiles from the houses, on one connected road, with a market in reach of a warehouse) clears the group in about 6-9 months: the group fell 20 to 3 houses and house level rose 5.05 to 5.68 in 12 months. The workshop runs at only 56-76% at first and holds spare clay, so a second workshop pays.",
-   "evidence": "21-25 governed run, months 1-13: clay pit+workshop built month 1; pottery group 20->8 houses by month 10, ->3 by month 13.",
-   "confidence": "medium"
-  },
-  {
    "id": "reach-build-drifts",
    "topic": [
     "tools",
@@ -117,26 +420,6 @@
    "note": "build with reach:true on a dense city can place the building far from the target (a market meant for one block landed 8+ tiles away) or find no plot at all for 2x2 buildings (theater): when houses fill the land, check the placed coordinates and prefer clear_for or sites lists; a new service may need houses demolished.",
    "evidence": "21-25 run month 10-13: theater reach at (70,60) found no plot with a road; market ordered near (66,60) landed at (58,53).",
    "confidence": "medium"
-  },
-  {
-   "id": "unemployment-mood",
-   "topic": [
-    "mood",
-    "labour"
-   ],
-   "note": "A growing city with few workplaces drifts to 25% unemployed and mood falls about 7-11 points per quarter even at 7-9% tax; mood then triggers theft (about 200 Dn a quarter). Industry and service buildings that need workers matter for calm as much as for goods.",
-   "evidence": "21-25 run months 7-13: unemployed 9% to 25%, mood 83 to 54, sundries -216 and -199.",
-   "confidence": "low"
-  },
-  {
-   "id": "level-falls-when-mood-falls",
-   "topic": [
-    "housing",
-    "mood"
-   ],
-   "note": "After the pottery fix lifted house level, it slid back (5.83 to 5.67 in 5 months) while mood sat at 45-49 with 30% unemployed, 36 months without festivals and desirability groups growing (11 to 13 houses); a small festival gave only +1 mood. Fix calm and desirability (gardens, jobs) before the next goods play, because looting and collapses undo the gains.",
-   "evidence": "21-25 run months 19-24: level 5.83 -> 5.67, mood 46 -> 49, gods mood 36, tryouts predicted a fall in every variant.",
-   "confidence": "low"
   },
   {
    "id": "no-road-no-build",
