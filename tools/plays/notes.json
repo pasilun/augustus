@@ -146,7 +146,7 @@
     "unemployment",
     "priority"
    ],
-   "note": "About 60% of working-age plebs work. When there are too few, workers are shared round-robin by category (food 4, engineering 3, prefects 3, industry 2, entertainment, health, education and religion 1 each) unless you set labour priorities. Check the labour advisor before adding staffed buildings; give food and the chain you need priority.",
+   "note": "About 60% of working-age plebs work. When there are too few, workers are shared round-robin by category (engineering 3, water 1, prefects 3, military 2, food 4, industry and commerce 2, entertainment 1, health and education 1, governance and religion 1) unless you set labour priorities. Check the labour advisor before adding staffed buildings; give food and the chain you need priority.",
    "evidence": "game rules (Augustus source): city/labor.c:135-145,227",
    "confidence": "high"
   },
@@ -187,8 +187,8 @@
     "theft",
     "crime"
    ],
-   "note": "Mood (houses up to grand insula): each 1% tax above 8% costs about 4 points and each 1% below gives 4; each Dn of wages below Rome's costs 3, above gives 2; each point of unemployment above 5% costs 1; extra food types and entertainment add. When mood is below 45, robbers steal about treasury/40 (up to ~400) at a time; below 30, looters raid stores.",
-   "evidence": "game rules (Augustus source): city/sentiment.c; figuretype/crime.c",
+   "note": "Mood (houses up to grand insula): each 1% tax above 8% costs about 4 points and each 1% below gives 4; each Dn of wages below Rome's costs 3, above gives 2; each point of unemployment above 5% costs 1; extra food types and entertainment add. Crime keys on the unhappiest single house, not the city mood: below 45 it can send robbers (about treasury/40, up to ~400, only while the treasury is 400+), below 30 looters, at 15 or below rioters.",
+   "evidence": "game rules (Augustus source): city/sentiment.c; figuretype/crime.c:184,242-275",
    "confidence": "high"
   },
   {
@@ -266,8 +266,8 @@
     "industry",
     "warehouse"
    ],
-   "note": "Desirability adds up from every source in range: large temple +14 (5 tiles), medium statue +10, plaza +4 (on roads), small temple +4, garden +3, small statue +3. Bad: dock -8, reservoir -6, warehouse -5, workshops -4, granary -4, clay pit -3, market -2 (6 tiles), school and prefecture -2. Keep industry and storage 3+ tiles away from houses that need more desirability.",
-   "evidence": "game rules (Augustus source): map/desirability.c; building/properties.c",
+   "note": "Desirability adds up from every source in range: large temple +14 (5 tiles), medium statue +10, plaza +4 (on roads), small temple +4, garden +3, small statue +3. Bad: dock -8, reservoir -6, warehouse -5, oil, weapons, furniture and pottery workshops -4, granary -4, clay pit -3, school and prefecture -2, wine workshop -1. A market is -2 next to it, 0 at 3 tiles and positive at 4-6. Keep industry and storage 3+ tiles away from houses that need more desirability.",
+   "evidence": "game rules (Augustus source): map/desirability.c:58-67; building/properties.c (market 1037-1043, workshops 1343+)",
    "confidence": "high"
   },
   {
