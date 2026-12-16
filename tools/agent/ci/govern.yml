@@ -147,6 +147,17 @@ jobs:
           git config user.name "govern workflow" && git config user.email "actions@users.noreply.github.com"
           git add shots && git diff --cached --quiet || { git commit -qm "City pictures after run ${{ github.run_id }}"; git pull -q --rebase && git push -q && echo "pictures saved"; }
 
+      - name: Run logs (private repo)
+        if: always()
+        run: |
+          # the full call logs, journal and reports of each run, packed, into c3-data/runs/<run id>/ (private)
+          mkdir -p "c3-data/runs/${{ github.run_id }}"
+          tar -czf "c3-data/runs/${{ github.run_id }}/logs.tar.gz" -C results --exclude='*.svx' --exclude='home' --exclude='playbook' . 2>/dev/null || true
+          cd c3-data
+          ls -la runs/${{ github.run_id }}
+          git config user.name "govern workflow" && git config user.email "actions@users.noreply.github.com"
+          git add runs && git diff --cached --quiet || { git commit -qm "Run logs after run ${{ github.run_id }}"; git pull -q --rebase && git push -q && echo "logs saved"; }
+
       - name: Save the playbook (private repo)
         if: always() && inputs.fresh_playbook != 'true'
         run: |
