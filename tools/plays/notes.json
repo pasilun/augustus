@@ -238,8 +238,8 @@
     "chain",
     "industry"
    ],
-   "note": "Chains: clay pit (needs water within 3 tiles), pottery workshop; timber yard, furniture; olive farm, oil; vineyard, wine. A workshop at full staff turns one load of raw material into one load of goods every 40 days, then a warehouse, then a market. Producers stop when no workshop on their road network has room. Expect 1-3 months before houses see it.",
-   "evidence": "game rules (Augustus source): building/industry.c; game/resource.c",
+   "note": "Chains: clay pit (needs water within 3 tiles), pottery workshop; timber yard, furniture; olive farm, oil; vineyard, wine. A workshop at full staff turns one load of raw material into one load of goods every 40 days, then a warehouse, then a market. Clay pits, timber yards and other producers of storable raw material keep working when no workshop has room and send it to a warehouse instead; only producers of goods that cannot be stored stop. Expect 1-3 months before houses see it.",
+   "evidence": "game rules (Augustus source): building/industry.c:240,274-277,483; game/resource.c",
    "confidence": "high"
   },
   {

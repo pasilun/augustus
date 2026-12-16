@@ -10,7 +10,8 @@
    "kind": "strategy",
    "tier": "turn",
    "source": "manual p.44-46",
-   "checked": "advice; falloff from map/desirability.c:58-67"
+   "checked": "advice; falloff from map/desirability.c:58-67",
+   "priority": 1
   },
   {
    "id": "manual-mood-warning-levels",
@@ -22,7 +23,8 @@
    "kind": "number",
    "tier": "turn",
    "source": "manual p.60, p.62",
-   "checked": "city/sentiment.c:693-706"
+   "checked": "city/sentiment.c:693-706",
+   "priority": 1
   },
   {
    "id": "manual-labour-priority-order",
@@ -35,7 +37,8 @@
    "kind": "strategy",
    "tier": "turn",
    "source": "manual p.56-57",
-   "checked": "city/labor.c:318-359 (priority first, then round-robin)"
+   "checked": "city/labor.c:318-359 (priority first, then round-robin)",
+   "priority": 1
   },
   {
    "id": "manual-crime-house-mood",
@@ -48,7 +51,8 @@
    "kind": "number",
    "tier": "turn",
    "source": "manual p.62-64",
-   "checked": "figuretype/crime.c:184, :242-275, :109-110"
+   "checked": "figuretype/crime.c:184, :242-275, :109-110",
+   "priority": 1
   },
   {
    "id": "manual-money-after-growth",
@@ -58,11 +62,12 @@
     "treasury",
     "trade"
    ],
-   "note": "This replaces rule-treasury's reserve while the city is under about 1,000 people: spend the treasury on the base (housing, food, water, prefects, engineers, workplaces) rather than holding a year's spending, and keep tax modest. Only stay out of debt (rule-debt). Near 1,000 people, switch to rule-treasury: use the tax overlay and forum collectors to make every house pay, raise tax, then set up trade.",
+   "note": "This replaces rule-treasury's reserve while the city is under about 1,000 people: spend the treasury on the base (housing, food, water, prefects, engineers, workplaces) rather than holding a year's spending, and keep tax modest. Stay out of debt (rule-debt) and end each year above 0 Dn (unpaid tribute costs favour and prosperity); building spending does not count against prosperity. Near 1,000 people, switch to rule-treasury: use the tax overlay and forum collectors to make every house pay, raise tax, then set up trade.",
    "kind": "strategy",
    "tier": "turn",
    "source": "manual p.30",
-   "checked": "advice; Patrik chose the manual over rule-treasury below about 1,000 people (16 December); no 1,000 threshold exists in the code"
+   "checked": "advice; Patrik chose the manual over rule-treasury below about 1,000 people (16 December); no 1,000 threshold exists in the code",
+   "priority": 1
   },
   {
    "id": "manual-priority-order",
@@ -77,7 +82,8 @@
    "kind": "strategy",
    "tier": "strategist",
    "source": "manual p.28-30",
-   "checked": "advice"
+   "checked": "advice",
+   "priority": 1
   },
   {
    "id": "manual-basics-before-showpieces",
@@ -90,7 +96,8 @@
    "kind": "strategy",
    "tier": "strategist",
    "source": "manual p.26, p.28",
-   "checked": "advice"
+   "checked": "advice",
+   "priority": 1
   },
   {
    "id": "manual-layout-zones",
@@ -104,7 +111,8 @@
    "kind": "strategy",
    "tier": "strategist",
    "source": "manual p.24-25, p.42-45",
-   "checked": "advice; distances follow the manual-* desirability notes"
+   "checked": "advice; distances follow the manual-* desirability notes",
+   "priority": 1
   },
   {
    "id": "manual-site-modifiers",
@@ -117,7 +125,8 @@
    "kind": "number",
    "tier": "strategist",
    "source": "manual p.44-45 (values from code)",
-   "checked": "building/building.c:788-798, :812-819; building.h:10-13"
+   "checked": "building/building.c:788-798, :812-819; building.h:10-13",
+   "priority": 1
   },
   {
    "id": "manual-aqueduct-planning",
@@ -130,7 +139,8 @@
    "kind": "strategy",
    "tier": "strategist",
    "source": "manual p.26, p.28",
-   "checked": "building/properties.c:1188-1198 (reservoir 0 workers, fountain 4)"
+   "checked": "building/properties.c:1188-1198 (reservoir 0 workers, fountain 4)",
+   "priority": 1
   },
   {
    "id": "manual-immigration",
@@ -144,7 +154,8 @@
    "kind": "number",
    "tier": "strategist",
    "source": "manual p.26, p.49",
-   "checked": "city/migration.c:13-62, :158-161; building/house_population.c:109-171"
+   "checked": "city/migration.c:13-62, :158-161; building/house_population.c:109-171",
+   "priority": 1
   },
   {
    "id": "manual-villa-upgrade",
@@ -158,7 +169,8 @@
    "kind": "strategy",
    "tier": "strategist",
    "source": "manual p.42, p.52-54",
-   "checked": "advice; capacities not checked"
+   "checked": "advice; capacities not checked",
+   "priority": 1
   },
   {
    "id": "manual-unemployment",
@@ -172,7 +184,8 @@
    "kind": "number",
    "tier": "strategist",
    "source": "manual p.26, p.28",
-   "checked": "city/ratings.c:178-183; city/sentiment.c:25; caveat from rule-labour-pool"
+   "checked": "city/ratings.c:178-183; city/sentiment.c:25; caveat from rule-labour-pool",
+   "priority": 1
   },
   {
    "id": "manual-mothball-frees-labour",
@@ -185,7 +198,8 @@
    "kind": "strategy",
    "tier": "strategist",
    "source": "manual p.57",
-   "checked": "city/labor.c:233-262"
+   "checked": "city/labor.c:233-262",
+   "priority": 1
   },
   {
    "id": "manual-riots",
@@ -198,7 +212,8 @@
    "kind": "strategy",
    "tier": "strategist",
    "source": "manual p.64-65",
-   "checked": "advice; riot trigger at figuretype/crime.c:259"
+   "checked": "advice; riot trigger at figuretype/crime.c:259",
+   "priority": 1
   },
   {
    "id": "manual-defence",
@@ -212,7 +227,290 @@
    "kind": "strategy",
    "tier": "strategist",
    "source": "manual p.30",
+   "checked": "advice",
+   "priority": 1
+  },
+  {
+   "id": "manual-culture-points",
+   "topic": [
+    "culture",
+    "theater",
+    "religion",
+    "education"
+   ],
+   "note": "Culture (max 100, monthly) comes from coverage: theaters up to 25, religion up to 30 (the average over all five gods, so every god needs temples), school 15, library 20, academy 10, each in bands above 30/50/70/85% coverage. Each active grand temple, pantheon, colosseum or hippodrome adds 6. Cover all five gods and the theaters before monuments.",
+   "kind": "number",
+   "tier": "strategist",
+   "priority": 1,
+   "source": "manual p.32-34",
+   "checked": "city/ratings.c:351-450; city/culture.c:124-210"
+  },
+  {
+   "id": "manual-prosperity-yearly",
+   "topic": [
+    "prosperity",
+    "treasury",
+    "wages",
+    "housing"
+   ],
+   "note": "Prosperity moves once a year: +5 if this year's treasury plus last year's construction spending is above last year's treasury (building does not count against it; wages and imports do), else -1. Unemployment under 5% +1, 15%+ -1; two food types +1; wages 2+ above Rome +1, below Rome -1; tents and shacks over 30% of people -1, villas over 10% +1; unpaid tribute -1; a Rome bailout -3.",
+   "kind": "number",
+   "tier": "strategist",
+   "priority": 1,
+   "source": "manual p.34-35 (values from code)",
+   "checked": "city/ratings.c:66-73, :168-172, :452-501"
+  },
+  {
+   "id": "manual-peace-yearly",
+   "topic": [
+    "peace",
+    "crime",
+    "riots",
+    "invasion"
+   ],
+   "note": "Peace moves once a year: +2, or +5 after two calm years. Any theft costs 1, any riot 5, each building destroyed by enemies 1 (up to 12; tents, prefectures, engineers, wells and military buildings do not count). A riot or enemy loss resets the calm streak. Fire and collapse do not count.",
+   "kind": "number",
+   "tier": "strategist",
+   "priority": 1,
+   "source": "manual p.36-37, p.141",
+   "checked": "city/ratings.c:75-113, :522-549; building/destruction.c:330-348"
+  },
+  {
+   "id": "manual-favour-milestones",
+   "topic": [
+    "favour",
+    "culture",
+    "prosperity",
+    "peace"
+   ],
+   "note": "At 25%, 50% and 75% of the mission's years, favour gets +5 if every target (culture, prosperity, peace, favour, population) is met scaled to that point, otherwise -2. Plan ratings for those milestone years, on top of the yearly -2 drift.",
+   "kind": "number",
+   "tier": "strategist",
+   "priority": 1,
+   "source": "manual p.36-38 (milestones from code)",
+   "checked": "city/ratings.c:551-644"
+  },
+  {
+   "id": "manual-import-cap",
+   "topic": [
+    "import",
+    "treasury",
+    "trade",
+    "money"
+   ],
+   "note": "An import with no cap keeps arriving until the route's yearly quota runs out, however much stock you hold, and each load is paid the moment it reaches a warehouse or granary. Set a stock cap on every import, and stop imports that are not lifting a waiting housing group.",
+   "kind": "number",
+   "tier": "strategist",
+   "priority": 1,
+   "source": "manual p.133-135 (corrected: the advisor does not size imports)",
+   "checked": "empire/empire.c:389, :435-436; building/warehouse.c:365; building/granary.c:85"
+  },
+  {
+   "id": "manual-export-floor",
+   "topic": [
+    "export",
+    "trade",
+    "warehouse",
+    "money"
+   ],
+   "note": "An export setting is a stock floor: goods leave only while stock is above it (0 sells everything). Before exporting a good your own markets need, set the floor to what they need. Exports are paid as traders take the goods.",
+   "kind": "number",
+   "tier": "strategist",
+   "priority": 1,
+   "source": "manual p.132",
+   "checked": "empire/empire.c:352; building/warehouse.c:401"
+  },
+  {
+   "id": "manual-storage-staffing",
+   "topic": [
+    "granary",
+    "warehouse",
+    "workers",
+    "food"
+   ],
+   "note": "A granary or warehouse accepts deliveries only when fully staffed; below 100% it refuses, and below 50% it also stops sending. When farms or workshops run but storage stays empty, staff the storage (labour priority) before building more producers.",
+   "kind": "number",
+   "tier": "strategist",
+   "priority": 1,
+   "source": "manual p.118 (corrected: the manual says half staff)",
+   "checked": "building/granary.c:440-450, :372-378; building/warehouse.c:639-645, :774-777"
+  },
+  {
+   "id": "manual-problem-overlay",
+   "topic": [
+    "problems",
+    "workers",
+    "roads",
+    "raw"
+   ],
+   "note": "Check the problem overlay every few months: it lists only buildings that are not working, with the cause (no road, no workers, no water, no raw material, no room to send the cart). Fix the listed cause before adding another building of the same kind; a new one in the same place has the same fault.",
+   "kind": "strategy",
+   "tier": "strategist",
+   "priority": 1,
+   "source": "manual p.162-163",
    "checked": "advice"
+  },
+  {
+   "id": "manual-prosperity-ceiling",
+   "topic": [
+    "prosperity",
+    "housing",
+    "tents",
+    "villa"
+   ],
+   "note": "Prosperity can never exceed the average prosperity value of the occupied houses: tents 5-10, shacks 15-20, hovels 25-30, casas 35-45, insulae 50-80, villas 150-600, palaces 700-1750. A city of tents and shacks cannot reach a prosperity target however rich the treasury is; raise the housing first.",
+   "kind": "number",
+   "tier": "strategist",
+   "priority": 2,
+   "source": "manual p.34-35 (ceiling from code)",
+   "checked": "city/ratings.c:495-520; building/properties.c house levels"
+  },
+  {
+   "id": "manual-salary",
+   "topic": [
+    "salary",
+    "favour",
+    "treasury",
+    "rank"
+   ],
+   "note": "Your salary is paid monthly from the treasury, at one of 11 fixed rank levels. Above your rank it costs favour each year; below it gives +1 favour a year. Keep it at or just under your rank, and lower it while the treasury is tight.",
+   "kind": "number",
+   "tier": "strategist",
+   "priority": 2,
+   "source": "manual p.108",
+   "checked": "city/ratings.c:584-599; city/emperor.c:17, :289-326; city/finance.c:362-369"
+  },
+  {
+   "id": "manual-tribute",
+   "topic": [
+    "tribute",
+    "treasury",
+    "favour",
+    "prosperity"
+   ],
+   "note": "Tribute is taken once a year. At or below 0 Dn nothing is paid but the year counts as unpaid (favour and prosperity penalty). After a loss year it is 0-200 by population; after a profit year the larger of 25% of profit and 50-500 by population. End every year above 0 Dn.",
+   "kind": "number",
+   "tier": "strategist",
+   "priority": 2,
+   "source": "manual p.106-107",
+   "checked": "city/finance.c:505-566"
+  },
+  {
+   "id": "manual-senate",
+   "topic": [
+    "senate",
+    "workers",
+    "wages",
+    "tax"
+   ],
+   "note": "The Senate costs 400 Dn and 30 workers, and only one can exist; its 30 workers join the wage bill every year. Build it when the labour pool and tax can carry it, not as an early step. Forums do the tax collecting for less.",
+   "kind": "number",
+   "tier": "strategist",
+   "priority": 2,
+   "source": "manual p.100-101",
+   "checked": "building/properties.c:1152-1153; building/construction.c:782-861"
+  },
+  {
+   "id": "manual-governor-residence",
+   "topic": [
+    "residence",
+    "desirability",
+    "treasury"
+   ],
+   "note": "The governor's house, villa and palace cost 150, 400 and 750 Dn from the city treasury (not your savings, as the manual says), need no workers and give desirability 12, 20 and 28. They do not raise prosperity themselves. Use them as a strong desirability source for a stuck rich block if the treasury allows.",
+   "kind": "number",
+   "tier": "strategist",
+   "priority": 2,
+   "source": "manual p.108-110 (corrected)",
+   "checked": "building/properties.c:1091-1113; city/finance.c:191-195"
+  },
+  {
+   "id": "manual-fire-and-fireproof",
+   "topic": [
+    "fire",
+    "collapse",
+    "prefecture",
+    "engineer"
+   ],
+   "note": "Fire risk grows faster in tents and shacks (10 per check) than insulae (5) or villas (2); desert adds 3; in a northern climate fire risk never grows. Fire-proof buildings never burn or collapse and need no prefect or engineer: walls, aqueducts, reservoirs, fountains, wells, statues, gardens, plazas, warehouses, large temples, colosseum, hippodrome, bridges, engineers' posts. Bathhouses are not fire-proof.",
+   "kind": "number",
+   "tier": "strategist",
+   "priority": 2,
+   "source": "manual p.66-70 (corrected)",
+   "checked": "building/maintenance.c:170-231; building/properties.c fire_proof flags"
+  },
+  {
+   "id": "manual-trade-quota-traders",
+   "topic": [
+    "trade",
+    "quota",
+    "dock",
+    "caravan"
+   ],
+   "note": "Each good on a route has a yearly quota; once used, it stops moving until the year turns. A caravan may leave every 4 days, a ship every 30; a route gets one trader plus one per 60 loads of quota (up to 3). A ship carries about 12 loads, a caravan 8. A dock loads only when its storage accepts a traded good and has open water linked to the river within 3 tiles.",
+   "kind": "number",
+   "tier": "strategist",
+   "priority": 2,
+   "source": "manual p.131-135 (corrected)",
+   "checked": "empire/trade_route.c:271-274; empire/city.c:33-35, :350-358, :444; figuretype/trader.c:1004-1043; building/dock.c:51-90"
+  },
+  {
+   "id": "manual-granary-capacity",
+   "topic": [
+    "granary",
+    "food",
+    "storage"
+   ],
+   "note": "A granary holds 32 loads (3,200 food units, not the manual's 2,400 people); houses eat half their population in units a month, so one full granary feeds about 6,400 people for a month. Food in a warehouse never feeds houses; it moves on to any accepting granary with room.",
+   "kind": "number",
+   "tier": "strategist",
+   "priority": 2,
+   "source": "manual p.117-118 (corrected)",
+   "checked": "building/granary.h:8; city/resource.c:506-507; building/warehouse.c:830-842"
+  },
+  {
+   "id": "manual-festivals",
+   "topic": [
+    "festival",
+    "mood",
+    "gods",
+    "wine"
+   ],
+   "note": "Festival cost grows with population: small pop/20+10 Dn, large pop/10+20, grand pop/5+40 plus pop/500+1 wine. The first in 12 months adds mood +6/+9/+18, a second only +2/+3/+9, and the boost fades about 16% a month. Use a festival to bridge a mood dip or reset a neglected god, not as a lasting fix.",
+   "kind": "number",
+   "tier": "strategist",
+   "priority": 2,
+   "source": "manual p.93, p.178-179",
+   "checked": "city/festival.c:139-243; city/sentiment.c:24, :197-201"
+  },
+  {
+   "id": "manual-legion-weapons",
+   "topic": [
+    "weapons",
+    "legion",
+    "barracks"
+   ],
+   "note": "Each legionary uses one load of weapons at the barracks, and recruiting stops without them; auxiliaries need none. Set up iron and weapons before ordering legions, or export weapons when no legion is needed.",
+   "kind": "number",
+   "tier": "strategist",
+   "priority": 3,
+   "source": "manual p.128",
+   "checked": "building/barracks.c:138, :181-182"
+  },
+  {
+   "id": "manual-forts",
+   "topic": [
+    "forts",
+    "legions",
+    "defence",
+    "desirability"
+   ],
+   "note": "At most six forts, one legion type each; a fort costs 1,000 Dn, needs no workers, and its -20 desirability reaches 8 tiles. Walls cost 12 Dn a segment, towers 150 Dn and 6 workers, gatehouses 100 Dn. Invaders go for granaries, warehouses, markets and farms first.",
+   "kind": "number",
+   "tier": "strategist",
+   "priority": 3,
+   "source": "manual p.142-154",
+   "checked": "figure/formation.h:7; building/properties.c:109-120, :733-741, :894-916; figure/formation_enemy.c:26-34"
   },
   {
    "id": "manual-statue-value",
@@ -224,7 +522,98 @@
    "kind": "number",
    "tier": "trigger",
    "source": "manual p.46-48 (values from code)",
-   "checked": "building/properties.c:704-722, :783-815; map/desirability.c:158-161"
+   "checked": "building/properties.c:704-722, :783-815; map/desirability.c:158-161",
+   "priority": 1
+  },
+  {
+   "id": "manual-warehouse-bays",
+   "topic": [
+    "pottery",
+    "furniture",
+    "oil",
+    "wine",
+    "warehouse"
+   ],
+   "note": "Pottery, furniture, oil and wine go from the workshop to a warehouse that is fully staffed, on the same road network, not refusing that good, with a free bay. A warehouse has 8 bays of 4 loads, one good per bay; when every bay holds something else it refuses the good. If goods are made but markets lack them, check the warehouse first.",
+   "kind": "strategy",
+   "tier": "trigger",
+   "priority": 1,
+   "source": "manual p.120, p.126",
+   "checked": "building/warehouse.c:25, :34, :143-145, :629-650; figure/cartpusher.c:228-232"
+  },
+  {
+   "id": "manual-warehouse-maintain",
+   "topic": [
+    "pottery",
+    "market",
+    "furniture",
+    "oil",
+    "wine"
+   ],
+   "note": "If a market's nearest warehouse lacks a good that a farther warehouse holds, set the near warehouse's special orders to keep a level of that good; it then fetches stock. Try this before building another workshop or market for 'goods in store but not delivered'.",
+   "kind": "strategy",
+   "tier": "trigger",
+   "priority": 1,
+   "source": "manual p.189, p.193",
+   "checked": "advice; special orders not checked in code"
+  },
+  {
+   "id": "manual-farm-carts",
+   "topic": [
+    "food",
+    "granary",
+    "farm",
+    "market"
+   ],
+   "note": "Farm carts go to the nearest accepting granary on the same road network, a warehouse only if no granary accepts, and wait at the farm if neither does. Put an accepting, fully staffed granary on every farm's network. A far granary can 'get' food from others in steps of up to 8 loads.",
+   "kind": "strategy",
+   "tier": "trigger",
+   "priority": 1,
+   "source": "manual p.115-119",
+   "checked": "figure/cartpusher.c:200-234; building/granary.c:352-359, :455-460"
+  },
+  {
+   "id": "manual-temple-capacity",
+   "topic": [
+    "temple",
+    "religion",
+    "housing"
+   ],
+   "note": "Religion coverage is temple capacity per god against population: a small temple covers 750 people of its god, a large one 3,000, a grand temple 5,000, and an oracle 500 for every god. Plan temples by capacity: two small temples of one god in a city of 2,000 is still under 100%.",
+   "kind": "number",
+   "tier": "trigger",
+   "priority": 1,
+   "source": "manual p.84-86",
+   "checked": "city/culture.c:14-20, :152-202"
+  },
+  {
+   "id": "manual-god-moods",
+   "topic": [
+    "temple",
+    "religion",
+    "festival"
+   ],
+   "note": "A god's mood follows its temple coverage plus 12 minus the months since its last festival (penalty up to 40). Below 40 it gathers wrath and brings a curse; if jealousy is on, the god with the fewest temples also gets -25. Keep temple counts even and hold a festival for the most neglected god.",
+   "kind": "number",
+   "tier": "trigger",
+   "priority": 1,
+   "source": "manual p.82-93",
+   "checked": "city/gods.c:184-363"
+  },
+  {
+   "id": "manual-plague",
+   "topic": [
+    "health",
+    "doctor",
+    "hospital",
+    "bathhouse"
+   ],
+   "note": "Plague rolls only while city health is under 40 and destroys houses without doctor access first. Give every large block a doctor (30 Dn, 5 workers) before adding a hospital (300 Dn, 30 workers, -2 desirability nearby); a hospital saves one sick person per working worker. A house's health adds doctor 30, hospital 40, bathhouse 15, barber 10, water 10, 10 per food type.",
+   "kind": "number",
+   "tier": "trigger",
+   "priority": 1,
+   "source": "manual p.94-98",
+   "checked": "city/health.c:176-252, :303-343; building/properties.c:816-831"
   },
   {
    "id": "manual-market-ring",
@@ -237,7 +626,8 @@
    "kind": "number",
    "tier": "trigger",
    "source": "manual p.44 (values from code)",
-   "checked": "building/properties.c:1037-1043; map/desirability.c:58-67"
+   "checked": "building/properties.c:1037-1043; map/desirability.c:58-67",
+   "priority": 2
   },
   {
    "id": "manual-farm-desirability",
@@ -251,7 +641,8 @@
    "kind": "number",
    "tier": "trigger",
    "source": "manual p.43 (values from code)",
-   "checked": "building/properties.c:1263-1310"
+   "checked": "building/properties.c:1263-1310",
+   "priority": 2
   },
   {
    "id": "manual-water-desirability",
@@ -264,7 +655,8 @@
    "kind": "number",
    "tier": "trigger",
    "source": "manual p.44-45 (values from code)",
-   "checked": "building/properties.c:121-137, :1191-1207"
+   "checked": "building/properties.c:121-137, :1191-1207",
+   "priority": 2
   },
   {
    "id": "manual-service-desirability",
@@ -279,7 +671,8 @@
    "kind": "number",
    "tier": "trigger",
    "source": "manual p.44-45 (values from code)",
-   "checked": "building/properties.c:643-652, :836-876, :917-926, :982-983, :1253-1254"
+   "checked": "building/properties.c:643-652, :836-876, :917-926, :982-983, :1253-1254",
+   "priority": 2
   },
   {
    "id": "manual-squalor",
@@ -291,7 +684,138 @@
    "kind": "number",
    "tier": "trigger",
    "source": "manual p.50-52 (values from code)",
-   "checked": "city/sentiment.c:29, :311-349"
+   "checked": "city/sentiment.c:29, :311-349",
+   "priority": 2
+  },
+  {
+   "id": "manual-clay-overflow",
+   "topic": [
+    "pottery",
+    "clay",
+    "workshop",
+    "warehouse"
+   ],
+   "note": "Raw carts go to a workshop only while it holds under 2 loads of raw material; otherwise to a warehouse. Clay pits and timber yards keep producing into warehouses even when no workshop has room. Before a second clay pit, check whether clay is piling up: then the fix is a workshop on that road network.",
+   "kind": "strategy",
+   "tier": "trigger",
+   "priority": 2,
+   "source": "manual p.124-126",
+   "checked": "building/industry.c:240, :274-277, :483; figure/cartpusher.c:209-228"
+  },
+  {
+   "id": "manual-farm-meadow",
+   "topic": [
+    "food",
+    "farm",
+    "meadow"
+   ],
+   "note": "A farm needs meadow within 3 tiles of its placement tile, not under its whole footprint. If a farm plot is refused, move it closer to the meadow edge.",
+   "kind": "number",
+   "tier": "trigger",
+   "priority": 2,
+   "source": "manual p.114 (corrected)",
+   "checked": "building/construction.c:1399-1403"
+  },
+  {
+   "id": "manual-two-wines",
+   "topic": [
+    "wine",
+    "villa",
+    "housing"
+   ],
+   "note": "Houses that need two wine types stay blocked until the city has two distinct wine sources (local vines plus one import, or two imports). One source leaves them waiting however much wine it gives.",
+   "kind": "strategy",
+   "tier": "trigger",
+   "priority": 2,
+   "source": "manual p.128, p.130",
+   "checked": "building/house_evolution.c:183-188, :768-774"
+  },
+  {
+   "id": "manual-school-capacity",
+   "topic": [
+    "education",
+    "school",
+    "library",
+    "academy"
+   ],
+   "note": "A school holds 75 pupils of school age (not 50 as the manual says), an academy 100 of academy age, a library covers 800 people. Coverage is measured against the matching age group, and an unstaffed building counts nothing; read the education advisor before adding schools.",
+   "kind": "number",
+   "tier": "trigger",
+   "priority": 2,
+   "source": "manual p.80-81 (corrected)",
+   "checked": "city/culture.h:15-19; city/culture.c:215-220, :266-281"
+  },
+  {
+   "id": "manual-big-venues",
+   "topic": [
+    "entertainment",
+    "theater",
+    "workers",
+    "desirability"
+   ],
+   "note": "Colosseum 1,500 Dn and 100 workers, hippodrome 3,500 and 150, far above an amphitheater (100, 12). Colosseum, hippodrome and the gladiator, lion and chariot schools are -3 near them over 3 tiles; theaters and actor colonies +2. Build the big venues only with a labour surplus, and keep the -3 ones 4+ tiles from houses that need desirability.",
+   "kind": "number",
+   "tier": "trigger",
+   "priority": 2,
+   "source": "manual p.88-92 (values from code)",
+   "checked": "building/properties.c:638-703"
+  },
+  {
+   "id": "manual-reservoir-chain",
+   "topic": [
+    "water",
+    "reservoir",
+    "aqueduct",
+    "fountain"
+   ],
+   "note": "A reservoir fills only beside water or when an aqueduct from a full reservoir reaches it; aqueducts join at the middle of a side, never a corner. Check the source reservoir is full and the water overlay before placing fountains.",
+   "kind": "number",
+   "tier": "trigger",
+   "priority": 2,
+   "source": "manual p.137-138",
+   "checked": "map/water_supply.c:125-129, :192-223"
+  },
+  {
+   "id": "manual-oracle-materials",
+   "topic": [
+    "temple",
+    "religion",
+    "marble"
+   ],
+   "note": "An oracle costs 200 Dn, no workers, and covers every god (500 people each), so it beats five small temples for space. Oracles and large temples need marble and concrete (large temples also stone) delivered by phase: check the warehouses before planning one.",
+   "kind": "number",
+   "tier": "trigger",
+   "priority": 3,
+   "source": "manual p.86, p.124",
+   "checked": "building/properties.c:1245-1254; building/monument.c:120-145"
+  },
+  {
+   "id": "manual-prefecture-desirability",
+   "topic": [
+    "desirability",
+    "prefecture",
+    "housing"
+   ],
+   "note": "A prefecture is -2 next to it and -1 two tiles away; an engineers' post has no desirability effect. Place prefectures 2+ tiles from houses stuck on desirability, not on the only road a block uses.",
+   "kind": "number",
+   "tier": "trigger",
+   "priority": 3,
+   "source": "manual p.68-70",
+   "checked": "building/properties.c:877-884, :1124-1131"
+  },
+  {
+   "id": "manual-triumphal-arch",
+   "topic": [
+    "desirability",
+    "housing",
+    "arch"
+   ],
+   "note": "A triumphal arch, earned by winning a distant battle, costs nothing, needs no workers and gives +18 desirability (more than a large statue). Place an earned arch beside the block most stuck on desirability.",
+   "kind": "number",
+   "tier": "trigger",
+   "priority": 3,
+   "source": "manual p.102-103",
+   "checked": "building/properties.c:886-893; city/military.c:305-307"
   }
  ]
 }
