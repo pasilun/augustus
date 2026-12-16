@@ -237,8 +237,9 @@ static outside outside_of(const finance_overview *f)
 static void tool_advance(const char *arg, char *out, size_t size)
 {
     int months = atoi(arg);
+    int quiet = strstr(arg, "quiet") != NULL; // "advance 2 quiet": no population alarm (the driver already knows)
     if (months < 1 || months > 12) {
-        add(out, size, "ERROR: usage: advance <months 1-12>\n");
+        add(out, size, "ERROR: usage: advance <months 1-12> [quiet]\n");
         return;
     }
     state before, after;
@@ -247,11 +248,21 @@ static void tool_advance(const char *arg, char *out, size_t size)
     int debt_before = city_data.emperor.debt_state;
     screens_house_need was[16], now[16];
     int n_was = screens_house_needs(was, 16);
+    int done = 0, alarm = 0, last_people = before.people;
     for (int i = 0; i < months; i++) {
         if (i % 3 == 0) {
             holding_sim_remove_herds();
         }
         month();
+        done++;
+        // alarm: people leaving fast (5% in a month, or 10% since the advance began): stop so the governor can act now
+        int now_people = city_population();
+        if (!quiet && before.people >= 300 &&
+            ((last_people - now_people) * 100 > last_people * 5 || (before.people - now_people) * 100 > before.people * 10)) {
+            alarm = 1;
+            break;
+        }
+        last_people = now_people;
     }
     read_state(&after);
     int n_now = screens_house_needs(now, 16);
@@ -261,6 +272,11 @@ static void tool_advance(const char *arg, char *out, size_t size)
         "(%+d). Food %d months.\n", date, after.treasury, after.treasury - before.treasury,
         after.level, after.level - before.level, after.people, after.people - before.people, after.mood,
         after.mood - before.mood, after.food);
+    if (alarm) {
+        add(out, size, "ALARM: stopped after %d of %d months because people are leaving fast (%d -> %d). Look at what "
+            "changed (water, food, jobs, fire, tax, favour) before the next month; %d months are still to run.\n",
+            done, months, before.people, after.people, months - done);
+    }
     outside here = outside_of(city_finance_overview_this_year());
     if (after.year != before.year) { // the year turned: add what the old year ended with
         outside last = outside_of(city_finance_overview_last_year());

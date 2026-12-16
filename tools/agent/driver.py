@@ -107,6 +107,7 @@ class Run:
         self.script_pos = st.get("script_pos", 0)
         self.used = st.get("used", {})    # year -> number of strategist calls on request
         self.turn_now = self.turns_done + 1
+        self.last_alarm = -99
 
     def save_state(self):
         json.dump({"turns": self.turns_done, "dollars": self.dollars, "stats": self.stats, "plan": self.plan,
@@ -601,6 +602,19 @@ class Run:
                     self.conversation(self.a.model, system, self.play_message(turn), tools, turn, "play")
                     rep = self.c3("advance", str(MONTHS))
                     open(os.path.join(self.dir, "reports.jsonl"), "a").write(json.dumps({"turn": turn, "text": rep}) + "\n")
+                    if "ALARM:" in rep:
+                        # people are leaving fast: strategist at once, an extra play reply, then the rest of the quarter
+                        alarm = [l for l in rep.splitlines() if l.startswith("ALARM:")][0]
+                        left = int(alarm.split("; ")[-1].split()[0]) if "months are still" in alarm else 0
+                        if turn - self.last_alarm >= 4:
+                            self.last_alarm = turn
+                            print("[m%02d] %s" % (turn * MONTHS, alarm[:200]))
+                            if self.a.strategist_every > 0:
+                                self.strategist(turn, system, alarm)
+                            self.conversation(self.a.model, system, alarm + "\n\n" + self.play_message(turn), PLAY_TOOLS, turn, "play")
+                        if left > 0:
+                            rep2 = self.c3("advance", "%d quiet" % left)
+                            open(os.path.join(self.dir, "reports.jsonl"), "a").write(json.dumps({"turn": turn, "text": rep2}) + "\n")
                     if rep.startswith("ERROR"):
                         stopped = "advance failed: " + rep[:100]
                         break
