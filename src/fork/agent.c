@@ -678,6 +678,7 @@ static void write_history(int is_start)
 {
     state s;
     read_state(&s);
+    city_finance_calculate_totals(); // the game only sums the books when an advisor window opens
     const finance_overview *this_y = city_finance_overview_this_year(), *last_y = city_finance_overview_last_year();
     cJSON *o = cJSON_CreateObject();
     if (is_start) {

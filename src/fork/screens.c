@@ -217,6 +217,7 @@ static void finance(char *buf, size_t size)
         "estimated tax income this year %d Dn, estimated wages %d Dn.\n", city_finance_treasury(),
         city_finance_tax_percentage(), city_finance_percentage_taxed_people(), city_finance_estimated_tax_income(),
         city_finance_estimated_wages());
+    city_finance_calculate_totals(); // the game only sums the books when an advisor window opens
     const finance_overview *years[2] = { city_finance_overview_last_year(), city_finance_overview_this_year() };
     const char *names[2] = { "Last year", "This year so far" };
     for (int i = 0; i < 2; i++) {

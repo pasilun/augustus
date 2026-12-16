@@ -2434,3 +2434,7 @@ Run 49734124505 (DeepSeek V4.1 Flash 1214 as the turn model, reasoning off, Sonn
 ### Strategist options and brief dump (16 December)
 
 To test cheaper strategist models: `--review-reasoning`, `--review-max-tokens` (default 900; a model that must reason needs more) and `--dump-briefs` (prints each strategist brief between BRIEF-BEGIN and BRIEF-END in the log, so a brief can be replayed through other models in chat). Workflow inputs `review_reasoning`, `review_max_tokens`, `dump_briefs`. Turn-model `--reasoning` now applies to play turns only, strategist reasoning is set separately. Also: on the last reply of a turn that has only looked, only act, try, journal_add and end_turn are offered (DeepSeek had looked through every reply and acted 3 times in 10 years).
+
+### Bug: the income and spending columns never moved (16 December)
+
+The game sums its books (`city_finance_calculate_totals`) only when an advisor window opens, so in the headless driver `history.jsonl` and the finance screen showed the same "income 9225 / spending 278" in every row of every run's Trends table, while the treasury fell. The trends and the finance screen now sum the books first (history and `finance()`); checked on 21-40: income 9225 and spending 338 at March, 9765 and 428 at June. Every run before this one had the stale columns, including the Money line's "this year" figures (its last-year figures were fine).
