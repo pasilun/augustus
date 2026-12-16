@@ -108,6 +108,8 @@ class Run:
         self.used = st.get("used", {})    # year -> number of strategist calls on request
         self.turn_now = self.turns_done + 1
         self.last_alarm = -99
+        self.last_escalate = -99
+        self.streak = {}
         self.manual_cache = None
 
     def save_state(self):
@@ -367,7 +369,7 @@ class Run:
         return words
 
     CORE_RULES = ("rule-evolve-check", "rule-money-first", "rule-unchanged-order", "rule-treasury", "rule-tax-income",
-                  "rule-wages-cost", "rule-entertainment-points", "rule-market-supply", "rule-food")
+                  "rule-money-ladder", "rule-wages-cost", "rule-entertainment-points", "rule-market-supply", "rule-food")
 
     def rules_text(self, core_only=False):
         """The fixed game-rule notes (rule-...) from the repo, once in the cached system prompt instead of in every turn."""
@@ -468,12 +470,12 @@ class Run:
                  "next year:' (what worked, what did not, two or three priorities). It heads every turn of next year.\n"
                  "Predictions to check:\n%s") % self.c3("review")[:1200] if yearend else ""
         return ("Turn %d (quarter %d of year %d; %d turns in all). Every turn ends with three months passing.\n\n"
-                "== Plan (latest review)\n%s\n\n== Trends (end of each quarter)\n%s\n\n"
+                "== Plan (latest review)\n%s\n\n== Trends (end of each quarter)\n%s\n\n%s"
                 "== Your orders and what followed (judge your own work: did it move the group it aimed at?)\n%s\n\n%s\n\n"
                 "== Your last journal entries\n%s\n\n"
                 "== Learned playbook notes that match the housing problems (the game rules are in your instructions)\n%s%s%s\n") % (
             turn, (turn - 1) % QUARTERS + 1, (turn - 1) // QUARTERS + 1, self.a.years * QUARTERS, self.plan or "(none yet: act on the biggest housing group, money and food)",
-            self.trends_text(6), self.ledger_text(4), look,
+            self.trends_text(6), self.alerts_text(), self.ledger_text(4), look,
             "\n".join(j) if j else "(none yet)", "\n".join(notes) if notes else "(no match)", mtxt, extra)
 
     def review_message(self, turn):
@@ -489,14 +491,20 @@ class Run:
 
     def strategist_message(self, turn, why):
         learned = "\n".join(l for l in self.c3("memory", "list").splitlines() if "rule-" not in l and "manual-" not in l)[:1500]
+        drill = ""
+        if "alert lasted" in why:  # an alert that would not go away: show the screens the governor should have drilled into
+            fin = self.c3("look", "advisor finance")
+            drill = "\n== Finance (the Money and Trade lines)\n%s\n== Supply chains\n%s\n== Routes\n%s\n" % (
+                "\n".join(l for l in fin.splitlines() if l.startswith(("Money:", "Trade:", "Finance advisor")))[:1500],
+                self.c3("look", "supply")[:1800], self.c3("look", "routes")[:1200])
         return ("Strategist review and plan (turn %d; reason: %s). You have ONE reply: put every tool call in it. Make "
                 "your FIRST call journal_add with one entry that starts 'Plan for next year:' and two or three concrete "
                 "priorities that answer the reason. Then, if worthwhile, tidy the learned notes (confidence up or down from "
                 "the evidence below, one short general note for a surprise, merge true duplicates; the rule- notes are fixed).\n\n== status\n%s\n\n"
                 "== Trends\n%s\n\n== Orders and what followed (last 6 quarters)\n%s\n\n== Predictions\n%s\n\n"
-                "== Learned notes\n%s\n\n== Plan so far\n%s\n") % (
+                "== Learned notes\n%s\n\n== Plan so far\n%s\n%s") % (
             turn, why, self.c3("look", "status")[:800], self.trends_text(8), self.ledger_text(6), self.c3("review")[:1000],
-            learned or "(none)", self.plan or "(none)")
+            learned or "(none)", self.plan or "(none)", drill)
 
     # ---- feedback: what the governor did and what changed (facts from the game, no rules)
     def ledger_add(self, orders, recipe, out):
@@ -604,6 +612,41 @@ class Run:
                 pass
         return out
 
+    ALERT_DRILL = {
+        "low_treasury": "look advisor finance; look supply; look routes",
+        "treasury_falling": "look advisor finance; look supply; look routes",
+        "exports_stopped": "look supply; look chain <the good set to export>; look routes",
+        "people_falling": "look housing; look advisor labour; look advisor finance",
+        "favour_low": "look ratings; the Caesar requests; salary",
+    }
+
+    def alerts_now(self):
+        """Indicators the game computes each quarter, each with where to look. Raising tax is the last lever."""
+        h = [r for r in self.history() if "level" in r and not r.get("start")]
+        if len(h) < 2:
+            return {}
+        now, out = h[-1], {}
+        tre = [r.get("treasury", 0) for r in h[-4:]]
+        if now.get("treasury", 0) < 500:
+            out["low_treasury"] = "treasury %d Dn, under 500" % now.get("treasury", 0)
+        if len(tre) == 4 and tre[0] > tre[1] > tre[2] > tre[3] and tre[3] < 0.8 * tre[0]:
+            out["treasury_falling"] = "treasury fell three quarters in a row: %s" % " > ".join(str(t) for t in tre)
+        if now.get("last_exports", 0) > 300 and now.get("exports", 0) == 0 and now.get("month", 0) >= 3:
+            out["exports_stopped"] = "exports earned %d Dn last year and nothing this year so far" % now["last_exports"]
+        if len(h) >= 3 and h[-3].get("people", 0) > 300 and now.get("people", 0) < 0.95 * h[-3]["people"]:
+            out["people_falling"] = "people fell from %d to %d in two quarters" % (h[-3]["people"], now["people"])
+        if len(h) >= 3 and now.get("favour", 99) < 30 and now.get("favour", 99) < h[-3].get("favour", 0):
+            out["favour_low"] = "favour %d and falling" % now["favour"]
+        return out
+
+    def alerts_text(self):
+        a = self.alerts_now()
+        if not a:
+            return ""
+        lines = ["- %s. Look: %s." % (txt, self.ALERT_DRILL[k]) for k, txt in a.items()]
+        return ("== Alerts (computed by the game; drill into the screens named before acting; raising tax is the last lever, "
+                "after coverage, the export chain, imports and wages)\n" + "\n".join(lines) + "\n\n")
+
     def strategist(self, turn, system, why):
         # the strategist only plans and tidies notes: no controls sheet in its prompt (it never gives orders)
         short = open(os.path.join(HERE, "driver-system.md")).read() + "\n" + self.rules_text(core_only=True)
@@ -620,6 +663,14 @@ class Run:
         why = []
         if yearend and self.a.strategist_every > 0 and year % self.a.strategist_every == 0:
             why.append("scheduled, every %d years" % self.a.strategist_every)
+        # an alert that has lasted two quarters (the governor acted and it did not clear) goes to the strategist
+        now = self.alerts_now()
+        self.streak = {k: self.streak.get(k, 0) + 1 for k in now}
+        stuck = [k for k, n in self.streak.items() if n >= 2]
+        if stuck and self.a.strategist_every > 0 and turn - self.last_escalate >= 4:
+            self.last_escalate = turn
+            why.append("alert lasted %d quarters, the governor's orders did not clear it: %s" % (
+                max(self.streak[k] for k in stuck), "; ".join(now[k] for k in stuck)))
         if not why:
             return
         why = "; ".join(why)

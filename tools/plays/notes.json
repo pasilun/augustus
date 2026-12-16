@@ -453,6 +453,20 @@
    "note": "Keep a reserve of about one year's spending (the Money line says how many years the treasury holds). If the treasury fell over the last two quarters, find the biggest spending line first; do not add staffed buildings until it is explained. Levers, cheapest first: tax collectors (forum) reaching untaxed houses; tax up to 8-9% (each 1% above 8% costs about 4 mood points; below mood 45 robbers start); stop imports that are not lifting a waiting group (furniture 200 Dn a load); sell what a route buys (weapons, oil). To lift desirability use statues, gardens and plazas: no workers, almost no running cost. One run on 21-40 held 6,500 Dn this way; another that built staffed venues and raised tax stepwise drained to 336.",
    "evidence": "game rules (city/finance.c, city/sentiment.c) plus runs 49565441469 and 49569602654 on 21-40",
    "confidence": "high"
+  },
+  {
+   "id": "rule-money-ladder",
+   "topic": [
+    "money",
+    "treasury",
+    "income",
+    "exports",
+    "tax",
+    "trade"
+   ],
+   "note": "When income falls or the treasury sinks, work down this ladder and stop at the first step that explains it: (1) the Trade line of the finance screen: if exports stopped, repair the chain of the good set to export (damaged or unstaffed producer or workshop, empty warehouse, closed route), or start an export industry if there is none; (2) tax coverage: tax collectors reaching houses that pay nothing; (3) imports that do not lift a waiting group; (4) wages above Rome's; (5) last, tax, because each 1% above 8% costs about 4 mood points. If two quarters of orders do not clear an alert, the strategist is called with the screens.",
+   "evidence": "game rules (Augustus source) plus run 49812552844: exports stopped in year 17 and nothing repaired the chain",
+   "confidence": "high"
   }
  ]
 }

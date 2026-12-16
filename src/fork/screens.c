@@ -247,6 +247,27 @@ static void finance(char *buf, size_t size)
         }
         append(buf, size, "\n");
     }
+    // The trade line: what the city earns from exports and spends on imports, and which goods are set to trade
+    const finance_overview *t = years[1];
+    append(buf, size, "Trade: exports last year %d Dn, this year so far %d; imports last year %d, this year so far %d.",
+        l->income.exports, t->income.exports, l->expenses.imports, t->expenses.imports);
+    for (int buying = 0; buying < 2; buying++) {
+        int any = 0;
+        for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+            resource_trade_status st = city_resource_trade_status(r);
+            if (st != (buying ? TRADE_STATUS_IMPORT : TRADE_STATUS_EXPORT)) {
+                continue;
+            }
+            append(buf, size, "%s %s", any ? "," : buying ? " Set to import:" : " Set to export:", good_name(r));
+            any = 1;
+        }
+    }
+    if (l->income.exports > 0 && t->income.exports == 0 && game_time_month() >= 3) {
+        append(buf, size, " EXPORTS HAVE STOPPED: last year they earned %d Dn and this year nothing. Look at the chain of "
+            "each good set to export (look supply; look chain <good>): a damaged or unstaffed producer or workshop, "
+            "an empty warehouse, or a closed route.", l->income.exports);
+    }
+    append(buf, size, "\n");
 }
 
 static const char *trade_setting(resource_type r)
