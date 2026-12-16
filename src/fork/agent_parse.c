@@ -76,6 +76,10 @@ int agent_note_valid(const cJSON *note, const cJSON *book, char *error, size_t e
         snprintf(error, error_size, "a note needs \"id\", \"topic\" (list of words) and \"note\" (text)");
         return 0;
     }
+    if (strncmp(jstr(note, "id"), "rule-", 5) == 0 || strncmp(jstr(note, "id"), "manual-", 8) == 0) {
+        snprintf(error, error_size, "ids starting with rule- or manual- are fixed notes; use another id");
+        return 0;
+    }
     if (!cJSON_IsArray(topic) || cJSON_GetArraySize(topic) == 0 || !cJSON_IsString(cJSON_GetArrayItem(topic, 0))) {
         snprintf(error, error_size, "\"topic\" must be a list of words, e.g. [\"money\",\"tax\"]");
         return 0;

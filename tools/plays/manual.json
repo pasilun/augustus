@@ -1,0 +1,297 @@
+{
+ "notes": [
+  {
+   "id": "manual-desirability-order",
+   "topic": [
+    "desirability",
+    "housing"
+   ],
+   "note": "When a housing group is stuck on desirability, first find the nearest large negative (fort, barracks, mine, quarry, workshop, reservoir, dock) and move or buffer it. Then add a garden, plaza or statue 1-2 tiles from the stuck houses; none of them needs workers. Re-check the house's panel after a quarter before building again.",
+   "kind": "strategy",
+   "tier": "turn",
+   "source": "manual p.44-46",
+   "checked": "advice; falloff from map/desirability.c:58-67"
+  },
+  {
+   "id": "manual-mood-warning-levels",
+   "topic": [
+    "mood",
+    "crime"
+   ],
+   "note": "Advisor mood warnings start when city mood is below 48 and falling: 'disgruntled' at 40-47, 'unhappy' at 35-39, 'angry' below 35. A falling mood under 48 is the signal to act now (tax down, wages to Rome's level, jobs, food), before theft starts.",
+   "kind": "number",
+   "tier": "turn",
+   "source": "manual p.60, p.62",
+   "checked": "city/sentiment.c:693-706"
+  },
+  {
+   "id": "manual-labour-priority-order",
+   "topic": [
+    "labour",
+    "workers",
+    "priority"
+   ],
+   "note": "When workers are short, categories you prioritise are filled first, in order; only the leftover workers are shared round-robin. A priority therefore starves everything below it. Set priorities only for the chain that gates waiting houses (food first, then that goods chain), and recheck the labour advisor after each change.",
+   "kind": "strategy",
+   "tier": "turn",
+   "source": "manual p.56-57",
+   "checked": "city/labor.c:318-359 (priority first, then round-robin)"
+  },
+  {
+   "id": "manual-crime-house-mood",
+   "topic": [
+    "crime",
+    "mood",
+    "theft"
+   ],
+   "note": "Crime keys on the single unhappiest house, not the city average: below 45 it can yield robbers, below 30 looters, at 15 or below rioters. Robbers steal nothing while the treasury is under 400 Dn; a theft takes up to about 400. Find and fix the worst house's cause (its panel) rather than only the city mood.",
+   "kind": "number",
+   "tier": "turn",
+   "source": "manual p.62-64",
+   "checked": "figuretype/crime.c:184, :242-275, :109-110"
+  },
+  {
+   "id": "manual-money-after-growth",
+   "topic": [
+    "money",
+    "tax",
+    "treasury",
+    "trade"
+   ],
+   "note": "This replaces rule-treasury's reserve while the city is under about 1,000 people: spend the treasury on the base (housing, food, water, prefects, engineers, workplaces) rather than holding a year's spending, and keep tax modest. Only stay out of debt (rule-debt). Near 1,000 people, switch to rule-treasury: use the tax overlay and forum collectors to make every house pay, raise tax, then set up trade.",
+   "kind": "strategy",
+   "tier": "turn",
+   "source": "manual p.30",
+   "checked": "advice; Patrik chose the manual over rule-treasury below about 1,000 people (16 December); no 1,000 threshold exists in the code"
+  },
+  {
+   "id": "manual-priority-order",
+   "topic": [
+    "priority",
+    "food",
+    "prefecture",
+    "water",
+    "religion"
+   ],
+   "note": "Build in this order: a healthy food stock first, prefects as the city grows so fires and crime stay down, workplaces to keep unemployment low, water planned before wealthy housing needs it, and content gods. Spend on that base and leave tax and trade until the city nears 1,000 people (manual-money-after-growth). Defence comes last unless the province is dangerous. Do not rush showpiece buildings.",
+   "kind": "strategy",
+   "tier": "strategist",
+   "source": "manual p.28-30",
+   "checked": "advice"
+  },
+  {
+   "id": "manual-basics-before-showpieces",
+   "topic": [
+    "housing",
+    "desirability",
+    "phasing"
+   ],
+   "note": "Start with a housing block and its basic needs (food, roads, water, workers). Citizens resent showpieces built before those. Add gardens, plazas and statues once the block's service needs are met: they raise desirability, they do not fill service gaps.",
+   "kind": "strategy",
+   "tier": "strategist",
+   "source": "manual p.26, p.28",
+   "checked": "advice"
+  },
+  {
+   "id": "manual-layout-zones",
+   "topic": [
+    "layout",
+    "desirability",
+    "industry",
+    "planning"
+   ],
+   "note": "Plan zones before building. Housing on raised or shoreline ground. Mines, quarries, forts, barracks, workshops, warehouses and docks on a far edge 4-8 tiles from housing that must evolve. Markets and services on the through-roads the blocks already walk. Keep a 2-3 tile strip beside each block for a garden, statue or plaza, and a road edge for walkers.",
+   "kind": "strategy",
+   "tier": "strategist",
+   "source": "manual p.24-25, p.42-45",
+   "checked": "advice; distances follow the manual-* desirability notes"
+  },
+  {
+   "id": "manual-site-modifiers",
+   "topic": [
+    "desirability",
+    "water",
+    "elevation"
+   ],
+   "note": "Houses get flat site bonuses on top of nearby buildings: water (lake, river, sea) within 3 tiles +15; raised ground +10 at elevation 1 rising to +18 at 5 and above; outskirts tiles -15. Put the blocks meant to grow richest on high or shoreline ground, out of the outskirts.",
+   "kind": "number",
+   "tier": "strategist",
+   "source": "manual p.44-45 (values from code)",
+   "checked": "building/building.c:788-798, :812-819; building.h:10-13"
+  },
+  {
+   "id": "manual-aqueduct-planning",
+   "topic": [
+    "water",
+    "aqueduct",
+    "fountain"
+   ],
+   "note": "Plan the aqueduct from the water source past the planned fine blocks before building them. Poorer houses can use wells, but better houses want a fountain, and a fountain works only when a reservoir feeds it. Reservoirs need no workers in Augustus (the manual says they do); fountains need 4.",
+   "kind": "strategy",
+   "tier": "strategist",
+   "source": "manual p.26, p.28",
+   "checked": "building/properties.c:1188-1198 (reservoir 0 workers, fountain 4)"
+  },
+  {
+   "id": "manual-immigration",
+   "topic": [
+    "immigration",
+    "mood",
+    "housing",
+    "population"
+   ],
+   "note": "Immigration follows city mood: above 70 full inflow, 61-70 75%, 50-60 50%, 41-49 none; at 40 and below people leave (10%, 25% at 30, 50% at 20), lowest housing first. Newcomers need houses away from the entry with free room (8+ spaces first). If refusals rise while mood is fine, build housing space, not mood.",
+   "kind": "number",
+   "tier": "strategist",
+   "source": "manual p.26, p.49",
+   "checked": "city/migration.c:13-62, :158-161; building/house_population.c:109-171"
+  },
+  {
+   "id": "manual-villa-upgrade",
+   "topic": [
+    "villa",
+    "housing",
+    "workers",
+    "devolve"
+   ],
+   "note": "A villa holds far fewer people than the insulae it replaces, so upgrading a block to villas pushes people out and shrinks the workforce. Before such an upgrade, add cheap housing elsewhere and check the labour pool. Devolving does the same in reverse when a need or desirability is lost.",
+   "kind": "strategy",
+   "tier": "strategist",
+   "source": "manual p.42, p.52-54",
+   "checked": "advice; capacities not checked"
+  },
+  {
+   "id": "manual-unemployment",
+   "topic": [
+    "unemployment",
+    "labour",
+    "workers",
+    "prosperity"
+   ],
+   "note": "Unemployment at 15% or more costs a prosperity point each year, below 5% gains one; the mood penalty already starts above 5%. Add workplaces for real chains, not filler: with few workers a new building takes from the food and engineering categories first.",
+   "kind": "number",
+   "tier": "strategist",
+   "source": "manual p.26, p.28",
+   "checked": "city/ratings.c:178-183; city/sentiment.c:25; caveat from rule-labour-pool"
+  },
+  {
+   "id": "manual-mothball-frees-labour",
+   "topic": [
+    "labour",
+    "industry",
+    "workers"
+   ],
+   "note": "Stopping a food or industry producer frees its workers for other categories. Do it only when those workers go to a chain that gates waiting houses, and reopen it when the shortage ends.",
+   "kind": "strategy",
+   "tier": "strategist",
+   "source": "manual p.57",
+   "checked": "city/labor.c:233-262"
+  },
+  {
+   "id": "manual-riots",
+   "topic": [
+    "riots",
+    "mood",
+    "prefecture"
+   ],
+   "note": "Act on the first mood warning, before crime: tax toward the floor, a festival, more jobs. Once mobs form, build several prefectures near (not beside) the riot area and make security the top labour priority while it lasts.",
+   "kind": "strategy",
+   "tier": "strategist",
+   "source": "manual p.64-65",
+   "checked": "advice; riot trigger at figuretype/crime.c:259"
+  },
+  {
+   "id": "manual-defence",
+   "topic": [
+    "defence",
+    "walls",
+    "forts",
+    "invasion"
+   ],
+   "note": "In dangerous provinces, find where invaders enter early and place walls or forts to protect farms, water and key buildings, keeping forts 8+ tiles from good housing. In quiet provinces do not spend on defence early.",
+   "kind": "strategy",
+   "tier": "strategist",
+   "source": "manual p.30",
+   "checked": "advice"
+  },
+  {
+   "id": "manual-statue-value",
+   "topic": [
+    "desirability",
+    "housing"
+   ],
+   "note": "Statues and gardens need no workers. Medium statue +10 over 4 tiles for 60 Dn; large +14 over 5 for 150 Dn; small +3 over 3 for 12 Dn; garden +3 over 3 for 12 Dn; plaza +4 over 2, on road tiles only. For a stuck block, one medium or large statue 1-2 tiles from the worst houses beats several small ones.",
+   "kind": "number",
+   "tier": "trigger",
+   "source": "manual p.46-48 (values from code)",
+   "checked": "building/properties.c:704-722, :783-815; map/desirability.c:158-161"
+  },
+  {
+   "id": "manual-market-ring",
+   "topic": [
+    "market",
+    "desirability",
+    "food"
+   ],
+   "note": "A market only hurts its nearest houses: -2 at 1 tile, -1 at 2, 0 at 3, then +1, +2, +3 at 4-6 tiles. Put markets 3+ tiles from houses that need desirability; houses 4-6 tiles away gain a little.",
+   "kind": "number",
+   "tier": "trigger",
+   "source": "manual p.44 (values from code)",
+   "checked": "building/properties.c:1037-1043; map/desirability.c:58-67"
+  },
+  {
+   "id": "manual-farm-desirability",
+   "topic": [
+    "food",
+    "oil",
+    "wine",
+    "desirability"
+   ],
+   "note": "Wheat, vegetable and pig farms are -2 next to houses and -1 at 2 tiles; fruit, olive and vine farms are +2 and +3. Fruit, olive or vines can sit beside housing that needs points; keep wheat and pigs 3+ tiles away.",
+   "kind": "number",
+   "tier": "trigger",
+   "source": "manual p.43 (values from code)",
+   "checked": "building/properties.c:1263-1310"
+  },
+  {
+   "id": "manual-water-desirability",
+   "topic": [
+    "water",
+    "well",
+    "desirability"
+   ],
+   "note": "Water buildings cost desirability: a well -1 on its neighbours, a fountain 0, an aqueduct -2 next to it and -1 at 2, a reservoir -6 at its edge fading over 3 tiles. Keep reservoirs 4+ tiles from houses that need points; prefer fountains to wells for better houses.",
+   "kind": "number",
+   "tier": "trigger",
+   "source": "manual p.44-45 (values from code)",
+   "checked": "building/properties.c:121-137, :1191-1207"
+  },
+  {
+   "id": "manual-service-desirability",
+   "topic": [
+    "bathhouse",
+    "education",
+    "entertainment",
+    "temple",
+    "religion"
+   ],
+   "note": "Many services also raise desirability: bathhouse, library and amphitheater +4 next to them fading to +1 at 4 tiles; academy +4 rising to +7; small temple +4 over 6 tiles, large temple +14 over 5, oracle +8 over 6; theater and barber +2 over 2. Place them where they both serve and lift the waiting block.",
+   "kind": "number",
+   "tier": "trigger",
+   "source": "manual p.44-45 (values from code)",
+   "checked": "building/properties.c:643-652, :836-876, :917-926, :982-983, :1253-1254"
+  },
+  {
+   "id": "manual-squalor",
+   "topic": [
+    "housing",
+    "mood"
+   ],
+   "note": "Uneven housing costs mood: a house below the city's average level takes 3 times its gap as a squalor penalty, a house above gets only its gap as a bonus. Tents and shacks among insulae and villas cost more than they look; raise the lowest group before adding more fine houses.",
+   "kind": "number",
+   "tier": "trigger",
+   "source": "manual p.50-52 (values from code)",
+   "checked": "city/sentiment.c:29, :311-349"
+  }
+ ]
+}

@@ -108,6 +108,7 @@ class Run:
         self.used = st.get("used", {})    # year -> number of strategist calls on request
         self.turn_now = self.turns_done + 1
         self.last_alarm = -99
+        self.manual_cache = None
 
     def save_state(self):
         json.dump({"turns": self.turns_done, "dollars": self.dollars, "stats": self.stats, "plan": self.plan,
@@ -369,13 +370,50 @@ class Run:
                   "rule-wages-cost", "rule-entertainment-points", "rule-market-supply", "rule-food")
 
     def rules_text(self, core_only=False):
-        """The fixed game-rule notes (rule-...), once in the cached system prompt instead of in every turn."""
+        """The fixed game-rule notes (rule-...) from the repo, once in the cached system prompt instead of in every turn."""
         try:
-            notes = json.load(open(os.path.join(self.a.playbook, "notes.json"))).get("notes", [])
+            notes = json.load(open(os.path.join(ROOT, "tools/plays", "notes.json"))).get("notes", [])
         except (OSError, ValueError):
             return ""
         rules = [n for n in notes if str(n.get("id", "")).startswith("rule-") and (not core_only or n["id"] in self.CORE_RULES)]
         return ("\n# Game rules (from the game's code; fixed)\n" + "\n".join("- %s: %s" % (n["id"], n["note"]) for n in rules) + "\n") if rules else ""
+
+    def manual_all(self):
+        """The manual- notes from tools/plays/manual.json; none unless --manual on. A missing or unreadable file means none."""
+        if self.a.manual != "on":
+            return []
+        if self.manual_cache is None:
+            try:
+                notes = json.load(open(os.path.join(ROOT, "tools/plays", "manual.json"))).get("notes", [])
+                self.manual_cache = [n for n in notes if isinstance(n, dict) and str(n.get("id", "")).startswith("manual-")]
+            except (OSError, ValueError, AttributeError, TypeError):
+                self.manual_cache = []
+        return self.manual_cache
+
+    @staticmethod
+    def manual_fit(notes, budget, cap, tier):
+        """'- id: note' lines for the notes that fit the character budget and the cap; the rest are skipped with a warning."""
+        lines, size = [], 0
+        for i, n in enumerate(notes):
+            line = "- %s: %s" % (n["id"], n.get("note", ""))
+            if len(lines) == cap or size + len(line) + 1 > budget:
+                if tier != "trigger":
+                    print("manual: skipped %d %s note(s) past the budget or cap" % (len(notes) - i, tier))
+                break
+            lines.append(line)
+            size += len(line) + 1
+        return lines
+
+    def manual_block(self, tier, budget, cap=None):
+        """The manual notes of one tier under their heading for a system prompt, and how many were included."""
+        lines = self.manual_fit([n for n in self.manual_all() if n.get("tier") == tier], budget, cap, tier)
+        return ("\n# From the game's manual (advice; the game rules above win unless a note says it replaces one)\n" + "\n".join(lines) + "\n") if lines else "", len(lines)
+
+    def manual_triggers(self, housing):
+        """Up to two trigger notes whose topic shares a word with this turn's housing blocker."""
+        words = set(self.keywords(housing))
+        hits = [n for n in self.manual_all() if n.get("tier") == "trigger" and words & set(n.get("topic") or [])]
+        return self.manual_fit(hits, 1200, 2, "trigger")
 
     ALWAYS = ()
 
@@ -395,7 +433,7 @@ class Run:
                         seen.add(("r", n["name"]))
                         out.append("recipe %s: %s" % (n["name"], str(n.get("why", ""))[:300]))
                     continue
-                if not n.get("id") or str(n.get("id")).startswith("rule-") or n.get("id") in seen or (w in self.ALWAYS and n.get("id") != "rule-" + w[5:].replace(" ", "-")):
+                if not n.get("id") or str(n.get("id")).startswith(("rule-", "manual-")) or n.get("id") in seen or (w in self.ALWAYS and n.get("id") != "rule-" + w[5:].replace(" ", "-")):
                     continue
                 seen.add(n.get("id"))
                 out.append("%s (%s): %s" % (n.get("id"), n.get("confidence", "?"), n.get("note", "")[:600]))
@@ -421,6 +459,8 @@ class Run:
         housing = look.split("== housing", 1)[-1].split("== ratings", 1)[0]
         j = self.journal_tail()
         notes = self.notes_for(housing)
+        trig = self.manual_triggers(housing)
+        mtxt = ("\n\n== From the game's manual (advice)\n%s" % "\n".join(trig)) if trig else ""
         yearend = turn % QUARTERS == 0
         extra = ("\n\n== Last turn of the year: also review it\nBesides acting, judge the year from the trends and your orders: "
                  "memory_confidence up or down on a learned note the year confirmed or contradicted, at most ONE new general "
@@ -431,10 +471,10 @@ class Run:
                 "== Plan (latest review)\n%s\n\n== Trends (end of each quarter)\n%s\n\n"
                 "== Your orders and what followed (judge your own work: did it move the group it aimed at?)\n%s\n\n%s\n\n"
                 "== Your last journal entries\n%s\n\n"
-                "== Learned playbook notes that match the housing problems (the game rules are in your instructions)\n%s%s\n") % (
+                "== Learned playbook notes that match the housing problems (the game rules are in your instructions)\n%s%s%s\n") % (
             turn, (turn - 1) % QUARTERS + 1, (turn - 1) // QUARTERS + 1, self.a.years * QUARTERS, self.plan or "(none yet: act on the biggest housing group, money and food)",
             self.trends_text(6), self.ledger_text(4), look,
-            "\n".join(j) if j else "(none yet)", "\n".join(notes) if notes else "(no match)", extra)
+            "\n".join(j) if j else "(none yet)", "\n".join(notes) if notes else "(no match)", mtxt, extra)
 
     def review_message(self, turn):
         """Short year-end review for the cheap model."""
@@ -448,7 +488,7 @@ class Run:
             turn, self.trends_text(4), self.ledger_text(4), self.c3("review")[:2500], self.c3("memory", "tidy")[:1500], reps)
 
     def strategist_message(self, turn, why):
-        learned = "\n".join(l for l in self.c3("memory", "list").splitlines() if "rule-" not in l)[:1500]
+        learned = "\n".join(l for l in self.c3("memory", "list").splitlines() if "rule-" not in l and "manual-" not in l)[:1500]
         return ("Strategist review and plan (turn %d; reason: %s). You have ONE reply: put every tool call in it. Make "
                 "your FIRST call journal_add with one entry that starts 'Plan for next year:' and two or three concrete "
                 "priorities that answer the reason. Then, if worthwhile, tidy the learned notes (confidence up or down from "
@@ -567,6 +607,7 @@ class Run:
     def strategist(self, turn, system, why):
         # the strategist only plans and tidies notes: no controls sheet in its prompt (it never gives orders)
         short = open(os.path.join(HERE, "driver-system.md")).read() + "\n" + self.rules_text(core_only=True)
+        short += self.manual_block("strategist", 10000)[0]
         if self.a.dump_briefs:
             print("BRIEF-BEGIN turn %d\n%s\n== BRIEF-SYSTEM-CHARS %d\nBRIEF-END" % (turn, self.strategist_message(turn, why), len(short)))
         self.conversation(self.a.review_model, short, self.strategist_message(turn, why), STRATEGIST_TOOLS, turn, "plan")
@@ -590,9 +631,10 @@ class Run:
         self.start_game()
         stopped = ""
         try:
+            mtext, nman = self.manual_block("turn", 4000, 5)
             system = (open(os.path.join(HERE, "driver-system.md")).read() + "\n# Controls (from the game)\n" + self.c3("menu") +
-                      "\n" + self.rules_text())
-            print("system prompt: %d characters, %d game rules (cached)" % (len(system), system.count("\n- rule-")))
+                      "\n" + self.rules_text() + mtext)
+            print("system prompt: %d characters, %d game rules, %d manual notes (cached)" % (len(system), system.count("\n- rule-"), nman))
             total = self.a.years * QUARTERS
             try:
                 while self.turns_done < total:
@@ -662,6 +704,7 @@ def main():
     p.add_argument("--review-reasoning", default="", help="strategist: reasoning effort; default: not sent")
     p.add_argument("--review-max-tokens", type=int, default=900, help="strategist output limit (raise it for a model that must reason)")
     p.add_argument("--dump-briefs", action="store_true", help="print each strategist brief to the log (to replay it through other models)")
+    p.add_argument("--manual", choices=("off", "on"), default="off", help="add the notes from tools/plays/manual.json by tier")
     a = p.parse_args()
     a.review_model = a.review_model or a.model
     Run(a).main()

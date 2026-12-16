@@ -2438,3 +2438,11 @@ To test cheaper strategist models: `--review-reasoning`, `--review-max-tokens` (
 ### Bug: the income and spending columns never moved (16 December)
 
 The game sums its books (`city_finance_calculate_totals`) only when an advisor window opens, so in the headless driver `history.jsonl` and the finance screen showed the same "income 9225 / spending 278" in every row of every run's Trends table, while the treasury fell. The trends and the finance screen now sum the books first (history and `finance()`); checked on 21-40: income 9225 and spending 338 at March, 9765 and 428 at June. Every run before this one had the stale columns, including the Money line's "this year" figures (its last-year figures were fine).
+
+### Fixed notes from the repo; manual notes behind --manual (16 December)
+
+- `rule-` notes now load from `tools/plays/notes.json` (the repo), not from the saved playbook copy, so a rule added to the repo reaches every run. Saved `rule-` copies in a playbook are inert.
+- The model cannot add a note with a `rule-` or `manual-` id (`agent_note_valid()` rejects it).
+- `--manual on` (workflow input `manual`, `MANUAL` in run_cities.sh) adds the notes of `tools/plays/manual.json` by tier: `strategist` to the strategist prompt (10,000 characters), `turn` to the turn system prompt (4,000 characters, at most 5), `trigger` to a turn when a housing topic matches (at most 2, 1,200 characters). Notes past a budget are skipped with a warning.
+- Default `off` until A/B runs decide it (2 saves, 3 runs per arm, fresh playbook).
+- `tools/plays/manual.json`: 22 notes from three chapters of the Caesar III manual (priorities, housing and desirability, employment), paraphrased; every number checked against the code (`checked` names the file), and the code wins where they differ (reservoirs need no workers; the market turns positive beyond 3 tiles). Where manual advice conflicts with a rule- note, Patrik decides: `manual-money-after-growth` replaces `rule-treasury`'s reserve below about 1,000 people (only with `--manual on`).

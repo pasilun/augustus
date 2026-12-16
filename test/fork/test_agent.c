@@ -36,6 +36,10 @@ void test_agent(void)
     CHECK(agent_note_valid(ok, book, error, sizeof(error)));
     CHECK(!agent_note_valid(dup, book, error, sizeof(error)) && strstr(error, "exists"));
     CHECK(!agent_note_valid(bad, book, error, sizeof(error)));
+    cJSON *rule = cJSON_Parse("{\"id\":\"rule-x\",\"topic\":[\"x\"],\"note\":\"y\"}");
+    cJSON *man = cJSON_Parse("{\"id\":\"manual-x\",\"topic\":[\"x\"],\"note\":\"y\"}");
+    CHECK(!agent_note_valid(rule, book, error, sizeof(error)) && strstr(error, "fixed notes"));
+    CHECK(!agent_note_valid(man, book, error, sizeof(error)) && strstr(error, "fixed notes"));
     char out[500] = "";
     CHECK(agent_search(book, "tax MOOD", 10, out, sizeof(out)) == 1 && strstr(out, "\"a\""));
     out[0] = 0;
