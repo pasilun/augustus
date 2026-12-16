@@ -183,9 +183,10 @@ class Run:
             body = {"model": model, "messages": [{"role": "system", "content": [
                         dict({"type": "text", "text": system}, **mark)]}] + (self.cached(messages) if kind != "plan" else messages),
                     "tools": tools, "tool_choice": "auto", "usage": {"include": True},
-                    "max_tokens": {"plan": 900, "review": 1000}.get(kind, 1200)}
-            if self.a.reasoning and model == self.a.model:   # --reasoning is for the turn model only; the strategist keeps its default
-                body["reasoning"] = {"effort": self.a.reasoning}
+                    "max_tokens": {"plan": self.a.review_max_tokens, "review": 1000}.get(kind, 1200)}
+            effort = self.a.review_reasoning if kind == "plan" else self.a.reasoning   # one setting per model role
+            if effort:
+                body["reasoning"] = {"effort": effort}
             j = self.post(body)
             msg = j["choices"][0]["message"]
             usage = j.get("usage") or {}
@@ -231,7 +232,7 @@ class Run:
         fixed = (len(system) + len(json.dumps(tools))) / 3.5   # cached after the first call to this model
         last = len(json.dumps(messages[-1:])) / 3.5            # only the newest message is new; the rest was cached
         var = last + (len(json.dumps(messages)) / 3.5 - last) * p[2] / p[0]
-        out = {"plan": 900, "review": 800}.get(kind, 500)
+        out = {"plan": self.a.review_max_tokens, "review": 800}.get(kind, 500)
         return (fixed * (p[2] if self.warm.get(model) else p[3]) + var * p[0] + out * p[1]) / 1e6
 
     # ---- tools
@@ -565,6 +566,8 @@ class Run:
     def strategist(self, turn, system, why):
         # the strategist only plans and tidies notes: no controls sheet in its prompt (it never gives orders)
         short = open(os.path.join(HERE, "driver-system.md")).read() + "\n" + self.rules_text(core_only=True)
+        if self.a.dump_briefs:
+            print("BRIEF-BEGIN turn %d\n%s\n== BRIEF-SYSTEM-CHARS %d\nBRIEF-END" % (turn, self.strategist_message(turn, why), len(short)))
         self.conversation(self.a.review_model, short, self.strategist_message(turn, why), STRATEGIST_TOOLS, turn, "plan")
         self.save_state()
 
@@ -639,7 +642,10 @@ def main():
     p.add_argument("--strategist-every", type=int, default=3, help="years between scheduled strategist calls (0 = never: the turn model plays alone)")
     p.add_argument("--playbook", required=True)
     p.add_argument("--max-dollars", type=float, default=0.10, help="for the whole run")
-    p.add_argument("--reasoning", default="", help="low|medium|high; default off")
+    p.add_argument("--reasoning", default="", help="turn model: low|medium|high|minimal|none; default: not sent")
+    p.add_argument("--review-reasoning", default="", help="strategist: reasoning effort; default: not sent")
+    p.add_argument("--review-max-tokens", type=int, default=900, help="strategist output limit (raise it for a model that must reason)")
+    p.add_argument("--dump-briefs", action="store_true", help="print each strategist brief to the log (to replay it through other models)")
     a = p.parse_args()
     a.review_model = a.review_model or a.model
     Run(a).main()

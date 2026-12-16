@@ -30,6 +30,15 @@ on:
       fresh_playbook:
         description: Start from the playbook in the code (tools/plays) instead of the saved one, and do not save (a baseline run)
         default: 'false'
+      review_reasoning:
+        description: Strategist reasoning effort (empty = not sent)
+        default: ''
+      review_max_tokens:
+        description: Strategist output limit in tokens (raise it for a model that must reason)
+        default: '900'
+      dump_briefs:
+        description: Print each strategist brief to the log ('true' to replay them through other models)
+        default: 'false'
       max_dollars:
         description: Spending limit per city, in dollars
         default: '0.10'
@@ -98,6 +107,9 @@ jobs:
           REVIEW_MODEL: ${{ inputs.review_model }}
           STRATEGIST_EVERY: ${{ inputs.strategist_every }}
           REASONING: ${{ inputs.reasoning }}
+          REVIEW_REASONING: ${{ inputs.review_reasoning }}
+          REVIEW_MAX_TOKENS: ${{ inputs.review_max_tokens }}
+          DUMP_BRIEFS: ${{ inputs.dump_briefs == 'true' && '1' || '' }}
           MAX_DOLLARS: ${{ inputs.max_dollars }}
           SAVES: ${{ inputs.saves }}
         run: |
