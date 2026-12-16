@@ -181,7 +181,7 @@ class Run:
                         dict({"type": "text", "text": system}, **mark)]}] + (self.cached(messages) if kind != "plan" else messages),
                     "tools": tools, "tool_choice": "auto", "usage": {"include": True},
                     "max_tokens": {"plan": 900, "review": 1000}.get(kind, 1200)}
-            if self.a.reasoning:
+            if self.a.reasoning and model == self.a.model:   # --reasoning is for the turn model only; the strategist keeps its default
                 body["reasoning"] = {"effort": self.a.reasoning}
             j = self.post(body)
             msg = j["choices"][0]["message"]
