@@ -120,6 +120,25 @@ jobs:
           cd augustus
           tools/agent/run_cities.sh "$GITHUB_WORKSPACE/results" "${SAVE_LIST[@]}"
 
+      - name: City pictures (private repo)
+        if: always()
+        run: |
+          # a picture of each snapshot (every 5 years) into c3-data/shots/<run id>/ (private; never the public repo)
+          sudo apt-get install -y xvfb >/dev/null 2>&1 || true
+          pip install -q pillow --break-system-packages 2>/dev/null || true
+          OUTD="c3-data/shots/${{ github.run_id }}"; mkdir -p "$OUTD"
+          cd augustus
+          export DATA="$RUNNER_TEMP/c3game"
+          for f in $(ls "$GITHUB_WORKSPACE"/results/*/run/snap-*.svx 2>/dev/null); do
+            n=$(basename "$f" .svx); cp "$f" "$DATA/shot-$n.svx"
+            tools/test/look/cityshot.sh "shot-$n.svx" "$GITHUB_WORKSPACE/$OUTD/$n.png" 1600 || true
+            rm -f "$DATA/shot-$n.svx" "$GITHUB_WORKSPACE/$OUTD/$n-full.png"
+          done
+          cd "$GITHUB_WORKSPACE/c3-data"
+          ls shots/${{ github.run_id }} 2>/dev/null
+          git config user.name "govern workflow" && git config user.email "actions@users.noreply.github.com"
+          git add shots && git diff --cached --quiet || { git commit -qm "City pictures after run ${{ github.run_id }}"; git pull -q --rebase && git push -q && echo "pictures saved"; }
+
       - name: Save the playbook (private repo)
         if: always() && inputs.fresh_playbook != 'true'
         run: |

@@ -607,6 +607,8 @@ class Run:
                     self.turns_done = turn
                     self.turn_now = turn + 1
                     self.save_state()
+                    if turn % 20 == 0:  # every 5 years: a copy of the city, for pictures after the run
+                        self.c3("snapshot", "year%02d" % (turn // 4))
                     status = [l for l in self.c3("look", "status").splitlines() if l.strip() and not l.startswith("==")]
                     print("turn %d done: %s" % (turn, " / ".join(status[:2])[:220] if status else rep.splitlines()[0][:160]))
                     self.quarter_end(turn, system)

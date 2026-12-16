@@ -783,6 +783,11 @@ static void answer(const char *tool, const char *arg, char *out, size_t size)
         tool_journal(arg, out, size);
     } else if (strcmp(tool, "ping") == 0) {
         add(out, size, "ready\n");
+    } else if (strcmp(tool, "snapshot") == 0) {
+        // snapshot <name>: a copy of the city in the run folder as snap-<name>.svx (for pictures after the run)
+        char path[700];
+        snprintf(path, sizeof(path), "%s/snap-%.40s.svx", dir, arg && *arg ? arg : "now");
+        add(out, size, game_file_write_saved_game(path) ? "Saved %s\n" : "ERROR: could not save %s\n", path);
     } else if (strcmp(tool, "quit") == 0) {
         const char *save_out = getenv("FORK_SIM_SAVE_OUT");
         if (save_out && *save_out) {
