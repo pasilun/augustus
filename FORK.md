@@ -2446,3 +2446,30 @@ The game sums its books (`city_finance_calculate_totals`) only when an advisor w
 - `--manual on` (workflow input `manual`, `MANUAL` in run_cities.sh) adds the notes of `tools/plays/manual.json` by tier: `strategist` to the strategist prompt (10,000 characters), `turn` to the turn system prompt (4,000 characters, at most 5), `trigger` to a turn when a housing topic matches (at most 2, 1,200 characters). Notes past a budget are skipped with a warning.
 - Default `off` until A/B runs decide it (2 saves, 3 runs per arm, fresh playbook).
 - `tools/plays/manual.json`: 56 notes from the whole Caesar III manual (every chapter but the mission walkthroughs), paraphrased; every number checked against the code (`checked` names the file), and the code wins where they differ (reservoirs need no workers; the market turns positive beyond 3 tiles; a school holds 75; a granary takes deliveries only fully staffed; imports have no automatic cap). Tiers: 5 turn, 30 strategist (about 9,200 characters), 21 trigger, ordered by `priority` within a tier, so the first two matching triggers are the most useful. Where manual advice conflicts with a rule- note, Patrik decides: `manual-money-after-growth` replaces `rule-treasury`'s reserve below about 1,000 people (only with `--manual on`).
+
+### Model testing summary (16 December)
+
+All runs: save 21-40 (Syracuse, house level 5.89, 1,421 people), the lean driver, OpenRouter, GitHub Actions in the private data repo. One run per row: single runs on this save vary by about 2 house levels, so a row shows what is possible, not a ranking. Costs are the driver's TOTALS line. Rows marked * ran before the books fix (income and spending columns were stale).
+
+| Run | Turn model / strategist | Years | Cost | Acts | House level (y5 / y10 / end) | Treasury at end | Notes |
+|---|---|---|---|---|---|---|---|
+| 49565441469 | Haiku / Sonnet every 3y * | 10 | $0.122 | - | 7.25 (y4) / 8.21 / 8.21 | 6,794 | best early run; rules playbook, Detail lines, cost cuts |
+| 49569602654 | Haiku only * | 10 | $0.063 | - | 7.12 (y4) / 6.69 / 6.69 | 336 | no strategist: cheaper, drifts |
+| 49606358453 | Haiku / Sonnet, rule-treasury + Money line * | 10 | $0.120 | - | 6.44 (y4) / 5.83 | 5,680 | same run on 21-30: 7.61 at y10, $0.124 |
+| 49742495094 | Inkling 2 Small (minimal) / Sonnet * | 6.4 | $0.140 (limit) | 24 | - / 5.65 at y6 | ~7,400 | reasoning tokens billed: $0.125 for the turn model |
+| 49742543450 | Muse Ember (minimal) / Sonnet * | 10 | $0.108 | 41 | 8.25 (y5) / 7.33 / 7.33 | 3,246 | turn model $0.055 |
+| 49742468998 | DeepSeek V4.1 Flash (low) / Sonnet * | 10 | $0.100 | 9 | 7.01 (y5) / 6.91 / 6.91 | 9,708 | looks 100 times, acts 9; earlier DeepSeek run: 3 acts, level 5.57 |
+| 49743014476 | Haiku / Sonnet (briefs saved) * | 10 | $0.112 | 39 | 7.18 (y6) / 7.14 / 7.14 | 2,182 | briefs for the strategist replay |
+| 49748599532 | Muse Ember / Terra (failed: wrong save name) | - | - | - | - | - | my input mistake, nothing run |
+| 49749367473 | Muse Ember (minimal) / GPT-6.1 Terra (low) | 10 | $0.071 | 47 | 8.39 (y5) / 8.58 at y9 / 1.07 | 5,696 | city collapsed in the last quarter (2,440 to 618 people) |
+| 49756326195 | same, 20 years, pictures every 5y | 20 | $0.125 | 81 | 8.49 / 7.66 / 0.00 | -947 | healthy to y14, collapsed y15-16 (treasury ~650-1,700 before) |
+| 49765411381 | same, with the population alarm | 20 | $0.136 | 77 | 8.48 / 8.60 / 0.00 | -12 | healthy to y19, collapsed in y20; alarm fired in time but too late to recover |
+| 49787532041 | same, `--manual on` (56 notes; 5 in the turn prompt) | 20 | $0.136 | 90 | 7.40 / 5.91 / 5.73 | 1,402 | no collapse in 20 years, but level stuck near 6 from y8; tax 11-12%, mood 70-83 |
+
+Strategist replay (year 9 brief, treasury 1,479 and falling; rebuilt condensed brief, so rough): GPT-6.1 Terra (about $0.001 a call), DeepSeek V4.1 Flash, Step 5 and MiniMax M4 all froze spending, chased the unexplained "sundries" drain and set a floor. Step 5 also suggested suspending weapons exports (wrong). None found a cause. Terra is the cheapest and was used for the 20-year runs.
+
+What this says:
+- **Cost:** 10 years costs about $0.06 (Haiku only) to $0.12 (turn model plus strategist); 20 years about $0.13. Muse Ember with Terra is the cheapest combination that acts enough (47 to 90 acts). DeepSeek acts too rarely; Inkling's reasoning tokens make it expensive.
+- **Quality:** Muse Ember + Terra reached 8.4 to 8.6 in three runs, higher than any Haiku run (8.21). The manual run stayed at about 6 after year 7, so the manual notes did not help in this one run and may have pushed money advice too far (tax up to 12%, mood 70+ with little growth). One run cannot say; it needs repeats.
+- **Collapse (open):** three of four Muse + Terra runs without the manual ended in a collapse (years 10, 15, 20) after the treasury sat near 0 to 2,000 for years. The pictures show a city turned to rubble. The model does react to the alarm (water priority, wells) but too late. The game gives no water line; that and a treasury-floor warning are not built yet.
+- **Not tested:** repeats for noise (3 runs per arm), a second save, Sonnet as the turn model on the fixed books, the water line.
