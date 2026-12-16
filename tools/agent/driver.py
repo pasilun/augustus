@@ -25,6 +25,9 @@ PLAN_REPLIES = 1      # the strategist puts all its tool calls in one reply
 QUARTERS = 4          # turns per game year
 PLAN_STARTS = ("plan for next year", "lessons and plan for next year")
 NUDGE = "You have not acted this turn. Act on the plan, or explain why not."
+LAST_REPLY = ("This is your last reply of this turn and you have only looked so far. Call act now with the order or orders "
+              "your plan and the numbers call for (or journal_add and end_turn if you truly have nothing to change); "
+              "looking again is not offered.")
 LESSONS_NUDGE = ("This is the year's last turn. Before you end it, call journal_add with one entry starting 'Lessons and plan "
                  "for next year:' (what worked, what did not, two or three priorities). It heads every turn of next year.")
 # $ per million tokens: input, output, cache read, cache write
@@ -294,7 +297,12 @@ class Run:
         short = model.split("/")[-1]
         month = turn * MONTHS
         for n in range(limit):
-            msg = self.model_call(model, system, messages, tools, turn, kind)
+            use = tools
+            if kind == "play" and n == limit - 1 and n > 0 and not acted:
+                # the last reply of a turn that has only looked: only the tools that change something are offered
+                messages.append({"role": "user", "content": LAST_REPLY})
+                use = [t for t in tools if t["function"]["name"] in ("act", "try", "journal_add", "end_turn")]
+            msg = self.model_call(model, system, messages, use, turn, kind)
             messages.append(msg)
             calls = msg.get("tool_calls") or []
             if not calls:
