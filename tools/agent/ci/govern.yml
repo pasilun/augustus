@@ -46,8 +46,8 @@ on:
         description: Add the notes from the game's manual (tools/plays/manual.json)
         type: choice
         options:
-          - off
-          - on
+          - 'off'
+          - 'on'
         default: 'off'
 
 permissions:
