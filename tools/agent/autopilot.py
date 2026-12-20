@@ -80,6 +80,77 @@ def upkeep_trade(env, treasury, reserve, imports=False):
         if "import" in r.lower() and "refus" not in r.lower():
             done.append(m[1].lower())
     return done
+def scan_map(env, lo=10, hi=150, step=40):
+    """The text map in chunks: {(x, y): letter}."""
+    grid = {}
+    for y0 in range(lo, hi, step):
+        for x0 in range(lo, hi, step):
+            txt = c3(env, "look", "map", str(x0), str(y0), str(x0 + step - 1), str(y0 + step - 1))
+            rows = txt.splitlines()
+            hdr = next((i for i, r in enumerate(rows) if r.startswith("     ") and r.strip().isdigit()), None)
+            if hdr is None:
+                continue
+            for r in rows[hdr + 2:]:
+                m = re.match(r"y\s*(\d+) (.*)", r)
+                if m:
+                    for dx, ch in enumerate(m[2]):
+                        grid[(x0 + dx, int(m[1]))] = ch
+    return grid
+def housing_strip(grid):
+    """Best 2-wide strip (length 3-6, either way) of clear tiles with a road along a long side, near houses, away from industry."""
+    best, bs = None, 0
+    ok = ".,x"
+    for (x, y), ch in list(grid.items()):
+        if ch not in ok:
+            continue
+        for w, h in ((2, 3), (2, 4), (2, 5), (2, 6), (3, 2), (4, 2), (5, 2), (6, 2)):
+            tiles = [(x + i, y + j) for i in range(w) for j in range(h)]
+            if any(grid.get(t) not in tuple(ok) for t in tiles):
+                continue
+            ring = [(x + i, y + j) for i in range(-1, w + 1) for j in range(-1, h + 1) if (i, j) not in [(a, b) for a in range(w) for b in range(h)]]
+            letters = [grid.get(t, "?") for t in ring]
+            if any(c in "IfbPRSG" for c in letters):
+                continue
+            side = [(x + i, y - 1) for i in range(w)] + [(x + i, y + h) for i in range(w)] if w > h else [(x - 1, y + j) for j in range(h)] + [(x + w, y + j) for j in range(h)]
+            if sum(grid.get(t) == "=" for t in side) < max(w, h):
+                continue
+            near = sum(grid.get((x + i, y + j)) in ("h", "H", "g") for i in range(-4, w + 4) for j in range(-4, h + 4))
+            if near < 4:
+                continue
+            sc = len(tiles) + 2 * sum(grid[t] == "," for t in tiles) + near / 4 - sum(grid[t] == "x" for t in tiles) * 0.5
+            if sc > bs:
+                best, bs = (x, y, x + w - 1, y + h - 1), sc
+    return best
+def population_hands(env, fixes, q, treasury, reserve, mood, tried_strips):
+    pop = c3(env, "look", "population")
+    room = re.search(r"room for (\d+) more", pop)
+    lab = c3(env, "look", "labour")
+    un = re.search(r"(\d+) unemployed \((\d+)%\)", lab)
+    room = int(room[1]) if room else 999
+    un = int(un[2]) if un else 0
+    did = []
+    if un > 10 and treasury > reserve:
+        sup = c3(env, "look", "supply")
+        for good, prodre, wk in (("Weapons", r"Weapons: raw Iron \((\d+) producers", "weapons_workshop"), ("Furniture", r"Furniture: raw Timber \((\d+) producers", "furniture_workshop")):
+            m = re.search(prodre, sup)
+            line = next((l for l in sup.splitlines() if l.startswith("- " + good)), "")
+            idle = re.search(r"workshops \((\d+) idle", line)
+            if m and int(m[1]) > 0 and idle and int(idle[1]) == 0:
+                xy = site(env, wk)
+                if xy and "built" in act(env, [{"do": "build", "what": wk, "x": xy[0], "y": xy[1]}]):
+                    did.append(wk); break
+    if room < 100 and un < 10 and mood >= 50 and treasury > reserve:
+        grid = scan_map(env)
+        for _ in range(3):
+            st = housing_strip(grid)
+            if not st or st in tried_strips:
+                break
+            tried_strips.add(st)
+            r = act(env, [{"do": "drag", "what": "housing", "x1": st[0], "y1": st[1], "x2": st[2], "y2": st[3]}])
+            if "refus" not in r.lower() and "nothing" not in r.lower() and "cannot" not in r.lower():
+                did.append("housing%s" % (st,)); break
+    fixes.write(json.dumps({"q": q, "kind": "population", "room": room, "unemployment": un, "did": did}) + "\n"); fixes.flush()
+    return did
 def culture_now(rat):
     m = re.search(r"culture (\d+)/", rat.lower())
     return int(m[1]) if m else 0
@@ -117,7 +188,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--save", required=True); ap.add_argument("--dir", required=True)
     ap.add_argument("--years", type=int, default=20); ap.add_argument("--reserve", type=int, default=3000)
-    ap.add_argument("--no-build", action="store_true"); ap.add_argument("--ent", action="store_true", default=True); ap.add_argument("--culture", action="store_true", default=True); ap.add_argument("--upkeep", action="store_true", default=True); ap.add_argument("--imports", action="store_true"); ap.add_argument("--diag", action="store_true"); ap.add_argument("--per-quarter", type=int, default=1); ap.add_argument("--finance", action="store_true", default=True)
+    ap.add_argument("--no-build", action="store_true"); ap.add_argument("--ent", action="store_true", default=True); ap.add_argument("--culture", action="store_true", default=True); ap.add_argument("--upkeep", action="store_true", default=True); ap.add_argument("--imports", action="store_true"); ap.add_argument("--population", action="store_true"); ap.add_argument("--diag", action="store_true"); ap.add_argument("--per-quarter", type=int, default=1); ap.add_argument("--finance", action="store_true", default=True)
     a = ap.parse_args()
     env = dict(os.environ, FORK_AGENT_DIR=os.path.abspath(a.dir))
     subprocess.run([os.path.join(HERE, "start.sh"), a.save, a.dir], capture_output=True)
@@ -129,7 +200,7 @@ def main():
         tg["Population"] = int(pm[2])
     json.dump(tg, open(os.path.join(a.dir, "targets.json"), "w"))
     built, refused, log = 0, 0, open(os.path.join(a.dir, "autopilot.jsonl"), "a")
-    tried = set(); tre_hist = []
+    tried = set(); tre_hist = []; tried_strips = set()
     fixes = open(os.path.join(a.dir, "fixes.jsonl"), "a"); pending, stats, banned = [], {}, {}
     act(env, [{"do": "salary", "rank": 0}])
     for m in range(a.years * 12):
@@ -156,6 +227,9 @@ def main():
                             break
                 if int(t[1]) < 10:
                     act(env, [{"do": "tax", "value": int(t[1]) + 1}])
+        if a.population and not a.no_build and m % 12 == 5:
+            hs1 = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
+            population_hands(env, fixes, m // 3, hs1[-1]["treasury"] if hs1 else 0, a.reserve, hs1[-1].get("mood", 0) if hs1 else 0, tried_strips)
         if a.upkeep and m % 12 == 2:
             hs0 = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
             got = upkeep_trade(env, hs0[-1]["treasury"] if hs0 else 0, 1500, a.imports)
