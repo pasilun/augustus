@@ -2476,3 +2476,11 @@ What this says:
 - **Not tested:** repeats for noise (3 runs per arm), a second save, Sonnet as the turn model on the fixed books, the water line.
 
 Money in run 49812552844 (read from the full logs): the city never built out its income. Of 98 builds, none was an export industry; the 13 `trade` orders were all furniture imports ("import up to 30"), plus one `open_route` to Capua that was already open. Export income came from an early weapons chain (about 720 to 1,800 Dn a year, years 1 to 16) and stopped in year 17: iron producer staffed 10/10 but made 0, weapons made 0 this year, exports 0, income fell from about 1,500 to 225 a year while expenses stayed near 550 to 2,600, and the treasury went below zero in year 18. The strategist plans (Terra, every 3 years) said "stop imports, inspect tax coverage, check favour and salary" six times and never "build an export industry or repair the weapons chain". Favour fell from 46 to 5. Open: a money play for the AI (export chain health check; an export industry as the answer to a falling treasury) and a stopped-exports line in the Money screen.
+
+## Collapse cause and a no-model baseline (20 December)
+
+**The late collapses are Caesar's army, not the governor.** `city/emperor.c` `process_caesar_invasion`: favour <= 10 gives a warning (MESSAGE_CAESAR_ANGER), then an army a year later (32, 64, 96, 144 soldiers). On 21-40 with no orders, favour falls about 4 a year (44 at year 1, 0 at year 12) because Caesar's requests (5-10 Oil) go IGNORED, each costing favour; people go 1,844 to 0 in four months around month 136. Salary rank 0 only slows it (favour 0 at year 15). Diagnostics added: `look scenario`, `look messages`.
+
+**Zero-model baseline (agent tool server, 21-40, 20 years, `/tmp/nm/armc.sh`): `send_request` once a month and nothing else.** Favour stays 43-69, no army, no collapse; end of year 20: 1,928 people (start 1,421), house level 5.49 (start 5.89), treasury 11,174, $0. This is the floor any model must beat. Left alone: dead by year 12. The old `FORK_SIM_GOVERNANCE` harness charges old-city tribute and clears invasions; do not use it for baselines.
+
+First scripted hand: the request guard (send_request monthly). Next: chain repair, road-island repair, water, then an optimizer judged by the forward tryout.

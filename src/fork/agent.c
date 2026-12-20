@@ -1,3 +1,6 @@
+#include "city/message.h"
+#include "scenario/data.h"
+#include "scenario/earthquake.h"
 #include "fork/agent.h"
 
 #include "fork/agent_parse.h"
@@ -108,6 +111,25 @@ static void look_one(const char *arg, char *out, size_t size)
     }
     if (strcmp(arg, "status") == 0) {
         tool_status(out, size);
+        return;
+    }
+    if (strcmp(arg, "scenario") == 0) { // developer's view: the scenario's scripted disasters (not a screen of the game)
+        add(out, size, "Scenario earthquake: severity %d (0 none, 1 small, 2 medium, 3 large), %d years after the start (%d), "
+            "pattern %d, point (%d,%d), in progress: %d. Start year %d.\n", scenario.earthquake.severity,
+            scenario.earthquake.year, scenario.start_year + scenario.earthquake.year, scenario.earthquake.pattern,
+            scenario.earthquake_point.x, scenario.earthquake_point.y, scenario_earthquake_is_in_progress(),
+            scenario.start_year);
+        return;
+    }
+    if (strcmp(arg, "messages") == 0) { // developer's view: the city's message list (type, date, parameters)
+        int n = city_message_count();
+        add(out, size, "%d messages (newest last): type year month param1 param2\n", n);
+        for (int i = 0; i < n; i++) {
+            const city_message *m = city_message_get(i);
+            if (m) {
+                add(out, size, "- type %d, %d/%d, %d %d\n", m->message_type, m->year, m->month, m->param1, m->param2);
+            }
+        }
         return;
     }
     screen_look look;
