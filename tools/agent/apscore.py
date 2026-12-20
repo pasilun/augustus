@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""apscore.py DIR...: one row per autopilot run: house level / people at years 5, 10, 20, the last ratings, criteria met of 5."""
+import json, os, sys
+def main():
+    print("%-26s %5s %5s %5s | %6s %4s %4s %4s %4s | %6s %s" % ("run", "L5", "L10", "L20", "people", "cult", "pros", "peac", "favr", "treas", "met"))
+    for d in sys.argv[1:]:
+        hp = os.path.join(d, "history.jsonl")
+        if not os.path.exists(hp):
+            print("%-26s no history" % os.path.basename(d)); continue
+        h = [json.loads(l) for l in open(hp) if l.strip()]
+        if not h:
+            continue
+        base = h[0]["gm_month"] - 1 if h[0].get("gm_month", 1) > 1 else 0
+        def at(y):
+            m = [r for r in h if r["gm_month"] - base <= y * 12]
+            return m[-1] if len(m) and h[-1]["gm_month"] - base >= y * 12 - 1 else None
+        L = [(at(y) or {}).get("level") for y in (5, 10, 20)]
+        e = h[-1]
+        t = json.load(open(os.path.join(d, "targets.json"))) if os.path.exists(os.path.join(d, "targets.json")) else {}
+        met = sum([e["people"] >= t.get("Population", 1e9), e["culture"] >= t.get("Culture", 1e9), e["prosperity"] >= t.get("Prosperity", 1e9),
+                   e["peace"] >= t.get("Peace", 1e9), e["favour"] >= t.get("Favour", 1e9)])
+        f = lambda v: "%5s" % ("-" if v is None else v)
+        print("%-26s %s %s %s | %6d %4d %4d %4d %4d | %6d %d/5" % (os.path.basename(d.rstrip("/")), f(L[0]), f(L[1]), f(L[2]), e["people"], e["culture"],
+              e["prosperity"], e["peace"], e["favour"], e["treasury"], met))
+main()

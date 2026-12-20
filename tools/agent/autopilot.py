@@ -63,6 +63,12 @@ def main():
     env = dict(os.environ, FORK_AGENT_DIR=os.path.abspath(a.dir))
     subprocess.run([os.path.join(HERE, "start.sh"), a.save, a.dir], capture_output=True)
     time.sleep(8)
+    rat = c3(env, "look", "ratings")
+    tg = {k: int(v) for k, v in re.findall(r"- (Culture|Prosperity|Peace|Favour) \d+/(\d+)", rat)}
+    pm = re.search(r"Population (\d+)/(\d+)", rat)
+    if pm:
+        tg["Population"] = int(pm[2])
+    json.dump(tg, open(os.path.join(a.dir, "targets.json"), "w"))
     built, refused, log = 0, 0, open(os.path.join(a.dir, "autopilot.jsonl"), "a")
     tried = set(); tre_hist = []
     act(env, [{"do": "salary", "rank": 0}])
