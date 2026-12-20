@@ -58,7 +58,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--save", required=True); ap.add_argument("--dir", required=True)
     ap.add_argument("--years", type=int, default=20); ap.add_argument("--reserve", type=int, default=3000)
-    ap.add_argument("--no-build", action="store_true"); ap.add_argument("--ent", action="store_true", default=True); ap.add_argument("--culture", action="store_true"); ap.add_argument("--per-quarter", type=int, default=1); ap.add_argument("--finance", action="store_true", default=True)
+    ap.add_argument("--no-build", action="store_true"); ap.add_argument("--ent", action="store_true", default=True); ap.add_argument("--culture", action="store_true", default=True); ap.add_argument("--per-quarter", type=int, default=1); ap.add_argument("--finance", action="store_true", default=True)
     a = ap.parse_args()
     env = dict(os.environ, FORK_AGENT_DIR=os.path.abspath(a.dir))
     subprocess.run([os.path.join(HERE, "start.sh"), a.save, a.dir], capture_output=True)
@@ -131,7 +131,7 @@ def main():
         if m % 12 == 11:
             hist = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))][-1]
             log.write(json.dumps({"year": m // 12 + 1, "level": hist.get("level"), "people": hist.get("people"),
-                                  "treasury": hist.get("treasury"), "favour": hist.get("favour"),
+                                  "treasury": hist.get("treasury"), "favour": hist.get("favour"), "culture": hist.get("culture"),
                                   "built": built, "refused": refused}) + "\n"); log.flush()
     c3(env, "quit")
 main()
