@@ -65,8 +65,13 @@ def main():
     time.sleep(8)
     built, refused, log = 0, 0, open(os.path.join(a.dir, "autopilot.jsonl"), "a")
     tried = set()
+    act(env, [{"do": "salary", "rank": 0}])
     for m in range(a.years * 12):
         act(env, [{"do": "send_request"}])
+        if m % 12 == 6 and "favour" in c3(env, "look", "ratings").lower():
+            fav = re.search(r"Favour (\d+)/", c3(env, "look", "ratings"))
+            if fav and int(fav[1]) < 40:
+                act(env, [{"do": "gift", "size": "modest"}])
         if not a.no_build and m % 3 == 1:
             n = repair_chains(env, tried, True); built += n; print("m", m, "chains", n, len(tried), flush=True)
         if not a.no_build and m % 3 == 0:
