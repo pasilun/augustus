@@ -106,6 +106,8 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
+**Start here (20 December, latest):** the goal is a no-model autopilot (`tools/agent/autopilot.py`) that wins the scenario on Patrik's built cities (`test/fork-saves/`: Lugdunum, Tarsus, Valentia; hold Mediolanum; 21-40 as the weak case). Follow "Autopilot plan v3: steps for Sonnet" in the review doc https://claude.ai/artifact/W8ZXFL24MXN28psAvjPHt5 (Steps 0-6, each with files, tests and a done-when). Evidence and runs so far: FORK.md "Collapse cause and a no-model baseline" and the sections after it. Older notes below are about the model-driven governor.
+
 **Start here (15 December, evening):** best run yet: 21-40 house level 5.89 to 8.21 over 10 years, no collapse, $0.12 (run 49565441469; FORK.md "Food: farms lay their own road" and the run line after it). What made it: a playbook of game rules from the source (`rule-` notes, fixed, in the cached system prompt), housing groups with an exact Detail line (entertainment points and venues, goods chain stops, Food line), build orders that lay a short road, trends and an order ledger each turn, and the cost cuts (turn caching, one-reply strategist without the controls sheet). Next: clear_for drift for desirability (the open block), repeat on another save, then save this playbook as the starting one.
 
 **Start here (15 December, latest):** the driver now plays quarterly turns with Haiku, a Haiku review each year end, and Sonnet only every 2 years or on a trigger (level down two quarters, treasury < 0, favour < 30), $0.10 budget (FORK.md "Quarterly Haiku, rarer Sonnet"); offline-tested only (`tools/agent/test_driver.sh`), read the first real TOTALS line.
