@@ -54,6 +54,32 @@ def repair_chains(env, tried, treasury_ok):
                         tried.add((m[1], b))
                     done += ok
     return done
+def upkeep_trade(env, treasury, reserve, imports=False):
+    """A raw material the land lacks, which a route sells, with idle workshops waiting for it: import it (manual-import-cap: with an amount).
+    Food short and a route sells food: import that too. Returns the goods set."""
+    done = []
+    sup = c3(env, "look", "supply")
+    for ln in sup.splitlines():
+        for good, prod, rest in re.findall(r"raw (\w+) \((\d+) producers, (\d+) in warehouses[^)]*a route sells it\)", ln):
+            idle = re.search(r"(\d+) workshops \((\d+) idle for lack of raw material", ln)
+            if imports and int(prod) == 0 and idle and int(idle[2]) > 0 and int(rest) < 15 and treasury > reserve:
+                g = good.lower()
+                if g not in done:
+                    r = act(env, [{"do": "trade", "good": g, "set": "import", "amount": 15}])
+                    if "import" in r.lower() and "refus" not in r.lower():
+                        done.append(g)
+    for ln in sup.splitlines():          # houses use it and it is being exported: keep it (manual-export-floor)
+        g = re.match(r"- (\w+):", ln)
+        if g and "HOUSES USE IT" in ln and "; export," in ln and g[1].lower() in ("pottery", "furniture", "oil", "wine") \
+                and re.search(r"supplies of %s" % g[1].lower(), c3(env, "look", "housing").lower()):
+            r = act(env, [{"do": "trade", "good": g[1].lower(), "set": "none"}])
+            done.append("keep-" + g[1].lower())
+    m = re.search(r"FOOD IS SHORT[^.]*sells (\w+) at", sup)
+    if imports and m and treasury > reserve:
+        r = act(env, [{"do": "trade", "good": m[1].lower(), "set": "import", "amount": 15}])
+        if "import" in r.lower() and "refus" not in r.lower():
+            done.append(m[1].lower())
+    return done
 def culture_now(rat):
     m = re.search(r"culture (\d+)/", rat.lower())
     return int(m[1]) if m else 0
@@ -91,7 +117,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--save", required=True); ap.add_argument("--dir", required=True)
     ap.add_argument("--years", type=int, default=20); ap.add_argument("--reserve", type=int, default=3000)
-    ap.add_argument("--no-build", action="store_true"); ap.add_argument("--ent", action="store_true", default=True); ap.add_argument("--culture", action="store_true", default=True); ap.add_argument("--per-quarter", type=int, default=1); ap.add_argument("--finance", action="store_true", default=True)
+    ap.add_argument("--no-build", action="store_true"); ap.add_argument("--ent", action="store_true", default=True); ap.add_argument("--culture", action="store_true", default=True); ap.add_argument("--upkeep", action="store_true", default=True); ap.add_argument("--imports", action="store_true"); ap.add_argument("--diag", action="store_true"); ap.add_argument("--per-quarter", type=int, default=1); ap.add_argument("--finance", action="store_true", default=True)
     a = ap.parse_args()
     env = dict(os.environ, FORK_AGENT_DIR=os.path.abspath(a.dir))
     subprocess.run([os.path.join(HERE, "start.sh"), a.save, a.dir], capture_output=True)
@@ -108,6 +134,10 @@ def main():
     act(env, [{"do": "salary", "rank": 0}])
     for m in range(a.years * 12):
         act(env, [{"do": "send_request"}])
+        if a.diag and m % 12 == 0:
+            with open(os.path.join(a.dir, "diag-year%d.txt" % (m // 12)), "w") as df:
+                for sc in ("housing", "supply", "stores", "labour", "risk", "finance", "trade", "population"):
+                    df.write("##### " + sc + "\n" + "\n".join(c3(env, "look", sc).splitlines()[:45]) + "\n")
         if m % 12 == 6 and "favour" in c3(env, "look", "ratings").lower():
             fav = re.search(r"Favour (\d+)/", c3(env, "look", "ratings"))
             if fav and int(fav[1]) < 40:
@@ -126,6 +156,11 @@ def main():
                             break
                 if int(t[1]) < 10:
                     act(env, [{"do": "tax", "value": int(t[1]) + 1}])
+        if a.upkeep and m % 12 == 2:
+            hs0 = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
+            got = upkeep_trade(env, hs0[-1]["treasury"] if hs0 else 0, 1500, a.imports)
+            if got:
+                fixes.write(json.dumps({"q": m // 3, "kind": "upkeep", "key": "import " + ",".join(got), "outcome": "done"}) + "\n"); fixes.flush()
         if m % 3 == 0:
             hs = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
             tre_hist.append(hs[-1]["treasury"] if hs else 0)
