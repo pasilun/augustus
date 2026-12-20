@@ -57,14 +57,14 @@ def repair_chains(env, tried, treasury_ok):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--save", required=True); ap.add_argument("--dir", required=True)
-    ap.add_argument("--years", type=int, default=20); ap.add_argument("--reserve", type=int, default=1500)
-    ap.add_argument("--no-build", action="store_true")
+    ap.add_argument("--years", type=int, default=20); ap.add_argument("--reserve", type=int, default=3000)
+    ap.add_argument("--no-build", action="store_true"); ap.add_argument("--ent", action="store_true", default=True); ap.add_argument("--culture", action="store_true"); ap.add_argument("--per-quarter", type=int, default=1); ap.add_argument("--finance", action="store_true", default=True)
     a = ap.parse_args()
     env = dict(os.environ, FORK_AGENT_DIR=os.path.abspath(a.dir))
     subprocess.run([os.path.join(HERE, "start.sh"), a.save, a.dir], capture_output=True)
     time.sleep(8)
     built, refused, log = 0, 0, open(os.path.join(a.dir, "autopilot.jsonl"), "a")
-    tried = set()
+    tried = set(); tre_hist = []
     act(env, [{"do": "salary", "rank": 0}])
     for m in range(a.years * 12):
         act(env, [{"do": "send_request"}])
@@ -74,23 +74,59 @@ def main():
                 act(env, [{"do": "gift", "size": "modest"}])
         if not a.no_build and m % 3 == 1:
             n = repair_chains(env, tried, True); built += n; print("m", m, "chains", n, len(tried), flush=True)
-        if not a.no_build and m % 3 == 0:
+        if m % 12 == 9 and a.finance and not a.no_build:
+            fin = c3(env, "look", "finance")
+            t = re.search(r"tax (\d+)% \((\d+)% of people registered", fin)
+            net = re.search(r"net (-?\d+)\.", fin)
+            if t and net and int(net[1]) < 0:
+                if int(t[2]) < 90:
+                    for xy in groups(c3(env, "look", "housing"))[:2]:
+                        if xy["xy"]:
+                            act(env, [{"do": "build", "type": "forum", "x": xy["xy"][0][0], "y": xy["xy"][0][1], "reach": True}])
+                            break
+                if int(t[1]) < 10:
+                    act(env, [{"do": "tax", "value": int(t[1]) + 1}])
+        if m % 3 == 0:
+            hs = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
+            tre_hist.append(hs[-1]["treasury"] if hs else 0)
+        can = len(tre_hist) > 0 and tre_hist[-1] > a.reserve and (len(tre_hist) < 5 or tre_hist[-1] >= tre_hist[-5] - 300)
+        if not a.no_build and m % 3 == 0 and can:
+            spent = 0
             h = c3(env, "look", "housing")
-            for g in sorted(groups(h), key=lambda g: -g["people"]):
-                if not g["xy"]:
+            gs = [g for g in sorted(groups(h), key=lambda g: -g["people"]) if g["xy"]]
+            wants = []                       # (people stuck, key, buildings to build, anchor)
+            for g in gs:
+                need = g["need"].lower()
+                if "entertainment" in need and a.ent:
+                    wants.append((g["people"], "ent", ["amphitheater", "actor_colony", "gladiator_school", "theater"], g["xy"]))
                     continue
-                opts = next((b for k, b in NEEDS if k in g["need"].lower()), None)
-                key = (g["xy"][0], g["need"][:40])
-                if not opts or key in tried:
-                    continue
-                tried.add(key)
-                x, y = g["xy"][0]
-                for b in opts:
-                    r = act(env, [{"do": "build", "type": b, "x": x, "y": y, "reach": True}])
-                    if "refused" not in r.lower() and "nothing" not in r.lower() and "cannot" not in r.lower() and "not enough" not in r.lower():
-                        built += 1; break
-                    refused += 1
-                break
+                opts = next((b for k, b in NEEDS if k in need), None)
+                if opts:
+                    wants.append((g["people"], need[:40], opts[:1] if opts[0] != "temple_ceres" else opts, g["xy"]))
+            rat = c3(env, "look", "ratings").lower()       # culture is a win criterion: aim at what the advisor names
+            if a.culture and gs and re.search(r"culture (\d+)/(\d+)", rat) and int(re.search(r"culture (\d+)/(\d+)", rat)[1]) < int(re.search(r"culture (\d+)/(\d+)", rat)[2]):
+                for word, b in (("academ", "academy"), ("librar", "library"), ("school", "school"), ("theat", "theater"), ("temple", "temple_mercury"), ("religio", "temple_neptune")):
+                    if word in rat.split("culture", 1)[1][:200]:
+                        wants.append((1, "cult-" + b, [b], gs[0]["xy"]))
+            for people, key, opts, xys in wants:
+                if spent >= a.per_quarter:
+                    break
+                for i, (x, y) in enumerate(xys[:3]):
+                    k = (key, x, y, m // 24)
+                    if k in tried:
+                        continue
+                    tried.add(k)
+                    ok = False
+                    for b in opts:
+                        r = act(env, [{"do": "build", "type": b, "x": x, "y": y, "reach": True}])
+                        if "built" in r.lower() and "nothing" not in r.lower():
+                            built += 1; spent += 1; ok = True
+                            if key != "ent":
+                                break
+                        else:
+                            refused += 1
+                    if ok:
+                        break
         c3(env, "advance", "1", "quiet")
         if m % 12 == 11:
             hist = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))][-1]
