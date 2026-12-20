@@ -54,6 +54,39 @@ def repair_chains(env, tried, treasury_ok):
                         tried.add((m[1], b))
                     done += ok
     return done
+def culture_now(rat):
+    m = re.search(r"culture (\d+)/", rat.lower())
+    return int(m[1]) if m else 0
+def try_build(env, fixes, pending, q, kind, key, b, x, y, people, cult):
+    """Dry-run the build with `check`, then do it; remember it for the two-quarter outcome test."""
+    chk = c3(env, "act", json.dumps({"orders": [{"do": "check", "plan": [{"do": "build", "type": b, "x": x, "y": y, "reach": True}]}]}))
+    low = chk.lower()
+    if any(w in low for w in ("refused", "cannot", "not enough", "nothing", "no room", "does not fit")) and "built" not in low:
+        fixes.write(json.dumps({"q": q, "kind": kind, "key": key, "b": b, "xy": [x, y], "outcome": "refused", "reason": chk.strip()[:160]}) + "\n"); fixes.flush()
+        return False
+    r = act(env, [{"do": "build", "type": b, "x": x, "y": y, "reach": True}])
+    if "built" in r.lower() and "nothing" not in r.lower():
+        pending.append({"q": q, "kind": kind, "key": key, "b": b, "xy": [x, y], "people": people, "cult": cult})
+        return True
+    fixes.write(json.dumps({"q": q, "kind": kind, "key": key, "b": b, "xy": [x, y], "outcome": "refused", "reason": r.strip()[:160]}) + "\n"); fixes.flush()
+    return False
+def judge(pending, fixes, q, gs, cult, stats, banned):
+    """Two quarters on: did the group's people fall 20 percent, or culture rise?"""
+    keep = []
+    for p in pending:
+        if q - p["q"] < 2:
+            keep.append(p); continue
+        if p["kind"] == "culture":
+            ok = cult > p["cult"]
+        else:
+            now = next((g["people"] for g in gs if g["need"].lower()[:40] == p["key"]), 0)
+            ok = p["kind"] == "entertainment" and not any("entertainment" in g["need"].lower() for g in gs) or now <= 0.8 * p["people"]
+        out = "success" if ok else "failure"
+        stats.setdefault(p["kind"], [0, 0])[0 if ok else 1] += 1
+        if not ok:
+            banned[(p["key"], p["xy"][0], p["xy"][1])] = q + 8
+        fixes.write(json.dumps({**p, "outcome": out, "q_judged": q}) + "\n"); fixes.flush()
+    pending[:] = keep
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--save", required=True); ap.add_argument("--dir", required=True)
@@ -71,6 +104,7 @@ def main():
     json.dump(tg, open(os.path.join(a.dir, "targets.json"), "w"))
     built, refused, log = 0, 0, open(os.path.join(a.dir, "autopilot.jsonl"), "a")
     tried = set(); tre_hist = []
+    fixes = open(os.path.join(a.dir, "fixes.jsonl"), "a"); pending, stats, banned = [], {}, {}
     act(env, [{"do": "salary", "rank": 0}])
     for m in range(a.years * 12):
         act(env, [{"do": "send_request"}])
@@ -100,11 +134,13 @@ def main():
             spent = 0
             h = c3(env, "look", "housing")
             gs = [g for g in sorted(groups(h), key=lambda g: -g["people"]) if g["xy"]]
+            q = m // 3
+            judge(pending, fixes, q, groups(h), culture_now(c3(env, "look", "ratings")), stats, banned)
             wants = []                       # (people stuck, key, buildings to build, anchor)
             for g in gs:
                 need = g["need"].lower()
                 if "entertainment" in need and a.ent:
-                    wants.append((g["people"], "ent", ["amphitheater", "actor_colony", "gladiator_school", "theater"], g["xy"]))
+                    wants.append((g["people"], "entertainment", ["amphitheater", "actor_colony", "gladiator_school", "theater"], g["xy"]))
                     continue
                 opts = next((b for k, b in NEEDS if k in need), None)
                 if opts:
@@ -114,20 +150,21 @@ def main():
                 for word, b in (("academ", "academy"), ("librar", "library"), ("school", "school"), ("theat", "theater"), ("temple", "temple_mercury"), ("religio", "temple_neptune")):
                     if word in rat.split("culture", 1)[1][:200]:
                         wants.append((1, "cult-" + b, [b], gs[0]["xy"]))
+            cult0 = culture_now(rat)
             for people, key, opts, xys in wants:
                 if spent >= a.per_quarter:
                     break
-                for i, (x, y) in enumerate(xys[:3]):
+                kind = "entertainment" if key == "entertainment" else ("culture" if key.startswith("cult-") else "service")
+                for (x, y) in xys[:3]:
                     k = (key, x, y, m // 24)
-                    if k in tried:
+                    if k in tried or banned.get((key if kind != "entertainment" else "entertainment", x, y), 0) > q:
                         continue
                     tried.add(k)
                     ok = False
                     for b in opts:
-                        r = act(env, [{"do": "build", "type": b, "x": x, "y": y, "reach": True}])
-                        if "built" in r.lower() and "nothing" not in r.lower():
+                        if try_build(env, fixes, pending, q, kind, key if kind != "entertainment" else "entertainment", b, x, y, people, cult0):
                             built += 1; spent += 1; ok = True
-                            if key != "ent":
+                            if kind != "entertainment":
                                 break
                         else:
                             refused += 1
@@ -139,5 +176,7 @@ def main():
             log.write(json.dumps({"year": m // 12 + 1, "level": hist.get("level"), "people": hist.get("people"),
                                   "treasury": hist.get("treasury"), "favour": hist.get("favour"), "culture": hist.get("culture"),
                                   "built": built, "refused": refused}) + "\n"); log.flush()
+    print("FIX SUCCESS BY KIND (success, failure):", json.dumps(stats), flush=True)
+    json.dump(stats, open(os.path.join(a.dir, "fix_stats.json"), "w"))
     c3(env, "quit")
 main()

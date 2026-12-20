@@ -35,6 +35,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #define MAX_ORDERS 12
 #define NAME_LENGTH 40
@@ -833,7 +834,8 @@ int controls_dry_run(const char *answer, char *report, size_t size)
         cJSON_Delete(steps);
         return 0;
     }
-    const char *tmp = "fork_dry_run.svx";
+    char tmp[64]; // per process, so parallel games do not swap cities through one shared file
+    snprintf(tmp, sizeof(tmp), "fork_dry_run_%d.svx", (int) getpid());
     if (!game_file_write_saved_game(tmp)) {
         append(report, size, "- the dry run could not copy the city.\n");
         cJSON_Delete(steps);
