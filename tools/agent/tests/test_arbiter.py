@@ -54,6 +54,87 @@ class T(unittest.TestCase):
         d, bad = validate({"reserve_dn": 99999, "class_order": ["growth", "survival", "safety", "gating"], "tax_max": 12, "bogus": 1, "note": "x"})
         self.assertEqual(d["reserve_dn"], 3000); self.assertEqual(d["class_order"][0], "survival"); self.assertEqual(d["tax_max"], 12); self.assertEqual(len(bad), 3)
         self.assertEqual(validate("x")[1], ["not an object"])
+FX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "test", "fork-saves", "fixtures")
+def _rd(c, s):
+    with open(os.path.join(FX, "%s.%s.txt" % (c, s))) as f:
+        return f.read()
+def fixture(city, treasury=None, services=True):
+    """A real ledger row of a grown save, and the candidates the hands make from its real screens."""
+    from ap import hands, ledger
+    rw = ledger.row(0, _rd(city, "ratings"), _rd(city, "finance"), _rd(city, "housing"), [], [], _rd(city, "labour"), _rd(city, "religion"), _rd(city, "risk"), _rd(city, "scenario"))
+    led = ledger.for_arbiter(rw, treasury)
+    cs = hands.labour(_rd(city, "labour")) + hands.gods(_rd(city, "religion"), yearly=True, treasury=led["treasury"])
+    if services:
+        h = _rd(city, "housing")
+        cs += hands.services(h, set(), {}, 0, 0, True) + hands.culture(_rd(city, "ratings"), h, set(), {}, 0, 0)
+    return led, cs
+def names(dec):
+    return [c.name for c in dec["picks"]]
+class TFixtures(unittest.TestCase):
+    """Expected picks written by hand from the rules: survival first and may use the reserve, a loss year blocks gating and
+    growth, one gating and one growth pick per quarter, money above the reserve, workers from the unemployed."""
+    def test_lugdunum_loss_year_only_the_festival(self):
+        led, cs = fixture("Lugdunum"); self.assertLess(led["last_net"], -300)
+        dec = choose(cs, led, DEFAULT)
+        self.assertEqual(names(dec), ["festival Ceres (yearly, mood 56)"])
+    def test_lugdunum_services_rejected_for_the_loss_year(self):
+        led, cs = fixture("Lugdunum")
+        dec = choose(cs, led, DEFAULT)
+        self.assertTrue(all(r == "loss year" for n, r in dec["rejected"]) and len(dec["rejected"]) >= 4)
+    def test_mediolanum_festival_may_spend_the_reserve_services_may_not(self):
+        led, cs = fixture("Mediolanum"); self.assertLess(led["treasury"], DEFAULT["reserve_dn"])
+        dec = choose(cs, led, DEFAULT)
+        self.assertEqual(names(dec), ["festival Neptune (mood 43)"])
+        self.assertIn(("service market@147,65", "money"), dec["rejected"])
+    def test_tarsus_labour_festival_and_one_service(self):
+        led, cs = fixture("Tarsus"); self.assertEqual(led["unemployed"], 0)
+        dec = choose(cs, led, DEFAULT)
+        self.assertEqual(len([n for n in names(dec) if n.startswith("service")]), 1)
+        self.assertEqual([n.split()[0] for n in names(dec)].count("festival"), 1)
+        self.assertTrue(any(n.startswith("labour priority") for n in names(dec)))
+    def test_tarsus_three_gating_picks_when_the_directive_allows(self):
+        led, cs = fixture("Tarsus")
+        d = copy.deepcopy(DEFAULT); d["max_picks"]["gating"] = 3
+        got = names(choose(cs, led, d))
+        self.assertEqual(len([n for n in got if n.startswith(("service", "entertainment"))]), 3)
+    def test_tarsus_no_unemployed_blocks_a_big_growth_build(self):
+        led, cs = fixture("Tarsus", services=False)
+        big = Cand("big library", "growth", cost=75, workers=20, orders=[{"do": "build"}])
+        dec = choose(cs + [big], led, DEFAULT)
+        self.assertNotIn("big library", names(dec)); self.assertIn(("big library", "workers"), dec["rejected"])
+    def test_valentia_rich_city_three_festivals_one_service_one_culture(self):
+        led, cs = fixture("Valentia"); self.assertGreater(led["treasury"], 20000)
+        got = names(choose(cs, led, DEFAULT))
+        self.assertEqual([n for n in got if n.startswith("festival")], ["festival Mars (mood 54)", "festival Neptune (mood 54)", "festival Venus (mood 54)"])
+        self.assertEqual(len([n for n in got if n.startswith("service")]), 1); self.assertEqual(len([n for n in got if n.startswith("culture")]), 1)
+    def test_valentia_growth_first_order_keeps_both_picks(self):
+        led, cs = fixture("Valentia")
+        d = copy.deepcopy(DEFAULT); d["class_order"] = ["survival", "safety", "growth", "gating"]
+        got = names(choose(cs, led, d))
+        self.assertTrue(any(n.startswith("culture") for n in got) and any(n.startswith("service") for n in got))
+    def test_syracusae_broke_and_losing_nothing_is_picked(self):
+        led, cs = fixture("Syracusae"); self.assertLess(led["last_net"], -300)
+        self.assertEqual(names(choose(cs, led, DEFAULT)), [])
+    def test_syracusae_festival_dearer_than_the_treasury_is_refused(self):
+        led, cs = fixture("Syracusae")
+        dec = choose(cs + [Cand("festival Ceres", "survival", cost=250, orders=[{"do": "x"}])], led, DEFAULT)
+        self.assertEqual(names(dec), []); self.assertIn(("festival Ceres", "money"), dec["rejected"])
+    def test_mediolanum_with_money_the_workers_come_from_its_260_unemployed(self):
+        led, cs = fixture("Mediolanum", treasury=9000); self.assertEqual(led["unemployed"], 260)
+        big = Cand("workshop", "growth", cost=100, workers=200, gain=9, orders=[{"do": "build"}])
+        dec = choose([big], led, DEFAULT)
+        self.assertEqual(names(dec), ["workshop"])
+    def test_mediolanum_with_money_two_100_worker_builds_use_up_the_260_unemployed(self):
+        led, cs = fixture("Mediolanum", treasury=9000)
+        d = copy.deepcopy(DEFAULT); d["max_picks"]["growth"] = 3
+        a = [Cand("w%d" % i, "growth", cost=100, workers=100, orders=[{"do": "build"}]) for i in range(3)]
+        dec = choose(a, led, d)
+        self.assertEqual(len(dec["picks"]), 2); self.assertEqual([r for n, r in dec["rejected"]], ["workers"])
+    def test_every_fixture_candidate_gets_a_pick_or_a_reason(self):
+        for city in ("Lugdunum", "Mediolanum", "Tarsus", "Valentia", "Syracusae"):
+            led, cs = fixture(city)
+            dec = choose(cs, led, DEFAULT)
+            self.assertEqual(len(dec["picks"]) + len(dec["rejected"]), len(cs), city)
 class TAnnotate(unittest.TestCase):
     def test_annotate_fills_workers_and_cost_from_the_dry_run(self):
         c = Cand("library", "growth", orders=[{"do": "build", "type": "library", "x": 1, "y": 2}])

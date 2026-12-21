@@ -308,3 +308,6 @@ def run(a):
     open(os.path.join(a.dir, "DONE"), "w").write("finished %d years\n" % a.years)   # apscore scores only finished runs
     json.dump(stats, open(os.path.join(a.dir, "fix_stats.json"), "w"))
     c3(env, "quit")
+    for fh in (log, fixes, led, decl, inc_log, ACTLOG[0]):
+        fh.close()
+    ACTLOG[0] = None

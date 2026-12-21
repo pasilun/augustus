@@ -25,5 +25,50 @@ class T(unittest.TestCase):
             self.assertEqual(loop.hist_last(t), {})
             open(os.path.join(t, "history.jsonl"), "w").write('{"treasury": 1}\n{"treasury": 7}\n')
             self.assertEqual(loop.hist_last(t)["treasury"], 7)
+FX = os.path.join(loop.HERE, "..", "..", "test", "fork-saves", "fixtures")
+def fake_game(city, d):
+    """A stand-in for the game: `look` answers with the city's saved screens, every order answers ok, advance does nothing."""
+    def c3(env, *a):
+        if a[0] == "look":
+            p = os.path.join(FX, "%s.%s.txt" % (city, a[1]))
+            if len(a) == 2 and os.path.exists(p):
+                with open(p) as f:
+                    return f.read()
+        return ""
+    return c3
+def play(city, d, directive_file, years=1, reserve=3000):
+    open(os.path.join(d, "history.jsonl"), "w").write(json.dumps({"year": 1, "month": 1, "treasury": 21123, "mood": 60}) + "\n")
+    args = autopilot.build_parser().parse_args(["--save", "x", "--dir", d, "--years", str(years), "--reserve", str(reserve), "--directive", directive_file])
+    args.festivals = False      # no festivals: only the build wants compete for the money
+    saved = (loop.c3, loop.subprocess.run, loop.time.sleep)
+    loop.c3, loop.subprocess.run, loop.time.sleep = fake_game(city, d), (lambda *a, **k: None), (lambda s: None)
+    try:
+        loop.run(args)
+    finally:
+        loop.c3, loop.subprocess.run, loop.time.sleep = saved
+    with open(os.path.join(d, "decisions.jsonl")) as f:
+        return [json.loads(l) for l in f]
+class TLoop(unittest.TestCase):
+    def test_class_order_in_the_directive_file_changes_the_loops_picks(self):
+        got = {}
+        for order in (["survival", "safety", "gating", "growth"], ["survival", "safety", "growth", "gating"]):
+            with tempfile.TemporaryDirectory() as d:
+                f = os.path.join(d, "dir.json"); open(f, "w").write(json.dumps({"class_order": order}))
+                dec = play("Valentia", d, f, reserve=21050)       # money left over the reserve: 73 Dn, room for one 60 Dn build
+                got[order[2]] = next(x for x in dec if x["q"] == 0 and x.get("round") == 0)["picks"]
+        self.assertEqual(len(got["gating"]), 1); self.assertEqual(len(got["growth"]), 1)
+        self.assertTrue(got["gating"][0].startswith(("service", "entertainment")))
+        self.assertTrue(got["growth"][0].startswith("culture"))
+    def test_the_directive_is_reloaded_every_year(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "dir.json"); json.dump({}, open(f, "w"))
+            calls = []
+            real = loop.load_directive
+            loop.load_directive = lambda p: calls.append(p) or real(p)
+            try:
+                play("Valentia", d, f, years=2)
+            finally:
+                loop.load_directive = real
+            self.assertEqual(len(calls), 2)       # at the start, and once at month 12
 if __name__ == "__main__":
     unittest.main()
