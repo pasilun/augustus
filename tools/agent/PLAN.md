@@ -72,6 +72,11 @@ Two differences are intended side effects of the shared budget and are for step 
 - [ ] 7.1 Bench the step 6 autopilot against today's (`s8`: 16/25, no debt, no collapse) on the five grown saves plus Mediolanum 09-12 18-22, 10 years. Pass: total >= 16, no debt, no collapse, every population fall named. Record the TOTAL lines here.
 - [ ] 7.2 Only now: defaults may change, one per commit, each with a bench TOTAL line in `tests/test_defaults.py` REASONS.
 
+### Step 7 bench record (21 December, run s9, default flags, 10 years)
+
+TOTAL criteria met 18 over 5 runs; runs that went into debt: 0; collapsed (people under half the start, scored 0): 0
+(Lugdunum 2/5, Mediolanum 4/5, Syracusae 4/5, Tarsus 4/5, Valentia 4/5; s8 was 16/25.) Sixth save, Mediolanum 09-12 18-22 (separate run, not in the line above): 4/5 but debt in one month, 234 collapses, wrath of all five gods, one Caesar army, five population falls (33% at the worst).
+
 ## Step 8: regret [ ]
 
 - [ ] 8.1 `tools/agent/regret.py`: 20 sampled decisions from `decisions.jsonl`; for each, try the best rejected candidate instead (game `try` on a copy, 4 quarters) and report how often the rejected one did better.
@@ -88,6 +93,7 @@ Two differences are intended side effects of the shared budget and are for step 
 - drill collapse: damage risk 190 on every building gave 58 collapses and 19% of the people lost; no engineers' post was built because the fire/collapse hand is in `hands_off` (bench s1: 14 with one wipe). Decide at step 7.
 - drill health: city health 5 cost 26% of the people and the treasury went to -2,397; the health hand only reacts to sickness messages and a clinic was never built. Fix after step 7.
 - drill defence: an enemy army of 30 cost 31% of the people and the treasury went to -2,982; the hand set military priority and built one tower, no soldiers. Fix after step 7.
+- bench Mediolanum 09-12 18-22 (s9): 4/5 but in debt, 234 collapses and wrath of every god; the five-save total is 18 but the sixth save fails "no debt, no collapse". Find the cause before 7.1 is ticked.
 - drill money is inert: Rome's rescue masks debt, so it passes without testing the reserve (same as the old `broke` drill).
 
 ## Ideas, not now
