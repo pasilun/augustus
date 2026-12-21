@@ -33,17 +33,6 @@ def site(env, name):
         if m:
             return int(m[1]), int(m[2])
     return None
-def upkeep_trade(env, treasury, reserve, imports=False):
-    """A raw material the land lacks, which a route sells, with idle workshops waiting for it: import it (manual-import-cap: with an amount).
-    Food short and a route sells food: import that too. Returns the goods set."""
-    done = []
-    sup = c3(env, "look", "supply")
-    m = re.search(r"FOOD IS SHORT[^.]*sells (\w+) at", sup)
-    if imports and m and treasury > reserve:
-        r = act(env, [{"do": "trade", "good": m[1].lower(), "set": "import", "amount": 15}])
-        if "import" in r.lower() and "refus" not in r.lower():
-            done.append(m[1].lower())
-    return done
 def scan_map(env, lo=10, hi=150, step=40, overlay=None):
     """The text map in chunks: {(x, y): letter}."""
     grid = {}
@@ -177,6 +166,8 @@ def main():
                     cands += hands.crime("y%d %s%s" % (worst[2], "." * worst[1], worst[0]))
                 gs_h = groups(c3(env, "look", "housing"))
                 cands += hands.health(c3(env, "look", "health"), sum(1 for x in new if x["name"] == "sickness"), gs_h[0]["xy"][0] if gs_h and gs_h[0]["xy"] else None)
+            if a.imports and m % 3 == 1:
+                cands += hands.food(lambda *x: c3(env, "look", *x), hs_g[-1]["treasury"] if hs_g else 0)
             if a.upkeep and a.imports and m % 12 == 2:
                 bk_i = books(env)
                 cands += hands.imports(lambda *x: c3(env, "look", *x), bk_i[2] if bk_i else None, hs_g[-1]["treasury"] if hs_g else 0)
@@ -251,11 +242,6 @@ def main():
             with open(os.path.join(a.dir, "diag-year%d.txt" % (m // 12)), "w") as df:
                 for sc in ("housing", "supply", "stores", "labour", "risk", "finance", "trade", "population"):
                     df.write("##### " + sc + "\n" + "\n".join(c3(env, "look", sc).splitlines()[:45]) + "\n")
-        if a.upkeep and m % 12 == 2:
-            hs0 = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
-            got = upkeep_trade(env, hs0[-1]["treasury"] if hs0 else 0, 1500, a.imports)
-            if got:
-                fixes.write(json.dumps({"q": m // 3, "kind": "upkeep", "key": "import " + ",".join(got), "outcome": "done"}) + "\n"); fixes.flush()
         if m % 3 == 0:
             hs = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
             tre_hist.append(hs[-1]["treasury"] if hs else 0)

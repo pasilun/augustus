@@ -196,11 +196,20 @@ class T(unittest.TestCase):
         self.assertEqual(hands.health("Health advisor: city health 90/100.\n- Advice: bath-houses", 1, (5, 6)), [])
         self.assertEqual(hands.health(t, 3, None), [])
     def test_food(self):
-        t = "Food: 0 months in store; granaries hold Wheat 500; 41 farms or wharves (30 fully staffed); 86 of 152"
-        self.assertEqual(len(hands.food(t, "")), 1)
+        sup = "- Pottery: x\nFOOD IS SHORT (under 2 months): the open route to Capua sells Meat at 44 Dn a load by land (up to 15 a year, 0 so far). Set its trade to import (a trade order)."
+        staffed = "Food: 0 months in store; granaries hold Wheat 12; 41 farms or wharves (41 fully staffed); 86 of 152 houses get 2"
+        short = staffed.replace("(41 fully", "(30 fully")
+        look = lambda s_, h_: (lambda *a: sup if a[0] == "supply" else h_)
+        c = hands.food(look(sup, staffed), 5000)
+        self.assertEqual(c[0].orders, [{"do": "trade", "good": "meat", "set": "import", "amount": 15}]); self.assertEqual(c[0].cls, "survival")
+        self.assertEqual(hands.food(look(sup, short), 5000), [])                          # farms short of workers: the labour hand's job
+        self.assertEqual(hands.food(look(sup, staffed), 1000), [])                        # treasury under the reserve
+        self.assertEqual(hands.food(lambda *a: "- Pottery: x" if a[0] == "supply" else staffed, 5000), [])   # food is not short
+        lab = "- Food Production: no priority, need 122, have 90"
+        self.assertEqual(hands.labour(lab)[0].orders[0]["sector"], "food")                # the farms-short answer
     def test_fixtures(self):
         fx = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "test", "fork-saves", "fixtures")
         for c in ("Lugdunum", "Tarsus"):
-            hands.food(open(os.path.join(fx, c + ".housing.txt")).read(), "")
+            hands.food(lambda *a: open(os.path.join(fx, c + ".housing.txt")).read() if a[0] == "housing" else "", 9000)
 if __name__ == "__main__":
     unittest.main()

@@ -338,10 +338,17 @@ def health(text, sickness_messages, grp_xy):
         out.append(Cand("%s for health %d, %d sickness messages" % (b, h, sickness_messages), "safety", 100, 8, 5.0,
                         [{"do": "build", "type": b, "x": grp_xy[0], "y": grp_xy[1], "reach": True}]))
     return out
-def food(housing_text, labour_text):
-    """Houses short of food with farms short of workers: handled by labour(); with farms fully staffed and food at 0 months the
-    answer is a granary or imports, which needs a route: reported as a candidate-less alert string."""
-    m = re.search(r"Food: (\d+) months in store; .*?(\d+) farms or wharves \((\d+) fully staffed\)", housing_text)
-    if m and int(m[1]) == 0 and int(m[3]) < int(m[2]):
-        return ["farms %s of %s staffed with 0 months of food" % (m[3], m[2])]
-    return []
+def food(look, treasury, reserve=1500):
+    """Food (survival). Only the supply screen's FOOD IS SHORT line counts (the housing line "0 months in store" is also 0 on
+    cities whose granaries hold food). With farms short of workers the labour hand's priority is the answer, so nothing is
+    added here; with the farms fully staffed and a route that sells a food: import 15 loads of it, when the treasury is above
+    `reserve`. The loop runs this only when the --imports flag is on (off by default: imports bankrupted Lugdunum)."""
+    short = re.search(r"FOOD IS SHORT[^.]*sells (\w+) at", look("supply"))
+    if not short or treasury <= reserve:
+        return []
+    f = re.search(r"(\d+) farms or wharves \((\d+) fully staffed\)", look("housing"))
+    if f and int(f[2]) < int(f[1]):
+        return []
+    g = short.group(1).lower()
+    return [Cand("food import %s (food short, farms staffed)" % g, "survival", 0, 0, 50.0,
+                 [{"do": "trade", "good": g, "set": "import", "amount": 15}])]

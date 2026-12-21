@@ -35,7 +35,7 @@ Each item: the hand lives in `ap/hands.py`, returns `Cand`s with orders, has a t
 - [x] 4.10 `tax`: the finance rule (tax +1 up to `tax_max` after a loss year, only if mood >= `tax_mood_min`; forum near uncovered houses) as candidates; class gating.
 - [x] 4.11 `safety`: fire and collapse from `look risk` (prefecture / engineers post beside URGENT or >= 60% buildings, one per 10x10 block per year); class safety. Remove the `--safety` flag.
 - [x] 4.12 `water`: a group that needs water or will decline for lack of it gives a well/fountain/reservoir candidate; class survival.
-- [ ] 4.13 `food`: 0 months of food with farms short of workers gives labour priority food; with farms staffed, an import of a food the routes sell; class survival.
+- [x] 4.13 `food`: 0 months of food with farms short of workers gives labour priority food; with farms staffed, an import of a food the routes sell; class survival.
 - [ ] 4.14 `curse`: after a wrath message (Ceres, Neptune, Mercury, Mars, Venus) a festival for that god at once plus the god's own repair (Ceres: food import; Mercury: none, alert; Neptune: none, alert); class survival.
 - [ ] 4.15 `defence`: an invasion in `look scenario` within 12 months, or an "enemies closing"/barbarian message, gives labour priority military and a fort/tower candidate; class survival. (No grown save has a scripted invasion: test with fixture text.)
 - [ ] 4.16 The loop has no direct hand code left: `gate.py 4` checks the old function names and direct `gift`/`tax`/`festival` acts are gone from `autopilot.py`.
