@@ -127,6 +127,12 @@ char holding_vanilla_tile_char(int x, int y)
         TERRAIN_ACCESS_RAMP)) {
         return 'b';
     }
+    if (map_terrain_is(offset, TERRAIN_HIGHWAY)) {
+        return '#';
+    }
+    if (map_terrain_is(offset, TERRAIN_MARSHLAND | TERRAIN_BEACH)) {
+        return 'k';
+    }
     if (map_terrain_is(offset, TERRAIN_RESERVOIR_RANGE)) {
         return ',';
     }
@@ -189,7 +195,7 @@ static void overlay_map(char *buf, size_t size)
     map_window(&x0, &y0, &x1, &y1);
     append(buf, size, "Map of the city, x %d-%d (columns), y %d-%d (rows). Each row starts with its y; the two header "
         "lines give each column's x (tens, then units).\nLegend: . clear land, , clear land a fountain would water "
-        "(reservoir range), m meadow, = road, a aqueduct, ~ water, ^ rock, t trees, x ruin, h house with water, "
+        "(reservoir range), m meadow, = road, # highway (not clear land), k marsh or beach, a aqueduct, ~ water, ^ rock, t trees, x ruin, h house with water, "
         "H house that will decline for lack of water, g house that needs better water to grow, W well, F fountain, R reservoir, P prefecture, E engineer, M market, G granary, "
         "S warehouse, D health, T temple, X forum/senate, f farm, I industry, b other building.\n", x0, x1, y0, y1);
     append(buf, size, "     ");

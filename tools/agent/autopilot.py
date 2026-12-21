@@ -137,8 +137,14 @@ def population_hands(env, fixes, q, treasury, reserve, mood, tried_strips):
             idle = re.search(r"workshops \((\d+) idle", line)
             if m and int(m[1]) > 0 and idle and int(idle[1]) == 0:
                 xy = site(env, wk)
-                if xy and "built" in act(env, [{"do": "build", "what": wk, "x": xy[0], "y": xy[1]}]):
-                    did.append(wk); break
+                if not xy:
+                    did.append("no-site-" + wk); continue
+                r = act(env, [{"do": "build", "what": wk, "x": xy[0], "y": xy[1]}])
+                did.append(("built-" if "built" in r else "refused-") + wk)
+                if "built" in r:
+                    break
+            elif m:
+                did.append("skip-%s(prod %s, idle %s)" % (wk, m[1], idle[1] if idle else "?"))
     if room < 100 and un < 10 and mood >= 50 and treasury > reserve:
         grid = scan_map(env)
         for _ in range(3):

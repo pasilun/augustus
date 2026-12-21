@@ -1201,7 +1201,7 @@ static void grid(char *buf, size_t size, const screen_look *l, const char *overl
 }
 
 static const char *MAP_LEGEND =
-    ". clear land, , clear land in a reservoir's range, m meadow, = road, a aqueduct, ~ water, ^ rock, t trees, "
+    ". clear land, , clear land in a reservoir's range, m meadow, = road, # highway (not clear land), k marsh or beach, a aqueduct, ~ water, ^ rock, t trees, "
     "x ruin, h house, H house that will decline for lack of water, g house that needs better water to grow, W well, "
     "F fountain, R reservoir, P prefecture, E engineer, M market, G granary, S warehouse, D health, T temple, "
     "X forum/senate, f farm, I industry, b other building";
