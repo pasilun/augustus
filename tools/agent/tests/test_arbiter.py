@@ -2,6 +2,7 @@
 """Decision tables: hand-written ledgers with the expected pick. python3 tools/agent/tests/test_arbiter.py"""
 import os, sys, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from ap import arbiter
 from ap.arbiter import Cand, choose
 from ap.directive import DEFAULT, validate
 import copy
@@ -53,5 +54,25 @@ class T(unittest.TestCase):
         d, bad = validate({"reserve_dn": 99999, "class_order": ["growth", "survival", "safety", "gating"], "tax_max": 12, "bogus": 1, "note": "x"})
         self.assertEqual(d["reserve_dn"], 3000); self.assertEqual(d["class_order"][0], "survival"); self.assertEqual(d["tax_max"], 12); self.assertEqual(len(bad), 3)
         self.assertEqual(validate("x")[1], ["not an object"])
+class TAnnotate(unittest.TestCase):
+    def test_annotate_fills_workers_and_cost_from_the_dry_run(self):
+        c = Cand("library", "growth", orders=[{"do": "build", "type": "library", "x": 1, "y": 2}])
+        arbiter.annotate([c], lambda o: "The plan costs 75 Dn of 4000 in the treasury and needs 20 workers; 3 are idle now.")
+        self.assertEqual((c.workers, c.cost), (20, 75))
+    def test_annotate_keeps_hand_cost_and_skips_non_build_orders(self):
+        a = Cand("a", "growth", cost=99, orders=[{"do": "build", "type": "well", "x": 1, "y": 2}])
+        b = Cand("b", "growth", workers=7, orders=[{"do": "want", "key": "k"}])
+        calls = []
+        arbiter.annotate([a, b], lambda o: calls.append(o) or "The plan costs 10 Dn of 5 in the treasury and needs 4 workers; 0 are idle now")
+        self.assertEqual((a.cost, a.workers), (99, 4)); self.assertEqual(b.workers, 7); self.assertEqual(len(calls), 1)
+    def test_annotate_unparsed_reply_changes_nothing(self):
+        c = Cand("x", "growth", workers=2, orders=[{"do": "build", "type": "well", "x": 1, "y": 2}])
+        arbiter.annotate([c], lambda o: "refused: no room")
+        self.assertEqual(c.workers, 2)
+    def test_workers_from_the_dry_run_gate_a_growth_pick(self):
+        c = Cand("big", "growth", orders=[{"do": "build", "type": "library", "x": 1, "y": 2}])
+        arbiter.annotate([c], lambda o: "costs 75 Dn of 4000 and needs 20 workers")
+        dec = arbiter.choose([c], {"treasury": 9000, "unemployed": 5, "last_net": 0}, DEFAULT)
+        self.assertEqual(dec["picks"], []); self.assertIn(("big", "workers"), dec["rejected"])
 if __name__ == "__main__":
     unittest.main()

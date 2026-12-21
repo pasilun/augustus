@@ -57,7 +57,7 @@ Two differences are intended side effects of the shared budget and are for step 
 
 - [x] 5.1 `ap/loop.py`: monthly (standing orders, survival hands, incidents; a survival-only arbiter call), quarterly (**one** `arbiter.choose` over every hand's candidates, so the budgets are shared; execute picks; `decisions.jsonl` with every pick and rejection), yearly (directive reload). The `--hands` flag is removed (hands are the autopilot: `--no-hands` today also switches off festivals, gifts, chains and tax); the yearly hands (exports, housing, jobs, tax, imports) run in the quarter they fall in. `autopilot.py` becomes a thin entry point under 150 lines with the same flags.
 - [x] 5.2 The ledger row gains workers per sector, coverage per service (water, fire, damage, each god, market, health, education, entertainment), gods (mood, months since festival), risk (max fire, max damage, URGENT count) and future (invasions, requests). Test on the five fixtures.
-- [ ] 5.3 The arbiter reads unemployed and last net from the ledger row, not from history; candidates carry workers from the dry run (`check`) where it reports them.
+- [x] 5.3 The arbiter reads unemployed and last net from the ledger row, not from history; candidates carry workers from the dry run (`check`) where it reports them.
 - [ ] 5.4 Decision tests reach 30, at least 10 of them built from real ledger rows (fixtures) with the expected pick written by hand.
 - [ ] 5.5 `--directive FILE` is loaded and validated every year; a test shows a changed `class_order` changes the picks in the loop (fake look).
 

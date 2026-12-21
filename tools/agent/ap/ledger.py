@@ -62,5 +62,11 @@ def row(m, rat_t, fin_t, hou_t, msgs, new, lab_t="", rel_t="", risk_t="", scen_t
             "treasury": f["treasury"], "tax": f["tax"], "net": f["net"], "food_months": h["food_months"], "level": h["level"],
             "worst_group": max(h["groups"], key=lambda g: g["people"])["need"][:60] if h["groups"] else None,
             "incidents": [x["name"] for x in new]}
+def for_arbiter(rw, treasury=None):
+    """What the arbiter reads from a ledger row: treasury, unemployed, last_net. A net above -300 counts as break-even; no
+    finance reading leaves last_net None (unknown)."""
+    net = rw.get("net")
+    return {"treasury": rw.get("treasury") if treasury is None else treasury, "unemployed": (rw.get("workers") or {}).get("unemployed") or 0,
+            "last_net": None if net is None else (net if net < -300 else 0)}
 def append(fh, rw):
     fh.write(json.dumps(rw) + "\n"); fh.flush()

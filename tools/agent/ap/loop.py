@@ -135,7 +135,7 @@ def run(a):
     built = refused = 0
     tried, tre_hist, tried_strips, tried_safety, tried_chain, tried_crime = set(), [], set(), {}, set(), {}
     pending, stats, banned = [], {}, {}
-    hold, pend_new, last_gift, crime_q, sick_q, bk = False, [], -99, 0, 0, None
+    hold, pend_new, last_gift, crime_q, sick_q, bk, last_row = False, [], -99, 0, 0, None, None
     seen_msgs, last_people = set(), None
     look = lambda *x: c3(env, "look", *x)
     act(env, [{"do": "salary", "rank": 0}])
@@ -216,7 +216,9 @@ def run(a):
         cands += hands.curse(new, tre, look)
         if m % 3 == 0 or any(x["kind"] == "invasion" for x in new):
             cands += hands.defence(look("scenario"), new, hs.get("year", 0), hs.get("month", 0), lab_t, look("housing"), look("military"))
-        led_h = {"treasury": tre, "unemployed": int(un[1]) if un else 0, "last_net": None}
+        led_h = ledger.for_arbiter(last_row, tre) if last_row else {"treasury": tre, "unemployed": int(un[1]) if un else 0, "last_net": None}
+        if un:
+            led_h["unemployed"] = int(un[1])   # this month's labour screen is newer than the quarter's row
         Dq = DIRECTIVE
         q = m // 3
         if m % 3 != 0:
@@ -229,7 +231,7 @@ def run(a):
                 decl.write(json.dumps({**arbiter.log_line(q, led_h, dec), "month": m}) + "\n"); decl.flush()
         else:
             # quarterly: the ledger row, then one arbiter call over every hand
-            ledger.append(led, ledger.row(m, look("ratings"), look("finance"), look("housing"), msgs, pend_new, lab_t, look("religion"), look("risk"), look("scenario"))); pend_new = []
+            last_row = ledger.row(m, look("ratings"), look("finance"), look("housing"), msgs, pend_new, lab_t, look("religion"), look("risk"), look("scenario")); ledger.append(led, last_row); pend_new = []
             hold = won(env, tg)
             if a.diag and m % 12 == 0:
                 with open(os.path.join(a.dir, "diag-year%d.txt" % (m // 12)), "w") as df:
@@ -240,7 +242,9 @@ def run(a):
             dyn = max(a.reserve, (bk[1] // 2) if bk else 0)
             can = tre_hist[-1] > dyn and (len(tre_hist) < 5 or tre_hist[-1] >= tre_hist[-5] - 300) and (not bk or bk[2] >= -300)
             budget = 3 if (can and bk and bk[2] > 0 and tre_hist[-1] > dyn + 2000) else a.per_quarter
-            led_h["last_net"] = (bk[2] if bk[2] < -300 else 0) if bk else None   # net >= -300 counts as break-even
+            led_h = ledger.for_arbiter(last_row, tre)
+            if un:
+                led_h["unemployed"] = int(un[1])
             h = look("housing")
             cult0[0] = culture_now(look("ratings"))
             if not a.no_build:
@@ -278,6 +282,7 @@ def run(a):
                     if a.culture:
                         cands += hands.culture(look("ratings"), h, tried, banned, q, m)
             Dq = dict(DIRECTIVE, reserve_dn=dyn, max_picks={**DIRECTIVE["max_picks"], "gating": max(budget, 1) if can else DIRECTIVE["max_picks"]["gating"], "growth": max(budget, 1) if can else DIRECTIVE["max_picks"]["growth"]})
+            arbiter.annotate(cands, lambda o: c3(env, "act", json.dumps({"orders": [{"do": "check", "plan": o}]})))
             remaining = budget
             for rnd in range(12):                  # a refused build want lets the next one try, up to the quarter's budget
                 if not cands or (rnd and remaining <= 0):

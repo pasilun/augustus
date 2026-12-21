@@ -40,5 +40,14 @@ class T(unittest.TestCase):
     def test_empty_screens_give_none_not_a_crash(self):
         r = ledger.row(0, "", "", "", [], [])
         self.assertIsNone(r["workers"]["unemployed"]); self.assertIsNone(r["risk"]["fire_max"])
+    def test_for_arbiter_reads_the_row(self):
+        r = row("Tarsus")
+        v = ledger.for_arbiter(r)
+        self.assertEqual(v["unemployed"], r["workers"]["unemployed"]); self.assertEqual(v["treasury"], r["treasury"])
+        self.assertIn(v["last_net"], (0, r["net"]))
+    def test_for_arbiter_break_even_and_loss(self):
+        self.assertEqual(ledger.for_arbiter({"net": -200, "treasury": 5, "workers": {"unemployed": 3}})["last_net"], 0)
+        self.assertEqual(ledger.for_arbiter({"net": -900, "treasury": 5, "workers": {"unemployed": 3}})["last_net"], -900)
+        self.assertIsNone(ledger.for_arbiter({"treasury": 5})["last_net"])
 if __name__ == "__main__":
     unittest.main()
