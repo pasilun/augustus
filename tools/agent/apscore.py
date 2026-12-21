@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """apscore.py DIR...: one row per autopilot run: house level / people at years 5, 10, 20, the last ratings, criteria met of 5."""
-import json, os, sys
+import re, json, os, sys
 def main():
     tot, debt, n = 0, 0, 0
     coll = [0]; unfinished = [0]
@@ -14,6 +14,11 @@ def main():
         h = [json.loads(l) for l in open(hp) if l.strip()]
         if not h:
             continue
+        gm = [x.get("gm_month") for x in h if x.get("gm_month") is not None]
+        yrs = re.search(r"finished (\d+) years", open(os.path.join(d, "DONE")).read())
+        if any(b <= a for a, b in zip(gm, gm[1:])) or (yrs and len(h) > int(yrs[1]) * 12 + 1):
+            print("%-26s INVALID: %d history months, game months not rising: two games wrote here; not scored" % (os.path.basename(d), len(h)))
+            unfinished[0] += 1; continue
         base = h[0]["gm_month"] - 1 if h[0].get("gm_month", 1) > 1 else 0
         def at(y):
             m = [r for r in h if r["gm_month"] - base <= y * 12]
@@ -42,6 +47,6 @@ def main():
         falls = [r["cause"] for r in rows if "cause" in r]
         print("  incidents %-18s serious: %s; population falls: %d%s" % (os.path.basename(d.rstrip("/")), ", ".join("%s x%d" % kv for kv in sorted(kinds.items())) or "none", len(falls), (" (" + falls[0] + ")") if falls else ""))
     if unfinished[0]:
-        print("NO TOTAL: %d run(s) unfinished. Wait until every run has a DONE file (pgrep -f autopilot.py is empty)." % unfinished[0]); return
+        print("NO TOTAL: %d run(s) unfinished or invalid. Wait until every run has a DONE file (pgrep -f autopilot.py is empty)." % unfinished[0]); return
     print("TOTAL criteria met %d over %d runs; runs that went into debt: %d; collapsed (people under half the start, scored 0): %d" % (tot, n, debt, coll[0]))
 main()

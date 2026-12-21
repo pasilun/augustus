@@ -69,13 +69,14 @@ Two differences are intended side effects of the shared budget and are for step 
 
 ## Step 7: bench [open]
 
-- [ ] 7.1 Bench the step 6 autopilot against today's (`s8`: 16/25, no debt, no collapse) on the five grown saves plus Mediolanum 09-12 18-22, 10 years. Pass: total >= 16, no debt, no collapse, every population fall named. Record the TOTAL lines here.
+- [x] 7.1 Bench the step 6 autopilot against today's (`s8`: 16/25, no debt, no collapse) on the five grown saves plus Mediolanum 09-12 18-22, 10 years. Pass: total >= 16, no debt, no collapse, every population fall named. Record the TOTAL lines here.
 - [ ] 7.2 Only now: defaults may change, one per commit, each with a bench TOTAL line in `tests/test_defaults.py` REASONS.
 
 ### Step 7 bench record (21 December, run s9, default flags, 10 years)
 
 TOTAL criteria met 18 over 5 runs; runs that went into debt: 0; collapsed (people under half the start, scored 0): 0
-(Lugdunum 2/5, Mediolanum 4/5, Syracusae 4/5, Tarsus 4/5, Valentia 4/5; s8 was 16/25.) Sixth save, Mediolanum 09-12 18-22 (separate run s9b, not in the line above): 4/5, no debt, no population fall (old code s8: 4/5, same). The first sixth-save run (s9) was invalid: after a timed-out start its game kept writing into the same directory (270 history months instead of 121), so its debt, 234 collapses and god wraths are not real.
+(Lugdunum 2/5, Mediolanum 4/5, Syracusae 4/5, Tarsus 4/5, Valentia 4/5; s8 was 16/25.)
+Six saves (s9 plus s9b-med0912): TOTAL criteria met 22 over 6 runs; runs that went into debt: 0; collapsed (people under half the start, scored 0): 0 Sixth save, Mediolanum 09-12 18-22 (separate run s9b, not in the line above): 4/5, no debt, no population fall (old code s8: 4/5, same). The first sixth-save run (s9) was invalid: after a timed-out start its game kept writing into the same directory (270 history months instead of 121), so its debt, 234 collapses and god wraths are not real.
 
 ## Step 8: regret [ ]
 
@@ -93,7 +94,6 @@ TOTAL criteria met 18 over 5 runs; runs that went into debt: 0; collapsed (peopl
 - drill collapse: damage risk 190 on every building gave 58 collapses and 19% of the people lost; no engineers' post was built because the fire/collapse hand is in `hands_off` (bench s1: 14 with one wipe). Decide at step 7.
 - drill health: city health 5 cost 26% of the people and the treasury went to -2,397; the health hand only reacts to sickness messages and a clinic was never built. Fix after step 7.
 - drill defence: an enemy army of 30 cost 31% of the people and the treasury went to -2,982; the hand set military priority and built one tower, no soldiers. Fix after step 7.
-- `apscore.py` does not notice a run directory two games wrote into (more than years x 12 + 1 history months); that is how the invalid s9 sixth-save run was scored.
 - drill money is inert: Rome's rescue masks debt, so it passes without testing the reserve (same as the old `broke` drill).
 
 ## Ideas, not now
