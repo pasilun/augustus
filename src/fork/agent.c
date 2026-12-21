@@ -1,6 +1,8 @@
 #include "city/message.h"
 #include "scenario/data.h"
 #include "scenario/earthquake.h"
+#include "scenario/invasion.h"
+#include "scenario/request.h"
 #include "fork/agent.h"
 
 #include "fork/agent_parse.h"
@@ -119,6 +121,20 @@ static void look_one(const char *arg, char *out, size_t size)
             scenario.earthquake.year, scenario.start_year + scenario.earthquake.year, scenario.earthquake.pattern,
             scenario.earthquake_point.x, scenario.earthquake_point.y, scenario_earthquake_is_in_progress(),
             scenario.start_year);
+        add(out, size, "Scenario scripted: %d invasions, %u requests.\n", scenario_invasion_count_total(), scenario_request_count_total());
+        for (int i = 0; i < scenario_invasion_count_total(); i++) { // upcoming invasions and Caesar's scripted requests (years are real years)
+            const invasion_t *inv = scenario_invasion_get(i);
+            if (inv && inv->amount.max > 0) {
+                add(out, size, "Scenario invasion: year %d month %d, %u-%u soldiers, type %d, from %d, repeats %d times.\n",
+                    inv->year + scenario.start_year, inv->month, inv->amount.min, inv->amount.max, inv->type, inv->from, inv->repeat.times);
+            }
+        }
+        for (unsigned int i = 0; i < scenario_request_count_total(); i++) {
+            const scenario_request *rq = scenario_request_get(i);
+            if (rq && (rq->state == REQUEST_STATE_NORMAL || rq->state == REQUEST_STATE_OVERDUE) && rq->visible) {
+                add(out, size, "Scenario request: resource %d, amount %u, state %d, %d months to comply.\n", rq->resource, rq->amount.requested, rq->state, rq->months_to_comply);
+            }
+        }
         return;
     }
     if (strcmp(arg, "messages") == 0) { // developer's view: the city's message list (type, date, parameters)

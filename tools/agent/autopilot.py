@@ -7,7 +7,7 @@ refuses and says why when it can't). Writes RUNDIR/autopilot.jsonl, one line per
 import argparse, json, os, re, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from ap import screens, incidents, ledger, arbiter, directive
+from ap import screens, incidents, ledger, arbiter, directive, hands
 C3 = os.path.join(HERE, "c3")
 NEEDS = [  # (text in the group's description, buildings to try in order)
     ("religious", ["temple_ceres", "temple_venus", "temple_mercury", "temple_mars", "temple_neptune"]),
@@ -282,7 +282,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--save", required=True); ap.add_argument("--dir", required=True)
     ap.add_argument("--years", type=int, default=20); ap.add_argument("--reserve", type=int, default=3000)
-    ap.add_argument("--no-build", action="store_true"); ap.add_argument("--ent", action="store_true", default=True); ap.add_argument("--culture", action="store_true", default=True); ap.add_argument("--upkeep", action="store_true", default=True); ap.add_argument("--imports", action="store_true"); ap.add_argument("--population", action="store_true", default=True); ap.add_argument("--no-forum", action="store_true", default=True); ap.add_argument("--forum", dest="no_forum", action="store_false"); ap.add_argument("--old-tax", action="store_true", default=True); ap.add_argument("--tax-gate", dest="old_tax", action="store_false"); ap.add_argument("--gifts", action="store_true", default=True); ap.add_argument("--festivals", action="store_true", default=True); ap.add_argument("--safety", action="store_true", default=False); ap.add_argument("--no-safety", dest="safety", action="store_false"); ap.add_argument("--directive", default=None); ap.add_argument("--drill", default=None); ap.add_argument("--diag", action="store_true"); ap.add_argument("--per-quarter", type=int, default=1); ap.add_argument("--finance", action="store_true", default=True)
+    ap.add_argument("--no-build", action="store_true"); ap.add_argument("--ent", action="store_true", default=True); ap.add_argument("--culture", action="store_true", default=True); ap.add_argument("--upkeep", action="store_true", default=True); ap.add_argument("--imports", action="store_true"); ap.add_argument("--population", action="store_true", default=True); ap.add_argument("--no-forum", action="store_true", default=True); ap.add_argument("--forum", dest="no_forum", action="store_false"); ap.add_argument("--old-tax", action="store_true", default=True); ap.add_argument("--tax-gate", dest="old_tax", action="store_false"); ap.add_argument("--gifts", action="store_true", default=True); ap.add_argument("--festivals", action="store_true", default=True); ap.add_argument("--safety", action="store_true", default=False); ap.add_argument("--no-safety", dest="safety", action="store_false"); ap.add_argument("--directive", default=None); ap.add_argument("--hands", action="store_true", default=False); ap.add_argument("--no-hands", dest="hands", action="store_false"); ap.add_argument("--drill", default=None); ap.add_argument("--diag", action="store_true"); ap.add_argument("--per-quarter", type=int, default=1); ap.add_argument("--finance", action="store_true", default=True)
     a = ap.parse_args()
     env = dict(os.environ, FORK_AGENT_DIR=os.path.abspath(a.dir))
     subprocess.run([os.path.join(HERE, "start.sh"), a.save, a.dir], capture_output=True)
@@ -299,7 +299,7 @@ def main():
     fixes = open(os.path.join(a.dir, "fixes.jsonl"), "a"); pending, stats, banned = [], {}, {}
     act(env, [{"do": "salary", "rank": 0}])
     hold = False
-    led = open(os.path.join(a.dir, "ledger.jsonl"), "a"); pend_new = []; last_gift = -99
+    led = open(os.path.join(a.dir, "ledger.jsonl"), "a"); pend_new = []; last_gift = -99; crime_q = 0; tried_crime = {}
     decl = open(os.path.join(a.dir, "decisions.jsonl"), "a")
     DIRECTIVE, dbad = directive.validate(json.load(open(a.directive)) if a.directive else directive.DEFAULT)
     json.dump(DIRECTIVE, open(os.path.join(a.dir, "directive.json"), "w"))
@@ -324,6 +324,29 @@ def main():
                 r = act(env, [{"do": "gift", "size": size}])
                 if "sent" in r.lower() or ("gift" in r.lower() and "refus" not in r.lower() and "savings" not in r.lower()):
                     last_gift = m; inc_log.write(json.dumps({"m": m, "hand": "favour gift " + size, "favour": fav_now}) + "\n"); break
+        if a.hands:
+            # hands as candidates: labour priority and gods every month; crime and health every quarter; the arbiter picks
+            lab_t = c3(env, "look", "labour")
+            cands = hands.labour(lab_t) + hands.gods(c3(env, "look", "religion"))
+            crime_q += sum(1 for x in new if x["kind"] == "crime")
+            if m % 3 == 2:
+                grid = scan_map(env, overlay="crime") if crime_q else {}
+                crime_q = 0
+                worst = max(((int(ch), x, y) for (x, y), ch in grid.items() if ch.isdigit()), default=None)
+                if worst and worst[0] >= 5 and tried_crime.get((worst[1] // 10, worst[2] // 10), -99) < m - 36:
+                    tried_crime[(worst[1] // 10, worst[2] // 10)] = m   # one prefecture per 10x10 block per three years
+                    cands += hands.crime("y%d %s%s" % (worst[2], "." * worst[1], worst[0]))
+                gs_h = groups(c3(env, "look", "housing"))
+                cands += hands.health(c3(env, "look", "health"), sum(1 for x in new if x["name"] == "sickness"), gs_h[0]["xy"][0] if gs_h and gs_h[0]["xy"] else None)
+            if cands:
+                hs_h = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
+                un = re.search(r"(\d+) unemployed", lab_t)
+                led_h = {"treasury": hs_h[-1]["treasury"] if hs_h else 0, "unemployed": int(un[1]) if un else 0, "last_net": None}
+                dec = arbiter.choose(cands, led_h, DIRECTIVE)
+                for c in dec["picks"]:
+                    r = act(env, c.orders)
+                    fixes.write(json.dumps({"q": m // 3, "kind": "hand", "key": c.name, "outcome": r.strip()[:100]}) + "\n"); fixes.flush()
+                decl.write(json.dumps({**arbiter.log_line(m // 3, led_h, dec), "hands": True}) + "\n"); decl.flush()
         for x in new:
             inc_log.write(json.dumps({"m": m, "msg": x["name"], "kind": x["kind"], "serious": x["serious"], "date": "%d/%d" % (x["year"], x["month"])}) + "\n")
         if why:
