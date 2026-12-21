@@ -100,7 +100,7 @@ the loop calls the game. Every build plan is checked with the game's dry run (`c
   `capture.sh grid` saves `test/fork-saves/fixtures/<City>.grid.json` for the five bench saves plus Mediolanum 09-12. The ledger
   row gains `land` (free, in reservoir range, near road, the best housing area). Test: `tests/test_land.py` on the six grids
   (Tarsus: 6,726 free, 579 in reservoir range, 604 within 2 of a road. The 21 December figures of 3,802/335/320 were undercounted: `look map` gives at most 40 tiles a side and they were scanned in 54-tile chunks, so scan in steps of 40).
-- [ ] 8.2 `ap/planner.py`: `district(grid, area, kind)` lays out a housing district as stages of orders: (1) road loop and water
+- [x] 8.2 `ap/planner.py`: `district(grid, area, kind)` lays out a housing district as stages of orders: (1) road loop and water
   (fountain where the land is in reservoir range, else a reservoir with an aqueduct to the nearest one, wells only as a stopgap),
   (2) house lots (vacant-lot drags), every lot within 2 tiles of a road and 3 or more from industry and farms, (3) market and
   granary access, a temple, (4) prefecture and engineers' post. Later stages (school, baths, theater, gardens) come from the
@@ -157,3 +157,4 @@ the loop calls the game. Every build plan is checked with the game's dry run (`c
 - Lugdunum wipe (4,726 people to 0 in one month, s1, unnamed; did not repeat).
 - `broke` drill is inert (Rome's rescue masks debt).
 - 9 __pycache__ .pyc files are still tracked in git although .gitignore lists them; untrack them.
+- Lugdunum: rock leaves room only for the small district (13 lots) near the main road; its other free areas are cut off or too broken.
