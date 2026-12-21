@@ -203,6 +203,19 @@ def books(env):
     """(income, spending, net) of last year from the finance screen, or None."""
     m = re.search(r"last year income (-?\d+), spending (-?\d+).*?net (-?\d+)", c3(env, "look", "finance"))
     return tuple(int(v) for v in m.groups()) if m else None
+def festival_hand(env, treasury, reserve):
+    """A god's mood falls with the months since its last festival and a low mood gathers wrath (manual-god-moods; Ceres' wrath
+    cursed Lugdunum's farms and wiped the city). One festival a year for the lowest-mood god."""
+    rel = c3(env, "look", "religion")
+    gods = [(int(m[2]), m[1].lower(), int(m[4]), int(m[3])) for m in re.finditer(r"- (\w+): mood (\d+)/100, coverage (\d+)%, wrath bolts (\d+), (\d+) months", rel)]
+    gods = [(int(mm[2]), mm[1].lower(), int(mm[5]), int(mm[4])) for mm in re.finditer(r"- (\w+): mood (\d+)/100, coverage (\d+)%, wrath bolts (\d+), (\d+) months", rel)]
+    if not gods or treasury < reserve:
+        return None
+    mood, god, months, bolts = min(gods)
+    if mood >= 75 and bolts == 0 and months < 24:
+        return None
+    r = act(env, [{"do": "festival", "god": god, "size": "small"}])
+    return god
 def culture_now(rat):
     m = re.search(r"culture (\d+)/", rat.lower())
     return int(m[1]) if m else 0
@@ -240,7 +253,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--save", required=True); ap.add_argument("--dir", required=True)
     ap.add_argument("--years", type=int, default=20); ap.add_argument("--reserve", type=int, default=3000)
-    ap.add_argument("--no-build", action="store_true"); ap.add_argument("--ent", action="store_true", default=True); ap.add_argument("--culture", action="store_true", default=True); ap.add_argument("--upkeep", action="store_true", default=True); ap.add_argument("--imports", action="store_true"); ap.add_argument("--population", action="store_true", default=True); ap.add_argument("--no-forum", action="store_true", default=True); ap.add_argument("--forum", dest="no_forum", action="store_false"); ap.add_argument("--old-tax", action="store_true", default=True); ap.add_argument("--tax-gate", dest="old_tax", action="store_false"); ap.add_argument("--diag", action="store_true"); ap.add_argument("--per-quarter", type=int, default=1); ap.add_argument("--finance", action="store_true", default=True)
+    ap.add_argument("--no-build", action="store_true"); ap.add_argument("--ent", action="store_true", default=True); ap.add_argument("--culture", action="store_true", default=True); ap.add_argument("--upkeep", action="store_true", default=True); ap.add_argument("--imports", action="store_true"); ap.add_argument("--population", action="store_true", default=True); ap.add_argument("--no-forum", action="store_true", default=True); ap.add_argument("--forum", dest="no_forum", action="store_false"); ap.add_argument("--old-tax", action="store_true", default=True); ap.add_argument("--tax-gate", dest="old_tax", action="store_false"); ap.add_argument("--gifts", action="store_true", default=True); ap.add_argument("--festivals", action="store_true", default=True); ap.add_argument("--diag", action="store_true"); ap.add_argument("--per-quarter", type=int, default=1); ap.add_argument("--finance", action="store_true", default=True)
     a = ap.parse_args()
     env = dict(os.environ, FORK_AGENT_DIR=os.path.abspath(a.dir))
     subprocess.run([os.path.join(HERE, "start.sh"), a.save, a.dir], capture_output=True)
@@ -265,10 +278,16 @@ def main():
             with open(os.path.join(a.dir, "diag-year%d.txt" % (m // 12)), "w") as df:
                 for sc in ("housing", "supply", "stores", "labour", "risk", "finance", "trade", "population"):
                     df.write("##### " + sc + "\n" + "\n".join(c3(env, "look", sc).splitlines()[:45]) + "\n")
-        if m % 12 == 6 and "favour" in c3(env, "look", "ratings").lower():
+        if a.festivals and m % 12 == 3:
+            hsf = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
+            festival_hand(env, hsf[-1]["treasury"] if hsf else 0, 1200)
+        if m % 12 == 6:      # favour below its target (or 40): the best gift the savings allow, once a year
             fav = re.search(r"Favour (\d+)/", c3(env, "look", "ratings"))
-            if fav and int(fav[1]) < 40:
-                act(env, [{"do": "gift", "size": "modest"}])
+            if fav and int(fav[1]) < max(40, tg.get("Favour", 0) + (10 if a.gifts else 0)):
+                for size in (("lavish", "generous", "modest") if a.gifts else ("modest",)):
+                    r = act(env, [{"do": "gift", "size": size}])
+                    if "sent" in r.lower() or "gift" in r.lower() and "refus" not in r.lower() and "savings" not in r.lower():
+                        break
         if not a.no_build and not hold and m % 3 == 1:
             n = repair_chains(env, tried, True); built += n; print("m", m, "chains", n, len(tried), flush=True)
         if m % 12 == 9 and a.finance and not a.no_build and not hold:
