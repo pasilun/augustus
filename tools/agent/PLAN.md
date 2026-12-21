@@ -28,7 +28,7 @@ Each item: the hand lives in `ap/hands.py`, returns `Cand`s with orders, has a t
 - [x] 4.3 `chains`: `repair_chains` as candidates (raw producer, then workshop, on "fits now, road beside it" plots); class growth.
 - [x] 4.4 `exports`: export floor replaces `upkeep_trade`'s stop: stop exporting a good houses wait for; resume when stock covers `export_floor_months` of use. Class gating.
 - [x] 4.5 `imports`: import a missing raw material only when last year's net > 0 and at most one import set per year; class growth.
-- [ ] 4.6 `housing`: `population_hands` housing strips as candidates; class growth.
+- [x] 4.6 `housing`: `population_hands` housing strips as candidates; class growth.
 - [ ] 4.7 `jobs`: unemployment over 10% gives a workshop/industry candidate on a plot with a road beside it (the jobs part of `population_hands`); class growth.
 - [ ] 4.8 `services`: the quarterly build wants (housing-group needs via NEEDS, entertainment bundle) as candidates; class gating.
 - [ ] 4.9 `culture`: the culture-reason builds as candidates; class growth.

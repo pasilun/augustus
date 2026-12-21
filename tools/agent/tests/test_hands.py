@@ -70,6 +70,22 @@ class T(unittest.TestCase):
         self.assertEqual(hands.imports(look, -1, 5000), [])                        # loss year: no imports
         self.assertEqual(hands.imports(look, None, 5000), [])
         self.assertEqual(hands.imports(look, 500, 1500), [])                       # at the reserve
+    def test_housing(self):
+        # a 2x4 strip of clear land beside a road, with houses around
+        rows = ["hhhhhhhhhh", "hhhhhhhhhh", "==========", "..........", "..........", "..........", "..........", "          "]
+        grid = {(x, y): ch for y, r in enumerate(rows) for x, ch in enumerate(r)}
+        look = lambda *a: "Population advisor: 1000 people in 200 houses. Housing for 1040, room for 40 more." if a[0] == "population" else "- 90 employed, 10 unemployed (3%); wages 30 Dn"
+        c = hands.housing(look, lambda: dict(grid), set(), 5000, 70, 9000, (5000, 4000, 100))
+        self.assertEqual(len(c), 1); self.assertEqual(c[0].cls, "growth"); self.assertEqual(c[0].key[0], "strips")
+        self.assertTrue(all(o["do"] == "drag" and o["what"] == "housing" for o in c[0].orders))
+        again = hands.housing(look, lambda: dict(grid), set(c[0].key[1]), 5000, 70, 9000, (5000, 4000, 100))
+        self.assertTrue(all(st not in c[0].key[1] for x in again for st in x.key[1]))                                  # tried strips are not proposed again
+        self.assertEqual(hands.housing(look, lambda: dict(grid), set(), 5000, 40, 9000, (5000, 4000, 100)), [])     # mood under 50
+        self.assertEqual(hands.housing(look, lambda: dict(grid), set(), 5000, 70, 2000, (5000, 4000, 100)), [])     # treasury under the reserve
+        self.assertEqual(hands.housing(look, lambda: dict(grid), set(), 5000, 70, 9000, (5000, 4000, -900)), [])    # net worse than -300
+        self.assertEqual(hands.housing(look, lambda: dict(grid), set(), 900, 70, 9000, (5000, 4000, 100)), [])      # people over target (1000 >= 900)
+        full = lambda *a: "Population advisor: 1000 people in 200 houses. Housing for 1900, room for 900 more." if a[0] == "population" else "- 90 employed, 10 unemployed (3%); wages 30 Dn"
+        self.assertEqual(hands.housing(full, lambda: dict(grid), set(), 5000, 70, 9000, (5000, 4000, 100)), [])     # plenty of room
     def test_crime(self):
         t = "y 40 ..45..\ny 41 .2.7.."
         c = hands.crime(t, 10, 0)

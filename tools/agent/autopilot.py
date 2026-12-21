@@ -95,31 +95,6 @@ def forum_near_uncovered(env, fixes, q):
         if "built" in r:
             return True
     return False
-def housing_strip(grid):
-    """Best 2-wide strip (length 3-6, either way) of clear tiles with a road along a long side, near houses, away from industry."""
-    best, bs = None, 0
-    ok = ".,x"
-    for (x, y), ch in list(grid.items()):
-        if ch not in ok:
-            continue
-        for w, h in ((2, 3), (2, 4), (2, 5), (2, 6), (3, 2), (4, 2), (5, 2), (6, 2)):
-            tiles = [(x + i, y + j) for i in range(w) for j in range(h)]
-            if any(grid.get(t) not in tuple(ok) for t in tiles):
-                continue
-            ring = [(x + i, y + j) for i in range(-1, w + 1) for j in range(-1, h + 1) if (i, j) not in [(a, b) for a in range(w) for b in range(h)]]
-            letters = [grid.get(t, "?") for t in ring]
-            if any(c in "IfbPRSG" for c in letters):
-                continue
-            side = [(x + i, y - 1) for i in range(w)] + [(x + i, y + h) for i in range(w)] if w > h else [(x - 1, y + j) for j in range(h)] + [(x + w, y + j) for j in range(h)]
-            if sum(grid.get(t) == "=" for t in side) < max(w, h):
-                continue
-            near = sum(grid.get((x + i, y + j)) in ("h", "H", "g") for i in range(-4, w + 4) for j in range(-4, h + 4))
-            if near < 4:
-                continue
-            sc = len(tiles) + 2 * sum(grid[t] == "," for t in tiles) + near / 4 - sum(grid[t] == "x" for t in tiles) * 0.5
-            if sc > bs:
-                best, bs = (x, y, x + w - 1, y + h - 1), sc
-    return best
 def population_hands(env, fixes, q, treasury, reserve, mood, tried_strips, target=0):
     pop = c3(env, "look", "population")
     room = re.search(r"room for (\d+) more", pop)
@@ -144,26 +119,6 @@ def population_hands(env, fixes, q, treasury, reserve, mood, tried_strips, targe
                     break
             elif m:
                 did.append("skip-%s(prod %s, idle %s)" % (wk, m[1], idle[1] if idle else "?"))
-    pm = re.search(r"(\d+) people in", pop)
-    people = int(pm[1]) if pm else 0
-    bk = books(env)
-    dyn = max(reserve, (bk[1] // 2) if bk else 0)
-    if room < max(150, 0.1 * people) and (not target or people < target) and un < 10 and mood >= 50 and treasury > dyn and (not bk or bk[2] >= -300):
-        grid = scan_map(env)
-        strips = 0
-        for _ in range(6):
-            st = housing_strip(grid)
-            if not st or st in tried_strips:
-                break
-            tried_strips.add(st)
-            r = act(env, [{"do": "drag", "what": "housing", "x1": st[0], "y1": st[1], "x2": st[2], "y2": st[3]}])
-            if "refus" not in r.lower() and "nothing" not in r.lower() and "cannot" not in r.lower():
-                did.append("housing%s" % (st,)); strips += 1
-                if strips >= 3:
-                    break
-                for x in range(st[0], st[2] + 1):
-                    for y in range(st[1], st[3] + 1):
-                        grid[(x, y)] = "h"
     fixes.write(json.dumps({"q": q, "kind": "population", "room": room, "unemployment": un, "did": did}) + "\n"); fixes.flush()
     return did
 def safety_hand(env, fixes, q, treasury, tried_safety):
@@ -291,6 +246,10 @@ def main():
             if a.upkeep and a.imports and m % 12 == 2:
                 bk_i = books(env)
                 cands += hands.imports(lambda *x: c3(env, "look", *x), bk_i[2] if bk_i else None, hs_g[-1]["treasury"] if hs_g else 0)
+            if a.population and not a.no_build and not hold and m % 12 == 5:
+                hs_p = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
+                cands += hands.housing(lambda *x: c3(env, "look", *x), lambda: scan_map(env), tried_strips, tg.get("Population", 0),
+                                       hs_p[-1].get("mood", 0) if hs_p else 0, hs_p[-1]["treasury"] if hs_p else 0, books(env), a.reserve)
             if a.upkeep and m % 12 == 2:
                 cands += hands.exports(lambda *x: c3(env, "look", *x), DIRECTIVE["export_floor_months"])
             if m % 3 == 1 and not a.no_build and not hold:
@@ -309,7 +268,9 @@ def main():
                                 last_gift = m; break
                     else:
                         r = act(env, c.orders)
-                    if c.key is not None and ("built" in r or "not enough money" not in r):   # a chain step: built, or refused for a lasting reason
+                    if c.key is not None and c.key[0] == "strips":
+                        tried_strips.update(c.key[1])
+                    elif c.key is not None and ("built" in r or "not enough money" not in r):   # a chain step: built, or refused for a lasting reason
                         tried_chain.add(c.key)
                         built += 1 if "built" in r else 0
                     fixes.write(json.dumps({"q": m // 3, "kind": "hand", "key": c.name, "outcome": r.strip()[:100]}) + "\n"); fixes.flush()
