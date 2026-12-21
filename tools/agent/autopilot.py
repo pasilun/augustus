@@ -121,7 +121,7 @@ def housing_strip(grid):
             if sc > bs:
                 best, bs = (x, y, x + w - 1, y + h - 1), sc
     return best
-def population_hands(env, fixes, q, treasury, reserve, mood, tried_strips):
+def population_hands(env, fixes, q, treasury, reserve, mood, tried_strips, target=0):
     pop = c3(env, "look", "population")
     room = re.search(r"room for (\d+) more", pop)
     lab = c3(env, "look", "labour")
@@ -145,16 +145,24 @@ def population_hands(env, fixes, q, treasury, reserve, mood, tried_strips):
                     break
             elif m:
                 did.append("skip-%s(prod %s, idle %s)" % (wk, m[1], idle[1] if idle else "?"))
-    if room < 100 and un < 10 and mood >= 50 and treasury > reserve:
+    pm = re.search(r"(\d+) people in", pop)
+    people = int(pm[1]) if pm else 0
+    if room < max(150, 0.1 * people) and (not target or people < target) and un < 10 and mood >= 50 and treasury > reserve:
         grid = scan_map(env)
-        for _ in range(3):
+        strips = 0
+        for _ in range(6):
             st = housing_strip(grid)
             if not st or st in tried_strips:
                 break
             tried_strips.add(st)
             r = act(env, [{"do": "drag", "what": "housing", "x1": st[0], "y1": st[1], "x2": st[2], "y2": st[3]}])
             if "refus" not in r.lower() and "nothing" not in r.lower() and "cannot" not in r.lower():
-                did.append("housing%s" % (st,)); break
+                did.append("housing%s" % (st,)); strips += 1
+                if strips >= 3:
+                    break
+                for x in range(st[0], st[2] + 1):
+                    for y in range(st[1], st[3] + 1):
+                        grid[(x, y)] = "h"
     fixes.write(json.dumps({"q": q, "kind": "population", "room": room, "unemployment": un, "did": did}) + "\n"); fixes.flush()
     return did
 def culture_now(rat):
@@ -194,7 +202,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--save", required=True); ap.add_argument("--dir", required=True)
     ap.add_argument("--years", type=int, default=20); ap.add_argument("--reserve", type=int, default=3000)
-    ap.add_argument("--no-build", action="store_true"); ap.add_argument("--ent", action="store_true", default=True); ap.add_argument("--culture", action="store_true", default=True); ap.add_argument("--upkeep", action="store_true", default=True); ap.add_argument("--imports", action="store_true"); ap.add_argument("--population", action="store_true"); ap.add_argument("--diag", action="store_true"); ap.add_argument("--per-quarter", type=int, default=1); ap.add_argument("--finance", action="store_true", default=True)
+    ap.add_argument("--no-build", action="store_true"); ap.add_argument("--ent", action="store_true", default=True); ap.add_argument("--culture", action="store_true", default=True); ap.add_argument("--upkeep", action="store_true", default=True); ap.add_argument("--imports", action="store_true"); ap.add_argument("--population", action="store_true", default=True); ap.add_argument("--diag", action="store_true"); ap.add_argument("--per-quarter", type=int, default=1); ap.add_argument("--finance", action="store_true", default=True)
     a = ap.parse_args()
     env = dict(os.environ, FORK_AGENT_DIR=os.path.abspath(a.dir))
     subprocess.run([os.path.join(HERE, "start.sh"), a.save, a.dir], capture_output=True)
@@ -235,7 +243,7 @@ def main():
                     act(env, [{"do": "tax", "value": int(t[1]) + 1}])
         if a.population and not a.no_build and m % 12 == 5:
             hs1 = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
-            population_hands(env, fixes, m // 3, hs1[-1]["treasury"] if hs1 else 0, a.reserve, hs1[-1].get("mood", 0) if hs1 else 0, tried_strips)
+            population_hands(env, fixes, m // 3, hs1[-1]["treasury"] if hs1 else 0, a.reserve, hs1[-1].get("mood", 0) if hs1 else 0, tried_strips, json.load(open(os.path.join(a.dir, "targets.json"))).get("Population", 0))
         if a.upkeep and m % 12 == 2:
             hs0 = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
             got = upkeep_trade(env, hs0[-1]["treasury"] if hs0 else 0, 1500, a.imports)
