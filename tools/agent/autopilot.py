@@ -240,7 +240,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--save", required=True); ap.add_argument("--dir", required=True)
     ap.add_argument("--years", type=int, default=20); ap.add_argument("--reserve", type=int, default=3000)
-    ap.add_argument("--no-build", action="store_true"); ap.add_argument("--ent", action="store_true", default=True); ap.add_argument("--culture", action="store_true", default=True); ap.add_argument("--upkeep", action="store_true", default=True); ap.add_argument("--imports", action="store_true"); ap.add_argument("--population", action="store_true", default=True); ap.add_argument("--diag", action="store_true"); ap.add_argument("--per-quarter", type=int, default=1); ap.add_argument("--finance", action="store_true", default=True)
+    ap.add_argument("--no-build", action="store_true"); ap.add_argument("--ent", action="store_true", default=True); ap.add_argument("--culture", action="store_true", default=True); ap.add_argument("--upkeep", action="store_true", default=True); ap.add_argument("--imports", action="store_true"); ap.add_argument("--population", action="store_true", default=True); ap.add_argument("--no-forum", action="store_true"); ap.add_argument("--old-tax", action="store_true", default=True); ap.add_argument("--tax-gate", dest="old_tax", action="store_false"); ap.add_argument("--diag", action="store_true"); ap.add_argument("--per-quarter", type=int, default=1); ap.add_argument("--finance", action="store_true", default=True)
     a = ap.parse_args()
     env = dict(os.environ, FORK_AGENT_DIR=os.path.abspath(a.dir))
     subprocess.run([os.path.join(HERE, "start.sh"), a.save, a.dir], capture_output=True)
@@ -276,9 +276,9 @@ def main():
             t = re.search(r"tax (\d+)% \((\d+)% of people registered", fin)
             net = re.search(r"net (-?\d+)\.", fin)
             if t and net and int(net[1]) < 0:
-                if int(t[2]) < 90:
+                if int(t[2]) < 90 and not a.no_forum:
                     forum_near_uncovered(env, fixes, m // 3)
-                if int(t[1]) < 10 and int(t[2]) >= 90:
+                if int(t[1]) < 10 and (a.old_tax or int(t[2]) >= 90):
                     act(env, [{"do": "tax", "value": int(t[1]) + 1}])
         if a.population and not a.no_build and not hold and m % 12 == 5:
             hs1 = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
