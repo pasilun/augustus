@@ -202,6 +202,22 @@ class T(unittest.TestCase):
         ceres = hands.curse(w(41), 900, look)
         self.assertEqual([x.orders[0]["do"] for x in ceres], ["festival", "trade"])                  # ceres: festival and a food import
         self.assertEqual(hands.curse(w(41), 400, look)[1:] , [])                                     # treasury under 500: no import
+    def test_defence(self):
+        sc = "Scenario earthquake: severity 0.\nScenario scripted: 1 invasions, 9 requests.\nScenario invasion: year -141 month 4, 30-40 soldiers, type 2, from 8, repeats 0 times.\n"
+        lab = "- Military: no priority, need 26, have 26\n- Food Production: priority, need 5, have 5"
+        hou = "- 20 houses, 600 people: needs more religious coverage.\n  Houses at (10,10), (11,11)"
+        mil = "Military advisor: 1 legions, 16 soldiers, 1 forts, 0 towers. Peace rating 81."
+        c = hands.defence(sc, [], -141, 0, lab, hou, mil)               # 4 months before
+        self.assertEqual([x.orders[0]["do"] for x in c], ["labour", "build"])
+        self.assertEqual(c[0].orders[0], {"do": "labour", "sector": "military", "priority": 2}); self.assertTrue(all(x.cls == "survival" for x in c))
+        self.assertEqual((c[1].orders[0]["type"], c[1].orders[0]["x"], c[1].orders[0]["y"]), ("tower", 10, 10))
+        self.assertEqual(hands.defence(sc, [], -143, 0, lab, hou, mil), [])          # 28 months away: nothing yet
+        self.assertEqual(hands.defence(sc, [], -140, 0, lab, hou, mil), [])          # already past
+        msg = [{"type": 26, "name": "enemies closing", "year": -141, "month": 1, "p1": 0, "p2": 0}]
+        self.assertEqual(len(hands.defence("", msg, -141, 1, lab, hou, mil)), 2)     # an enemy message alone
+        self.assertEqual([x.orders[0]["do"] for x in hands.defence("", msg, -141, 1, lab.replace("no priority", "priority"), hou, mil)], ["build"])  # priority already set
+        self.assertEqual(len(hands.defence("", msg, -141, 1, lab, hou, mil.replace("0 towers", "2 towers"))), 1)    # towers enough
+        self.assertEqual(hands.defence("", [{"type": 12, "name": "fire", "year": 0, "month": 0, "p1": 0, "p2": 0}], -141, 1, lab, hou, mil), [])  # a fire is not an invasion
     def test_crime(self):
         t = "y 40 ..45..\ny 41 .2.7.."
         c = hands.crime(t, 10, 0)

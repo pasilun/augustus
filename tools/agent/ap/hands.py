@@ -336,6 +336,30 @@ def curse(new_messages, treasury, look=None):
             out.append(Cand("ALERT wrath of %s: no repair order exists (%s)" % (god, {"mercury": "stores lose goods", "neptune": "ships sink", "mars": "legions cursed"}[god]),
                             "survival", 0, 0, 1.0, []))
     return out
+INVASION_MSGS = {22, 23, 26, 27, 114}
+def defence(scenario_text, new_messages, year, month, labour_text, housing_text, military_text=""):
+    """Defence (survival). Triggered by an invasion in `look scenario` due within 12 months, or this month's invasion messages
+    (local uprising, barbarian attack, enemies closing / at the door, enemy army attack). Answer: labour priority for the
+    Military sector (soldiers must be staffed) unless it has one, and a tower (150 Dn, 6 workers) beside the largest house group
+    unless the military advisor already counts 2 or more towers. Forts and walls need placements the sites screen does not offer yet."""
+    due = []
+    for y, mo, lo, hi in re.findall(r"Scenario invasion: year (-?\d+) month (\d+), (\d+)-(\d+) soldiers", scenario_text):
+        left = (int(y) - year) * 12 + (int(mo) - month)
+        if 0 <= left <= 12 and int(hi) > 0:
+            due.append((left, int(hi)))
+    msgs = [x for x in new_messages if x["type"] in INVASION_MSGS]
+    if not due and not msgs:
+        return []
+    why = ("invasion of up to %d soldiers in %d months" % (due[0][1], due[0][0])) if due else msgs[0]["name"]
+    out = []
+    if not re.search(r"- Military: priority", labour_text):
+        out.append(Cand("defence (%s): military labour priority" % why, "survival", 0, 0, 100.0, [{"do": "labour", "sector": "military", "priority": 2}]))
+    tw = re.search(r"(\d+) towers", military_text)
+    gs = [g for g in sorted(groups(housing_text), key=lambda g: -g["people"]) if g["xy"]]
+    if gs and not (tw and int(tw[1]) >= 2):
+        x, y = gs[0]["xy"][0]
+        out.append(Cand("defence (%s): tower at (%d,%d)" % (why, x, y), "survival", 150, 6, 50.0, [{"do": "build", "type": "tower", "x": x, "y": y, "reach": True}]))
+    return out
 def crime(overlay_text, x0=0, y0=0):
     """The house with the highest crime risk (5 or more) gets a prefecture beside it (safety)."""
     best = None

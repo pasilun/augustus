@@ -157,6 +157,9 @@ def main():
             hs_g = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
             cands = hands.favour(fav_now, tg.get("Favour", 0), m, last_gift, a.gifts) + hands.labour(lab_t) + (hands.gods(c3(env, "look", "religion"), yearly=(m % 12 == 3), treasury=hs_g[-1]["treasury"] if hs_g else 0) if a.festivals else [])
             cands += hands.curse(new, hs_g[-1]["treasury"] if hs_g else 0, lambda *x: c3(env, "look", *x))
+            if m % 3 == 0 or any(x["kind"] == "invasion" for x in new):       # the scenario's scripted invasions are checked each quarter, enemy messages at once
+                hs_d = hs_g[-1] if hs_g else {"year": 0, "month": 0}
+                cands += hands.defence(c3(env, "look", "scenario"), new, hs_d["year"], hs_d["month"], lab_t, c3(env, "look", "housing"), c3(env, "look", "military"))
             crime_q += sum(1 for x in new if x["kind"] == "crime")
             if m % 3 == 2:
                 grid = scan_map(env, overlay="crime") if crime_q else {}
