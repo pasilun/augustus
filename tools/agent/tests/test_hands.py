@@ -24,6 +24,18 @@ class T(unittest.TestCase):
         urgent = "- Mars: mood 30/100, coverage 100%, wrath bolts 0, 2 months since a festival."
         self.assertEqual(len(hands.gods(urgent, yearly=True, treasury=5000)), 1)   # emergency and yearly name one god: one candidate
         self.assertEqual(len(hands.gods(urgent, treasury=100)), 1)                 # emergency ignores the yearly reserve
+    def test_favour(self):
+        self.assertEqual(hands.favour(None, 45, 6, -99), [])
+        self.assertEqual(hands.favour(60, 45, 5, -99), [])                         # healthy, not the yearly month
+        self.assertEqual(hands.favour(60, 45, 6, -99), [])                         # 60 >= max(40, 55)
+        self.assertEqual(len(hands.favour(50, 45, 6, 5)), 1)                       # yearly: 50 < 55
+        self.assertEqual(len(hands.favour(8, 45, 2, -99)), 1)                      # sentinel
+        self.assertEqual(hands.favour(8, 45, 4, 2), [])                            # sentinel waits 3 months after a gift
+        self.assertEqual(len(hands.favour(8, 45, 6, 5)), 1)                        # sentinel and yearly together: one candidate
+        self.assertEqual(hands.favour(30, 45, 6, -99, gifts=False)[0].orders, [{"do": "gift_best"}])   # no sentinel without gifts; yearly: 30 < 45
+        self.assertEqual(hands.favour(20, 45, 3, -99, gifts=False), [])
+        c = hands.favour(8, 45, 2, -99)[0]
+        self.assertEqual((c.cls, c.cost), ("survival", 0))
     def test_crime(self):
         t = "y 40 ..45..\ny 41 .2.7.."
         c = hands.crime(t, 10, 0)

@@ -24,7 +24,7 @@ Each item: the hand lives in `ap/hands.py`, returns `Cand`s with orders, has a t
 `test_<hand>`, and its old direct code is removed from `autopilot.py`.
 
 - [x] 4.1 `festival`: merge `festival_hand` into `hands.gods` (yearly lowest-mood god plus the mood rule); class survival.
-- [ ] 4.2 `favour`: gift (sentinel at favour <= 25 and the yearly best gift) as candidates; `send_request` stays a monthly standing order in the loop. Class survival.
+- [x] 4.2 `favour`: gift (sentinel at favour <= 25 and the yearly best gift) as candidates; `send_request` stays a monthly standing order in the loop. Class survival.
 - [ ] 4.3 `chains`: `repair_chains` as candidates (raw producer, then workshop, on "fits now, road beside it" plots); class growth.
 - [ ] 4.4 `exports`: export floor replaces `upkeep_trade`'s stop: stop exporting a good houses wait for; resume when stock covers `export_floor_months` of use. Class gating.
 - [ ] 4.5 `imports`: import a missing raw material only when last year's net > 0 and at most one import set per year; class growth.

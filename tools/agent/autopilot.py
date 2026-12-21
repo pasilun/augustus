@@ -308,16 +308,11 @@ def main():
         if m % 3 == 0 and ppl is not None:
             last_people = ppl
         fav_now = rt["favour"][0] if rt.get("favour") else None
-        if a.gifts and fav_now is not None and fav_now <= 25 and m - last_gift >= 3:   # sentinel: Caesar's army comes at favour <= 10
-            for size in ("lavish", "generous", "modest"):
-                r = act(env, [{"do": "gift", "size": size}])
-                if "sent" in r.lower() or ("gift" in r.lower() and "refus" not in r.lower() and "savings" not in r.lower()):
-                    last_gift = m; inc_log.write(json.dumps({"m": m, "hand": "favour gift " + size, "favour": fav_now}) + "\n"); break
         if a.hands:
             # hands as candidates: labour priority and gods every month; crime and health every quarter; the arbiter picks
             lab_t = c3(env, "look", "labour")
             hs_g = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
-            cands = hands.labour(lab_t) + (hands.gods(c3(env, "look", "religion"), yearly=(m % 12 == 3), treasury=hs_g[-1]["treasury"] if hs_g else 0) if a.festivals else [])
+            cands = hands.favour(fav_now, tg.get("Favour", 0), m, last_gift, a.gifts) + hands.labour(lab_t) + (hands.gods(c3(env, "look", "religion"), yearly=(m % 12 == 3), treasury=hs_g[-1]["treasury"] if hs_g else 0) if a.festivals else [])
             crime_q += sum(1 for x in new if x["kind"] == "crime")
             if m % 3 == 2:
                 grid = scan_map(env, overlay="crime") if crime_q else {}
@@ -334,7 +329,14 @@ def main():
                 led_h = {"treasury": hs_h[-1]["treasury"] if hs_h else 0, "unemployed": int(un[1]) if un else 0, "last_net": None}
                 dec = arbiter.choose(cands, led_h, DIRECTIVE)
                 for c in dec["picks"]:
-                    r = act(env, c.orders)
+                    if c.orders and c.orders[0].get("do") == "gift_best":       # largest gift Caesar's savings allow
+                        r = ""
+                        for size in (("lavish", "generous", "modest") if a.gifts else ("modest",)):
+                            r = act(env, [{"do": "gift", "size": size}])
+                            if "sent" in r.lower() or ("gift" in r.lower() and "refus" not in r.lower() and "savings" not in r.lower()):
+                                last_gift = m; break
+                    else:
+                        r = act(env, c.orders)
                     fixes.write(json.dumps({"q": m // 3, "kind": "hand", "key": c.name, "outcome": r.strip()[:100]}) + "\n"); fixes.flush()
                 decl.write(json.dumps({**arbiter.log_line(m // 3, led_h, dec), "hands": True}) + "\n"); decl.flush()
         for x in new:
@@ -356,13 +358,6 @@ def main():
             with open(os.path.join(a.dir, "diag-year%d.txt" % (m // 12)), "w") as df:
                 for sc in ("housing", "supply", "stores", "labour", "risk", "finance", "trade", "population"):
                     df.write("##### " + sc + "\n" + "\n".join(c3(env, "look", sc).splitlines()[:45]) + "\n")
-        if m % 12 == 6:      # favour below its target (or 40): the best gift the savings allow, once a year
-            fav = re.search(r"Favour (\d+)/", c3(env, "look", "ratings"))
-            if fav and int(fav[1]) < max(40, tg.get("Favour", 0) + (10 if a.gifts else 0)):
-                for size in (("lavish", "generous", "modest") if a.gifts else ("modest",)):
-                    r = act(env, [{"do": "gift", "size": size}])
-                    if "sent" in r.lower() or "gift" in r.lower() and "refus" not in r.lower() and "savings" not in r.lower():
-                        break
         if not a.no_build and not hold and m % 3 == 1:
             n = repair_chains(env, tried, True); built += n; print("m", m, "chains", n, len(tried), flush=True)
         if m % 12 == 9 and a.finance and not a.no_build and not hold:

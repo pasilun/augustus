@@ -32,6 +32,22 @@ def gods(text, yearly=False, treasury=None, yearly_reserve=1200, months_since_li
             out.append(Cand("festival %s (yearly, mood %d)" % (god, mood), "survival", 250, 0, 100.0 - mood,
                             [{"do": "festival", "god": god.lower(), "size": "small"}]))
     return out
+GIFT_SIZES = ("lavish", "generous", "modest")
+def favour(fav, target, month, last_gift, gifts=True):
+    """Gifts (survival). Caesar's army comes at favour <= 10. Sentinel: favour <= 25 and no gift in the last 3 months. Yearly
+    (month % 12 == 6): favour under max(40, target + 10) (with gifts off: max(40, target)). The order {"do": "gift_best"} is
+    run by the loop as the largest of lavish, generous, modest that Caesar's savings allow; gifts are paid from his savings,
+    not the treasury, so cost is 0."""
+    if fav is None:
+        return []
+    why = None
+    if gifts and fav <= 25 and month - last_gift >= 3:
+        why = "sentinel"
+    elif month % 12 == 6 and fav < max(40, (target or 0) + (10 if gifts else 0)):
+        why = "yearly"
+    if not why:
+        return []
+    return [Cand("gift (favour %d, %s)" % (fav, why), "survival", 0, 0, 100.0 - fav, [{"do": "gift_best"}])]
 def crime(overlay_text, x0=0, y0=0):
     """The house with the highest crime risk (5 or more) gets a prefecture beside it (safety)."""
     best = None

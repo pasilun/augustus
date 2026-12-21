@@ -14,7 +14,7 @@ def main():
     d = base + "/drill-ceres"; h = hist(d); a = acts(d)
     res.append(("ceres mood 5: a festival for ceres within 12 months, no wipe", '"god": "ceres"' in a and h[-1]["people"] > 0.8 * h[0]["people"]))
     d = base + "/drill-favour"; ii = incs(d); L = [json.loads(l) for l in open(d + "/ledger.jsonl")]
-    res.append(("favour 8: favour 20 or more within 9 months, at most one Caesar army", max(r["favour"] for r in L if r["m"] <= 9) >= 20 and sum(1 for i in ii if i.get("msg", "") == "Caesar's army attacks") <= 1))
+    res.append(("favour 8: favour 20 or more within 9 months, at most one Caesar army", max(r["favour"] for r in L if 3 <= r["m"] <= 9) >= 20 and sum(1 for i in ii if i.get("msg", "") == "Caesar's army attacks") <= 1))
     d = base + "/drill-broke"; h = hist(d); a = acts(d)
     res.append(("treasury -3000: no new building while below the reserve, not in debt after a year", h[12]["treasury"] > 0 and '"do": "build"' not in a.split("\n")[2 if a else 0]))
     d = base + "/drill-attack"; h = hist(d); ii = incs(d)
