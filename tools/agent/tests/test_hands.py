@@ -175,6 +175,17 @@ class T(unittest.TestCase):
         self.assertEqual(d["hands_off"], ["fire_collapse"]); self.assertEqual(bad, [])
         self.assertEqual(directive.validate({"hands_off": []})[0]["hands_off"], [])
         self.assertEqual(directive.validate({"hands_off": "x"})[1], ["hands_off must be a list of hand names"])
+    def test_water(self):
+        txt = ("- 5 houses, 30 people: This house cannot evolve, as it does not have access to even the most primitive of water supplies\n  Houses at (10,10), (11,11)\n"
+               "- 20 houses, 600 people: This house needs a fountain to evolve.\n  Houses at (50,50)\n"
+               "- 9 houses, 90 people: This house cannot evolve, as it does not have access to even the most primitive of water supplies\n  Houses at (70,70)")
+        c = hands.water(txt, set(), {}, 4, 10)
+        self.assertEqual([x.orders[0]["xys"] for x in c], [[(70, 70)], [(10, 10), (11, 11)]])      # largest group first
+        self.assertTrue(all(x.cls == "survival" and x.orders[0]["opts"] == ["well"] and x.cost == 5 for x in c))
+        keys = [x.orders[0]["key"] for x in hands.services(txt, set(), {}, 4, 10)]
+        self.assertEqual(len(keys), 1)                                                              # services leave the no-water groups to water()
+        self.assertEqual(len(hands.water(txt, {(c[0].orders[0]["key"], 70, 70, 0)}, {}, 4, 10)), 1)  # tried anchor dropped
+        self.assertEqual(hands.water("- 5 houses, 30 people: wants a market\n  Houses at (1,1)", set(), {}, 4, 10), [])
     def test_crime(self):
         t = "y 40 ..45..\ny 41 .2.7.."
         c = hands.crime(t, 10, 0)

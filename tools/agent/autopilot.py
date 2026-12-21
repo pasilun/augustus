@@ -185,6 +185,8 @@ def main():
                 cands += hands.jobs(lambda *x: c3(env, "look", *x), hs_p[-1]["treasury"] if hs_p else 0, a.reserve)
                 cands += hands.housing(lambda *x: c3(env, "look", *x), lambda: scan_map(env), tried_strips, tg.get("Population", 0),
                                        hs_p[-1].get("mood", 0) if hs_p else 0, hs_p[-1]["treasury"] if hs_p else 0, books(env), a.reserve)
+            if m % 3 == 0 and not a.no_build:
+                cands += hands.water(c3(env, "look", "housing"), tried, banned, m // 3, m)
             if m % 3 == 2 and not a.no_build and "fire_collapse" not in DIRECTIVE["hands_off"]:
                 cands += hands.fire_collapse(lambda *x: c3(env, "look", *x), tried_safety, m // 3, hs_g[-1]["treasury"] if hs_g else 0)
             if m % 12 == 9 and a.finance and not a.no_build and not hold:
@@ -209,6 +211,10 @@ def main():
                             r = act(env, [{"do": "gift", "size": size}])
                             if "sent" in r.lower() or ("gift" in r.lower() and "refus" not in r.lower() and "savings" not in r.lower()):
                                 last_gift = m; break
+                    elif c.orders and c.orders[0].get("do") == "want":           # a build want: dry-run, build, remembered for judge()
+                        b_, r_ = run_want(env, fixes, pending, m // 3, m, tried, banned, c.orders[0], None)
+                        built += b_; refused += r_
+                        r = "built %d, refused %d" % (b_, r_)
                     elif c.orders and c.orders[0].get("do") == "first_of":       # the first order the game accepts
                         r = ""
                         for o_ in c.orders[0]["orders"]:

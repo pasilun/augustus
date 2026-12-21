@@ -61,3 +61,4 @@ res/augustus.icns
 
 # Empire fork: AI keys must never be committed
 keys.json
+__pycache__/

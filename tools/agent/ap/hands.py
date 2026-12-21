@@ -197,6 +197,19 @@ def groups(text):
         elif cur is not None and "Houses at" in ln:
             cur["xy"] = [(int(a), int(b)) for a, b in re.findall(r"\((\d+),(\d+)\)", ln)]
     return out
+WATER_NONE = "primitive of water"
+def water(housing_text, tried, banned, q, m):
+    """Water (survival): houses that 'do not have access to even the most primitive of water supplies' will decline and
+    the city's health with them: a well beside the largest such group. Groups that only need better water (a fountain to
+    evolve) stay with services (gating)."""
+    out = []
+    for g in sorted(groups(housing_text), key=lambda g: -g["people"]):
+        if WATER_NONE in g["need"].lower() and g["xy"]:
+            c = _want(g["people"], "water-" + g["need"][:30], ["well"], g["xy"], "service", tried, banned, q, m)
+            if c:
+                c.cls = "survival"; c.cost = 5; c.name = "water: " + c.name
+                out.append(c)
+    return out
 def _want(people, key, opts, xys, kind, tried, banned, q, m):
     """One build want as a candidate, or None when every anchor was tried this two years or is banned after a failed outcome."""
     live = [(x, y) for (x, y) in xys[:3]
@@ -214,6 +227,8 @@ def services(housing_text, tried, banned, q, m, ent=True):
     out = []
     for g in [g for g in sorted(groups(housing_text), key=lambda g: -g["people"]) if g["xy"]]:
         need = g["need"].lower()
+        if WATER_NONE in need:
+            continue                       # houses with no water at all are the water hand's (survival)
         if "entertainment" in need and ent:
             c = _want(g["people"], "entertainment", ["amphitheater", "actor_colony", "gladiator_school", "theater"], g["xy"], "entertainment", tried, banned, q, m)
         else:
