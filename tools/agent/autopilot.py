@@ -307,15 +307,8 @@ def main():
             cult0 = culture_now(rat)
             judge(pending, fixes, q, groups(h), cult0, stats, banned)
             cands = hands.services(h, tried, banned, q, m, a.ent)
-            gs = [g for g in sorted(groups(h), key=lambda g: -g["people"]) if g["xy"]]
-            rl = rat.lower()           # culture is a win criterion: aim at what the advisor names (moves to hands.culture in 4.9)
-            cm = re.search(r"culture (\d+)/(\d+)", rl)
-            if a.culture and gs and cm and int(cm[1]) < int(cm[2]):
-                for word, b in (("academ", "academy"), ("librar", "library"), ("school", "school"), ("theat", "theater"), ("temple", "temple_mercury"), ("religio", "temple_neptune")):
-                    if word in rl.split("culture", 1)[1][:200]:
-                        c = hands._want(1, "cult-" + b, [b], gs[0]["xy"], "culture", tried, banned, q, m)
-                        if c:
-                            cands.append(c)
+            if a.culture:
+                cands += hands.culture(rat, h, tried, banned, q, m)
             remaining = budget
             led_now = {"treasury": tre_hist[-1], "unemployed": 99, "last_net": bk[2] if bk and bk[2] < -300 else 0}   # net >= -300 counts as break-even
             for _ in range(12):

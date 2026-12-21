@@ -222,6 +222,24 @@ def services(housing_text, tried, banned, q, m, ent=True):
         if c:
             out.append(c)
     return out
+CULTURE_WORDS = (("academ", "academy"), ("librar", "library"), ("school", "school"), ("theat", "theater"),
+                 ("temple", "temple_mercury"), ("religio", "temple_neptune"))
+def culture(ratings_text, housing_text, tried, banned, q, m):
+    """Culture is a win criterion (growth): when it is under its target, build what the ratings advisor names in its reason
+    (academy, library, school, theater, temple), anchored at the largest stuck housing group. One candidate per named building."""
+    rl = ratings_text.lower()
+    cm = re.search(r"culture (\d+)/(\d+)", rl)
+    gs = [g for g in sorted(groups(housing_text), key=lambda g: -g["people"]) if g["xy"]]
+    if not (gs and cm and int(cm[1]) < int(cm[2])):
+        return []
+    reason = rl.split("culture", 1)[1][:200]
+    out = []
+    for word, b in CULTURE_WORDS:
+        if word in reason:
+            c = _want(1, "cult-" + b, [b], gs[0]["xy"], "culture", tried, banned, q, m)
+            if c:
+                out.append(c)
+    return out
 def crime(overlay_text, x0=0, y0=0):
     """The house with the highest crime risk (5 or more) gets a prefecture beside it (safety)."""
     best = None

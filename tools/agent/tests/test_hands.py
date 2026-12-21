@@ -119,6 +119,16 @@ class T(unittest.TestCase):
         for city in ("Lugdunum", "Tarsus", "Valentia"):                                                                      # real screens: every candidate is well formed
             for x in hands.services(open(os.path.join(fx, city + ".housing.txt")).read(), set(), {}, 0, 0):
                 self.assertTrue(x.orders[0]["xys"] and x.orders[0]["opts"])
+    def test_culture(self):
+        hou = "- 20 houses, 600 people: needs more religious coverage.\n  Houses at (10,10), (11,11)"
+        rat = "- Culture 40/65: You have too few theaters working in your city. A library would also help.\n- Prosperity 38/50: x"
+        c = hands.culture(rat, hou, set(), {}, 4, 10)
+        self.assertEqual(sorted(x.orders[0]["opts"][0] for x in c), ["library", "theater"])
+        self.assertTrue(all(x.cls == "growth" and x.orders[0]["kind"] == "culture" and x.orders[0]["xys"] == [(10, 10), (11, 11)] for x in c))
+        self.assertEqual(hands.culture(rat.replace("40/65", "70/65"), hou, set(), {}, 4, 10), [])      # target met
+        self.assertEqual(hands.culture(rat, "- nothing stuck", set(), {}, 4, 10), [])                   # no group to anchor at
+        self.assertEqual(len(hands.culture(rat, hou, {("cult-theater", 10, 10, 0), ("cult-theater", 11, 11, 0)}, {}, 4, 10)), 1)   # theater anchors all tried
+        self.assertEqual(hands.culture("- Culture 40/65: nothing named", hou, set(), {}, 4, 10), [])
     def test_crime(self):
         t = "y 40 ..45..\ny 41 .2.7.."
         c = hands.crime(t, 10, 0)
