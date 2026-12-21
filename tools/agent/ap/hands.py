@@ -48,6 +48,30 @@ def favour(fav, target, month, last_gift, gifts=True):
     if not why:
         return []
     return [Cand("gift (favour %d, %s)" % (fav, why), "survival", 0, 0, 100.0 - fav, [{"do": "gift_best"}])]
+CHAINS = {"Pottery": ("clay_pit", "pottery_workshop"), "Oil": ("olives_farm", "oil_workshop"),
+          "Furniture": (None, "furniture_workshop"), "Weapons": ("iron_mine", "weapons_workshop")}
+def _site(look, name):
+    for ln in look("sites", name).splitlines():
+        m = re.match(r"- \((\d+),(\d+)\): fits now, road beside it", ln)
+        if m:
+            return int(m[1]), int(m[2])
+    return None
+def chains(look, tried):
+    """A good that houses use and the city makes none of (growth): the raw producer first, then the workshop, each on a plot
+    with a road beside it. `tried` is a set of (good, building) the loop has already built or refused for a reason other than money."""
+    out = []
+    for ln in look("supply").splitlines():
+        m = re.match(r"- (\w+): raw \w+ \((\d+) producers.*?; (\d+) workshops", ln)
+        if not m or m[1] not in CHAINS or "HOUSES USE IT" not in ln:
+            continue
+        raw, work = CHAINS[m[1]]
+        for need, b in ((int(m[2]) == 0 and "the land has none" not in ln, raw), (int(m[3]) == 0, work)):
+            if need and b and (m[1], b) not in tried:
+                xy = _site(look, b)
+                if xy:
+                    out.append(Cand("chain %s: %s at (%d,%d)" % (m[1], b, xy[0], xy[1]), "growth", 60, 0, 5.0,
+                                    [{"do": "build", "what": b, "x": xy[0], "y": xy[1]}], key=(m[1], b)))
+    return out
 def crime(overlay_text, x0=0, y0=0):
     """The house with the highest crime risk (5 or more) gets a prefecture beside it (safety)."""
     best = None

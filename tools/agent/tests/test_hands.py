@@ -36,6 +36,18 @@ class T(unittest.TestCase):
         self.assertEqual(hands.favour(20, 45, 3, -99, gifts=False), [])
         c = hands.favour(8, 45, 2, -99)[0]
         self.assertEqual((c.cls, c.cost), ("survival", 0))
+    def test_chains(self):
+        sup = "- Pottery: raw clay (0 producers, 0 stock); 0 workshops; HOUSES USE IT\n- Oil: raw olives (2 producers, 5 stock); 0 workshops; HOUSES USE IT\n- Wine: raw vines (0 producers); 0 workshops; HOUSES USE IT\n- Weapons: raw iron (0 producers, the land has none); 0 workshops; HOUSES USE IT"
+        sites = "- (10,12): fits now, road beside it\n- (30,30): needs a road"
+        def look(*a):
+            return sup if a[0] == "supply" else sites if a[0] == "sites" else ""
+        c = hands.chains(look, set())
+        names = sorted(x.key for x in c)
+        self.assertEqual(names, [("Oil", "oil_workshop"), ("Pottery", "clay_pit"), ("Pottery", "pottery_workshop"), ("Weapons", "weapons_workshop")])
+        self.assertEqual(c[0].orders[0], {"do": "build", "what": c[0].key[1], "x": 10, "y": 12}); self.assertEqual(c[0].cls, "growth")
+        c2 = hands.chains(look, {("Pottery", "clay_pit"), ("Pottery", "pottery_workshop")})
+        self.assertEqual(sorted(x.key for x in c2), [("Oil", "oil_workshop"), ("Weapons", "weapons_workshop")])
+        self.assertEqual(hands.chains(lambda *a: sup if a[0] == "supply" else "- (3,3): needs a road", set()), [])   # no site with a road beside it
     def test_crime(self):
         t = "y 40 ..45..\ny 41 .2.7.."
         c = hands.crime(t, 10, 0)

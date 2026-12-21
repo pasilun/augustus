@@ -11,6 +11,7 @@ class Cand:
     gain: float = 1.0             # expected gain, any unit, compared inside a class
     orders: list = field(default_factory=list)
     land_hurts: bool = False      # lowers desirability of a stuck housing group
+    key: tuple = None             # what the loop remembers once this was tried (e.g. a chain step), None if nothing
 def choose(cands, ledger, directive):
     """ledger needs: treasury, unemployed, last_net (None unknown). Returns {'picks': [...], 'rejected': [(name, reason)]}."""
     d = directive

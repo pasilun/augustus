@@ -42,32 +42,12 @@ def groups(text):
         elif cur is not None and "Houses at" in ln:
             cur["xy"] = [(int(a), int(b)) for a, b in re.findall(r"\((\d+),(\d+)\)", ln)]
     return out
-CHAINS = {"Pottery": ("clay_pit", "pottery_workshop"), "Oil": ("olives_farm", "oil_workshop"),
-          "Furniture": (None, "furniture_workshop"), "Weapons": ("iron_mine", "weapons_workshop")}
 def site(env, name):
     for ln in c3(env, "look", "sites", name).splitlines():
         m = re.match(r"- \((\d+),(\d+)\): fits now, road beside it", ln)
         if m:
             return int(m[1]), int(m[2])
     return None
-def repair_chains(env, tried, treasury_ok):
-    """A good that houses use and the city makes none of: raw producer first, then the workshop, on plots with a road beside them."""
-    done = 0
-    for ln in c3(env, "look", "supply").splitlines():
-        m = re.match(r"- (\w+): raw \w+ \((\d+) producers.*?; (\d+) workshops", ln)
-        if not m or m[1] not in CHAINS or "HOUSES USE IT" not in ln or not treasury_ok:
-            continue
-        raw, work = CHAINS[m[1]]
-        for need, b in ((int(m[2]) == 0 and "the land has none" not in ln, raw), (int(m[3]) == 0, work)):
-            if need and b and (m[1], b) not in tried:
-                xy = site(env, b)
-                if xy:
-                    r = act(env, [{"do": "build", "what": b, "x": xy[0], "y": xy[1]}])
-                    ok = "built" in r
-                    if ok or "not enough money" not in r:
-                        tried.add((m[1], b))
-                    done += ok
-    return done
 def upkeep_trade(env, treasury, reserve, imports=False):
     """A raw material the land lacks, which a route sells, with idle workshops waiting for it: import it (manual-import-cap: with an amount).
     Food short and a route sells food: import that too. Returns the goods set."""
@@ -284,7 +264,7 @@ def main():
     json.dump(tg, open(os.path.join(a.dir, "targets.json"), "w"))
     ACTLOG[0] = open(os.path.join(a.dir, "actions.jsonl"), "a")
     built, refused, log = 0, 0, open(os.path.join(a.dir, "autopilot.jsonl"), "a")
-    tried = set(); tre_hist = []; tried_strips = set(); tried_safety = {}
+    tried = set(); tre_hist = []; tried_strips = set(); tried_safety = {}; tried_chain = set()
     fixes = open(os.path.join(a.dir, "fixes.jsonl"), "a"); pending, stats, banned = [], {}, {}
     act(env, [{"do": "salary", "rank": 0}])
     hold = False
@@ -323,6 +303,8 @@ def main():
                     cands += hands.crime("y%d %s%s" % (worst[2], "." * worst[1], worst[0]))
                 gs_h = groups(c3(env, "look", "housing"))
                 cands += hands.health(c3(env, "look", "health"), sum(1 for x in new if x["name"] == "sickness"), gs_h[0]["xy"][0] if gs_h and gs_h[0]["xy"] else None)
+            if m % 3 == 1 and not a.no_build and not hold:
+                cands += hands.chains(lambda *x: c3(env, "look", *x), tried_chain)
             if cands:
                 hs_h = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
                 un = re.search(r"(\d+) unemployed", lab_t)
@@ -337,6 +319,9 @@ def main():
                                 last_gift = m; break
                     else:
                         r = act(env, c.orders)
+                    if c.key is not None and ("built" in r or "not enough money" not in r):   # a chain step: built, or refused for a lasting reason
+                        tried_chain.add(c.key)
+                        built += 1 if "built" in r else 0
                     fixes.write(json.dumps({"q": m // 3, "kind": "hand", "key": c.name, "outcome": r.strip()[:100]}) + "\n"); fixes.flush()
                 decl.write(json.dumps({**arbiter.log_line(m // 3, led_h, dec), "hands": True}) + "\n"); decl.flush()
         for x in new:
@@ -358,8 +343,6 @@ def main():
             with open(os.path.join(a.dir, "diag-year%d.txt" % (m // 12)), "w") as df:
                 for sc in ("housing", "supply", "stores", "labour", "risk", "finance", "trade", "population"):
                     df.write("##### " + sc + "\n" + "\n".join(c3(env, "look", sc).splitlines()[:45]) + "\n")
-        if not a.no_build and not hold and m % 3 == 1:
-            n = repair_chains(env, tried, True); built += n; print("m", m, "chains", n, len(tried), flush=True)
         if m % 12 == 9 and a.finance and not a.no_build and not hold:
             fin = c3(env, "look", "finance")
             t = re.search(r"tax (\d+)% \((\d+)% of people registered", fin)
