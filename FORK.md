@@ -2584,3 +2584,7 @@ All 5 items of PLAN.md step 5; `python3 tools/agent/gate.py 5` prints `STEP 5: P
 
 `python3 tools/agent/gate.py 6` prints `STEP 6: PASS`. New drill kinds in `src/fork/controls.c` (only with `FORK_DRILLS=1`): food (empty granaries), fire_risk, damage_risk, mood, health, destroy (type, count), invasion. `drills.sh` runs 15 drills on Lugdunum (2 years, 5 at a time, about 6 minutes in all); `drillscore.py` prints the expected answer and PASS/FAIL, `--gate` requires every FAIL in PLAN.md "Known gaps".
 Result 12 of 15 pass: all five gods (festival, no wipe), favour, food, water (wells built), fire, crime, labour, money. Fail: collapse (19% lost, the fire/collapse hand is off by directive), health (26% lost, debt), defence (31% lost, debt). Money is inert (Rome's rescue). The labour drill first collapsed 48 houses and left 929 people; it now collapses 6.
+
+## Step 7 done (21 December)
+
+Bench s9 (default flags, 10 years): five saves TOTAL 18 over 5 runs (s8 16), six saves with Mediolanum 09-12 18-22 TOTAL 22 over 6, no debt, no collapse, no population fall. Points gained: prosperity on Syracusae (0 to 25) and Valentia (50 to 65); Lugdunum fell to -222 treasury and house level 7.25 (s8 7.72), not scored. A first sixth-save run was invalid (a leftover game wrote into its folder); `apscore.py` now refuses such a run. 7.2: fire/collapse hand on scored 15 (s10), so no default changed.

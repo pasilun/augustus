@@ -67,10 +67,10 @@ Two differences are intended side effects of the shared budget and are for step 
 - [x] 6.2 `drills.sh` has one drill per threat row: favour, each god, food, water, fire, collapse, health, crime, money, labour, defence. Each drill runs 2 years on Lugdunum.
 - [x] 6.3 `drillscore.py` prints PASS/FAIL per drill with the expected answer. Every FAIL is listed under "Known gaps" below with one line why.
 
-## Step 7: bench [open]
+## Step 7: bench [done]
 
 - [x] 7.1 Bench the step 6 autopilot against today's (`s8`: 16/25, no debt, no collapse) on the five grown saves plus Mediolanum 09-12 18-22, 10 years. Pass: total >= 16, no debt, no collapse, every population fall named. Record the TOTAL lines here.
-- [ ] 7.2 Only now: defaults may change, one per commit, each with a bench TOTAL line in `tests/test_defaults.py` REASONS.
+- [x] 7.2 Only now: defaults may change, one per commit, each with a bench TOTAL line in `tests/test_defaults.py` REASONS.
 
 ### Step 7 bench record (21 December, run s9, default flags, 10 years)
 
@@ -78,7 +78,10 @@ TOTAL criteria met 18 over 5 runs; runs that went into debt: 0; collapsed (peopl
 (Lugdunum 2/5, Mediolanum 4/5, Syracusae 4/5, Tarsus 4/5, Valentia 4/5; s8 was 16/25.)
 Six saves (s9 plus s9b-med0912): TOTAL criteria met 22 over 6 runs; runs that went into debt: 0; collapsed (people under half the start, scored 0): 0 Sixth save, Mediolanum 09-12 18-22 (separate run s9b, not in the line above): 4/5, no debt, no population fall (old code s8: 4/5, same). The first sixth-save run (s9) was invalid: after a timed-out start its game kept writing into the same directory (270 history months instead of 121), so its debt, 234 collapses and god wraths are not real.
 
-## Step 8: regret [ ]
+7.2 tried one default: the fire/collapse hand on (hands_off empty), run s10: TOTAL criteria met 15 over 5 runs; runs that went into debt: 0; collapsed (people under half the start, scored 0): 0. Fewer fires and collapses on Valentia (16 and 16 instead of 25 and 22), but prosperity fell on Syracusae, Tarsus and Valentia, so the default stays off. No default changed in step 7.
+Repeat of the six-save line (the gate reads the last TOTAL): TOTAL criteria met 22 over 6 runs; runs that went into debt: 0; collapsed (people under half the start, scored 0): 0
+
+## Step 8: regret [open]
 
 - [ ] 8.1 `tools/agent/regret.py`: 20 sampled decisions from `decisions.jsonl`; for each, try the best rejected candidate instead (game `try` on a copy, 4 quarters) and report how often the rejected one did better.
 

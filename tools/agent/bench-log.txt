@@ -1,1 +1,2 @@
 2026-12-21 s9 "" 10 reason: step 7
+2026-12-21 s10 "--directive /tmp/nm/dir-fc.json" 10 reason: 7.2 fire_collapse on
