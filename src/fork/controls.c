@@ -15,6 +15,11 @@
 #include "city/emperor.h"
 #include "city/gods.h"
 #include "city/ratings.h"
+#include "city/sentiment.h"
+#include "city/health.h"
+#include "building/destruction.h"
+#include "building/granary.h"
+#include "scenario/invasion.h"
 #include "city/festival.h"
 #include "city/finance.h"
 #include "city/labor.h"
@@ -993,8 +998,44 @@ int controls_execute(const char *answer, char *report, size_t size)
                 } else if (strcmp(kind, "caesar_attack") == 0) {
                     city_emperor_force_attack(value ? value : 1);
                     append(report, size, "- drill: Caesar's army of size %d sent.\n", value ? value : 1);
+                } else if (strcmp(kind, "food") == 0) { // empty every granary
+                    int taken = 0;
+                    for (int i = 1; i < building_count(); i++) {
+                        building *b = building_get(i);
+                        if (b->state == BUILDING_STATE_IN_USE && b->type == BUILDING_GRANARY) {
+                            for (resource_type r = RESOURCE_MIN_FOOD; r < RESOURCE_MAX_FOOD; r++) {
+                                taken += building_granary_try_remove_resource(b, r, 32000);
+                            }
+                        }
+                    }
+                    append(report, size, "- drill: granaries emptied (%d loads taken).\n", taken);
+                } else if (strcmp(kind, "fire_risk") == 0 || strcmp(kind, "damage_risk") == 0) { // every working building to `value`
+                    int n = 0, fire = kind[0] == 'f';
+                    for (int i = 1; i < building_count(); i++) {
+                        building *b = building_get(i);
+                        if (b->state == BUILDING_STATE_IN_USE && !b->house_size) {
+                            if (fire) b->fire_risk = value; else b->damage_risk = value;
+                            n++;
+                        }
+                    }
+                    append(report, size, "- drill: %s of %d buildings set to %d.\n", kind, n, value);
+                } else if (strcmp(kind, "mood") == 0) { // everybody's mood changes by value (a crash breeds crime)
+                    city_sentiment_change_happiness(value);
+                    append(report, size, "- drill: mood changed by %d.\n", value);
+                } else if (strcmp(kind, "health") == 0) {
+                    city_health_set(value);
+                    append(report, size, "- drill: city health set to %d.\n", value);
+                } else if (strcmp(kind, "destroy") == 0) { // `count` buildings of building type `type` collapse (a reservoir: water; a house: fewer workers)
+                    int type = json_int(order, "type", 0), done = 0;
+                    for (int k = 0; k < json_int(order, "count", 1); k++) {
+                        if (building_destroy_first_of_type(type)) done++;
+                    }
+                    append(report, size, "- drill: %d buildings of type %d collapsed.\n", done, type);
+                } else if (strcmp(kind, "invasion") == 0) { // an enemy army of `value` soldiers now
+                    scenario_invasion_start_from_console(INVASION_TYPE_ENEMY_ARMY, value ? value : 20, json_int(order, "point", 0));
+                    append(report, size, "- drill: enemy army of %d sent.\n", value ? value : 20);
                 } else {
-                    append(report, size, "- drill: kinds are god_mood (god 0-4, value), favour, treasury (change), caesar_attack (size).\n");
+                    append(report, size, "- drill: kinds are god_mood (god 0-4, value), favour, treasury (change), caesar_attack (size), food, fire_risk, damage_risk (value), mood (change), health (value), destroy (type, count), invasion (value, point).\n");
                 }
             }
         } else if (strcmp(what, "tax") == 0 || strcmp(what, "wages") == 0 || strcmp(what, "repair") == 0) {

@@ -63,7 +63,7 @@ Two differences are intended side effects of the shared budget and are for step 
 
 ## Step 6: drills [open]
 
-- [ ] 6.1 Drill kinds added (C, `FORK_DRILLS=1` only): empty granaries, raise fire risk, raise crime, cut water (destroy one reservoir), set unemployment (demolish a workshop), an invasion now.
+- [x] 6.1 Drill kinds added (C, `FORK_DRILLS=1` only): empty granaries, raise fire risk, raise crime, cut water (destroy one reservoir), set unemployment (demolish a workshop), an invasion now.
 - [ ] 6.2 `drills.sh` has one drill per threat row: favour, each god, food, water, fire, collapse, health, crime, money, labour, defence. Each drill runs 2 years on Lugdunum.
 - [ ] 6.3 `drillscore.py` prints PASS/FAIL per drill with the expected answer. Every FAIL is listed under "Known gaps" below with one line why.
 
