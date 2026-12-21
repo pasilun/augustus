@@ -81,14 +81,63 @@ Six saves (s9 plus s9b-med0912): TOTAL criteria met 22 over 6 runs; runs that we
 7.2 tried one default: the fire/collapse hand on (hands_off empty), run s10: TOTAL criteria met 15 over 5 runs; runs that went into debt: 0; collapsed (people under half the start, scored 0): 0. Fewer fires and collapses on Valentia (16 and 16 instead of 25 and 22), but prosperity fell on Syracusae, Tarsus and Valentia, so the default stays off. No default changed in step 7.
 Repeat of the six-save line (the gate reads the last TOTAL): TOTAL criteria met 22 over 6 runs; runs that went into debt: 0; collapsed (people under half the start, scored 0): 0
 
-## Step 8: regret [open]
+## Step 8: build out the city [open]
 
-- [ ] 8.1 `tools/agent/regret.py`: 20 sampled decisions from `decisions.jsonl`; for each, try the best rejected candidate instead (game `try` on a copy, 4 quarters) and report how often the rejected one did better.
+Why (Patrik, 21 December): the goal is an autopilot that grows a city into free land and keeps it running, like a player
+(later the same skill drives a rival city). The win criteria are only the balanced scorecard. Measured on the six bench
+saves: 2,000-7,800 free tiles each, 170-450 of them within 2 tiles of a road (Tarsus 320, room for about 6,400 people at
+insula density), yet in 10 years people moved -13 to +442 because the strip finder never found a place. Insulae hold about
+21 people per tile and villas 10-12 (`c3_model.txt`, ALL HOUSES, max_people), so pushing houses to villas costs people.
+Syracusae's migration is -10% with 19-35% unemployed. Housing blocks are one part; the city needs zones that grow together.
 
-## Step 9: LLM directive [ ]
+Shape: `ap/land.py` (what the map offers), `ap/planner.py` (district layouts as staged plans), `ap/balance.py` (which zone grows
+next), new hands that turn those into candidates. All pure functions on text or the scanned grid, tested on fixtures; only
+the loop calls the game. Every build plan is checked with the game's dry run (`check`) before it is carried out.
 
-- [ ] 9.1 `ap/directive_llm.py`: yearly and on a trigger (a serious incident, a criterion falling), an LLM reads the ledger and incidents and writes the directive JSON only. Validated by `directive.validate`.
-- [ ] 9.2 Judged on the drills, regret and the bench against the default directive; adopted only if it beats the default. Spend under $5 per real-time hour.
+- [ ] 8.1 `ap/land.py`: `survey(grid)` on the scanned map (`loop.scan_map`, letters from the `look map` legend) returns free areas
+  (connected tiles of `.`, `,`, `m`; trees `t` count as clearable at a cost) with bounding box, tile count, tiles in reservoir
+  range (`,`), meadow tiles, tiles within 2 of a road, distance to the nearest house, and nearby rock, trees, water and ruins.
+  `capture.sh grid` saves `test/fork-saves/fixtures/<City>.grid.json` for the five bench saves plus Mediolanum 09-12. The ledger
+  row gains `land` (free, in reservoir range, near road, the best housing area). Test: `tests/test_land.py` on the six grids
+  (Tarsus: 3,802 free, 335 in reservoir range, 320 within 2 of a road, as measured on 21 December).
+- [ ] 8.2 `ap/planner.py`: `district(grid, area, kind)` lays out a housing district as stages of orders: (1) road loop and water
+  (fountain where the land is in reservoir range, else a reservoir with an aqueduct to the nearest one, wells only as a stopgap),
+  (2) house lots (vacant-lot drags), every lot within 2 tiles of a road and 3 or more from industry and farms, (3) market and
+  granary access, a temple, (4) prefecture and engineers' post. Later stages (school, baths, theater, gardens) come from the
+  houses' own needs through `hands.services`. Read the house requirements per level from Augustus' model code and
+  `c3_model.txt` so water and services match what the lots must reach. Test: `tests/test_planner.py` on the grids (every planned
+  tile is free, every lot reaches a road, the fountain range covers the lots, no lot beside industry).
+- [ ] 8.3 `hands.district`: each quarter the next unbuilt stage of the current district, or a new district in the best housing
+  area when `room` is under 10% of people; one candidate per stage, class growth, key ("district", id, stage), cost and workers
+  from the dry run. Remove `hands.housing` and `housing_strip`. Test in `tests/test_hands.py` (`test_district`) with a fake look.
+  Smoke run (not a bench): 2 years on Tarsus places at least one district and the housing screen shows more houses.
+- [ ] 8.4 Supporting zones: `hands.farms` (food months falling or under 3 with farms staffed: farms on the nearest meadow area
+  plus a granary within reach of the district) and `hands.industry` (unemployment over 10% or migration under 0: an industry
+  block of raw producer, workshop and warehouse beside its resource, 6 or more tiles from house lots). `hands.jobs` is removed;
+  `hands.chains` keeps only repairs of existing chains. Tests `test_farms`, `test_industry`.
+- [ ] 8.5 `ap/balance.py`: `needs(row)` ranks housing, jobs, food, services and money from the ledger row (room, unemployed,
+  migration, food months, coverage, net, criteria gaps). Every `Cand` gets a `supplies` tag; the arbiter multiplies `gain` by
+  the need it supplies, so the zone the city lacks grows first. This wires `coverage_floor` (a service under the floor is a need)
+  and `criterion_weights` (the scorecard weights, not a win target). Tests `tests/test_balance.py` on the six fixtures, written by
+  hand: Syracusae jobs first; Tarsus and Valentia housing first; Lugdunum housing and prosperity.
+- [ ] 8.6 House level per district: each district has a role, `insula` or `villa`. `hands.services` does not build what lifts an
+  insula district's houses past grand insula; one villa district is allowed when prosperity is the larger gap and
+  `allow_villas` is true. Wire `festival_months` (gods hand) and `standing_orders` (orders run every month) or remove them; after
+  this item every key of `directive.DEFAULT` is read by the code. Tests.
+- [ ] 8.7 Scorecard bench (the only bench in step 8; items 8.1-8.6 use smoke runs of 1-2 years): `apscore.py` prints
+  `GROWTH people <start sum> to <year-10 sum> over <n> runs; smallest change <+x>%` (the gate reads this exact form). Bench s11 on the five grown saves plus Mediolanum 09-12, 10 years, default flags.
+  Pass: people summed rise 15% or more, every save rises at least 5%, TOTAL criteria met 22 or more over 6 runs, no debt, no
+  collapse. Record the TOTAL and GROWTH lines here. If it falls short, stop and report (the next lever is the game's tryout:
+  play two district plans forward 4 quarters on a copy and keep the better one; Patrik decides).
+
+## Step 9: regret [ ]
+
+- [ ] 9.1 `tools/agent/regret.py`: 20 sampled decisions from `decisions.jsonl`; for each, try the best rejected candidate instead (game `try` on a copy, 4 quarters) and report how often the rejected one did better.
+
+## Step 10: LLM directive [ ]
+
+- [ ] 10.1 `ap/directive_llm.py`: yearly and on a trigger (a serious incident, a criterion falling), an LLM reads the ledger and incidents and writes the directive JSON only. Validated by `directive.validate`.
+- [ ] 10.2 Judged on the drills, regret and the bench against the default directive; adopted only if it beats the default. Spend under $5 per real-time hour.
 
 ## Known gaps
 
@@ -100,6 +149,9 @@ Repeat of the six-save line (the gate reads the last TOTAL): TOTAL criteria met 
 - drill money is inert: Rome's rescue masks debt, so it passes without testing the reserve (same as the old `broke` drill).
 
 ## Ideas, not now
+
+- Drills collapse, health and defence fail (Known gaps); fire, money, food, crime and labour pass without testing much (21 December review).
+- The scenarios' time limits are not on any screen yet.
 
 - Valentia: 16-25 collapses and 23-35 fires per 10 years even with prefects and engineers fully staffed; find why (after step 7).
 - Lugdunum wipe (4,726 people to 0 in one month, s1, unnamed; did not repeat).

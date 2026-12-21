@@ -59,7 +59,26 @@ def step7():
     m = re.findall(r"TOTAL criteria met (\d+) over (\d+) runs; runs that went into debt: (\d+); collapsed.*?: (\d+)", plan)
     return [("bench TOTAL recorded in PLAN.md", bool(m), ""),
             ("total >= 16, no debt, no collapse", bool(m) and int(m[-1][0]) >= 16 and m[-1][2] == "0" and m[-1][3] == "0", str(m[-1]) if m else "")]
-STEPS = {4: step4, 5: step5, 6: step6, 7: step7}
+def step8():
+    h, t = rd("ap/hands.py"), rd("tests/test_hands.py")
+    code = rd("ap/arbiter.py") + rd("ap/loop.py") + h + rd("ap/balance.py")
+    sys.path.insert(0, HERE)
+    from ap import directive
+    out = [("%s exists with its test" % f, bool(rd("ap/%s.py" % f)) and bool(rd("tests/test_%s.py" % f)), "") for f in ("land", "planner", "balance")]
+    out += [("hand %s with test_%s" % (n, n), ("def %s(" % n) in h and ("def test_%s" % n) in t, "") for n in ("district", "farms", "industry")]
+    out.append(("housing strips and hands.jobs removed", "def housing_strip(" not in h and "def jobs(" not in h, ""))
+    dead = [k for k in directive.DEFAULT if k != "note" and ('"%s"' % k) not in code]
+    out.append(("every directive key is read", not dead, "unread: " + ", ".join(dead) if dead else ""))
+    out.append(("land row in the ledger", '"land"' in rd("ap/ledger.py"), ""))
+    plan = rd("PLAN.md")
+    sec = re.search(r"^## Step 8:.*?(?=^## )", plan, re.S | re.M)
+    sec = sec.group(0) if sec else ""
+    m = re.findall(r"TOTAL criteria met (\d+) over (\d+) runs; runs that went into debt: (\d+); collapsed.*?: (\d+)", sec)
+    g = re.findall(r"GROWTH people (\d+) to (\d+) over (\d+) runs; smallest change ([+-]?\d+)%", sec)
+    out.append(("bench TOTAL in step 8: >= 22 over 6, no debt, no collapse", bool(m) and int(m[-1][0]) >= 22 and m[-1][1] == "6" and m[-1][2:] == ("0", "0"), str(m[-1]) if m else ""))
+    out.append(("GROWTH: people +15% summed, every save +5%", bool(g) and int(g[-1][1]) >= 1.15 * int(g[-1][0]) and int(g[-1][3]) >= 5, str(g[-1]) if g else ""))
+    return out
+STEPS = {4: step4, 5: step5, 6: step6, 7: step7, 8: step8}
 def main():
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 0
     if n not in STEPS:

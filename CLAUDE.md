@@ -106,7 +106,9 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
-**Start here (21 December, handover to Sonnet):** the work is the checklist `tools/agent/PLAN.md` (autopilot plan v5, steps 4-9).
+**Start here (21 December, evening):** steps 4-7 of `tools/agent/PLAN.md` are done (bench s9: 22 of 30 criteria on six saves, no debt). Next is step 8, "build out the city" (land survey, district planner, supporting zones, city balance, house level per district, a growth bench); Patrik's aim is an autopilot that grows and runs a city like a player, with the win criteria only as a balanced scorecard. Same rules as below.
+
+**Start here (21 December, handover to Sonnet):** the work is the checklist `tools/agent/PLAN.md` (autopilot plan v5, steps 4-10).
 Read its Rules first and follow them exactly: only the first unchecked item; one item per commit with its test and ticked box;
 new ideas go to "Ideas, not now"; no bench and no default changes before step 7 (`apbench.sh` and `tests/test_defaults.py`
 enforce it); a step ends only when `python3 tools/agent/gate.py N` prints `STEP N: PASS`, then stop and report to Patrik with
