@@ -24,13 +24,13 @@ def items_ticked(step):
     boxes = re.findall(r"^- \[( |x)\] (%d\.\d+)" % step, sec.group(0) if sec else "", re.M)
     open_ = [i for b, i in boxes if b == " "]
     return [("all items of step %d ticked" % step, bool(boxes) and not open_, "open: " + ", ".join(open_) if open_ else "%d items" % len(boxes))]
-HANDS4 = ["gods", "favour", "chains", "exports", "imports", "housing", "jobs", "services", "culture", "tax", "safety", "water", "food", "curse", "defence"]
+HANDS4 = ["gods", "favour", "chains", "exports", "imports", "housing", "jobs", "services", "culture", "tax", "fire_collapse", "water", "food", "curse", "defence"]
 OLD = ["festival_hand(", "repair_chains(", "upkeep_trade(", "population_hands(", "forum_near_uncovered(", "safety_hand(",
-       '"do": "gift"', '"do": "tax"', '"do": "festival"']
+       '"do": "tax"', '"do": "festival"']     # '"do": "gift"' may appear once: the executor turns the candidate gift_best into a gift
 def step4():
     h, t, a = rd("ap/hands.py"), rd("tests/test_hands.py"), rd("autopilot.py") + rd("ap/loop.py")
     out = [("hand %s in hands.py with test_%s" % (n, n), ("def %s(" % n) in h and ("def test_%s" % n) in t, "") for n in HANDS4]
-    left = [o for o in OLD if o in a]
+    left = [o for o in OLD if o in a] + (['"do": "gift" x%d' % a.count('"do": "gift"')] if a.count('"do": "gift"') != 1 else [])
     out.append(("no direct hand code in the loop", not left, "still there: " + ", ".join(left) if left else ""))
     out.append(("hands never call act", "act(" not in h, ""))
     return out
