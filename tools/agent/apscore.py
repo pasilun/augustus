@@ -24,7 +24,7 @@ def main():
         dead = e["people"] < 0.5 * h[0]["people"]
         if dead:
             met = 0; coll[0] += 1
-        n += 1; tot += met; debt += 1 if min(r["treasury"] for r in h[::12] + [h[-1]]) < 0 else 0
+        n += 1; tot += met; debt += 1 if min(r["treasury"] for r in h) < -300 else 0
         f = lambda v: "%5s" % ("-" if v is None else v)
         print("%-26s %s %s %s | %6d %4d %4d %4d %4d | %6d %d/5" % (os.path.basename(d.rstrip("/")), f(L[0]), f(L[1]), f(L[2]), e["people"], e["culture"],
               e["prosperity"], e["peace"], e["favour"], e["treasury"], met))
