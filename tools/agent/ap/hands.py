@@ -314,6 +314,28 @@ def fire_collapse(look, tried, q, treasury):
                             key=("safety", b, x // 10, y // 10)))
             break
     return out
+WRATH = {41: "ceres", 42: "neptune", 43: "mercury", 44: "mars", 45: "venus", 81: "neptune", 82: "mars"}
+def curse(new_messages, treasury, look=None):
+    """A god's wrath arrived this month (survival): a festival for that god at once (large when the treasury is 2,000 or more, else
+    small), plus the god's own repair. Ceres stops the farms: a food import if the supply screen shows food short and a route sells
+    one (needs `look`; allowed even with --imports off, a starving city is worse than a bought load). Mercury (warehouses and granaries
+    lose goods) and Neptune (ships sink) have no repair in the game's orders: an alert candidate with no orders, so the decision is
+    logged. Wrath of Mars with no military is an alert too."""
+    out, seen = [], set()
+    for msg in new_messages:
+        god = WRATH.get(msg["type"])
+        if not god or god in seen:
+            continue
+        seen.add(god)
+        size = "large" if treasury >= 2000 else "small"
+        out.append(Cand("wrath of %s: %s festival" % (god, size), "survival", 500 if size == "large" else 250, 0, 200.0,
+                        [{"do": "festival", "god": god, "size": size}]))
+        if god == "ceres" and look is not None:
+            out += food(look, treasury, reserve=500)
+        elif god in ("mercury", "neptune", "mars"):
+            out.append(Cand("ALERT wrath of %s: no repair order exists (%s)" % (god, {"mercury": "stores lose goods", "neptune": "ships sink", "mars": "legions cursed"}[god]),
+                            "survival", 0, 0, 1.0, []))
+    return out
 def crime(overlay_text, x0=0, y0=0):
     """The house with the highest crime risk (5 or more) gets a prefecture beside it (safety)."""
     best = None

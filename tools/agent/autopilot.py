@@ -156,6 +156,7 @@ def main():
             lab_t = c3(env, "look", "labour")
             hs_g = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
             cands = hands.favour(fav_now, tg.get("Favour", 0), m, last_gift, a.gifts) + hands.labour(lab_t) + (hands.gods(c3(env, "look", "religion"), yearly=(m % 12 == 3), treasury=hs_g[-1]["treasury"] if hs_g else 0) if a.festivals else [])
+            cands += hands.curse(new, hs_g[-1]["treasury"] if hs_g else 0, lambda *x: c3(env, "look", *x))
             crime_q += sum(1 for x in new if x["kind"] == "crime")
             if m % 3 == 2:
                 grid = scan_map(env, overlay="crime") if crime_q else {}
@@ -212,6 +213,8 @@ def main():
                             r = act(env, [o_])
                             if "built" in r:
                                 break
+                    elif not c.orders:                                           # an alert: nothing to do in the game, the decision is logged
+                        r = "alert"
                     else:
                         r = act(env, c.orders)
                     if c.key is not None and c.key[0] == "safety":

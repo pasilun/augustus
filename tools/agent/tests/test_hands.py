@@ -186,6 +186,22 @@ class T(unittest.TestCase):
         self.assertEqual(len(keys), 1)                                                              # services leave the no-water groups to water()
         self.assertEqual(len(hands.water(txt, {(c[0].orders[0]["key"], 70, 70, 0)}, {}, 4, 10)), 1)  # tried anchor dropped
         self.assertEqual(hands.water("- 5 houses, 30 people: wants a market\n  Houses at (1,1)", set(), {}, 4, 10), [])
+    def test_curse(self):
+        w = lambda t: [{"type": t, "name": "wrath", "year": -100, "month": 3, "p1": 0, "p2": 0}]
+        c = hands.curse(w(41), 900)
+        self.assertEqual(c[0].orders, [{"do": "festival", "god": "ceres", "size": "small"}]); self.assertEqual(c[0].cls, "survival")
+        self.assertEqual(hands.curse(w(41), 2500)[0].orders[0]["size"], "large")
+        self.assertEqual(hands.curse(w(81) + w(42), 900)[0].orders[0]["god"], "neptune")          # two messages for one god: one festival
+        self.assertEqual(len(hands.curse(w(81) + w(42), 900)), 2)                                    # festival + the alert
+        a = hands.curse(w(43), 900)[1]
+        self.assertEqual(a.orders, []); self.assertTrue(a.name.startswith("ALERT"))                  # no repair order exists
+        self.assertEqual(hands.curse(w(45), 900)[0].orders[0]["god"], "venus"); self.assertEqual(len(hands.curse(w(45), 900)), 1)   # venus: festival only
+        self.assertEqual(hands.curse(w(12), 900), [])                                                # a fire is not a wrath
+        sup = "FOOD IS SHORT (under 2 months): the open route to Capua sells Meat at 44 Dn a load."
+        look = lambda *a: sup if a[0] == "supply" else "Food: 0 months in store; 41 farms or wharves (41 fully staffed)"
+        ceres = hands.curse(w(41), 900, look)
+        self.assertEqual([x.orders[0]["do"] for x in ceres], ["festival", "trade"])                  # ceres: festival and a food import
+        self.assertEqual(hands.curse(w(41), 400, look)[1:] , [])                                     # treasury under 500: no import
     def test_crime(self):
         t = "y 40 ..45..\ny 41 .2.7.."
         c = hands.crime(t, 10, 0)
