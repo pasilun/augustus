@@ -94,12 +94,12 @@ Shape: `ap/land.py` (what the map offers), `ap/planner.py` (district layouts as 
 next), new hands that turn those into candidates. All pure functions on text or the scanned grid, tested on fixtures; only
 the loop calls the game. Every build plan is checked with the game's dry run (`check`) before it is carried out.
 
-- [ ] 8.1 `ap/land.py`: `survey(grid)` on the scanned map (`loop.scan_map`, letters from the `look map` legend) returns free areas
+- [x] 8.1 `ap/land.py`: `survey(grid)` on the scanned map (`loop.scan_map`, letters from the `look map` legend) returns free areas
   (connected tiles of `.`, `,`, `m`; trees `t` count as clearable at a cost) with bounding box, tile count, tiles in reservoir
   range (`,`), meadow tiles, tiles within 2 of a road, distance to the nearest house, and nearby rock, trees, water and ruins.
   `capture.sh grid` saves `test/fork-saves/fixtures/<City>.grid.json` for the five bench saves plus Mediolanum 09-12. The ledger
   row gains `land` (free, in reservoir range, near road, the best housing area). Test: `tests/test_land.py` on the six grids
-  (Tarsus: 3,802 free, 335 in reservoir range, 320 within 2 of a road, as measured on 21 December).
+  (Tarsus: 6,726 free, 579 in reservoir range, 604 within 2 of a road. The 21 December figures of 3,802/335/320 were undercounted: `look map` gives at most 40 tiles a side and they were scanned in 54-tile chunks, so scan in steps of 40).
 - [ ] 8.2 `ap/planner.py`: `district(grid, area, kind)` lays out a housing district as stages of orders: (1) road loop and water
   (fountain where the land is in reservoir range, else a reservoir with an aqueduct to the nearest one, wells only as a stopgap),
   (2) house lots (vacant-lot drags), every lot within 2 tiles of a road and 3 or more from industry and farms, (3) market and
@@ -156,3 +156,4 @@ the loop calls the game. Every build plan is checked with the game's dry run (`c
 - Valentia: 16-25 collapses and 23-35 fires per 10 years even with prefects and engineers fully staffed; find why (after step 7).
 - Lugdunum wipe (4,726 people to 0 in one month, s1, unnamed; did not repeat).
 - `broke` drill is inert (Rome's rescue masks debt).
+- 9 __pycache__ .pyc files are still tracked in git although .gitignore lists them; untrack them.
