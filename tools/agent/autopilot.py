@@ -17,8 +17,20 @@ NEEDS = [  # (text in the group's description, buildings to try in order)
 def c3(env, *a):
     r = subprocess.run([sys.executable, C3, *a], env=env, capture_output=True, text=True)
     return r.stdout + r.stderr
+ACTLOG = [None]
 def act(env, orders):
-    return c3(env, "act", json.dumps({"orders": orders}))
+    r = c3(env, "act", json.dumps({"orders": orders}))
+    if ACTLOG[0] and not (len(orders) == 1 and orders[0].get("do") == "send_request"):
+        ACTLOG[0].write(json.dumps({"orders": orders, "reply": r.strip()[:160]}) + "\n"); ACTLOG[0].flush()
+    return r
+def won(env, tg):
+    """Every win criterion met right now (ratings screen)."""
+    rat = c3(env, "look", "ratings")
+    cur = {k: int(v) for k, v in re.findall(r"- (Culture|Prosperity|Peace|Favour) (\d+)/", rat)}
+    pm = re.search(r"Population (\d+)/", rat)
+    if pm:
+        cur["Population"] = int(pm[1])
+    return bool(tg) and all(cur.get(k, 0) >= v for k, v in tg.items())
 def groups(text):
     out, cur = [], None
     for ln in text.splitlines():
@@ -219,12 +231,16 @@ def main():
     if pm:
         tg["Population"] = int(pm[2])
     json.dump(tg, open(os.path.join(a.dir, "targets.json"), "w"))
+    ACTLOG[0] = open(os.path.join(a.dir, "actions.jsonl"), "a")
     built, refused, log = 0, 0, open(os.path.join(a.dir, "autopilot.jsonl"), "a")
     tried = set(); tre_hist = []; tried_strips = set()
     fixes = open(os.path.join(a.dir, "fixes.jsonl"), "a"); pending, stats, banned = [], {}, {}
     act(env, [{"do": "salary", "rank": 0}])
+    hold = False
     for m in range(a.years * 12):
         act(env, [{"do": "send_request"}])
+        if m % 3 == 0:
+            hold = won(env, tg)
         if a.diag and m % 12 == 0:
             with open(os.path.join(a.dir, "diag-year%d.txt" % (m // 12)), "w") as df:
                 for sc in ("housing", "supply", "stores", "labour", "risk", "finance", "trade", "population"):
@@ -233,9 +249,9 @@ def main():
             fav = re.search(r"Favour (\d+)/", c3(env, "look", "ratings"))
             if fav and int(fav[1]) < 40:
                 act(env, [{"do": "gift", "size": "modest"}])
-        if not a.no_build and m % 3 == 1:
+        if not a.no_build and not hold and m % 3 == 1:
             n = repair_chains(env, tried, True); built += n; print("m", m, "chains", n, len(tried), flush=True)
-        if m % 12 == 9 and a.finance and not a.no_build:
+        if m % 12 == 9 and a.finance and not a.no_build and not hold:
             fin = c3(env, "look", "finance")
             t = re.search(r"tax (\d+)% \((\d+)% of people registered", fin)
             net = re.search(r"net (-?\d+)\.", fin)
@@ -247,7 +263,7 @@ def main():
                             break
                 if int(t[1]) < 10:
                     act(env, [{"do": "tax", "value": int(t[1]) + 1}])
-        if a.population and not a.no_build and m % 12 == 5:
+        if a.population and not a.no_build and not hold and m % 12 == 5:
             hs1 = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
             population_hands(env, fixes, m // 3, hs1[-1]["treasury"] if hs1 else 0, a.reserve, hs1[-1].get("mood", 0) if hs1 else 0, tried_strips, json.load(open(os.path.join(a.dir, "targets.json"))).get("Population", 0))
         if a.upkeep and m % 12 == 2:
@@ -262,7 +278,7 @@ def main():
         dyn = max(a.reserve, (bk[1] // 2) if bk else 0)
         can = len(tre_hist) > 0 and tre_hist[-1] > dyn and (len(tre_hist) < 5 or tre_hist[-1] >= tre_hist[-5] - 300) and (not bk or bk[2] >= -300)
         budget = 3 if (can and bk and bk[2] > 0 and tre_hist[-1] > dyn + 2000) else a.per_quarter
-        if not a.no_build and m % 3 == 0 and can:
+        if not a.no_build and not hold and m % 3 == 0 and can:
             spent = 0
             h = c3(env, "look", "housing")
             gs = [g for g in sorted(groups(h), key=lambda g: -g["people"]) if g["xy"]]
