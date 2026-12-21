@@ -14,17 +14,18 @@ class Cand:
     key: tuple = None             # what the loop remembers once this was tried (e.g. a chain step), None if nothing
 def annotate(cands, check, limit=12):
     """Fill workers (and cost, when the candidate has none) from the game's dry run: `check(orders)` returns the game's text
-    "The plan costs N Dn of T in the treasury and needs W workers". Only plain build plans are checked, at most `limit` of them;
+    "The plan costs N Dn of T in the treasury and needs W workers". Only build, drag and aqueduct plans are checked, at most `limit` of them;
     a reply that doesn't parse leaves the candidate as the hand made it."""
     import re
     n = 0
     for c in cands:
-        if n >= limit or not c.orders or any(o.get("do") != "build" for o in c.orders):
+        if n >= limit or not c.orders or any(o.get("do") not in ("build", "drag", "aqueduct") for o in c.orders):
             continue
         n += 1
         m = re.search(r"costs (-?\d+) Dn of .*? and needs (\d+) workers", check(c.orders) or "")
         if m:
-            c.workers = int(m[2])
+            if not (c.key and c.key[0] == "district"):      # a district's own houses bring its workers
+                c.workers = int(m[2])
             if not c.cost:
                 c.cost = max(0, int(m[1]))
     return cands

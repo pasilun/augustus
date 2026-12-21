@@ -70,22 +70,39 @@ class T(unittest.TestCase):
         self.assertEqual(hands.imports(look, -1, 5000), [])                        # loss year: no imports
         self.assertEqual(hands.imports(look, None, 5000), [])
         self.assertEqual(hands.imports(look, 500, 1500), [])                       # at the reserve
-    def test_housing(self):
-        # a 2x4 strip of clear land beside a road, with houses around
-        rows = ["hhhhhhhhhh", "hhhhhhhhhh", "==========", "..........", "..........", "..........", "..........", "          "]
-        grid = {(x, y): ch for y, r in enumerate(rows) for x, ch in enumerate(r)}
-        look = lambda *a: "Population advisor: 1000 people in 200 houses. Housing for 1040, room for 40 more." if a[0] == "population" else "- 90 employed, 10 unemployed (3%); wages 30 Dn"
-        c = hands.housing(look, lambda: dict(grid), set(), 5000, 70, 9000, (5000, 4000, 100))
-        self.assertEqual(len(c), 1); self.assertEqual(c[0].cls, "growth"); self.assertEqual(c[0].key[0], "strips")
-        self.assertTrue(all(o["do"] == "drag" and o["what"] == "housing" for o in c[0].orders))
-        again = hands.housing(look, lambda: dict(grid), set(c[0].key[1]), 5000, 70, 9000, (5000, 4000, 100))
-        self.assertTrue(all(st not in c[0].key[1] for x in again for st in x.key[1]))                                  # tried strips are not proposed again
-        self.assertEqual(hands.housing(look, lambda: dict(grid), set(), 5000, 40, 9000, (5000, 4000, 100)), [])     # mood under 50
-        self.assertEqual(hands.housing(look, lambda: dict(grid), set(), 5000, 70, 2000, (5000, 4000, 100)), [])     # treasury under the reserve
-        self.assertEqual(hands.housing(look, lambda: dict(grid), set(), 5000, 70, 9000, (5000, 4000, -900)), [])    # net worse than -300
-        self.assertEqual(hands.housing(look, lambda: dict(grid), set(), 900, 70, 9000, (5000, 4000, 100)), [])      # people over target (1000 >= 900)
-        full = lambda *a: "Population advisor: 1000 people in 200 houses. Housing for 1900, room for 900 more." if a[0] == "population" else "- 90 employed, 10 unemployed (3%); wages 30 Dn"
-        self.assertEqual(hands.housing(full, lambda: dict(grid), set(), 5000, 70, 9000, (5000, 4000, 100)), [])     # plenty of room
+    def test_district(self):
+        grid = {(x, y): "," for x in range(40) for y in range(20)}
+        for x in range(40):
+            grid[(x, 19)] = "="
+        def looks(room, unemployed=0):
+            return lambda s, *x: {"population": "1000 people in 50 houses: room for %d more." % room,
+                                  "labour": "- 500 employed, %d unemployed (%d%%); wages 30 Dn" % (unemployed, unemployed // 5)}[s]
+        state = {"plan": None, "stage": 0, "taken": set()}
+        self.assertEqual(hands.district(looks(500), lambda: dict(grid), state, 70), [])       # plenty of room
+        self.assertEqual(hands.district(looks(20, 100), lambda: dict(grid), state, 70), [])   # 20% unemployed
+        self.assertEqual(hands.district(looks(20), lambda: dict(grid), state, 40), [])        # mood under 50
+        c = hands.district(looks(20), lambda: dict(grid), state, 70)
+        self.assertEqual((len(c), c[0].cls, c[0].key[2]), (1, "growth", 0))
+        self.assertEqual(c[0].orders, state["plan"]["stages"][0]["orders"])
+        # an unfinished district carries on even when room is plentiful
+        hands.district_done(state, "- road: done for 24 Dn.")
+        self.assertEqual(hands.district(looks(500), lambda: dict(grid), state, 70)[0].key[2], 1)
+        hands.district_done(state, "not enough money in the treasury")
+        self.assertEqual(state["stage"], 1)
+        for _ in range(3):
+            hands.district_done(state, "- built")
+        self.assertIsNone(state["plan"]); self.assertTrue(state["taken"])
+        # the next district keeps off the first one's land
+        d2 = hands.district(looks(20), lambda: dict(grid), state, 70)
+        self.assertFalse(set(state["plan"]["lots"]) & state["taken"]); self.assertTrue(d2)
+    def test_district_refused_aqueduct_is_not_a_money_problem(self):
+        state = {"plan": {"lots": [(1, 1)], "road": [(1, 0)], "stages": [{}, {}]}, "stage": 0, "taken": set()}
+        hands.district_done(state, "- aqueduct from the reservoir at (1,2) to (3,4): refused: the game laid nothing (water, rock, buildings or houses in the way, or not enough money).")
+        self.assertIsNone(state["plan"])
+    def test_district_without_road_or_water_is_given_up(self):
+        state = {"plan": {"lots": [(1, 1)], "road": [(1, 0)], "stages": [{}, {}]}, "stage": 0, "taken": set()}
+        hands.district_done(state, "- fountain: 0 of 1 placed near (1,1).")
+        self.assertIsNone(state["plan"]); self.assertEqual(state["taken"], {(1, 1), (1, 0)})
     def test_jobs(self):
         sup = ("- Weapons: raw Iron (6 producers, 0 in warehouses); 0 workshops (0 idle for lack of raw material, 0 workers); made 0.\n"
                "- Furniture: raw Timber (3 producers); 4 workshops (2 idle for lack of raw material, 40 workers); made 14.")

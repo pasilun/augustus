@@ -2,6 +2,7 @@
 Every candidate says why it exists in its name, so decisions.jsonl reads like a log."""
 import re
 from .arbiter import Cand
+from . import land, planner
 CRITICAL = {"Food Production": "food", "Prefectures": "fire", "Engineering": "collapse", "Water Services": "water",
             "Health and Education": "health"}
 def labour(text):
@@ -106,63 +107,45 @@ def imports(look, last_net, treasury, reserve=1500):
         return []
     return [Cand("import %s (%d workshops idle)" % (best[1], best[0]), "growth", 100, 0, float(best[0]),
                  [{"do": "trade", "good": best[1], "set": "import", "amount": 15}])]
-def housing_strip(grid):
-    """Best 2-wide strip (length 3-6, either way) of clear tiles with a road along a long side, near houses, away from industry."""
-    best, bs = None, 0
-    ok = ".,x"
-    for (x, y), ch in list(grid.items()):
-        if ch not in ok:
-            continue
-        for w, h in ((2, 3), (2, 4), (2, 5), (2, 6), (3, 2), (4, 2), (5, 2), (6, 2)):
-            tiles = [(x + i, y + j) for i in range(w) for j in range(h)]
-            if any(grid.get(t) not in tuple(ok) for t in tiles):
-                continue
-            ring = [(x + i, y + j) for i in range(-1, w + 1) for j in range(-1, h + 1) if (i, j) not in [(a, b) for a in range(w) for b in range(h)]]
-            letters = [grid.get(t, "?") for t in ring]
-            if any(c in "IfbPRSG" for c in letters):
-                continue
-            side = [(x + i, y - 1) for i in range(w)] + [(x + i, y + h) for i in range(w)] if w > h else [(x - 1, y + j) for j in range(h)] + [(x + w, y + j) for j in range(h)]
-            if sum(grid.get(t) == "=" for t in side) < max(w, h):
-                continue
-            near = sum(grid.get((x + i, y + j)) in ("h", "H", "g") for i in range(-4, w + 4) for j in range(-4, h + 4))
-            if near < 4:
-                continue
-            sc = len(tiles) + 2 * sum(grid[t] == "," for t in tiles) + near / 4 - sum(grid[t] == "x" for t in tiles) * 0.5
-            if sc > bs:
-                best, bs = (x, y, x + w - 1, y + h - 1), sc
-    return best
-def housing(look, scan, tried_strips, target, mood, treasury, bk, reserve=3000):
-    """Housing strips (growth): when the city has little room left, people are below the population target, unemployment is
-    under 10%, mood is 50 or more, the treasury is above max(reserve, half last year's spending) and last year's net was
-    not worse than -300: up to 3 strips of vacant lots (a 2-wide strip with a road along a long side near houses), dragged as
-    housing. One candidate holds all strips; key = ("strips", (strip, ...)) so the loop remembers them."""
-    pop, lab = look("population"), look("labour")
-    room = re.search(r"room for (\d+) more", pop)
-    un = re.search(r"(\d+) unemployed \((\d+)%\)", lab)
-    pm = re.search(r"(\d+) people in", pop)
-    room = int(room[1]) if room else 999
-    un = int(un[2]) if un else 0
-    people = int(pm[1]) if pm else 0
-    dyn = max(reserve, (bk[1] // 2) if bk else 0)
-    if not (room < max(150, 0.1 * people) and (not target or people < target) and un < 10 and mood >= 50 and treasury > dyn and (not bk or bk[2] >= -300)):
-        return []
-    grid = scan()
-    strips = []
-    for _ in range(6):
-        st = housing_strip(grid)
-        if not st or st in tried_strips or st in strips:
-            break
-        strips.append(st)
-        if len(strips) >= 3:
-            break
-        for x in range(st[0], st[2] + 1):
-            for y in range(st[1], st[3] + 1):
-                grid[(x, y)] = "h"
-    if not strips:
-        return []
-    return [Cand("housing strips %s (room %d of %d people)" % (strips, room, people), "growth", 0, 0, 10.0,
-                 [{"do": "drag", "what": "housing", "x1": s_[0], "y1": s_[1], "x2": s_[2], "y2": s_[3]} for s_ in strips],
-                 key=("strips", tuple(strips)))]
+def district(look, scan, state, mood):
+    """A housing district, one stage a quarter (growth). A new one is planned when the city has little room left (under 150
+    or 10% of its people), unemployment is under 10% and mood 50 or more; an unfinished one carries on. `state` is kept by
+    the loop: {"plan", "stage", "taken"}. Cost and workers come from the game's dry run."""
+    plan = state["plan"]
+    if plan is None:
+        pop, lab = look("population"), look("labour")
+        room = re.search(r"room for (\d+) more", pop)
+        un = re.search(r"(\d+) unemployed \((\d+)%\)", lab)
+        pm = re.search(r"(\d+) people in", pop)
+        people = int(pm[1]) if pm else 0
+        if not (room and int(room[1]) < max(150, 0.1 * people) and (not un or int(un[2]) < 10) and mood >= 50):
+            return []
+        grid = scan()
+        area = land.survey(grid)["housing"]
+        plan = planner.district(grid, area, taken=state["taken"]) if area else None
+        if plan is None or len(plan["lots"]) < 25 or any(o.get("do") == "aqueduct" for o in plan["stages"][0]["orders"]):
+            plan = planner.district(grid, taken=state["taken"]) or plan      # an aqueduct may be refused: prefer land without
+        if plan is None:
+            return []
+        state["plan"], state["stage"] = plan, 0
+    stage = plan["stages"][state["stage"]]
+    return [Cand("district %s: %s" % (plan["id"], stage["name"]), "growth", 0, 0, 10.0, stage["orders"],
+                 key=("district", plan["id"], state["stage"]))]
+def district_done(state, reply):
+    """After a stage was carried out: go on to the next. Short of money: try again next quarter. A first stage that laid no
+    road or water gives the district up and keeps off its land."""
+    plan = state["plan"]
+    low = reply.lower().replace("or not enough money)", ")")      # the game names money among other reasons for a refusal
+    if "not enough money" in low or "keeps a reserve" in low:
+        return
+    if state["stage"] == 0 and ("0 of " in low or "refused" in low or "did not join" in low):
+        state["taken"] |= set(plan["lots"] + plan["road"])
+        state["plan"], state["stage"] = None, 0
+        return
+    state["stage"] += 1
+    if state["stage"] >= len(plan["stages"]):
+        state["taken"] |= set(plan["lots"] + plan["road"])
+        state["plan"], state["stage"] = None, 0
 def jobs(look, treasury, reserve=3000):
     """Unemployment over 10% (growth): a workshop whose raw material the city makes but that has none yet (Weapons from Iron,
     Furniture from Timber), on a plot with a road beside it. One candidate per good."""
