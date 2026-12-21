@@ -1,0 +1,305 @@
+#!/usr/bin/env python3
+"""ap/loop.py: the autopilot's main loop. Monthly: standing orders (Caesar's requests), incident recorder, survival hands and
+one survival-only arbiter call. Quarterly: the ledger row and ONE arbiter call over the candidates of every hand (so the
+budgets are shared), executed pick by pick; decisions.jsonl has every pick and rejection. Yearly: the directive is reloaded."""
+import json, os, re, subprocess, sys, time
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from . import screens, incidents, ledger, arbiter, directive, hands
+C3 = os.path.join(HERE, "c3")
+def c3(env, *a):
+    r = subprocess.run([sys.executable, C3, *a], env=env, capture_output=True, text=True)
+    return r.stdout + r.stderr
+ACTLOG = [None]
+def act(env, orders):
+    r = c3(env, "act", json.dumps({"orders": orders}))
+    if ACTLOG[0] and not (len(orders) == 1 and orders[0].get("do") == "send_request"):
+        ACTLOG[0].write(json.dumps({"orders": orders, "reply": r.strip()[:160]}) + "\n"); ACTLOG[0].flush()
+    return r
+def won(env, tg):
+    """Every win criterion met right now (ratings screen)."""
+    rat = c3(env, "look", "ratings")
+    cur = {k: int(v) for k, v in re.findall(r"- (Culture|Prosperity|Peace|Favour) (\d+)/", rat)}
+    pm = re.search(r"Population (\d+)/", rat)
+    if pm:
+        cur["Population"] = int(pm[1])
+    return bool(tg) and all(cur.get(k, 0) >= v for k, v in tg.items())
+groups = hands.groups
+def site(env, name):
+    for ln in c3(env, "look", "sites", name).splitlines():
+        m = re.match(r"- \((\d+),(\d+)\): fits now, road beside it", ln)
+        if m:
+            return int(m[1]), int(m[2])
+    return None
+def scan_map(env, lo=10, hi=150, step=40, overlay=None):
+    """The text map in chunks: {(x, y): letter}."""
+    grid = {}
+    for y0 in range(lo, hi, step):
+        for x0 in range(lo, hi, step):
+            txt = c3(env, "look", *(("overlay", overlay) if overlay else ("map",)), str(x0), str(y0), str(x0 + step - 1), str(y0 + step - 1))
+            rows = txt.splitlines()
+            hdr = next((i for i, r in enumerate(rows) if r.startswith("     ") and r.strip().isdigit()), None)
+            if hdr is None:
+                continue
+            for r in rows[hdr + 2:]:
+                m = re.match(r"y\s*(\d+) (.*)", r)
+                if m:
+                    for dx, ch in enumerate(m[2]):
+                        grid[(x0 + dx, int(m[1]))] = ch
+    return grid
+def books(env):
+    """(income, spending, net) of last year from the finance screen, or None."""
+    m = re.search(r"last year income (-?\d+), spending (-?\d+).*?net ([+-]?\d+)", c3(env, "look", "finance"))  # net has a + sign
+    return tuple(int(v) for v in m.groups()) if m else None
+def culture_now(rat):
+    m = re.search(r"culture (\d+)/", rat.lower())
+    return int(m[1]) if m else 0
+def try_build(env, fixes, pending, q, kind, key, b, x, y, people, cult):
+    """Dry-run the build with `check`, then do it; remember it for the two-quarter outcome test."""
+    chk = c3(env, "act", json.dumps({"orders": [{"do": "check", "plan": [{"do": "build", "type": b, "x": x, "y": y, "reach": True}]}]}))
+    low = chk.lower()
+    if any(w in low for w in ("refused", "cannot", "not enough", "nothing", "no room", "does not fit")) and "built" not in low:
+        fixes.write(json.dumps({"q": q, "kind": kind, "key": key, "b": b, "xy": [x, y], "outcome": "refused", "reason": chk.strip()[:160]}) + "\n"); fixes.flush()
+        return False
+    r = act(env, [{"do": "build", "type": b, "x": x, "y": y, "reach": True}])
+    if re.search(r"\bbuilt\b|\b[1-9]\d* of \d+ placed", r.lower()) and "nothing" not in r.lower():   # most buildings say "built", a drag or a reach build says "1 of 1 placed"
+        pending.append({"q": q, "kind": kind, "key": key, "b": b, "xy": [x, y], "people": people, "cult": cult})
+        return True
+    fixes.write(json.dumps({"q": q, "kind": kind, "key": key, "b": b, "xy": [x, y], "outcome": "refused", "reason": r.strip()[:160]}) + "\n"); fixes.flush()
+    return False
+def run_want(env, fixes, pending, q, m, tried, banned, o, cult0):
+    """Carry out one build want: each anchor not tried or banned in turn, each option dry-run with `check` and built (a service
+    stops at its first success, the entertainment bundle builds every option it can). Returns (built, refused)."""
+    key, kind, opts, people = o["key"], o["kind"], o["opts"], o["people"]
+    bkey = key if kind != "entertainment" else "entertainment"
+    built = refused = 0
+    for (x, y) in o["xys"]:
+        k = (key, x, y, m // 24)
+        if k in tried or banned.get((bkey, x, y), 0) > q:
+            continue
+        tried.add(k)
+        ok = False
+        for b in opts:
+            if try_build(env, fixes, pending, q, kind, bkey, b, x, y, people, cult0):
+                built += 1; ok = True
+                if kind != "entertainment":
+                    break
+            else:
+                refused += 1
+        if ok:
+            break
+    return built, refused
+def judge(pending, fixes, q, gs, cult, stats, banned):
+    """Two quarters on: did the group's people fall 20 percent, or culture rise?"""
+    keep = []
+    for p in pending:
+        if q - p["q"] < 2:
+            keep.append(p); continue
+        if p["kind"] == "culture":
+            ok = cult > p["cult"]
+        else:
+            now = next((g["people"] for g in gs if g["need"].lower()[:40] == p["key"]), 0)
+            ok = p["kind"] == "entertainment" and not any("entertainment" in g["need"].lower() for g in gs) or now <= 0.8 * p["people"]
+        out = "success" if ok else "failure"
+        stats.setdefault(p["kind"], [0, 0])[0 if ok else 1] += 1
+        if not ok:
+            banned[(p["key"], p["xy"][0], p["xy"][1])] = q + 8
+        fixes.write(json.dumps({**p, "outcome": out, "q_judged": q}) + "\n"); fixes.flush()
+    pending[:] = keep
+
+def hist_last(d):
+    """The last history.jsonl line the game wrote, or {}."""
+    try:
+        ls = open(os.path.join(d, "history.jsonl")).read().splitlines()
+        return json.loads(ls[-1]) if ls else {}
+    except (OSError, ValueError):
+        return {}
+def load_directive(path):
+    """The directive from a file (validated, never raises) or the default; returns (directive, problems)."""
+    try:
+        return directive.validate(json.load(open(path)) if path else directive.DEFAULT)
+    except (OSError, ValueError):
+        return directive.validate(directive.DEFAULT)
+def run(a):
+    env = dict(os.environ, FORK_AGENT_DIR=os.path.abspath(a.dir))
+    subprocess.run([os.path.join(HERE, "start.sh"), a.save, a.dir], capture_output=True)
+    time.sleep(8)
+    rat = c3(env, "look", "ratings")
+    tg = {k: int(v) for k, v in re.findall(r"- (Culture|Prosperity|Peace|Favour) \d+/(\d+)", rat)}
+    pm = re.search(r"Population (\d+)/(\d+)", rat)
+    if pm:
+        tg["Population"] = int(pm[2])
+    json.dump(tg, open(os.path.join(a.dir, "targets.json"), "w"))
+    ACTLOG[0] = open(os.path.join(a.dir, "actions.jsonl"), "a")
+    op = lambda n: open(os.path.join(a.dir, n), "a")
+    log, fixes, led, decl, inc_log = op("autopilot.jsonl"), op("fixes.jsonl"), op("ledger.jsonl"), op("decisions.jsonl"), op("incidents.jsonl")
+    built = refused = 0
+    tried, tre_hist, tried_strips, tried_safety, tried_chain, tried_crime = set(), [], set(), {}, set(), {}
+    pending, stats, banned = [], {}, {}
+    hold, pend_new, last_gift, crime_q, sick_q, bk = False, [], -99, 0, 0, None
+    seen_msgs, last_people = set(), None
+    look = lambda *x: c3(env, "look", *x)
+    act(env, [{"do": "salary", "rank": 0}])
+    DIRECTIVE, dbad = load_directive(a.directive)
+    json.dump(DIRECTIVE, open(os.path.join(a.dir, "directive.json"), "w"))
+
+    def execute(c, m):
+        """Carry out one picked candidate; returns the game's reply (or a note)."""
+        nonlocal built, refused, last_gift
+        o = c.orders[0] if c.orders else {}
+        if o.get("do") == "gift_best":       # largest gift Caesar's savings allow
+            r = ""
+            for size in (("lavish", "generous", "modest") if a.gifts else ("modest",)):
+                r = act(env, [{"do": "gift", "size": size}])
+                if "sent" in r.lower() or ("gift" in r.lower() and "refus" not in r.lower() and "savings" not in r.lower()):
+                    last_gift = m; break
+        elif o.get("do") == "want":           # a build want: dry-run, build, remembered for judge()
+            b_, r_ = run_want(env, fixes, pending, m // 3, m, tried, banned, o, cult0[0])
+            built += b_; refused += r_
+            r = "built %d, refused %d" % (b_, r_)
+        elif o.get("do") == "first_of":       # the first order the game accepts
+            r = ""
+            for o_ in o["orders"]:
+                r = act(env, [o_])
+                if "built" in r:
+                    break
+        elif not c.orders:                    # an alert: nothing to do in the game, the decision is logged
+            r = "alert"
+        else:
+            r = act(env, c.orders)
+        if c.key is not None and c.key[0] == "safety":
+            tried_safety[c.key[1:]] = m // 3
+        elif c.key is not None and c.key[0] == "strips":
+            tried_strips.update(c.key[1])
+        elif c.key is not None and ("built" in r or "not enough money" not in r):   # a chain step: built, or refused for a lasting reason
+            tried_chain.add(c.key)
+            built += 1 if "built" in r else 0
+        fixes.write(json.dumps({"q": m // 3, "kind": "hand", "key": c.name, "outcome": r.strip()[:100]}) + "\n"); fixes.flush()
+        return r
+    cult0 = [None]
+    for m in range(a.years * 12):
+        if m and m % 12 == 0 and a.directive:        # yearly: the directive file may have been rewritten
+            DIRECTIVE, dbad = load_directive(a.directive)
+            json.dump(DIRECTIVE, open(os.path.join(a.dir, "directive.json"), "w"))
+        if a.drill and m == 1:   # test crisis (needs FORK_DRILLS=1 for the game)
+            print("DRILL", act(env, json.loads(a.drill)["orders"]).strip()[:200], flush=True)
+        act(env, [{"do": "send_request"}])
+        # incident recorder: every new named message goes to incidents.jsonl; a serious one or a 10% fall in people
+        # in a quarter also saves the screens as incident-<month>.txt
+        msgs = screens.messages(look("messages"))
+        if m == 0:
+            incidents.new_since(msgs, seen_msgs)  # the old city's past is not an incident
+        new = incidents.new_since(msgs, seen_msgs)
+        rt = screens.ratings(look("ratings")); ppl = rt["population"][0] if rt.get("population") else None
+        why = incidents.cause(msgs, last_people, ppl) if (m % 3 == 0 and ppl is not None) else None
+        if m % 3 == 0 and ppl is not None:
+            last_people = ppl
+        for x in new:
+            inc_log.write(json.dumps({"m": m, "msg": x["name"], "kind": x["kind"], "serious": x["serious"], "date": "%d/%d" % (x["year"], x["month"])}) + "\n")
+        if why:
+            inc_log.write(json.dumps({"m": m, "cause": why}) + "\n")
+        if why or any(x["serious"] for x in new):
+            with open(os.path.join(a.dir, "incident-%d.txt" % m), "w") as df:
+                df.write("month %d: %s\n" % (m, why or ", ".join(x["name"] for x in new if x["serious"])))
+                for sc in ("ratings", "finance", "housing", "risk", "stores", "messages"):
+                    df.write("##### " + sc + "\n" + "\n".join(look(sc).splitlines()[:40]) + "\n")
+        inc_log.flush()
+        pend_new = pend_new + new
+        crime_q += sum(1 for x in new if x["kind"] == "crime"); sick_q += sum(1 for x in new if x["name"] == "sickness")
+        # --- monthly hands: favour, labour priority, gods, curses, and the scripted invasions (quarterly, or at once on an enemy message)
+        hs = hist_last(a.dir); tre = hs.get("treasury", 0)
+        lab_t = look("labour")
+        un = re.search(r"(\d+) unemployed", lab_t)
+        fav_now = rt["favour"][0] if rt.get("favour") else None
+        cands = hands.favour(fav_now, tg.get("Favour", 0), m, last_gift, a.gifts) + hands.labour(lab_t)
+        if a.festivals:
+            cands += hands.gods(look("religion"), yearly=(m % 12 == 3), treasury=tre)
+        cands += hands.curse(new, tre, look)
+        if m % 3 == 0 or any(x["kind"] == "invasion" for x in new):
+            cands += hands.defence(look("scenario"), new, hs.get("year", 0), hs.get("month", 0), lab_t, look("housing"), look("military"))
+        led_h = {"treasury": tre, "unemployed": int(un[1]) if un else 0, "last_net": None}
+        Dq = DIRECTIVE
+        q = m // 3
+        if m % 3 != 0:
+            # monthly: a survival-only arbiter call
+            cands = [c for c in cands if c.cls == "survival"]
+            if cands:
+                dec = arbiter.choose(cands, led_h, DIRECTIVE)
+                for c in dec["picks"]:
+                    execute(c, m)
+                decl.write(json.dumps({**arbiter.log_line(q, led_h, dec), "month": m}) + "\n"); decl.flush()
+        else:
+            # quarterly: the ledger row, then one arbiter call over every hand
+            ledger.append(led, ledger.row(m, look("ratings"), look("finance"), look("housing"), msgs, pend_new)); pend_new = []
+            hold = won(env, tg)
+            if a.diag and m % 12 == 0:
+                with open(os.path.join(a.dir, "diag-year%d.txt" % (m // 12)), "w") as df:
+                    for sc in ("housing", "supply", "stores", "labour", "risk", "finance", "trade", "population"):
+                        df.write("##### " + sc + "\n" + "\n".join(look(sc).splitlines()[:45]) + "\n")
+            tre_hist.append(tre)
+            bk = books(env)
+            dyn = max(a.reserve, (bk[1] // 2) if bk else 0)
+            can = tre_hist[-1] > dyn and (len(tre_hist) < 5 or tre_hist[-1] >= tre_hist[-5] - 300) and (not bk or bk[2] >= -300)
+            budget = 3 if (can and bk and bk[2] > 0 and tre_hist[-1] > dyn + 2000) else a.per_quarter
+            led_h["last_net"] = (bk[2] if bk[2] < -300 else 0) if bk else None   # net >= -300 counts as break-even
+            h = look("housing")
+            cult0[0] = culture_now(look("ratings"))
+            if not a.no_build:
+                judge(pending, fixes, q, groups(h), cult0[0], stats, banned)
+            grid = scan_map(env, overlay="crime") if crime_q else {}
+            worst = max(((int(ch), x, y) for (x, y), ch in grid.items() if ch.isdigit()), default=None)
+            if worst and worst[0] >= 5 and tried_crime.get((worst[1] // 10, worst[2] // 10), -99) < m - 36:
+                tried_crime[(worst[1] // 10, worst[2] // 10)] = m   # one prefecture per 10x10 block per three years
+                cands += hands.crime("y%d %s%s" % (worst[2], "." * worst[1], worst[0]))
+            gs_h = groups(h)
+            cands += hands.health(look("health"), sick_q, gs_h[0]["xy"][0] if gs_h and gs_h[0]["xy"] else None)
+            crime_q = sick_q = 0
+            if a.imports:
+                cands += hands.food(look, tre)
+            if a.upkeep and a.imports and m % 12 == 0:
+                cands += hands.imports(look, bk[2] if bk else None, tre)
+            if a.upkeep and m % 12 == 0:
+                cands += hands.exports(look, DIRECTIVE["export_floor_months"])
+            if not a.no_build:
+                cands += hands.water(h, tried, banned, q, m)
+                if "fire_collapse" not in DIRECTIVE["hands_off"]:
+                    cands += hands.fire_collapse(look, tried_safety, q, tre)
+            if not a.no_build and not hold:
+                cands += hands.chains(look, tried_chain)
+                if a.population and m % 12 == 3:
+                    cands += hands.jobs(look, tre, a.reserve)
+                    cands += hands.housing(look, lambda: scan_map(env), tried_strips, tg.get("Population", 0), hs.get("mood", 0), tre, bk, a.reserve)
+                if m % 12 == 9 and a.finance:
+                    fin_t = look("finance")
+                    cands += hands.tax(fin_t, hs.get("mood", 0), DIRECTIVE["tax_max"], DIRECTIVE["tax_mood_min"], a.old_tax)
+                    if not a.no_forum:
+                        cands += hands.forum(fin_t, look, lambda: scan_map(env, overlay="tax"))
+                if can:
+                    cands += hands.services(h, tried, banned, q, m, a.ent)
+                    if a.culture:
+                        cands += hands.culture(look("ratings"), h, tried, banned, q, m)
+            Dq = dict(DIRECTIVE, reserve_dn=dyn, max_picks={**DIRECTIVE["max_picks"], "gating": max(budget, 1) if can else DIRECTIVE["max_picks"]["gating"], "growth": max(budget, 1) if can else DIRECTIVE["max_picks"]["growth"]})
+            remaining = budget
+            for rnd in range(12):                  # a refused build want lets the next one try, up to the quarter's budget
+                if not cands or (rnd and remaining <= 0):
+                    break
+                dec = arbiter.choose(cands, led_h, Dq)
+                decl.write(json.dumps({**arbiter.log_line(q, led_h, dec), "round": rnd, "budget_left": remaining}) + "\n"); decl.flush()
+                if not dec["picks"]:
+                    break
+                for c in dec["picks"]:
+                    b0 = built
+                    execute(c, m)
+                    if c.orders and c.orders[0].get("do") == "want":
+                        remaining -= built - b0; led_h["treasury"] -= 60 * (built - b0)
+                    cands.remove(c)
+                cands = [c for c in cands if c.orders and c.orders[0].get("do") == "want"]   # later rounds: only more build wants
+        c3(env, "advance", "1", "quiet")
+        if m % 12 == 11:
+            hist = hist_last(a.dir)
+            log.write(json.dumps({"year": m // 12 + 1, "level": hist.get("level"), "people": hist.get("people"),
+                                  "treasury": hist.get("treasury"), "favour": hist.get("favour"), "culture": hist.get("culture"),
+                                  "built": built, "refused": refused}) + "\n"); log.flush()
+    print("FIX SUCCESS BY KIND (success, failure):", json.dumps(stats), flush=True)
+    open(os.path.join(a.dir, "DONE"), "w").write("finished %d years\n" % a.years)   # apscore scores only finished runs
+    json.dump(stats, open(os.path.join(a.dir, "fix_stats.json"), "w"))
+    c3(env, "quit")
