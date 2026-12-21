@@ -2563,3 +2563,7 @@ old direct hand code), `apbench.sh`/`apbench2.sh` refuse before step 7 unless `B
 `tools/agent/bench-log.txt`), `apscore.py` refuses a TOTAL while any run lacks its `DONE` file (written by the autopilot at the
 end), `tests/test_defaults.py` pins the default flags. `autopilot.py` now has `build_parser()` and a `__main__` guard.
 Verified: gate 4 runs (FAIL as expected), unit tests pass, the bench refuses without a reason, apscore refuses an unfinished run.
+
+## Step 4 progress (21 December): items 4.1-4.12
+
+Hands are now candidates for: festivals, gifts, chains, export floor, raw imports, housing strips, jobs, services and entertainment, culture, tax and forum, fire and collapse (listed in the directive's `hands_off`, so off), water, plus labour, crime and health from before. Found while doing 4.12: `try_build` took only "built" as success, but a reach build says "1 of 1 placed near (x,y)" (wells, barbers, prefectures...), so those builds were counted as refused, never judged, and the loop went on to the next anchor and built a second one. Fixed (success is "built" or "N of M placed"). This changes how many buildings the old runs made; the bench numbers in this file before 21 December evening carry it. Not measured yet (step 7).

@@ -34,15 +34,16 @@ Each item: the hand lives in `ap/hands.py`, returns `Cand`s with orders, has a t
 - [x] 4.9 `culture`: the culture-reason builds as candidates; class growth.
 - [x] 4.10 `tax`: the finance rule (tax +1 up to `tax_max` after a loss year, only if mood >= `tax_mood_min`; forum near uncovered houses) as candidates; class gating.
 - [x] 4.11 `safety`: fire and collapse from `look risk` (prefecture / engineers post beside URGENT or >= 60% buildings, one per 10x10 block per year); class safety. Remove the `--safety` flag.
-- [ ] 4.12 `water`: a group that needs water or will decline for lack of it gives a well/fountain/reservoir candidate; class survival.
+- [x] 4.12 `water`: a group that needs water or will decline for lack of it gives a well/fountain/reservoir candidate; class survival.
 - [ ] 4.13 `food`: 0 months of food with farms short of workers gives labour priority food; with farms staffed, an import of a food the routes sell; class survival.
 - [ ] 4.14 `curse`: after a wrath message (Ceres, Neptune, Mercury, Mars, Venus) a festival for that god at once plus the god's own repair (Ceres: food import; Mercury: none, alert; Neptune: none, alert); class survival.
 - [ ] 4.15 `defence`: an invasion in `look scenario` within 12 months, or an "enemies closing"/barbarian message, gives labour priority military and a fort/tower candidate; class survival. (No grown save has a scripted invasion: test with fixture text.)
 - [ ] 4.16 The loop has no direct hand code left: `gate.py 4` checks the old function names and direct `gift`/`tax`/`festival` acts are gone from `autopilot.py`.
+- [ ] 4.17 Parity run (not a bench; defaults stay frozen): 2 years on each of the five grown saves with the step 4 code against the old code (git worktree at commit a433c6442, run with the same flags). `tools/agent/parity.sh` prints per save: built, refused, people, treasury, favour at the end of year 2, and every difference above 10% is listed here with one line why (an intended change from items 4.1-4.15, or a bug to fix before the gate).
 
 ## Step 5: the arbiter drives everything [ ]
 
-- [ ] 5.1 `ap/loop.py`: monthly (standing orders, survival hands, incidents), quarterly (all hands, `arbiter.choose`, execute picks, `decisions.jsonl` with every pick and rejection), yearly (directive reload). `autopilot.py` becomes a thin entry point under 150 lines with the same flags.
+- [ ] 5.1 `ap/loop.py`: monthly (standing orders, survival hands, incidents; a survival-only arbiter call), quarterly (**one** `arbiter.choose` over every hand's candidates, so the budgets are shared; execute picks; `decisions.jsonl` with every pick and rejection), yearly (directive reload). The `--hands` flag is removed (hands are the autopilot: `--no-hands` today also switches off festivals, gifts, chains and tax); the yearly hands (exports, housing, jobs, tax, imports) run in the quarter they fall in. `autopilot.py` becomes a thin entry point under 150 lines with the same flags.
 - [ ] 5.2 The ledger row gains workers per sector, coverage per service (water, fire, damage, each god, market, health, education, entertainment), gods (mood, months since festival), risk (max fire, max damage, URGENT count) and future (invasions, requests). Test on the five fixtures.
 - [ ] 5.3 The arbiter reads unemployed and last net from the ledger row, not from history; candidates carry workers from the dry run (`check`) where it reports them.
 - [ ] 5.4 Decision tests reach 30, at least 10 of them built from real ledger rows (fixtures) with the expected pick written by hand.

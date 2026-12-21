@@ -75,7 +75,7 @@ def try_build(env, fixes, pending, q, kind, key, b, x, y, people, cult):
         fixes.write(json.dumps({"q": q, "kind": kind, "key": key, "b": b, "xy": [x, y], "outcome": "refused", "reason": chk.strip()[:160]}) + "\n"); fixes.flush()
         return False
     r = act(env, [{"do": "build", "type": b, "x": x, "y": y, "reach": True}])
-    if "built" in r.lower() and "nothing" not in r.lower():
+    if re.search(r"\bbuilt\b|\b[1-9]\d* of \d+ placed", r.lower()) and "nothing" not in r.lower():   # most buildings say "built", a drag or a reach build says "1 of 1 placed"
         pending.append({"q": q, "kind": kind, "key": key, "b": b, "xy": [x, y], "people": people, "cult": cult})
         return True
     fixes.write(json.dumps({"q": q, "kind": kind, "key": key, "b": b, "xy": [x, y], "outcome": "refused", "reason": r.strip()[:160]}) + "\n"); fixes.flush()
