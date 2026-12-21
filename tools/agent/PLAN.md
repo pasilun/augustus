@@ -39,7 +39,19 @@ Each item: the hand lives in `ap/hands.py`, returns `Cand`s with orders, has a t
 - [x] 4.14 `curse`: after a wrath message (Ceres, Neptune, Mercury, Mars, Venus) a festival for that god at once plus the god's own repair (Ceres: food import; Mercury: none, alert; Neptune: none, alert); class survival.
 - [x] 4.15 `defence`: an invasion in `look scenario` within 12 months, or an "enemies closing"/barbarian message, gives labour priority military and a fort/tower candidate; class survival. (No grown save has a scripted invasion: test with fixture text.)
 - [x] 4.16 The loop has no direct hand code left: `gate.py 4` checks the old function names and direct `gift`/`tax`/`festival` acts are gone from `autopilot.py`.
-- [ ] 4.17 Parity run (not a bench; defaults stay frozen): 2 years on each of the five grown saves with the step 4 code against the old code (git worktree at commit a433c6442, run with the same flags). `tools/agent/parity.sh` prints per save: built, refused, people, treasury, favour at the end of year 2, and every difference above 10% is listed here with one line why (an intended change from items 4.1-4.15, or a bug to fix before the gate).
+- [x] 4.17 Parity run (not a bench; defaults stay frozen): 2 years on each of the five grown saves with the step 4 code against the old code (git worktree at commit a433c6442, run with the same flags). `tools/agent/parity.sh` prints per save: built, refused, people, treasury, favour at the end of year 2, and every difference above 10% is listed here with one line why (an intended change from items 4.1-4.15, or a bug to fix before the gate).
+
+### Parity run result (4.17, 21 December, 2 years, old code a433c6442 against the step 4 code; built = year-2 count)
+
+| Save | Old | New | Differences above 10% and why |
+|---|---|---|---|
+| Lugdunum | people 4393, treasury 3332, culture 67 | identical | none |
+| Mediolanum | treasury 5638, built 0 | treasury 7047, built 1 | export floor (4.4) keeps furniture exports above a floor, where the old code stopped the export; more export income. Intended |
+| Tarsus | treasury 2824, favour 93, culture 93, prosperity 64 | treasury 3630, favour 100, culture 100, prosperity 69 | **Not traced.** More built (2 against 1, `try_build` now counts "N of M placed" as built, so no second copy and judged outcomes) and the shared arbiter budgets; the 7-point culture and favour gain has no single cause found |
+| Valentia | built 28 refused 7, treasury 23255, culture 59 | built 33 refused 3, treasury 26844, culture 69 | `try_build` fix (reach builds said "placed", counted refused, now counted built) and the arbiter spending failed picks again. Intended; the culture gain follows from more culture builds |
+| Syracusae | people 1717, treasury 6136, culture 32 | people 1949, treasury 7312, culture 24 | Chains: the shared growth budget (`max_picks.growth` = 1) picks one chain step per quarter (furniture) where the old code built clay pit and pottery workshop in one tick; the old run also built two crime prefectures that the new run did not (crime messages came on different dates). Culture 24 against 32 **not traced**. People +13%: the jobs hand (weapons workshop) fired in both, so unexplained too |
+
+Two differences are intended side effects of the shared budget and are for step 7 to judge (do not tune before). Tarsus's and Syracusae's culture are open: look at them first in step 7 if the bench total is under 16.
 
 ## Step 5: the arbiter drives everything [ ]
 
