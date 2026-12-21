@@ -240,6 +240,42 @@ def culture(ratings_text, housing_text, tried, banned, q, m):
             if c:
                 out.append(c)
     return out
+def tax(finance_text, mood, tax_max=10, tax_mood_min=70, old_tax=True):
+    """Tax (gating): after a loss year (net under 0) raise the tax rate by one, up to tax_max, when the people's mood is at least
+    tax_mood_min (raising taxes angers them). old_tax=True raises whatever the share of people registered; False only when
+    90% or more are registered (the tax-gate arm)."""
+    t = re.search(r"tax (\d+)% \((\d+)% of people registered", finance_text)
+    net = re.search(r"net (-?\d+)\.", finance_text)          # only a negative net matches: the sign of a positive one is "+"
+    if not (t and net and int(net[1]) < 0):
+        return []
+    rate, reg = int(t[1]), int(t[2])
+    if rate >= tax_max or mood < tax_mood_min or not (old_tax or reg >= 90):
+        return []
+    return [Cand("tax %d -> %d (net %s, %d%% registered, mood %d)" % (rate, rate + 1, net[1], reg, mood), "gating", 0, 0, 2.0,
+                 [{"do": "tax", "value": rate + 1}])]
+def forum(finance_text, look, scan):
+    """Forum (gating): a loss year with under 90% of people registered for tax and 8 or more houses no collector reaches (the tax
+    overlay shows 0): a forum on the nearest of 3 plots with a road beside it to the most crowded uncovered spot. The order
+    first_of builds the first plot the game accepts."""
+    t = re.search(r"\((\d+)% of people registered", finance_text)
+    net = re.search(r"net (-?\d+)\.", finance_text)
+    if not (t and net and int(net[1]) < 0 and int(t[1]) < 90):
+        return []
+    zeros = [xy for xy, ch in scan().items() if ch == "0"]
+    if len(zeros) < 8:
+        return []
+    zs = set(zeros)
+    ax, ay = max(zeros, key=lambda p: sum(((p[0] + i, p[1] + j) in zs) for i in range(-8, 9) for j in range(-8, 9)))
+    cand = []
+    for ln in look("sites", "forum", str(ax), str(ay)).splitlines():
+        m = re.match(r"- \((\d+),(\d+)\): fits now, road beside it", ln)
+        if m:
+            cand.append((abs(int(m[1]) - ax) + abs(int(m[2]) - ay), int(m[1]), int(m[2])))
+    if not cand:
+        return []
+    plots = sorted(cand)[:3]
+    return [Cand("forum near (%d,%d), %d houses uncovered" % (ax, ay, len(zeros)), "gating", 100, 0, float(len(zeros)),
+                 [{"do": "first_of", "orders": [{"do": "build", "what": "forum", "x": x, "y": y} for _, x, y in plots]}])]
 def crime(overlay_text, x0=0, y0=0):
     """The house with the highest crime risk (5 or more) gets a prefecture beside it (safety)."""
     best = None

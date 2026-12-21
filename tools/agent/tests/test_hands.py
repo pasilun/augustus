@@ -129,6 +129,33 @@ class T(unittest.TestCase):
         self.assertEqual(hands.culture(rat, "- nothing stuck", set(), {}, 4, 10), [])                   # no group to anchor at
         self.assertEqual(len(hands.culture(rat, hou, {("cult-theater", 10, 10, 0), ("cult-theater", 11, 11, 0)}, {}, 4, 10)), 1)   # theater anchors all tried
         self.assertEqual(hands.culture("- Culture 40/65: nothing named", hou, set(), {}, 4, 10), [])
+    def test_tax(self):
+        loss = "Finance advisor: treasury 1215 Dn, tax 7% (36% of people registered for tax), estimated.\nMoney: last year income 7320, spending 8215 (biggest line: wages 8215), net -895. One year's"
+        gain = loss.replace("net -895", "net +895")
+        c = hands.tax(loss, 80)
+        self.assertEqual(c[0].orders, [{"do": "tax", "value": 8}]); self.assertEqual(c[0].cls, "gating")
+        self.assertEqual(hands.tax(gain, 80), [])                                          # profit: no rise
+        self.assertEqual(hands.tax(loss, 69), [])                                          # mood under tax_mood_min
+        self.assertEqual(hands.tax(loss.replace("tax 7%", "tax 10%"), 80), [])             # at tax_max
+        self.assertEqual(hands.tax(loss, 80, old_tax=False), [])                           # tax-gate arm: only with 90% registered
+        self.assertEqual(len(hands.tax(loss.replace("36%", "95%"), 80, old_tax=False)), 1)
+        self.assertEqual(hands.tax(loss, 69, tax_mood_min=60)[0].orders[0]["value"], 8)
+        for city in ("Lugdunum", "Mediolanum"):                                            # real screens parse without error
+            fx = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "test", "fork-saves", "fixtures", city + ".finance.txt")
+            hands.tax(open(fx).read(), 80)
+    def test_forum(self):
+        loss = "Finance advisor: treasury 1215 Dn, tax 7% (36% of people registered for tax), x.\nMoney: last year income 7320, spending 8215, net -895. One"
+        grid = {(x, y): "0" for x in range(20, 24) for y in range(20, 23)}       # 12 uncovered house tiles
+        sites = "- (25,21): fits now, road beside it\n- (40,40): fits now, road beside it\n- (22,30): needs a road\n- (21,26): fits now, road beside it"
+        look = lambda *a: sites
+        c = hands.forum(loss, look, lambda: grid)
+        self.assertEqual(len(c), 1)
+        o = c[0].orders[0]; self.assertEqual(o["do"], "first_of")
+        self.assertEqual([(p["x"], p["y"]) for p in o["orders"]], [(25, 21), (21, 26), (40, 40)])    # nearest first (anchor is the crowded tile (20,20)... ties go to the first)
+        self.assertEqual(hands.forum(loss.replace("36%", "95%"), look, lambda: grid), [])           # well covered
+        self.assertEqual(hands.forum(loss.replace("-895", "+895"), look, lambda: grid), [])         # no loss year
+        self.assertEqual(hands.forum(loss, look, lambda: {(1, 1): "0"}), [])                        # fewer than 8 uncovered
+        self.assertEqual(hands.forum(loss, lambda *a: "- (3,3): needs a road", lambda: grid), [])   # no plot with a road beside it
     def test_crime(self):
         t = "y 40 ..45..\ny 41 .2.7.."
         c = hands.crime(t, 10, 0)

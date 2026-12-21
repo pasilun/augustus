@@ -60,26 +60,6 @@ def scan_map(env, lo=10, hi=150, step=40, overlay=None):
                     for dx, ch in enumerate(m[2]):
                         grid[(x0 + dx, int(m[1]))] = ch
     return grid
-def forum_near_uncovered(env, fixes, q):
-    """Tax overlay: the most crowded spot of houses no collector reaches; the nearest forum plot with a road beside it."""
-    grid = scan_map(env, overlay="tax")
-    zeros = [t for t, ch in grid.items() if ch == "0"]
-    if len(zeros) < 8:
-        fixes.write(json.dumps({"q": q, "kind": "forum", "outcome": "no uncovered houses", "zeros": len(zeros)}) + "\n"); return False
-    zs = set(zeros)
-    ax, ay = max(zeros, key=lambda t: sum(((t[0] + i, t[1] + j) in zs) for i in range(-8, 9) for j in range(-8, 9)))
-    sites = c3(env, "look", "sites", "forum", str(ax), str(ay))
-    cand = []
-    for ln in sites.splitlines():
-        m = re.match(r"- \((\d+),(\d+)\): fits now, road beside it", ln)
-        if m:
-            x, y = int(m[1]), int(m[2]); cand.append((abs(x - ax) + abs(y - ay), x, y))
-    for d, x, y in sorted(cand)[:3]:
-        r = act(env, [{"do": "build", "what": "forum", "x": x, "y": y}])
-        fixes.write(json.dumps({"q": q, "kind": "forum", "anchor": [ax, ay], "site": [x, y], "dist": d, "zeros": len(zeros), "reply": r.strip()[:120]}) + "\n"); fixes.flush()
-        if "built" in r:
-            return True
-    return False
 def safety_hand(env, fixes, q, treasury, tried_safety):
     """Fire and collapse: a prefecture (engineers post) beside the worst building that is URGENT or at >= 60% of the
     limit, once a quarter each, when the treasury allows. Candidate source: look risk."""
@@ -232,6 +212,12 @@ def main():
                 cands += hands.jobs(lambda *x: c3(env, "look", *x), hs_p[-1]["treasury"] if hs_p else 0, a.reserve)
                 cands += hands.housing(lambda *x: c3(env, "look", *x), lambda: scan_map(env), tried_strips, tg.get("Population", 0),
                                        hs_p[-1].get("mood", 0) if hs_p else 0, hs_p[-1]["treasury"] if hs_p else 0, books(env), a.reserve)
+            if m % 12 == 9 and a.finance and not a.no_build and not hold:
+                fin_t = c3(env, "look", "finance")
+                mood_t = hs_g[-1].get("mood", 0) if hs_g else 0
+                cands += hands.tax(fin_t, mood_t, DIRECTIVE["tax_max"], DIRECTIVE["tax_mood_min"], a.old_tax)
+                if not a.no_forum:
+                    cands += hands.forum(fin_t, lambda *x: c3(env, "look", *x), lambda: scan_map(env, overlay="tax"))
             if a.upkeep and m % 12 == 2:
                 cands += hands.exports(lambda *x: c3(env, "look", *x), DIRECTIVE["export_floor_months"])
             if m % 3 == 1 and not a.no_build and not hold:
@@ -248,6 +234,12 @@ def main():
                             r = act(env, [{"do": "gift", "size": size}])
                             if "sent" in r.lower() or ("gift" in r.lower() and "refus" not in r.lower() and "savings" not in r.lower()):
                                 last_gift = m; break
+                    elif c.orders and c.orders[0].get("do") == "first_of":       # the first order the game accepts
+                        r = ""
+                        for o_ in c.orders[0]["orders"]:
+                            r = act(env, [o_])
+                            if "built" in r:
+                                break
                     else:
                         r = act(env, c.orders)
                     if c.key is not None and c.key[0] == "strips":
@@ -276,15 +268,6 @@ def main():
             with open(os.path.join(a.dir, "diag-year%d.txt" % (m // 12)), "w") as df:
                 for sc in ("housing", "supply", "stores", "labour", "risk", "finance", "trade", "population"):
                     df.write("##### " + sc + "\n" + "\n".join(c3(env, "look", sc).splitlines()[:45]) + "\n")
-        if m % 12 == 9 and a.finance and not a.no_build and not hold:
-            fin = c3(env, "look", "finance")
-            t = re.search(r"tax (\d+)% \((\d+)% of people registered", fin)
-            net = re.search(r"net (-?\d+)\.", fin)
-            if t and net and int(net[1]) < 0:
-                if int(t[2]) < 90 and not a.no_forum:
-                    forum_near_uncovered(env, fixes, m // 3)
-                if int(t[1]) < 10 and (a.old_tax or int(t[2]) >= 90):
-                    act(env, [{"do": "tax", "value": int(t[1]) + 1}])
         if a.upkeep and m % 12 == 2:
             hs0 = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
             got = upkeep_trade(env, hs0[-1]["treasury"] if hs0 else 0, 1500, a.imports)
