@@ -92,12 +92,12 @@ def upkeep_trade(env, treasury, reserve, imports=False):
         if "import" in r.lower() and "refus" not in r.lower():
             done.append(m[1].lower())
     return done
-def scan_map(env, lo=10, hi=150, step=40):
+def scan_map(env, lo=10, hi=150, step=40, overlay=None):
     """The text map in chunks: {(x, y): letter}."""
     grid = {}
     for y0 in range(lo, hi, step):
         for x0 in range(lo, hi, step):
-            txt = c3(env, "look", "map", str(x0), str(y0), str(x0 + step - 1), str(y0 + step - 1))
+            txt = c3(env, "look", *(("overlay", overlay) if overlay else ("map",)), str(x0), str(y0), str(x0 + step - 1), str(y0 + step - 1))
             rows = txt.splitlines()
             hdr = next((i for i, r in enumerate(rows) if r.startswith("     ") and r.strip().isdigit()), None)
             if hdr is None:
@@ -108,6 +108,26 @@ def scan_map(env, lo=10, hi=150, step=40):
                     for dx, ch in enumerate(m[2]):
                         grid[(x0 + dx, int(m[1]))] = ch
     return grid
+def forum_near_uncovered(env, fixes, q):
+    """Tax overlay: the most crowded spot of houses no collector reaches; the nearest forum plot with a road beside it."""
+    grid = scan_map(env, overlay="tax")
+    zeros = [t for t, ch in grid.items() if ch == "0"]
+    if len(zeros) < 8:
+        fixes.write(json.dumps({"q": q, "kind": "forum", "outcome": "no uncovered houses", "zeros": len(zeros)}) + "\n"); return False
+    zs = set(zeros)
+    ax, ay = max(zeros, key=lambda t: sum(((t[0] + i, t[1] + j) in zs) for i in range(-8, 9) for j in range(-8, 9)))
+    sites = c3(env, "look", "sites", "forum", str(ax), str(ay))
+    cand = []
+    for ln in sites.splitlines():
+        m = re.match(r"- \((\d+),(\d+)\): fits now, road beside it", ln)
+        if m:
+            x, y = int(m[1]), int(m[2]); cand.append((abs(x - ax) + abs(y - ay), x, y))
+    for d, x, y in sorted(cand)[:3]:
+        r = act(env, [{"do": "build", "what": "forum", "x": x, "y": y}])
+        fixes.write(json.dumps({"q": q, "kind": "forum", "anchor": [ax, ay], "site": [x, y], "dist": d, "zeros": len(zeros), "reply": r.strip()[:120]}) + "\n"); fixes.flush()
+        if "built" in r:
+            return True
+    return False
 def housing_strip(grid):
     """Best 2-wide strip (length 3-6, either way) of clear tiles with a road along a long side, near houses, away from industry."""
     best, bs = None, 0
@@ -257,11 +277,8 @@ def main():
             net = re.search(r"net (-?\d+)\.", fin)
             if t and net and int(net[1]) < 0:
                 if int(t[2]) < 90:
-                    for xy in groups(c3(env, "look", "housing"))[:2]:
-                        if xy["xy"]:
-                            act(env, [{"do": "build", "type": "forum", "x": xy["xy"][0][0], "y": xy["xy"][0][1], "reach": True}])
-                            break
-                if int(t[1]) < 10:
+                    forum_near_uncovered(env, fixes, m // 3)
+                if int(t[1]) < 10 and int(t[2]) >= 90:
                     act(env, [{"do": "tax", "value": int(t[1]) + 1}])
         if a.population and not a.no_build and not hold and m % 12 == 5:
             hs1 = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
