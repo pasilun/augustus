@@ -1,0 +1,7 @@
+Ratings advisor (rating now / the scenario's target, and the advisor's reason):
+- Culture 30/70: You have too few academies working in your city. Building more would improve this rating.
+- Prosperity 58/65: The overall quality of your city's housing holds this rating back. Improve the housing in your city to raise this rating.
+- Peace 63/60: This is a law-abiding province and, given time, could become very peaceful.
+- Favour 98/60: Caesar has higher respect for you than for any other governor ever!
+- The highest prosperity the city's houses allow now: 58.
+- Population 5451/10000.

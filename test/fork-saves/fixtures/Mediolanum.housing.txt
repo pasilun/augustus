@@ -1,0 +1,30 @@
+Housing (from each house's info panel): 172 houses, 7001 people; a citizen's average house level 8.47 (0 small tent ... 19 luxury palace). Groups by what the houses need next, those that will decline first, then the cheapest fix:
+Food: 0 months in store; granaries hold Wheat 1200, Vegetables 501; 62 farms or wharves (62 fully staffed); 171 of 172 houses get 2 or more food types (grand insula needs 2; each extra type adds mood). A route sells: Meat (route open: set an import).
+- WILL DECLINE: 6 houses, 472 people: This house will devolve soon. It has run out of pottery, and its local market has at best an erratic supply.
+  Fix: the city makes Pottery: keep its workshop supplied and a market stocking it.
+  Detail: Pottery: 18 workshops (18 with workers), 2 loads in warehouses, 9 of 17 markets hold it. The chain stops at the first zero: workshop, then warehouse stock, then a market on the same roads as that warehouse. Houses at (138,75) (140,75) (140,78) and more.
+- 55 houses, 1796 people: This house cannot evolve. It needs supplies of pottery provided to it by its local market before a wealthier class of citizen will move in.
+  Fix: the city makes Pottery: keep its workshop supplied and a market stocking it.
+  Detail: Pottery: 18 workshops (18 with workers), 2 loads in warehouses, 9 of 17 markets hold it. The chain stops at the first zero: workshop, then warehouse stock, then a market on the same roads as that warehouse. Houses at (147,65) (144,67) (131,75) and more.
+- 12 houses, 328 people: This house cannot evolve. It needs supplies of furniture provided to it by its local market before a wealthier class of citizen will move in.
+  Fix: the city makes Furniture: keep its workshop supplied and a market stocking it.
+  Detail: Furniture: 4 workshops (4 with workers), 1 loads in warehouses, 9 of 17 markets hold it. The chain stops at the first zero: workshop, then warehouse stock, then a market on the same roads as that warehouse. Houses at (143,58) (139,61) (140,61) and more.
+- 2 houses, 144 people: This dwelling will soon evolve to one of greater stature, as a result of the improving local conditions.
+  Fix: a well (tents) or a fountain near them (about 5 Dn, 0 workers). Houses at (126,78) (139,86).
+- 1 houses, 5 people: This house cannot evolve, as it does not have access to even the most primitive of water supplies
+  Fix: a well (tents) or a fountain near them (about 5 Dn, 0 workers). Houses at (100,104).
+- 53 houses, 2802 people: You need to improve the desirability of the local area - perhaps by placing some gardens or plaza, for example.
+  Fix: gardens and plazas around the houses (about 10 tiles); no workshops or farms beside them (about 120 Dn, 0 workers). Houses at (104,98) (136,75) (99,97) and more.
+- 2 houses, 136 people: This house cannot evolve, as it does not have access to a local bath-house.
+  Fix: a bathhouse in reach (about 50 Dn, 10 workers). Houses at (124,77) (124,79).
+- 2 houses, 138 people: This house cannot evolve, as there is some entertainment to be found in the location, but not enough.
+  Fix: an amphitheater on a road through these houses (+10 points); a second theater adds nothing (about 100 Dn, 12 workers).
+  Detail: These houses have 20 entertainment points on average and need 30. Reached by: theater 2 of 2 houses (10 points), amphitheater 0 (10, or 15 with gladiators: 0), tavern 1 (10-15, needs wine). Houses at (92,96) (145,42).
+- 27 houses, 828 people: This house cannot evolve, as its access to education needs to be improved by access to a library.
+  Fix: a library in reach (about 75 Dn, 20 workers). Houses at (92,98) (80,95) (124,75) and more.
+- 2 houses, 30 people: This house cannot evolve, as it has no basic educational facilities provided by either a school or a library.
+  Fix: a library in reach (about 75 Dn, 20 workers). Houses at (82,103) (82,104).
+- 5 houses, 200 people: This house cannot evolve, as it wants greater health provision. Doctor's clinic  coverage is good, but there is no local access to a hospital.
+  Fix: a hospital in reach (about 300 Dn, 30 workers). Houses at (76,95) (76,97) (76,101) and more.
+- 5 houses, 122 people: ?
+  Fix: (open a house's panel to see). Houses at (104,101) (102,97) (101,97) and more.

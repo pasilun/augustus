@@ -1,0 +1,7 @@
+Ratings advisor (rating now / the scenario's target, and the advisor's reason):
+- Culture 42/40: You have too few academies working in your city. Building more would improve this rating.
+- Prosperity 3/20: Your Prosperity rating is rising.
+- Peace 3/25: The Peace rating will rise every year that there are no riots or invasions that damage city property.
+- Favour 46/20: Your Favor rating with Rome is dropping. You must catch Caesar's attention - somehow!
+- The highest prosperity the city's houses allow now: 26.
+- Population 1421/4000.

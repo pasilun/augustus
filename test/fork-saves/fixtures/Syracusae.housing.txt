@@ -1,0 +1,13 @@
+Housing (from each house's info panel): 44 houses, 1421 people; a citizen's average house level 5.89 (0 small tent ... 19 luxury palace). Groups by what the houses need next, those that will decline first, then the cheapest fix:
+Food: 3 months in store; granaries hold Wheat 2200; 13 farms or wharves (11 fully staffed); 0 of 44 houses get 2 or more food types (grand insula needs 2; each extra type adds mood). A route sells: Meat (route closed: open it first).
+- 6 houses, 22 people: This house cannot evolve, as it has no access to any local religious facilities.
+  Fix: a temple to a god whose temple does not yet reach them (about 50 Dn, 2 workers). Houses at (83,86) (85,86) (87,86) and more.
+- 3 houses, 85 people: You need to improve the desirability of the local area - perhaps by placing some gardens or plaza, for example.
+  Fix: gardens and plazas around the houses (about 10 tiles); no workshops or farms beside them (about 120 Dn, 0 workers). Houses at (67,64) (67,51) (57,42).
+- 1 houses, 15 people: This house cannot evolve, as it needs a supply of food from a local market.
+  Fix: a market in reach, stocked from a granary (about 40 Dn, 5 workers). Houses at (60,45).
+- 4 houses, 90 people: This house cannot evolve, as it does not have access to a local bath-house.
+  Fix: a bathhouse in reach (about 50 Dn, 10 workers). Houses at (67,49) (70,49) (68,51) and more.
+- 30 houses, 1209 people: This house cannot evolve. It needs supplies of pottery provided to it by its local market before a wealthier class of citizen will move in.
+  Fix: make Pottery: its raw material, a workshop (or open a route that sells it) (about 80 Dn, 20 workers).
+  Detail: Pottery: 0 workshops (0 with workers), 0 loads in warehouses, 0 of 5 markets hold it. The chain stops at the first zero: workshop, then warehouse stock, then a market on the same roads as that warehouse. Houses at (66,62) (68,62) (70,62) and more.

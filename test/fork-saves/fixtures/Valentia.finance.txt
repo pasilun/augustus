@@ -1,0 +1,5 @@
+Finance advisor: treasury 21123 Dn, tax 7% (67% of people registered for tax), estimated tax income this year 6864 Dn, estimated wages 6301 Dn.
+- Last year: income taxes 5332, exports 9398, donated 0 = 14730; spending imports 0, wages 6074, construction 2921, interest 0, salary 720, sundries 0, tribute 812 = 12293; net +2437; balance 17221.
+- This year so far: income taxes 4887, exports 8820, donated 0 = 13707; spending imports 120, wages 4705, construction 1696, interest 0, salary 540, sundries 1125, tribute 0 = 9877; net +3830; balance 21051.
+Money: last year income 14730, spending 12293 (biggest line: wages 6074), net +2437. One year's spending is 12293 Dn; the treasury holds 1.7 years of it.
+Trade: exports last year 9398 Dn, this year so far 8820; imports last year 0, this year so far 120. Set to export: Olives, Pottery, Oil, Wine Set to import: Stone

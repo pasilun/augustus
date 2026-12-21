@@ -28,5 +28,16 @@ def main():
         f = lambda v: "%5s" % ("-" if v is None else v)
         print("%-26s %s %s %s | %6d %4d %4d %4d %4d | %6d %d/5" % (os.path.basename(d.rstrip("/")), f(L[0]), f(L[1]), f(L[2]), e["people"], e["culture"],
               e["prosperity"], e["peace"], e["favour"], e["treasury"], met))
+    for d in [x for x in sys.argv[1:] if os.path.isdir(x)]:
+        f = os.path.join(d, "incidents.jsonl")
+        if not os.path.exists(f):
+            continue
+        rows = [json.loads(l) for l in open(f)]
+        kinds = {}
+        for r in rows:
+            if r.get("serious"):
+                kinds[r["msg"]] = kinds.get(r["msg"], 0) + 1
+        falls = [r["cause"] for r in rows if "cause" in r]
+        print("  incidents %-18s serious: %s; population falls: %d%s" % (os.path.basename(d.rstrip("/")), ", ".join("%s x%d" % kv for kv in sorted(kinds.items())) or "none", len(falls), (" (" + falls[0] + ")") if falls else ""))
     print("TOTAL criteria met %d over %d runs; runs that went into debt: %d; collapsed (people under half the start, scored 0): %d" % (tot, n, debt, coll[0]))
 main()

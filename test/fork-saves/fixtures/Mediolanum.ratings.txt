@@ -1,0 +1,7 @@
+Ratings advisor (rating now / the scenario's target, and the advisor's reason):
+- Culture 62/40: You have too few libraries working in your city. Building more would improve this rating.
+- Prosperity 46/25: Your Prosperity rating is rising.
+- Peace 76/40: This is a law-abiding province and, given time, could become very peaceful.
+- Favour 84/30: Your standing in Rome has increased from last year.
+- The highest prosperity the city's houses allow now: 54.
+- Population 7001/7000.

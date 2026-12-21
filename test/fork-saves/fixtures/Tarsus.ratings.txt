@@ -1,0 +1,7 @@
+Ratings advisor (rating now / the scenario's target, and the advisor's reason):
+- Culture 100/65: This city is more cultured than any in the Empire!
+- Prosperity 69/60: The overall quality of your city's housing holds this rating back. Improve the housing in your city to raise this rating.
+- Peace 72/60: This is a law-abiding province and, given time, could become very peaceful.
+- Favour 75/80: Your standing in Rome has increased from last year.
+- The highest prosperity the city's houses allow now: 68.
+- Population 4352/6000.

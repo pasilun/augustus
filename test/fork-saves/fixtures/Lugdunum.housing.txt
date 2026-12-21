@@ -1,0 +1,22 @@
+Housing (from each house's info panel): 152 houses, 4426 people; a citizen's average house level 7.66 (0 small tent ... 19 luxury palace). Groups by what the houses need next, those that will decline first, then the cheapest fix:
+Food: 0 months in store; granaries hold Wheat 500, Meat 400; 41 farms or wharves (41 fully staffed); 86 of 152 houses get 2 or more food types (grand insula needs 2; each extra type adds mood). A route sells: Fruit (route open: set an import).
+- 23 houses, 646 people: This house cannot evolve. It needs supplies of furniture provided to it by its local market before a wealthier class of citizen will move in.
+  Fix: the city makes Furniture: keep its workshop supplied and a market stocking it.
+  Detail: Furniture: 3 workshops (3 with workers), 1 loads in warehouses, 8 of 12 markets hold it. The chain stops at the first zero: workshop, then warehouse stock, then a market on the same roads as that warehouse. Houses at (40,56) (32,48) (39,57) and more.
+- 1 houses, 28 people: This dwelling will soon evolve to one of greater stature, as a result of the improving local conditions.
+  Fix: a well (tents) or a fountain near them (about 5 Dn, 0 workers). Houses at (78,76).
+- 6 houses, 300 people: This house cannot evolve, as it has no local access to a barber.
+  Fix: a barber in reach (about 25 Dn, 2 workers). Houses at (40,85) (40,88) (33,68) and more.
+- 37 houses, 1509 people: You need to improve the desirability of the local area - perhaps by placing some gardens or plaza, for example.
+  Fix: gardens and plazas around the houses (about 10 tiles); no workshops or farms beside them (about 120 Dn, 0 workers). Houses at (46,79) (47,81) (42,83) and more.
+- 40 houses, 354 people: This house cannot evolve, as it needs a supply of food from a local market.
+  Fix: a market in reach, stocked from a granary (about 40 Dn, 5 workers). Houses at (73,91) (74,91) (70,92) and more.
+- 22 houses, 803 people: This house cannot evolve, as there is some entertainment to be found in the location, but not enough.
+  Fix: a theater on a road through these houses (its actor serves houses within 2 tiles of its walk) (about 50 Dn, 8 workers).
+  Detail: These houses have 14 entertainment points on average and need 25. Reached by: theater 9 of 22 houses (10 points), amphitheater 12 (10, or 15 with gladiators: 12), tavern 0 (10-15, needs wine). Houses at (49,80) (42,85) (43,85) and more.
+- 1 houses, 68 people: This house cannot evolve, as it does not have access to a local bath-house.
+  Fix: a bathhouse in reach (about 50 Dn, 10 workers). Houses at (40,83).
+- 12 houses, 518 people: This house cannot evolve, as its access to education needs to be improved by access to a library.
+  Fix: a library in reach (about 75 Dn, 20 workers). Houses at (51,79) (51,80) (51,81) and more.
+- 10 houses, 200 people: ?
+  Fix: (open a house's panel to see). Houses at (49,79) (50,79) (46,81) and more.

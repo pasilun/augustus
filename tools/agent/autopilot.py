@@ -6,6 +6,8 @@ reserve, take the biggest housing group whose need maps to a building and build 
 refuses and says why when it can't). Writes RUNDIR/autopilot.jsonl, one line per year."""
 import argparse, json, os, re, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from ap import screens, incidents, ledger
 C3 = os.path.join(HERE, "c3")
 NEEDS = [  # (text in the group's description, buildings to try in order)
     ("religious", ["temple_ceres", "temple_venus", "temple_mercury", "temple_mars", "temple_neptune"]),
@@ -201,7 +203,7 @@ def population_hands(env, fixes, q, treasury, reserve, mood, tried_strips, targe
     return did
 def books(env):
     """(income, spending, net) of last year from the finance screen, or None."""
-    m = re.search(r"last year income (-?\d+), spending (-?\d+).*?net (-?\d+)", c3(env, "look", "finance"))
+    m = re.search(r"last year income (-?\d+), spending (-?\d+).*?net ([+-]?\d+)", c3(env, "look", "finance"))  # net has a + sign
     return tuple(int(v) for v in m.groups()) if m else None
 def festival_hand(env, treasury, reserve):
     """A god's mood falls with the months since its last festival and a low mood gathers wrath (manual-god-moods; Ceres' wrath
@@ -270,8 +272,33 @@ def main():
     fixes = open(os.path.join(a.dir, "fixes.jsonl"), "a"); pending, stats, banned = [], {}, {}
     act(env, [{"do": "salary", "rank": 0}])
     hold = False
+    led = open(os.path.join(a.dir, "ledger.jsonl"), "a"); pend_new = []
+    seen_msgs, last_people, inc_log = set(), None, open(os.path.join(a.dir, "incidents.jsonl"), "a")
     for m in range(a.years * 12):
         act(env, [{"do": "send_request"}])
+        # incident recorder: every new named message goes to incidents.jsonl; a serious one or a 10% fall in people
+        # in a quarter also saves the screens as incident-<month>.txt
+        msgs = screens.messages(c3(env, "look", "messages"))
+        if m == 0:
+            incidents.new_since(msgs, seen_msgs)  # the old city's past is not an incident
+        new = incidents.new_since(msgs, seen_msgs)
+        rt = screens.ratings(c3(env, "look", "ratings")); ppl = rt["population"][0] if rt.get("population") else None
+        why = incidents.cause(msgs, last_people, ppl) if (m % 3 == 0 and ppl is not None) else None
+        if m % 3 == 0 and ppl is not None:
+            last_people = ppl
+        for x in new:
+            inc_log.write(json.dumps({"m": m, "msg": x["name"], "kind": x["kind"], "serious": x["serious"], "date": "%d/%d" % (x["year"], x["month"])}) + "\n")
+        if why:
+            inc_log.write(json.dumps({"m": m, "cause": why}) + "\n")
+        if why or any(x["serious"] for x in new):
+            with open(os.path.join(a.dir, "incident-%d.txt" % m), "w") as df:
+                df.write("month %d: %s\n" % (m, why or ", ".join(x["name"] for x in new if x["serious"])))
+                for sc in ("ratings", "finance", "housing", "risk", "stores"):
+                    df.write("##### " + sc + "\n" + "\n".join(c3(env, "look", sc).splitlines()[:40]) + "\n")
+        inc_log.flush()
+        pend_new = pend_new + new
+        if m % 3 == 0:
+            ledger.append(led, ledger.row(m, c3(env, "look", "ratings"), c3(env, "look", "finance"), c3(env, "look", "housing"), msgs, pend_new)); pend_new = []
         if m % 3 == 0:
             hold = won(env, tg)
         if a.diag and m % 12 == 0:

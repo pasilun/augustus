@@ -1,0 +1,1 @@
+Scenario earthquake: severity 0 (0 none, 1 small, 2 medium, 3 large), 0 years after the start (-270), pattern 0, point (-1,-1), in progress: 0. Start year -270.

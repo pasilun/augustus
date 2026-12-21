@@ -1,0 +1,7 @@
+Ratings advisor (rating now / the scenario's target, and the advisor's reason):
+- Culture 73/65: You have too few theaters working in your city. Building more would improve this rating.
+- Prosperity 38/50: The overall quality of your city's housing holds this rating back. Improve the housing in your city to raise this rating.
+- Peace 81/50: This is a law-abiding province and, given time, could become very peaceful.
+- Favour 72/45: Your Favor rating with Rome is dropping. You must catch Caesar's attention - somehow!
+- The highest prosperity the city's houses allow now: 38.
+- Population 4426/5000.
