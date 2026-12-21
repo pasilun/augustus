@@ -163,6 +163,24 @@ def housing(look, scan, tried_strips, target, mood, treasury, bk, reserve=3000):
     return [Cand("housing strips %s (room %d of %d people)" % (strips, room, people), "growth", 0, 0, 10.0,
                  [{"do": "drag", "what": "housing", "x1": s_[0], "y1": s_[1], "x2": s_[2], "y2": s_[3]} for s_ in strips],
                  key=("strips", tuple(strips)))]
+def jobs(look, treasury, reserve=3000):
+    """Unemployment over 10% (growth): a workshop whose raw material the city makes but that has none yet (Weapons from Iron,
+    Furniture from Timber), on a plot with a road beside it. One candidate per good."""
+    un = re.search(r"(\d+) unemployed \((\d+)%\)", look("labour"))
+    if not un or int(un[2]) <= 10 or treasury <= reserve:
+        return []
+    sup, out = look("supply"), []
+    for good, prodre, wk in (("Weapons", r"Weapons: raw Iron \((\d+) producers", "weapons_workshop"),
+                             ("Furniture", r"Furniture: raw Timber \((\d+) producers", "furniture_workshop")):
+        m = re.search(prodre, sup)
+        line = next((l for l in sup.splitlines() if l.startswith("- " + good)), "")
+        idle = re.search(r"workshops \((\d+) idle", line)
+        if m and int(m[1]) > 0 and idle and int(idle[1]) == 0:
+            xy = _site(look, wk)
+            if xy:
+                out.append(Cand("jobs: %s at (%d,%d), %s%% unemployed" % (wk, xy[0], xy[1], un[2]), "growth", 60, 0, float(un[2]),
+                                [{"do": "build", "what": wk, "x": xy[0], "y": xy[1]}]))
+    return out
 def crime(overlay_text, x0=0, y0=0):
     """The house with the highest crime risk (5 or more) gets a prefecture beside it (safety)."""
     best = None

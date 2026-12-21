@@ -95,32 +95,6 @@ def forum_near_uncovered(env, fixes, q):
         if "built" in r:
             return True
     return False
-def population_hands(env, fixes, q, treasury, reserve, mood, tried_strips, target=0):
-    pop = c3(env, "look", "population")
-    room = re.search(r"room for (\d+) more", pop)
-    lab = c3(env, "look", "labour")
-    un = re.search(r"(\d+) unemployed \((\d+)%\)", lab)
-    room = int(room[1]) if room else 999
-    un = int(un[2]) if un else 0
-    did = []
-    if un > 10 and treasury > reserve:
-        sup = c3(env, "look", "supply")
-        for good, prodre, wk in (("Weapons", r"Weapons: raw Iron \((\d+) producers", "weapons_workshop"), ("Furniture", r"Furniture: raw Timber \((\d+) producers", "furniture_workshop")):
-            m = re.search(prodre, sup)
-            line = next((l for l in sup.splitlines() if l.startswith("- " + good)), "")
-            idle = re.search(r"workshops \((\d+) idle", line)
-            if m and int(m[1]) > 0 and idle and int(idle[1]) == 0:
-                xy = site(env, wk)
-                if not xy:
-                    did.append("no-site-" + wk); continue
-                r = act(env, [{"do": "build", "what": wk, "x": xy[0], "y": xy[1]}])
-                did.append(("built-" if "built" in r else "refused-") + wk)
-                if "built" in r:
-                    break
-            elif m:
-                did.append("skip-%s(prod %s, idle %s)" % (wk, m[1], idle[1] if idle else "?"))
-    fixes.write(json.dumps({"q": q, "kind": "population", "room": room, "unemployment": un, "did": did}) + "\n"); fixes.flush()
-    return did
 def safety_hand(env, fixes, q, treasury, tried_safety):
     """Fire and collapse: a prefecture (engineers post) beside the worst building that is URGENT or at >= 60% of the
     limit, once a quarter each, when the treasury allows. Candidate source: look risk."""
@@ -248,6 +222,7 @@ def main():
                 cands += hands.imports(lambda *x: c3(env, "look", *x), bk_i[2] if bk_i else None, hs_g[-1]["treasury"] if hs_g else 0)
             if a.population and not a.no_build and not hold and m % 12 == 5:
                 hs_p = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
+                cands += hands.jobs(lambda *x: c3(env, "look", *x), hs_p[-1]["treasury"] if hs_p else 0, a.reserve)
                 cands += hands.housing(lambda *x: c3(env, "look", *x), lambda: scan_map(env), tried_strips, tg.get("Population", 0),
                                        hs_p[-1].get("mood", 0) if hs_p else 0, hs_p[-1]["treasury"] if hs_p else 0, books(env), a.reserve)
             if a.upkeep and m % 12 == 2:
@@ -303,9 +278,6 @@ def main():
                     forum_near_uncovered(env, fixes, m // 3)
                 if int(t[1]) < 10 and (a.old_tax or int(t[2]) >= 90):
                     act(env, [{"do": "tax", "value": int(t[1]) + 1}])
-        if a.population and not a.no_build and not hold and m % 12 == 5:
-            hs1 = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
-            population_hands(env, fixes, m // 3, hs1[-1]["treasury"] if hs1 else 0, a.reserve, hs1[-1].get("mood", 0) if hs1 else 0, tried_strips, json.load(open(os.path.join(a.dir, "targets.json"))).get("Population", 0))
         if a.upkeep and m % 12 == 2:
             hs0 = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
             got = upkeep_trade(env, hs0[-1]["treasury"] if hs0 else 0, 1500, a.imports)

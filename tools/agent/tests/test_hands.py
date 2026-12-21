@@ -86,6 +86,19 @@ class T(unittest.TestCase):
         self.assertEqual(hands.housing(look, lambda: dict(grid), set(), 900, 70, 9000, (5000, 4000, 100)), [])      # people over target (1000 >= 900)
         full = lambda *a: "Population advisor: 1000 people in 200 houses. Housing for 1900, room for 900 more." if a[0] == "population" else "- 90 employed, 10 unemployed (3%); wages 30 Dn"
         self.assertEqual(hands.housing(full, lambda: dict(grid), set(), 5000, 70, 9000, (5000, 4000, 100)), [])     # plenty of room
+    def test_jobs(self):
+        sup = ("- Weapons: raw Iron (6 producers, 0 in warehouses); 0 workshops (0 idle for lack of raw material, 0 workers); made 0.\n"
+               "- Furniture: raw Timber (3 producers); 4 workshops (2 idle for lack of raw material, 40 workers); made 14.")
+        def look(*a):
+            return {"labour": "- 80 employed, 40 unemployed (33%); wages 30 Dn", "supply": sup}.get(a[0], "- (7,8): fits now, road beside it" if a[0] == "sites" else "")
+        c = hands.jobs(look, 9000)
+        self.assertEqual([x.orders[0]["what"] for x in c], ["weapons_workshop"])        # furniture workshops sit idle: not another
+        self.assertEqual((c[0].orders[0]["x"], c[0].orders[0]["y"], c[0].cls), (7, 8, "growth"))
+        self.assertEqual(hands.jobs(look, 2000), [])                                    # under the reserve
+        calm = lambda *a: "- 80 employed, 5 unemployed (6%); wages 30 Dn" if a[0] == "labour" else look(*a)
+        self.assertEqual(hands.jobs(calm, 9000), [])                                    # unemployment 10% or less
+        noroad = lambda *a: "- (7,8): needs a road" if a[0] == "sites" else look(*a)
+        self.assertEqual(hands.jobs(noroad, 9000), [])                                  # no plot with a road beside it
     def test_crime(self):
         t = "y 40 ..45..\ny 41 .2.7.."
         c = hands.crime(t, 10, 0)
