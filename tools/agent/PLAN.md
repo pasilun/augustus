@@ -75,7 +75,7 @@ Two differences are intended side effects of the shared budget and are for step 
 ### Step 7 bench record (21 December, run s9, default flags, 10 years)
 
 TOTAL criteria met 18 over 5 runs; runs that went into debt: 0; collapsed (people under half the start, scored 0): 0
-(Lugdunum 2/5, Mediolanum 4/5, Syracusae 4/5, Tarsus 4/5, Valentia 4/5; s8 was 16/25.) Sixth save, Mediolanum 09-12 18-22 (separate run, not in the line above): 4/5 but debt in one month, 234 collapses, wrath of all five gods, one Caesar army, five population falls (33% at the worst).
+(Lugdunum 2/5, Mediolanum 4/5, Syracusae 4/5, Tarsus 4/5, Valentia 4/5; s8 was 16/25.) Sixth save, Mediolanum 09-12 18-22 (separate run s9b, not in the line above): 4/5, no debt, no population fall (old code s8: 4/5, same). The first sixth-save run (s9) was invalid: after a timed-out start its game kept writing into the same directory (270 history months instead of 121), so its debt, 234 collapses and god wraths are not real.
 
 ## Step 8: regret [ ]
 
@@ -93,7 +93,7 @@ TOTAL criteria met 18 over 5 runs; runs that went into debt: 0; collapsed (peopl
 - drill collapse: damage risk 190 on every building gave 58 collapses and 19% of the people lost; no engineers' post was built because the fire/collapse hand is in `hands_off` (bench s1: 14 with one wipe). Decide at step 7.
 - drill health: city health 5 cost 26% of the people and the treasury went to -2,397; the health hand only reacts to sickness messages and a clinic was never built. Fix after step 7.
 - drill defence: an enemy army of 30 cost 31% of the people and the treasury went to -2,982; the hand set military priority and built one tower, no soldiers. Fix after step 7.
-- bench Mediolanum 09-12 18-22 (s9): 4/5 but in debt, 234 collapses and wrath of every god; the five-save total is 18 but the sixth save fails "no debt, no collapse". Find the cause before 7.1 is ticked.
+- `apscore.py` does not notice a run directory two games wrote into (more than years x 12 + 1 history months); that is how the invalid s9 sixth-save run was scored.
 - drill money is inert: Rome's rescue masks debt, so it passes without testing the reserve (same as the old `broke` drill).
 
 ## Ideas, not now
