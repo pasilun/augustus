@@ -61,13 +61,13 @@ Two differences are intended side effects of the shared budget and are for step 
 - [x] 5.4 Decision tests reach 30, at least 10 of them built from real ledger rows (fixtures) with the expected pick written by hand.
 - [x] 5.5 `--directive FILE` is loaded and validated every year; a test shows a changed `class_order` changes the picks in the loop (fake look).
 
-## Step 6: drills [open]
+## Step 6: drills [done]
 
 - [x] 6.1 Drill kinds added (C, `FORK_DRILLS=1` only): empty granaries, raise fire risk, raise crime, cut water (destroy one reservoir), set unemployment (demolish a workshop), an invasion now.
-- [ ] 6.2 `drills.sh` has one drill per threat row: favour, each god, food, water, fire, collapse, health, crime, money, labour, defence. Each drill runs 2 years on Lugdunum.
-- [ ] 6.3 `drillscore.py` prints PASS/FAIL per drill with the expected answer. Every FAIL is listed under "Known gaps" below with one line why.
+- [x] 6.2 `drills.sh` has one drill per threat row: favour, each god, food, water, fire, collapse, health, crime, money, labour, defence. Each drill runs 2 years on Lugdunum.
+- [x] 6.3 `drillscore.py` prints PASS/FAIL per drill with the expected answer. Every FAIL is listed under "Known gaps" below with one line why.
 
-## Step 7: bench [ ]
+## Step 7: bench [open]
 
 - [ ] 7.1 Bench the step 6 autopilot against today's (`s8`: 16/25, no debt, no collapse) on the five grown saves plus Mediolanum 09-12 18-22, 10 years. Pass: total >= 16, no debt, no collapse, every population fall named. Record the TOTAL lines here.
 - [ ] 7.2 Only now: defaults may change, one per commit, each with a bench TOTAL line in `tests/test_defaults.py` REASONS.
@@ -84,6 +84,11 @@ Two differences are intended side effects of the shared budget and are for step 
 ## Known gaps
 
 (drills that fail, one line each, with the reason)
+
+- drill collapse: damage risk 190 on every building gave 58 collapses and 19% of the people lost; no engineers' post was built because the fire/collapse hand is in `hands_off` (bench s1: 14 with one wipe). Decide at step 7.
+- drill health: city health 5 cost 26% of the people and the treasury went to -2,397; the health hand only reacts to sickness messages and a clinic was never built. Fix after step 7.
+- drill defence: an enemy army of 30 cost 31% of the people and the treasury went to -2,982; the hand set military priority and built one tower, no soldiers. Fix after step 7.
+- drill money is inert: Rome's rescue masks debt, so it passes without testing the reserve (same as the old `broke` drill).
 
 ## Ideas, not now
 
