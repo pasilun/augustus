@@ -18,7 +18,7 @@ https://claude.ai/artifact/W8ZXFL24MXN28psAvjPHt5). This file is the order of wo
 Hands read the game through a `look(screen, *args) -> text` callable and return `Cand`s (from `ap/arbiter.py`), so every
 hand is unit-tested with fixture text and a fake `look`. A hand never calls `act`; only the loop does, on the arbiter's picks.
 
-## Step 4: every hand is a candidate [open]
+## Step 4: every hand is a candidate [done]
 
 Each item: the hand lives in `ap/hands.py`, returns `Cand`s with orders, has a test in `tests/test_hands.py` named
 `test_<hand>`, and its old direct code is removed from `autopilot.py`.
@@ -53,7 +53,7 @@ Each item: the hand lives in `ap/hands.py`, returns `Cand`s with orders, has a t
 
 Two differences are intended side effects of the shared budget and are for step 7 to judge (do not tune before). Tarsus's and Syracusae's culture are open: look at them first in step 7 if the bench total is under 16.
 
-## Step 5: the arbiter drives everything [ ]
+## Step 5: the arbiter drives everything [open]
 
 - [ ] 5.1 `ap/loop.py`: monthly (standing orders, survival hands, incidents; a survival-only arbiter call), quarterly (**one** `arbiter.choose` over every hand's candidates, so the budgets are shared; execute picks; `decisions.jsonl` with every pick and rejection), yearly (directive reload). The `--hands` flag is removed (hands are the autopilot: `--no-hands` today also switches off festivals, gifts, chains and tax); the yearly hands (exports, housing, jobs, tax, imports) run in the quarter they fall in. `autopilot.py` becomes a thin entry point under 150 lines with the same flags.
 - [ ] 5.2 The ledger row gains workers per sector, coverage per service (water, fire, damage, each god, market, health, education, entertainment), gods (mood, months since festival), risk (max fire, max damage, URGENT count) and future (invasions, requests). Test on the five fixtures.
