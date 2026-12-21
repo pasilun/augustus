@@ -147,7 +147,9 @@ def population_hands(env, fixes, q, treasury, reserve, mood, tried_strips, targe
                 did.append("skip-%s(prod %s, idle %s)" % (wk, m[1], idle[1] if idle else "?"))
     pm = re.search(r"(\d+) people in", pop)
     people = int(pm[1]) if pm else 0
-    if room < max(150, 0.1 * people) and (not target or people < target) and un < 10 and mood >= 50 and treasury > reserve:
+    bk = books(env)
+    dyn = max(reserve, (bk[1] // 2) if bk else 0)
+    if room < max(150, 0.1 * people) and (not target or people < target) and un < 10 and mood >= 50 and treasury > dyn and (not bk or bk[2] >= -300):
         grid = scan_map(env)
         strips = 0
         for _ in range(6):
@@ -165,6 +167,10 @@ def population_hands(env, fixes, q, treasury, reserve, mood, tried_strips, targe
                         grid[(x, y)] = "h"
     fixes.write(json.dumps({"q": q, "kind": "population", "room": room, "unemployment": un, "did": did}) + "\n"); fixes.flush()
     return did
+def books(env):
+    """(income, spending, net) of last year from the finance screen, or None."""
+    m = re.search(r"last year income (-?\d+), spending (-?\d+).*?net (-?\d+)", c3(env, "look", "finance"))
+    return tuple(int(v) for v in m.groups()) if m else None
 def culture_now(rat):
     m = re.search(r"culture (\d+)/", rat.lower())
     return int(m[1]) if m else 0
@@ -252,7 +258,10 @@ def main():
         if m % 3 == 0:
             hs = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
             tre_hist.append(hs[-1]["treasury"] if hs else 0)
-        can = len(tre_hist) > 0 and tre_hist[-1] > a.reserve and (len(tre_hist) < 5 or tre_hist[-1] >= tre_hist[-5] - 300)
+        bk = books(env) if m % 3 == 0 else bk if "bk" in dir() else None
+        dyn = max(a.reserve, (bk[1] // 2) if bk else 0)
+        can = len(tre_hist) > 0 and tre_hist[-1] > dyn and (len(tre_hist) < 5 or tre_hist[-1] >= tre_hist[-5] - 300) and (not bk or bk[2] >= -300)
+        budget = 3 if (can and bk and bk[2] > 0 and tre_hist[-1] > dyn + 2000) else a.per_quarter
         if not a.no_build and m % 3 == 0 and can:
             spent = 0
             h = c3(env, "look", "housing")
@@ -275,7 +284,7 @@ def main():
                         wants.append((1, "cult-" + b, [b], gs[0]["xy"]))
             cult0 = culture_now(rat)
             for people, key, opts, xys in wants:
-                if spent >= a.per_quarter:
+                if spent >= budget:
                     break
                 kind = "entertainment" if key == "entertainment" else ("culture" if key.startswith("cult-") else "service")
                 for (x, y) in xys[:3]:
