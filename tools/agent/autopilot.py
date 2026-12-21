@@ -53,21 +53,6 @@ def upkeep_trade(env, treasury, reserve, imports=False):
     Food short and a route sells food: import that too. Returns the goods set."""
     done = []
     sup = c3(env, "look", "supply")
-    for ln in sup.splitlines():
-        for good, prod, rest in re.findall(r"raw (\w+) \((\d+) producers, (\d+) in warehouses[^)]*a route sells it\)", ln):
-            idle = re.search(r"(\d+) workshops \((\d+) idle for lack of raw material", ln)
-            if imports and int(prod) == 0 and idle and int(idle[2]) > 0 and int(rest) < 15 and treasury > reserve:
-                g = good.lower()
-                if g not in done:
-                    r = act(env, [{"do": "trade", "good": g, "set": "import", "amount": 15}])
-                    if "import" in r.lower() and "refus" not in r.lower():
-                        done.append(g)
-    for ln in sup.splitlines():          # houses use it and it is being exported: keep it (manual-export-floor)
-        g = re.match(r"- (\w+):", ln)
-        if g and "HOUSES USE IT" in ln and "; export," in ln and g[1].lower() in ("pottery", "furniture", "oil", "wine") \
-                and re.search(r"supplies of %s" % g[1].lower(), c3(env, "look", "housing").lower()):
-            r = act(env, [{"do": "trade", "good": g[1].lower(), "set": "none"}])
-            done.append("keep-" + g[1].lower())
     m = re.search(r"FOOD IS SHORT[^.]*sells (\w+) at", sup)
     if imports and m and treasury > reserve:
         r = act(env, [{"do": "trade", "good": m[1].lower(), "set": "import", "amount": 15}])
@@ -303,6 +288,11 @@ def main():
                     cands += hands.crime("y%d %s%s" % (worst[2], "." * worst[1], worst[0]))
                 gs_h = groups(c3(env, "look", "housing"))
                 cands += hands.health(c3(env, "look", "health"), sum(1 for x in new if x["name"] == "sickness"), gs_h[0]["xy"][0] if gs_h and gs_h[0]["xy"] else None)
+            if a.upkeep and a.imports and m % 12 == 2:
+                bk_i = books(env)
+                cands += hands.imports(lambda *x: c3(env, "look", *x), bk_i[2] if bk_i else None, hs_g[-1]["treasury"] if hs_g else 0)
+            if a.upkeep and m % 12 == 2:
+                cands += hands.exports(lambda *x: c3(env, "look", *x), DIRECTIVE["export_floor_months"])
             if m % 3 == 1 and not a.no_build and not hold:
                 cands += hands.chains(lambda *x: c3(env, "look", *x), tried_chain)
             if cands:

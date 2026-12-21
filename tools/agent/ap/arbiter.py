@@ -31,7 +31,7 @@ def choose(cands, ledger, directive):
         if c.land_hurts and c.cls != "survival":
             rej.append((c.name, "land")); continue
         cash = survival_money if c.cls == "survival" else money
-        if c.cost > cash:
+        if c.cost > 0 and c.cost > cash:   # a free action never fails the money budget
             rej.append((c.name, "money")); continue
         if c.workers > workers and c.cls not in ("survival", "safety"):
             rej.append((c.name, "workers")); continue

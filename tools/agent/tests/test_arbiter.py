@@ -39,6 +39,9 @@ class T(unittest.TestCase):
     def test_money_shared_between_picks(self):
         r = choose([Cand("a", "gating", 400), Cand("b", "growth", 400)], dict(treasury=3500, unemployed=99, last_net=1), D())
         self.assertEqual(names(r), ["a"]); self.assertEqual(why(r, "b"), "money")
+    def test_free_action_under_the_reserve(self):
+        r = choose([Cand("free", "gating", 0), Cand("paid", "growth", 10)], dict(treasury=1500, unemployed=9, last_net=1), D())
+        self.assertEqual(names(r), ["free"]); self.assertEqual(why(r, "paid"), "money")
     def test_unknown_class_rejected(self):
         r = choose([Cand("z", "fun", 1)], dict(treasury=9000, unemployed=9, last_net=1), D())
         self.assertEqual(why(r, "z"), "unknown class")

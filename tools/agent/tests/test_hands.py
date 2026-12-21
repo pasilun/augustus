@@ -48,6 +48,28 @@ class T(unittest.TestCase):
         c2 = hands.chains(look, {("Pottery", "clay_pit"), ("Pottery", "pottery_workshop")})
         self.assertEqual(sorted(x.key for x in c2), [("Oil", "oil_workshop"), ("Weapons", "weapons_workshop")])
         self.assertEqual(hands.chains(lambda *a: sup if a[0] == "supply" else "- (3,3): needs a road", set()), [])   # no site with a road beside it
+    def test_exports(self):
+        sup = ("- Furniture: raw Timber (3 producers, 7 in warehouses); 4 workshops (0 idle); 1 in warehouses; made 14, used 14; 9 markets have it; export, a route buys it, HOUSES USE IT.\n"
+               "- Pottery: raw Clay (0 producers); 18 workshops; 2 in warehouses; made 13, used 12; 9 markets have it; no trade, HOUSES USE IT.\n"
+               "- Weapons: raw Iron (6 producers); 6 workshops; 40 in warehouses; made 22, used 0; export, a route buys it.\n"
+               "- Oil: raw Olives (0); 0 workshops; 10 in warehouses; made 0, used 6; export, a route buys it, HOUSES USE IT.")
+        hou = "- 12 houses, 328 people: It needs supplies of furniture provided to it by its local market."
+        c = hands.exports(lambda *a: sup if a[0] == "supply" else hou)
+        self.assertEqual([x.orders[0] for x in c], [{"do": "trade", "good": "furniture", "set": "export", "amount": 3}])   # 14 * 2 / 12 -> 3
+        self.assertEqual(c[0].cls, "gating")
+        self.assertEqual(hands.exports(lambda *a: sup if a[0] == "supply" else "- all fine"), [])                       # houses are not waiting for it
+        self.assertEqual(hands.exports(lambda *a: sup if a[0] == "supply" else hou, floor_months=6)[0].orders[0]["amount"], 7)
+    def test_imports(self):
+        sup = ("- Pottery: raw Clay (0 producers, 6 in warehouses, the land has none, a route sells it); 18 workshops (11 idle for lack of raw material, 180 workers); made 13.\n"
+               "- Bricks: raw Sand (0 producers, 6 in warehouses, the land has none, a route sells it); 2 workshops (3 idle for lack of raw material, 20 workers).\n"
+               "- Oil: raw Olives (2 producers, 0 in warehouses, a route sells it); 4 workshops (2 idle for lack of raw material, 1 workers).")
+        look = lambda *a: sup
+        c = hands.imports(look, 500, 5000)
+        self.assertEqual([x.orders[0]["good"] for x in c], ["clay"])               # the most idle workshops, one good only
+        self.assertEqual(c[0].orders[0], {"do": "trade", "good": "clay", "set": "import", "amount": 15})
+        self.assertEqual(hands.imports(look, -1, 5000), [])                        # loss year: no imports
+        self.assertEqual(hands.imports(look, None, 5000), [])
+        self.assertEqual(hands.imports(look, 500, 1500), [])                       # at the reserve
     def test_crime(self):
         t = "y 40 ..45..\ny 41 .2.7.."
         c = hands.crime(t, 10, 0)

@@ -72,6 +72,40 @@ def chains(look, tried):
                     out.append(Cand("chain %s: %s at (%d,%d)" % (m[1], b, xy[0], xy[1]), "growth", 60, 0, 5.0,
                                     [{"do": "build", "what": b, "x": xy[0], "y": xy[1]}], key=(m[1], b)))
     return out
+FLOOR_GOODS = ("pottery", "furniture", "oil", "wine")
+def exports(look, floor_months=2):
+    """Export floor (gating). A good houses use (and wait for: 'supplies of <good>' on the housing screen) that is being exported
+    keeps `floor_months` of this year's use in the warehouses: the trade is set to export only what is above that floor (the
+    order's amount). It never stops the export outright, so a surplus still earns money."""
+    sup, hou = look("supply"), look("housing").lower()
+    out = []
+    for ln in sup.splitlines():
+        g = re.match(r"- (\w+):", ln)
+        if not (g and "HOUSES USE IT" in ln and "; export," in ln and g[1].lower() in FLOOR_GOODS
+                and re.search(r"supplies of %s" % g[1].lower(), hou)):
+            continue
+        u = re.findall(r"; (\d+) in warehouses; made (\d+), used (\d+)", ln)
+        used = int(u[-1][2]) if u else 0
+        floor = max(2, -(-used * floor_months // 12))
+        out.append(Cand("export floor %s: keep %d (used %d this year)" % (g[1], floor, used), "gating", 0, 0, 3.0,
+                        [{"do": "trade", "good": g[1].lower(), "set": "export", "amount": floor}]))
+    return out
+def imports(look, last_net, treasury, reserve=1500):
+    """A raw material the land lacks, which a route sells, with workshops idle for lack of it (growth): import 15 loads a year.
+    Only when last year's net was above 0 (a bought good bankrupted Lugdunum at -24,524) and the treasury is above `reserve`;
+    one good per call, the one with the most idle workshops. Food is not handled here (4.13)."""
+    if last_net is None or last_net <= 0 or treasury <= reserve:
+        return []
+    best = None
+    for ln in look("supply").splitlines():
+        for good, prod, rest in re.findall(r"raw (\w+) \((\d+) producers, (\d+) in warehouses[^)]*a route sells it\)", ln):
+            idle = re.search(r"(\d+) workshops \((\d+) idle for lack of raw material", ln)
+            if int(prod) == 0 and idle and int(idle[2]) > 0 and int(rest) < 15 and (best is None or int(idle[2]) > best[0]):
+                best = (int(idle[2]), good.lower())
+    if not best:
+        return []
+    return [Cand("import %s (%d workshops idle)" % (best[1], best[0]), "growth", 100, 0, float(best[0]),
+                 [{"do": "trade", "good": best[1], "set": "import", "amount": 15}])]
 def crime(overlay_text, x0=0, y0=0):
     """The house with the highest crime risk (5 or more) gets a prefecture beside it (safety)."""
     best = None
