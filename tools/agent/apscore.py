@@ -3,6 +3,7 @@
 import json, os, sys
 def main():
     tot, debt, n = 0, 0, 0
+    coll = [0]
     print("%-26s %5s %5s %5s | %6s %4s %4s %4s %4s | %6s %s" % ("run", "L5", "L10", "L20", "people", "cult", "pros", "peac", "favr", "treas", "met"))
     for d in sys.argv[1:]:
         hp = os.path.join(d, "history.jsonl")
@@ -20,9 +21,12 @@ def main():
         t = json.load(open(os.path.join(d, "targets.json"))) if os.path.exists(os.path.join(d, "targets.json")) else {}
         met = sum([e["people"] >= t.get("Population", 1e9), e["culture"] >= t.get("Culture", 1e9), e["prosperity"] >= t.get("Prosperity", 1e9),
                    e["peace"] >= t.get("Peace", 1e9), e["favour"] >= t.get("Favour", 1e9)])
+        dead = e["people"] < 0.5 * h[0]["people"]
+        if dead:
+            met = 0; coll[0] += 1
         n += 1; tot += met; debt += 1 if min(r["treasury"] for r in h[::12] + [h[-1]]) < 0 else 0
         f = lambda v: "%5s" % ("-" if v is None else v)
         print("%-26s %s %s %s | %6d %4d %4d %4d %4d | %6d %d/5" % (os.path.basename(d.rstrip("/")), f(L[0]), f(L[1]), f(L[2]), e["people"], e["culture"],
               e["prosperity"], e["peace"], e["favour"], e["treasury"], met))
-    print("TOTAL criteria met %d over %d runs; runs that went into debt: %d" % (tot, n, debt))
+    print("TOTAL criteria met %d over %d runs; runs that went into debt: %d; collapsed (people under half the start, scored 0): %d" % (tot, n, debt, coll[0]))
 main()
