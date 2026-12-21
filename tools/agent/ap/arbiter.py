@@ -1,0 +1,42 @@
+"""arbiter.py: spends the shared budgets (money, workers, picks per quarter) on candidate fixes in the directive's
+class order, highest gain per cost first. Pure functions: a ledger row, candidates and a directive in, a decision out,
+so every judgement is unit-testable. Every candidate gets a pick or a rejection reason."""
+from dataclasses import dataclass, field
+@dataclass
+class Cand:
+    name: str
+    cls: str                      # survival, safety, gating, growth
+    cost: int = 0                 # Dn
+    workers: int = 0              # workers it needs
+    gain: float = 1.0             # expected gain, any unit, compared inside a class
+    orders: list = field(default_factory=list)
+    land_hurts: bool = False      # lowers desirability of a stuck housing group
+def choose(cands, ledger, directive):
+    """ledger needs: treasury, unemployed, last_net (None unknown). Returns {'picks': [...], 'rejected': [(name, reason)]}."""
+    d = directive
+    money = ledger.get("treasury", 0) - d["reserve_dn"]
+    survival_money = ledger.get("treasury", 0)  # survival may spend the reserve
+    workers = ledger.get("unemployed", 0)
+    loss_year = ledger.get("last_net") is not None and ledger["last_net"] < 0
+    picks, rej, used = [], [], {c: 0 for c in d["class_order"]}
+    order = {c: i for i, c in enumerate(d["class_order"])}
+    for c in sorted(cands, key=lambda c: (order.get(c.cls, 99), -(c.gain / max(c.cost, 1)), c.name)):
+        if c.cls not in order:
+            rej.append((c.name, "unknown class")); continue
+        if used[c.cls] >= d["max_picks"].get(c.cls, 1):
+            rej.append((c.name, "class full")); continue
+        if loss_year and c.cls in d["loss_year_blocks"]:
+            rej.append((c.name, "loss year")); continue
+        if c.land_hurts and c.cls != "survival":
+            rej.append((c.name, "land")); continue
+        cash = survival_money if c.cls == "survival" else money
+        if c.cost > cash:
+            rej.append((c.name, "money")); continue
+        if c.workers > workers and c.cls not in ("survival", "safety"):
+            rej.append((c.name, "workers")); continue
+        picks.append(c); used[c.cls] += 1
+        money -= c.cost; survival_money -= c.cost; workers = max(0, workers - c.workers)
+    return {"picks": picks, "rejected": rej}
+def log_line(q, ledger, result):
+    return {"q": q, "treasury": ledger.get("treasury"), "unemployed": ledger.get("unemployed"), "last_net": ledger.get("last_net"),
+            "picks": [c.name for c in result["picks"]], "rejected": result["rejected"]}

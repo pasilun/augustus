@@ -14,15 +14,23 @@ NAMES = {
     55: ("gods unhappy", "god"), 62: ("earthquake", "scenario"), 63: ("gladiator revolt", "scenario"),
     70: ("contaminated water", "health"), 81: ("wrath of Neptune", "god"), 82: ("wrath of Mars", "god"),
     101: ("gods wrathful", "god"), 103: ("disease", "health"), 114: ("enemy army attack", "invasion"),
+    28: ("Caesar requests goods", "caesar"), 29: ("Caesar requests money", "caesar"), 30: ("Caesar requests army", "caesar"),
+    65: ("land trade disrupted", "trade"), 66: ("sea trade disrupted", "trade"), 67: ("land trade disrupted", "trade"),
+    151: ("looting", "crime"), 155: ("sickness", "health"),
     122: ("soldiers starving", "defence"), 156: ("Caesar's anger", "caesar"),
 }
-SERIOUS = {11, 12, 13, 16, 19, 22, 23, 24, 27, 41, 42, 43, 44, 45, 62, 63, 70, 81, 82, 101, 103, 114, 156}
+SERIOUS = {151, 155, 11, 12, 13, 16, 19, 22, 23, 24, 27, 41, 42, 43, 44, 45, 62, 63, 70, 81, 82, 101, 103, 114, 156}
+QUIET = {89, 96,97,98,99,100,125,133,134, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 31, 32, 35, 38, 39, 40, 68, 69, 126, 127, 128, 129, 130, 160}  # population milestones, festivals, wages, reminders, quarterly letters
 def named(msgs):
+    """Every message is named; a type not in NAMES is kept as 'unknown message N' and counted as serious, so a new kind of
+    disaster is never silent."""
     out = []
     for m in msgs:
         n = NAMES.get(m["type"])
         if n:
             out.append({**m, "name": n[0], "kind": n[1], "serious": m["type"] in SERIOUS})
+        elif m["type"] not in QUIET:
+            out.append({**m, "name": "unknown message %d" % m["type"], "kind": "unknown", "serious": True})
     return out
 def new_since(msgs, seen):
     """seen = set of (type, year, month, p1, p2) already reported; returns the new named messages, updating seen."""

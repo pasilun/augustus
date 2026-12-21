@@ -13,6 +13,8 @@
 #include "building/type.h"
 #include "city/constants.h"
 #include "city/emperor.h"
+#include "city/gods.h"
+#include "city/ratings.h"
 #include "city/festival.h"
 #include "city/finance.h"
 #include "city/labor.h"
@@ -973,6 +975,28 @@ int controls_execute(const char *answer, char *report, size_t size)
             cJSON_free(t);
         } else if (strcmp(what, "salary") == 0 || strcmp(what, "donate") == 0 || strcmp(what, "gift") == 0) {
             emperor(what, order, report, size);
+        } else if (strcmp(what, "drill") == 0) { // test only (FORK_DRILLS=1): make a crisis happen so the arbiter's answer can be tested
+            if (!getenv("FORK_DRILLS")) {
+                append(report, size, "- drill: only with FORK_DRILLS=1 in the game's environment.\n");
+            } else {
+                const char *kind = json_string(order, "kind");
+                int value = json_int(order, "value", 0);
+                if (strcmp(kind, "god_mood") == 0) {
+                    city_god_set_happiness(json_int(order, "god", 0), value);
+                    append(report, size, "- drill: god %d mood set to %d.\n", json_int(order, "god", 0), value);
+                } else if (strcmp(kind, "favour") == 0) {
+                    city_ratings_change_favor(value - city_rating_favor());
+                    append(report, size, "- drill: favour set to %d.\n", city_rating_favor());
+                } else if (strcmp(kind, "treasury") == 0) {
+                    city_finance_treasury_add(value);
+                    append(report, size, "- drill: treasury changed by %d.\n", value);
+                } else if (strcmp(kind, "caesar_attack") == 0) {
+                    city_emperor_force_attack(value ? value : 1);
+                    append(report, size, "- drill: Caesar's army of size %d sent.\n", value ? value : 1);
+                } else {
+                    append(report, size, "- drill: kinds are god_mood (god 0-4, value), favour, treasury (change), caesar_attack (size).\n");
+                }
+            }
         } else if (strcmp(what, "tax") == 0 || strcmp(what, "wages") == 0 || strcmp(what, "repair") == 0) {
             cJSON *one = cJSON_CreateObject();
             cJSON *list = cJSON_AddArrayToObject(one, "orders");

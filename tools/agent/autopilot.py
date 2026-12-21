@@ -7,7 +7,7 @@ refuses and says why when it can't). Writes RUNDIR/autopilot.jsonl, one line per
 import argparse, json, os, re, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from ap import screens, incidents, ledger
+from ap import screens, incidents, ledger, arbiter, directive
 C3 = os.path.join(HERE, "c3")
 NEEDS = [  # (text in the group's description, buildings to try in order)
     ("religious", ["temple_ceres", "temple_venus", "temple_mercury", "temple_mars", "temple_neptune"]),
@@ -201,6 +201,33 @@ def population_hands(env, fixes, q, treasury, reserve, mood, tried_strips, targe
                         grid[(x, y)] = "h"
     fixes.write(json.dumps({"q": q, "kind": "population", "room": room, "unemployment": un, "did": did}) + "\n"); fixes.flush()
     return did
+def safety_hand(env, fixes, q, treasury, tried_safety):
+    """Fire and collapse: a prefecture (engineers post) beside the worst building that is URGENT or at >= 60% of the
+    limit, once a quarter each, when the treasury allows. Candidate source: look risk."""
+    if treasury < 400:
+        return 0
+    txt = c3(env, "look", "risk")
+    done = 0
+    for head, limit, b in (("Fire risk", 100, "prefecture"), ("Damage", 200, "engineers_post")):
+        part = txt.split(head, 1)[1].split("\n\n")[0] if head in txt else ""
+        part = part.split("Damage:")[0] if head == "Fire risk" else part
+        for ln in part.splitlines():
+            m = re.match(r"- (URGENT )?(.+?) at \((\d+),(\d+)\): (\d+)", ln)
+            if not m or (not m[1] and int(m[5]) < 0.6 * limit):
+                continue
+            x, y = int(m[3]), int(m[4])
+            if tried_safety.get((b, x, y), -99) > q - 4:
+                continue
+            tried_safety[(b, x, y)] = q
+            chk = c3(env, "act", json.dumps({"orders": [{"do": "check", "plan": [{"do": "build", "type": b, "x": x, "y": y, "reach": True}]}]})).lower()
+            ok = False
+            if not any(w in chk for w in ("refused", "cannot", "not enough", "nothing", "no room", "does not fit")) or "built" in chk:
+                r = act(env, [{"do": "build", "type": b, "x": x, "y": y, "reach": True}])
+                ok = re.search(r"\b[1-9]\d* of \d+ placed|built", r.lower()) is not None
+            fixes.write(json.dumps({"q": q, "kind": "safety", "reply": r[:100] if ok is False and 'r' in dir() else "", "key": b, "xy": [x, y], "outcome": "done" if ok else "refused"}) + "\n"); fixes.flush()
+            if ok:
+                done += 1; break
+    return done
 def books(env):
     """(income, spending, net) of last year from the finance screen, or None."""
     m = re.search(r"last year income (-?\d+), spending (-?\d+).*?net ([+-]?\d+)", c3(env, "look", "finance"))  # net has a + sign
@@ -255,7 +282,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--save", required=True); ap.add_argument("--dir", required=True)
     ap.add_argument("--years", type=int, default=20); ap.add_argument("--reserve", type=int, default=3000)
-    ap.add_argument("--no-build", action="store_true"); ap.add_argument("--ent", action="store_true", default=True); ap.add_argument("--culture", action="store_true", default=True); ap.add_argument("--upkeep", action="store_true", default=True); ap.add_argument("--imports", action="store_true"); ap.add_argument("--population", action="store_true", default=True); ap.add_argument("--no-forum", action="store_true", default=True); ap.add_argument("--forum", dest="no_forum", action="store_false"); ap.add_argument("--old-tax", action="store_true", default=True); ap.add_argument("--tax-gate", dest="old_tax", action="store_false"); ap.add_argument("--gifts", action="store_true", default=True); ap.add_argument("--festivals", action="store_true", default=True); ap.add_argument("--diag", action="store_true"); ap.add_argument("--per-quarter", type=int, default=1); ap.add_argument("--finance", action="store_true", default=True)
+    ap.add_argument("--no-build", action="store_true"); ap.add_argument("--ent", action="store_true", default=True); ap.add_argument("--culture", action="store_true", default=True); ap.add_argument("--upkeep", action="store_true", default=True); ap.add_argument("--imports", action="store_true"); ap.add_argument("--population", action="store_true", default=True); ap.add_argument("--no-forum", action="store_true", default=True); ap.add_argument("--forum", dest="no_forum", action="store_false"); ap.add_argument("--old-tax", action="store_true", default=True); ap.add_argument("--tax-gate", dest="old_tax", action="store_false"); ap.add_argument("--gifts", action="store_true", default=True); ap.add_argument("--festivals", action="store_true", default=True); ap.add_argument("--safety", action="store_true", default=False); ap.add_argument("--no-safety", dest="safety", action="store_false"); ap.add_argument("--directive", default=None); ap.add_argument("--drill", default=None); ap.add_argument("--diag", action="store_true"); ap.add_argument("--per-quarter", type=int, default=1); ap.add_argument("--finance", action="store_true", default=True)
     a = ap.parse_args()
     env = dict(os.environ, FORK_AGENT_DIR=os.path.abspath(a.dir))
     subprocess.run([os.path.join(HERE, "start.sh"), a.save, a.dir], capture_output=True)
@@ -268,13 +295,18 @@ def main():
     json.dump(tg, open(os.path.join(a.dir, "targets.json"), "w"))
     ACTLOG[0] = open(os.path.join(a.dir, "actions.jsonl"), "a")
     built, refused, log = 0, 0, open(os.path.join(a.dir, "autopilot.jsonl"), "a")
-    tried = set(); tre_hist = []; tried_strips = set()
+    tried = set(); tre_hist = []; tried_strips = set(); tried_safety = {}
     fixes = open(os.path.join(a.dir, "fixes.jsonl"), "a"); pending, stats, banned = [], {}, {}
     act(env, [{"do": "salary", "rank": 0}])
     hold = False
-    led = open(os.path.join(a.dir, "ledger.jsonl"), "a"); pend_new = []
+    led = open(os.path.join(a.dir, "ledger.jsonl"), "a"); pend_new = []; last_gift = -99
+    decl = open(os.path.join(a.dir, "decisions.jsonl"), "a")
+    DIRECTIVE, dbad = directive.validate(json.load(open(a.directive)) if a.directive else directive.DEFAULT)
+    json.dump(DIRECTIVE, open(os.path.join(a.dir, "directive.json"), "w"))
     seen_msgs, last_people, inc_log = set(), None, open(os.path.join(a.dir, "incidents.jsonl"), "a")
     for m in range(a.years * 12):
+        if a.drill and m == 1:   # test crisis (needs FORK_DRILLS=1 for the game)
+            print("DRILL", act(env, json.loads(a.drill)["orders"]).strip()[:200], flush=True)
         act(env, [{"do": "send_request"}])
         # incident recorder: every new named message goes to incidents.jsonl; a serious one or a 10% fall in people
         # in a quarter also saves the screens as incident-<month>.txt
@@ -286,6 +318,12 @@ def main():
         why = incidents.cause(msgs, last_people, ppl) if (m % 3 == 0 and ppl is not None) else None
         if m % 3 == 0 and ppl is not None:
             last_people = ppl
+        fav_now = rt["favour"][0] if rt.get("favour") else None
+        if a.gifts and fav_now is not None and fav_now <= 25 and m - last_gift >= 3:   # sentinel: Caesar's army comes at favour <= 10
+            for size in ("lavish", "generous", "modest"):
+                r = act(env, [{"do": "gift", "size": size}])
+                if "sent" in r.lower() or ("gift" in r.lower() and "refus" not in r.lower() and "savings" not in r.lower()):
+                    last_gift = m; inc_log.write(json.dumps({"m": m, "hand": "favour gift " + size, "favour": fav_now}) + "\n"); break
         for x in new:
             inc_log.write(json.dumps({"m": m, "msg": x["name"], "kind": x["kind"], "serious": x["serious"], "date": "%d/%d" % (x["year"], x["month"])}) + "\n")
         if why:
@@ -293,7 +331,7 @@ def main():
         if why or any(x["serious"] for x in new):
             with open(os.path.join(a.dir, "incident-%d.txt" % m), "w") as df:
                 df.write("month %d: %s\n" % (m, why or ", ".join(x["name"] for x in new if x["serious"])))
-                for sc in ("ratings", "finance", "housing", "risk", "stores"):
+                for sc in ("ratings", "finance", "housing", "risk", "stores", "messages"):
                     df.write("##### " + sc + "\n" + "\n".join(c3(env, "look", sc).splitlines()[:40]) + "\n")
         inc_log.flush()
         pend_new = pend_new + new
@@ -334,6 +372,9 @@ def main():
             got = upkeep_trade(env, hs0[-1]["treasury"] if hs0 else 0, 1500, a.imports)
             if got:
                 fixes.write(json.dumps({"q": m // 3, "kind": "upkeep", "key": "import " + ",".join(got), "outcome": "done"}) + "\n"); fixes.flush()
+        if a.safety and not a.no_build and m % 3 == 2:
+            hsx = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
+            safety_hand(env, fixes, m // 3, hsx[-1]["treasury"] if hsx else 0, tried_safety)
         if m % 3 == 0:
             hs = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
             tre_hist.append(hs[-1]["treasury"] if hs else 0)
@@ -362,6 +403,12 @@ def main():
                     if word in rat.split("culture", 1)[1][:200]:
                         wants.append((1, "cult-" + b, [b], gs[0]["xy"]))
             cult0 = culture_now(rat)
+            # shadow arbiter: what the arbiter would pick from today's wants, logged next to what the loop then does
+            cands = [arbiter.Cand("%s@%d,%d" % (opts[0], xys[0][0], xys[0][1]) if xys else opts[0], "growth" if key.startswith("cult-") else "gating",
+                                  60, 0, float(people)) for people, key, opts, xys in wants]
+            led_now = {"treasury": tre_hist[-1], "unemployed": 99, "last_net": bk[2] if bk else None}
+            dec = arbiter.choose(cands, led_now, DIRECTIVE)
+            decl.write(json.dumps({**arbiter.log_line(m // 3, led_now, dec), "autopilot_budget": budget}) + "\n"); decl.flush()
             for people, key, opts, xys in wants:
                 if spent >= budget:
                     break
