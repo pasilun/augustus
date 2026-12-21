@@ -99,6 +99,26 @@ class T(unittest.TestCase):
         self.assertEqual(hands.jobs(calm, 9000), [])                                    # unemployment 10% or less
         noroad = lambda *a: "- (7,8): needs a road" if a[0] == "sites" else look(*a)
         self.assertEqual(hands.jobs(noroad, 9000), [])                                  # no plot with a road beside it
+    def test_services(self):
+        fx = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "test", "fork-saves", "fixtures")
+        txt = ("- 20 houses, 600 people: needs more religious coverage.\n  Houses at (10,10), (11,11), (12,12), (13,13)\n"
+               "- 9 houses, 200 people: wants more entertainment\n  Houses at (50,50)\n"
+               "- 5 houses, 100 people: needs a market nearby\n  Houses at (70,70)\n"
+               "- 3 houses, 50 people: This house cannot evolve for no known reason.\n  Houses at (90,90)")
+        c = hands.services(txt, set(), {}, 4, 10)
+        self.assertEqual([x.orders[0]["key"] for x in c], ["needs more religious coverage.", "entertainment", "needs a market nearby"])
+        self.assertEqual(c[0].orders[0]["opts"][0], "temple_ceres"); self.assertEqual(len(c[0].orders[0]["opts"]), 5)         # temples try every god
+        self.assertEqual(c[1].orders[0]["opts"], ["amphitheater", "actor_colony", "gladiator_school", "theater"]); self.assertEqual(c[1].orders[0]["kind"], "entertainment")
+        self.assertEqual(c[2].orders[0]["opts"], ["market"]); self.assertEqual(c[2].orders[0]["xys"], [(70, 70)])
+        self.assertEqual(len(c[0].orders[0]["xys"]), 3)                                                                       # at most 3 anchors
+        self.assertTrue(all(x.cls == "gating" and x.cost == 60 for x in c)); self.assertEqual([x.gain for x in c], [600.0, 200.0, 100.0])
+        # tried anchors and banned ones are dropped; a want with nothing left is not a candidate
+        c2 = hands.services(txt, {("entertainment", 50, 50, 0)}, {("needs a market nearby", 70, 70): 99}, 4, 10)
+        self.assertEqual([x.orders[0]["kind"] for x in c2], ["service"])
+        self.assertEqual([x.orders[0]["kind"] for x in hands.services(txt, set(), {}, 4, 10, ent=False)], ["service", "service"])  # no entertainment bundle: its group has no NEEDS match
+        for city in ("Lugdunum", "Tarsus", "Valentia"):                                                                      # real screens: every candidate is well formed
+            for x in hands.services(open(os.path.join(fx, city + ".housing.txt")).read(), set(), {}, 0, 0):
+                self.assertTrue(x.orders[0]["xys"] and x.orders[0]["opts"])
     def test_crime(self):
         t = "y 40 ..45..\ny 41 .2.7.."
         c = hands.crime(t, 10, 0)

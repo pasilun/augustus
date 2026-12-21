@@ -9,13 +9,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from ap import screens, incidents, ledger, arbiter, directive, hands
 C3 = os.path.join(HERE, "c3")
-NEEDS = [  # (text in the group's description, buildings to try in order)
-    ("religious", ["temple_ceres", "temple_venus", "temple_mercury", "temple_mars", "temple_neptune"]),
-    ("bath", ["baths"]), ("school", ["school"]), ("library", ["library"]), ("academy", ["academy"]),
-    ("barber", ["barber"]), ("doctor", ["doctor"]), ("clinic", ["doctor"]), ("hospital", ["hospital"]),
-    ("amphitheater", ["amphitheater"]), ("theater", ["theater"]), ("market", ["market"]), ("water", ["well"]),
-    ("fountain", ["fountain"]),
-]
 def c3(env, *a):
     r = subprocess.run([sys.executable, C3, *a], env=env, capture_output=True, text=True)
     return r.stdout + r.stderr
@@ -33,15 +26,7 @@ def won(env, tg):
     if pm:
         cur["Population"] = int(pm[1])
     return bool(tg) and all(cur.get(k, 0) >= v for k, v in tg.items())
-def groups(text):
-    out, cur = [], None
-    for ln in text.splitlines():
-        m = re.match(r"- (\d+) houses, (\d+) people: (.*)", ln)
-        if m:
-            cur = {"houses": int(m[1]), "people": int(m[2]), "need": m[3], "xy": []}; out.append(cur)
-        elif cur is not None and "Houses at" in ln:
-            cur["xy"] = [(int(a), int(b)) for a, b in re.findall(r"\((\d+),(\d+)\)", ln)]
-    return out
+groups = hands.groups
 def site(env, name):
     for ln in c3(env, "look", "sites", name).splitlines():
         m = re.match(r"- \((\d+),(\d+)\): fits now, road beside it", ln)
@@ -142,6 +127,28 @@ def try_build(env, fixes, pending, q, kind, key, b, x, y, people, cult):
         return True
     fixes.write(json.dumps({"q": q, "kind": kind, "key": key, "b": b, "xy": [x, y], "outcome": "refused", "reason": r.strip()[:160]}) + "\n"); fixes.flush()
     return False
+def run_want(env, fixes, pending, q, m, tried, banned, o, cult0):
+    """Carry out one build want: each anchor not tried or banned in turn, each option dry-run with `check` and built (a service
+    stops at its first success, the entertainment bundle builds every option it can). Returns (built, refused)."""
+    key, kind, opts, people = o["key"], o["kind"], o["opts"], o["people"]
+    bkey = key if kind != "entertainment" else "entertainment"
+    built = refused = 0
+    for (x, y) in o["xys"]:
+        k = (key, x, y, m // 24)
+        if k in tried or banned.get((bkey, x, y), 0) > q:
+            continue
+        tried.add(k)
+        ok = False
+        for b in opts:
+            if try_build(env, fixes, pending, q, kind, bkey, b, x, y, people, cult0):
+                built += 1; ok = True
+                if kind != "entertainment":
+                    break
+            else:
+                refused += 1
+        if ok:
+            break
+    return built, refused
 def judge(pending, fixes, q, gs, cult, stats, banned):
     """Two quarters on: did the group's people fall 20 percent, or culture rise?"""
     keep = []
@@ -294,51 +301,37 @@ def main():
         can = len(tre_hist) > 0 and tre_hist[-1] > dyn and (len(tre_hist) < 5 or tre_hist[-1] >= tre_hist[-5] - 300) and (not bk or bk[2] >= -300)
         budget = 3 if (can and bk and bk[2] > 0 and tre_hist[-1] > dyn + 2000) else a.per_quarter
         if not a.no_build and not hold and m % 3 == 0 and can:
-            spent = 0
-            h = c3(env, "look", "housing")
-            gs = [g for g in sorted(groups(h), key=lambda g: -g["people"]) if g["xy"]]
             q = m // 3
-            judge(pending, fixes, q, groups(h), culture_now(c3(env, "look", "ratings")), stats, banned)
-            wants = []                       # (people stuck, key, buildings to build, anchor)
-            for g in gs:
-                need = g["need"].lower()
-                if "entertainment" in need and a.ent:
-                    wants.append((g["people"], "entertainment", ["amphitheater", "actor_colony", "gladiator_school", "theater"], g["xy"]))
-                    continue
-                opts = next((b for k, b in NEEDS if k in need), None)
-                if opts:
-                    wants.append((g["people"], need[:40], opts[:1] if opts[0] != "temple_ceres" else opts, g["xy"]))
-            rat = c3(env, "look", "ratings").lower()       # culture is a win criterion: aim at what the advisor names
-            if a.culture and gs and re.search(r"culture (\d+)/(\d+)", rat) and int(re.search(r"culture (\d+)/(\d+)", rat)[1]) < int(re.search(r"culture (\d+)/(\d+)", rat)[2]):
-                for word, b in (("academ", "academy"), ("librar", "library"), ("school", "school"), ("theat", "theater"), ("temple", "temple_mercury"), ("religio", "temple_neptune")):
-                    if word in rat.split("culture", 1)[1][:200]:
-                        wants.append((1, "cult-" + b, [b], gs[0]["xy"]))
+            h = c3(env, "look", "housing")
+            rat = c3(env, "look", "ratings")
             cult0 = culture_now(rat)
-            # shadow arbiter: what the arbiter would pick from today's wants, logged next to what the loop then does
-            cands = [arbiter.Cand("%s@%d,%d" % (opts[0], xys[0][0], xys[0][1]) if xys else opts[0], "growth" if key.startswith("cult-") else "gating",
-                                  60, 0, float(people)) for people, key, opts, xys in wants]
-            led_now = {"treasury": tre_hist[-1], "unemployed": 99, "last_net": bk[2] if bk else None}
-            dec = arbiter.choose(cands, led_now, DIRECTIVE)
-            decl.write(json.dumps({**arbiter.log_line(m // 3, led_now, dec), "autopilot_budget": budget}) + "\n"); decl.flush()
-            for people, key, opts, xys in wants:
-                if spent >= budget:
+            judge(pending, fixes, q, groups(h), cult0, stats, banned)
+            cands = hands.services(h, tried, banned, q, m, a.ent)
+            gs = [g for g in sorted(groups(h), key=lambda g: -g["people"]) if g["xy"]]
+            rl = rat.lower()           # culture is a win criterion: aim at what the advisor names (moves to hands.culture in 4.9)
+            cm = re.search(r"culture (\d+)/(\d+)", rl)
+            if a.culture and gs and cm and int(cm[1]) < int(cm[2]):
+                for word, b in (("academ", "academy"), ("librar", "library"), ("school", "school"), ("theat", "theater"), ("temple", "temple_mercury"), ("religio", "temple_neptune")):
+                    if word in rl.split("culture", 1)[1][:200]:
+                        c = hands._want(1, "cult-" + b, [b], gs[0]["xy"], "culture", tried, banned, q, m)
+                        if c:
+                            cands.append(c)
+            remaining = budget
+            led_now = {"treasury": tre_hist[-1], "unemployed": 99, "last_net": bk[2] if bk and bk[2] < -300 else 0}   # net >= -300 counts as break-even
+            for _ in range(12):
+                if remaining <= 0 or not cands:
                     break
-                kind = "entertainment" if key == "entertainment" else ("culture" if key.startswith("cult-") else "service")
-                for (x, y) in xys[:3]:
-                    k = (key, x, y, m // 24)
-                    if k in tried or banned.get((key if kind != "entertainment" else "entertainment", x, y), 0) > q:
-                        continue
-                    tried.add(k)
-                    ok = False
-                    for b in opts:
-                        if try_build(env, fixes, pending, q, kind, key if kind != "entertainment" else "entertainment", b, x, y, people, cult0):
-                            built += 1; spent += 1; ok = True
-                            if kind != "entertainment":
-                                break
-                        else:
-                            refused += 1
-                    if ok:
+                Dq = dict(DIRECTIVE, reserve_dn=dyn, max_picks={**DIRECTIVE["max_picks"], "gating": remaining, "growth": remaining})
+                dec = arbiter.choose(cands, led_now, Dq)
+                decl.write(json.dumps({**arbiter.log_line(q, led_now, dec), "budget_left": remaining}) + "\n"); decl.flush()
+                if not dec["picks"]:
+                    break
+                for c in dec["picks"]:
+                    if remaining <= 0:
                         break
+                    b_, r_ = run_want(env, fixes, pending, q, m, tried, banned, c.orders[0], cult0)
+                    built += b_; refused += r_; remaining -= b_; led_now["treasury"] -= 60 * b_
+                    cands.remove(c)
         c3(env, "advance", "1", "quiet")
         if m % 12 == 11:
             hist = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))][-1]

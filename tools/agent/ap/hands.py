@@ -181,6 +181,47 @@ def jobs(look, treasury, reserve=3000):
                 out.append(Cand("jobs: %s at (%d,%d), %s%% unemployed" % (wk, xy[0], xy[1], un[2]), "growth", 60, 0, float(un[2]),
                                 [{"do": "build", "what": wk, "x": xy[0], "y": xy[1]}]))
     return out
+NEEDS = [  # (text in the group's description, buildings to try in order)
+    ("religious", ["temple_ceres", "temple_venus", "temple_mercury", "temple_mars", "temple_neptune"]),
+    ("bath", ["baths"]), ("school", ["school"]), ("library", ["library"]), ("academy", ["academy"]),
+    ("barber", ["barber"]), ("doctor", ["doctor"]), ("clinic", ["doctor"]), ("hospital", ["hospital"]),
+    ("amphitheater", ["amphitheater"]), ("theater", ["theater"]), ("market", ["market"]), ("water", ["well"]),
+    ("fountain", ["fountain"]),
+]
+def groups(text):
+    out, cur = [], None
+    for ln in text.splitlines():
+        m = re.match(r"- (\d+) houses, (\d+) people: (.*)", ln)
+        if m:
+            cur = {"houses": int(m[1]), "people": int(m[2]), "need": m[3], "xy": []}; out.append(cur)
+        elif cur is not None and "Houses at" in ln:
+            cur["xy"] = [(int(a), int(b)) for a, b in re.findall(r"\((\d+),(\d+)\)", ln)]
+    return out
+def _want(people, key, opts, xys, kind, tried, banned, q, m):
+    """One build want as a candidate, or None when every anchor was tried this two years or is banned after a failed outcome."""
+    live = [(x, y) for (x, y) in xys[:3]
+            if (key, x, y, m // 24) not in tried and not banned.get((key if kind != "entertainment" else "entertainment", x, y), 0) > q]
+    if not live:
+        return None
+    cls = "growth" if kind == "culture" else "gating"
+    return Cand("%s %s@%d,%d" % (kind, opts[0], live[0][0], live[0][1]), cls, 60, 0, float(people),
+                [{"do": "want", "key": key, "kind": kind, "opts": list(opts), "xys": live, "people": people}])
+def services(housing_text, tried, banned, q, m, ent=True):
+    """What the largest stuck housing groups wait for (gating): temple, baths, school, library, academy, barber, doctor,
+    hospital, amphitheater, theater, market, well, fountain from NEEDS; groups that want entertainment get the bundle
+    (amphitheater, actor colony, gladiator school, theater). One candidate per group, anchored at its houses. The loop's
+    executor dry-runs each build with `check` first and records it for the two-quarter outcome test."""
+    out = []
+    for g in [g for g in sorted(groups(housing_text), key=lambda g: -g["people"]) if g["xy"]]:
+        need = g["need"].lower()
+        if "entertainment" in need and ent:
+            c = _want(g["people"], "entertainment", ["amphitheater", "actor_colony", "gladiator_school", "theater"], g["xy"], "entertainment", tried, banned, q, m)
+        else:
+            opts = next((b for k, b in NEEDS if k in need), None)
+            c = _want(g["people"], need[:40], opts[:1] if opts[0] != "temple_ceres" else opts, g["xy"], "service", tried, banned, q, m) if opts else None
+        if c:
+            out.append(c)
+    return out
 def crime(overlay_text, x0=0, y0=0):
     """The house with the highest crime risk (5 or more) gets a prefecture beside it (safety)."""
     best = None
