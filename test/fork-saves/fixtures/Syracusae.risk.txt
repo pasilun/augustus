@@ -1,0 +1,18 @@
+Risks (what the fire and damage overlays show, worst first):
+Fire risk: 7 buildings building up, 0 URGENT (fire at 100, urgent at 70). Fix: a prefecture on a road among them (30 Dn, 6 workers; its walker resets the risk of what it passes).
+- house at (60,45): 60
+- Armory at (77,74): 45
+- Olives at (73,73): 40
+- Weapons at (80,76): 30
+- house at (61,44): 30
+- house at (87,87): 30
+- Wheat at (86,78): 30
+Damage: 8 buildings building up, 0 URGENT (collapse at 200, urgent at 140). Fix: an engineers_post on a road among them (30 Dn, 5 workers; its walker resets the risk of what it passes).
+- house at (57,48): 118
+- Theater at (54,46): 101
+- house at (57,46): 101
+- Prefecture at (52,22): 100
+- house at (57,44): 97
+- Ceres at (54,44): 95
+- Dock at (52,17): 93
+- Wheat at (67,74): 67

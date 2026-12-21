@@ -1,0 +1,3 @@
+Health advisor: city health 83/100.
+- Advice: Some regions of the city want more bath-houses. Some houses have access to bathing facilities, but others do not, and this hinders their development.
+- People reached: doctor 1075, barber 0, bathhouse 1308 of 1421; hospital coverage 100%.

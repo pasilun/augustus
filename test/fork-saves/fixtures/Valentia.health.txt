@@ -1,0 +1,3 @@
+Health advisor: city health 86/100.
+- Advice: More and more people want convenient medical facilities. Provide local access to clinics to allow the city to grow.
+- People reached: doctor 3204, barber 4814, bathhouse 5451 of 5451; hospital coverage 55%.

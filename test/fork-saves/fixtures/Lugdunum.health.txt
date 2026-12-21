@@ -1,0 +1,3 @@
+Health advisor: city health 87/100.
+- Advice: More areas of the city now require barbers. As your city grows wealthier, more and more residents have time for a shave and a haircut!
+- People reached: doctor 4346, barber 3019, bathhouse 4227 of 4426; hospital coverage 33%.

@@ -1,0 +1,9 @@
+Risks (what the fire and damage overlays show, worst first):
+Fire risk: 3 buildings building up, 0 URGENT (fire at 100, urgent at 70). Fix: a prefecture on a road among them (30 Dn, 6 workers; its walker resets the risk of what it passes).
+- Brickworks at (81,85): 40
+- Wharf at (86,40): 32
+- Ceres at (77,88): 32
+Damage: 3 buildings building up, 0 URGENT (collapse at 200, urgent at 140). Fix: an engineers_post on a road among them (30 Dn, 5 workers; its walker resets the risk of what it passes).
+- Prefecture at (86,109): 100
+- Amphitheater at (82,108): 85
+- Ceres at (77,88): 70

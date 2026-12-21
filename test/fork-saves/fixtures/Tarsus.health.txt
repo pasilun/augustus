@@ -1,0 +1,3 @@
+Health advisor: city health 94/100.
+- Advice: Development in some quarters is being held back by poor city-wide hospital coverage. New hospitals will attract more patricians to the city.
+- People reached: doctor 4373, barber 4294, bathhouse 4373 of 4352; hospital coverage 100%.

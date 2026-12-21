@@ -1,0 +1,8 @@
+Religion advisor:
+- Advice: Religion in your city is flourishing. Everyone's particular religious needs are met, and the priests report that the gods are satisfied.
+- Ceres: mood 56/100, coverage 84%, wrath bolts 0, 79 months since a festival.
+- Neptune: mood 72/100, coverage 100%, wrath bolts 0, 114 months since a festival.
+- Mercury: mood 72/100, coverage 100%, wrath bolts 0, 110 months since a festival.
+- Mars: mood 72/100, coverage 100%, wrath bolts 0, 89 months since a festival.
+- Venus: mood 56/100, coverage 84%, wrath bolts 0, 186 months since a festival.
+- Festivals: "Governor-No-festivals!" your disillusioned people chant in the streets.

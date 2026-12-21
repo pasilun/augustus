@@ -1,0 +1,8 @@
+Risks (what the fire and damage overlays show, worst first):
+Fire risk: 0 buildings building up, 0 URGENT (fire at 100, urgent at 70). Fix: a prefecture on a road among them (30 Dn, 6 workers; its walker resets the risk of what it passes).
+Damage: 5 buildings building up, 0 URGENT (collapse at 200, urgent at 140). Fix: an engineers_post on a road among them (30 Dn, 5 workers; its walker resets the risk of what it passes).
+- Clay pit at (29,85): 90
+- Wheat at (0,69): 72
+- Wheat at (0,65): 72
+- Iron mine at (13,73): 66
+- Marble quarry at (13,71): 64

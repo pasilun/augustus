@@ -1,0 +1,13 @@
+Risks (what the fire and damage overlays show, worst first):
+Fire risk: 0 buildings building up, 0 URGENT (fire at 100, urgent at 70). Fix: a prefecture on a road among them (30 Dn, 6 workers; its walker resets the risk of what it passes).
+Damage: 12 buildings building up, 0 URGENT (collapse at 200, urgent at 140). Fix: an engineers_post on a road among them (30 Dn, 5 workers; its walker resets the risk of what it passes).
+- Prefecture at (146,40): 87
+- house at (145,42): 85
+- Doctor at (74,100): 78
+- Barber at (74,101): 78
+- house at (143,42): 77
+- Market at (143,39): 77
+- house at (76,103): 71
+- house at (76,97): 71
+- Prefecture at (74,99): 69
+- Mars at (73,97): 61

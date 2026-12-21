@@ -1,0 +1,11 @@
+Labour advisor (sector: priority, workers needed, workers they have):
+- Industry and Commerce: priority, need 654, have 654
+- Food Production: no priority, need 460, have 460
+- Engineering: no priority, need 167, have 167
+- Water Services: no priority, need 44, have 44
+- Prefectures: no priority, need 150, have 150
+- Military: no priority, need 40, have 40
+- Entertainment: no priority, need 181, have 181
+- Health and Education: no priority, need 318, have 318
+- Governance/Religion: no priority, need 104, have 104
+- 2118 employed, 228 unemployed (9%); wages 30 Dn, Rome pays 30.
