@@ -276,6 +276,29 @@ def forum(finance_text, look, scan):
     plots = sorted(cand)[:3]
     return [Cand("forum near (%d,%d), %d houses uncovered" % (ax, ay, len(zeros)), "gating", 100, 0, float(len(zeros)),
                  [{"do": "first_of", "orders": [{"do": "build", "what": "forum", "x": x, "y": y} for _, x, y in plots]}])]
+def fire_collapse(look, tried, q, treasury):
+    """Fire and collapse (safety). From `look risk`: a prefecture beside the worst building whose fire risk is URGENT or at 60% or
+    more of the limit (100), an engineers post for damage likewise (limit 200). One building per kind per call; a 10x10 block
+    that got one in the last 4 quarters is left alone. `tried` maps (building, x // 10, y // 10) to the quarter. Needs 400 Dn.
+    The default directive lists it under hands_off (it cost criteria in the bench); the loop skips it unless that is changed."""
+    if treasury < 400:
+        return []
+    txt, out = look("risk"), []
+    for head, limit, b in (("Fire risk", 100, "prefecture"), ("Damage", 200, "engineers_post")):
+        part = txt.split(head, 1)[1].split("\n\n")[0] if head in txt else ""
+        part = part.split("Damage:")[0] if head == "Fire risk" else part
+        for ln in part.splitlines():
+            m = re.match(r"- (URGENT )?(.+?) at \((\d+),(\d+)\): (\d+)", ln)
+            if not m or (not m[1] and int(m[5]) < 0.6 * limit):
+                continue
+            x, y = int(m[3]), int(m[4])
+            if tried.get((b, x // 10, y // 10), -99) > q - 4:
+                continue
+            out.append(Cand("%s beside %s at (%d,%d), risk %s" % (b, m[2], x, y, m[5]), "safety", 30, 6 if b == "prefecture" else 5,
+                            float(m[5]) / limit * 10, [{"do": "build", "type": b, "x": x, "y": y, "reach": True}],
+                            key=("safety", b, x // 10, y // 10)))
+            break
+    return out
 def crime(overlay_text, x0=0, y0=0):
     """The house with the highest crime risk (5 or more) gets a prefecture beside it (safety)."""
     best = None

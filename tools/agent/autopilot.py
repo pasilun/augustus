@@ -60,33 +60,6 @@ def scan_map(env, lo=10, hi=150, step=40, overlay=None):
                     for dx, ch in enumerate(m[2]):
                         grid[(x0 + dx, int(m[1]))] = ch
     return grid
-def safety_hand(env, fixes, q, treasury, tried_safety):
-    """Fire and collapse: a prefecture (engineers post) beside the worst building that is URGENT or at >= 60% of the
-    limit, once a quarter each, when the treasury allows. Candidate source: look risk."""
-    if treasury < 400:
-        return 0
-    txt = c3(env, "look", "risk")
-    done = 0
-    for head, limit, b in (("Fire risk", 100, "prefecture"), ("Damage", 200, "engineers_post")):
-        part = txt.split(head, 1)[1].split("\n\n")[0] if head in txt else ""
-        part = part.split("Damage:")[0] if head == "Fire risk" else part
-        for ln in part.splitlines():
-            m = re.match(r"- (URGENT )?(.+?) at \((\d+),(\d+)\): (\d+)", ln)
-            if not m or (not m[1] and int(m[5]) < 0.6 * limit):
-                continue
-            x, y = int(m[3]), int(m[4])
-            if tried_safety.get((b, x, y), -99) > q - 4:
-                continue
-            tried_safety[(b, x, y)] = q
-            chk = c3(env, "act", json.dumps({"orders": [{"do": "check", "plan": [{"do": "build", "type": b, "x": x, "y": y, "reach": True}]}]})).lower()
-            ok = False
-            if not any(w in chk for w in ("refused", "cannot", "not enough", "nothing", "no room", "does not fit")) or "built" in chk:
-                r = act(env, [{"do": "build", "type": b, "x": x, "y": y, "reach": True}])
-                ok = re.search(r"\b[1-9]\d* of \d+ placed|built", r.lower()) is not None
-            fixes.write(json.dumps({"q": q, "kind": "safety", "reply": r[:100] if ok is False and 'r' in dir() else "", "key": b, "xy": [x, y], "outcome": "done" if ok else "refused"}) + "\n"); fixes.flush()
-            if ok:
-                done += 1; break
-    return done
 def books(env):
     """(income, spending, net) of last year from the finance screen, or None."""
     m = re.search(r"last year income (-?\d+), spending (-?\d+).*?net ([+-]?\d+)", c3(env, "look", "finance"))  # net has a + sign
@@ -150,7 +123,7 @@ def build_parser():
     ap = argparse.ArgumentParser()
     ap.add_argument("--save", required=True); ap.add_argument("--dir", required=True)
     ap.add_argument("--years", type=int, default=20); ap.add_argument("--reserve", type=int, default=3000)
-    ap.add_argument("--no-build", action="store_true"); ap.add_argument("--ent", action="store_true", default=True); ap.add_argument("--culture", action="store_true", default=True); ap.add_argument("--upkeep", action="store_true", default=True); ap.add_argument("--imports", action="store_true"); ap.add_argument("--population", action="store_true", default=True); ap.add_argument("--no-forum", action="store_true", default=True); ap.add_argument("--forum", dest="no_forum", action="store_false"); ap.add_argument("--old-tax", action="store_true", default=True); ap.add_argument("--tax-gate", dest="old_tax", action="store_false"); ap.add_argument("--gifts", action="store_true", default=True); ap.add_argument("--festivals", action="store_true", default=True); ap.add_argument("--safety", action="store_true", default=False); ap.add_argument("--no-safety", dest="safety", action="store_false"); ap.add_argument("--directive", default=None); ap.add_argument("--hands", action="store_true", default=True); ap.add_argument("--no-hands", dest="hands", action="store_false"); ap.add_argument("--drill", default=None); ap.add_argument("--diag", action="store_true"); ap.add_argument("--per-quarter", type=int, default=1); ap.add_argument("--finance", action="store_true", default=True)
+    ap.add_argument("--no-build", action="store_true"); ap.add_argument("--ent", action="store_true", default=True); ap.add_argument("--culture", action="store_true", default=True); ap.add_argument("--upkeep", action="store_true", default=True); ap.add_argument("--imports", action="store_true"); ap.add_argument("--population", action="store_true", default=True); ap.add_argument("--no-forum", action="store_true", default=True); ap.add_argument("--forum", dest="no_forum", action="store_false"); ap.add_argument("--old-tax", action="store_true", default=True); ap.add_argument("--tax-gate", dest="old_tax", action="store_false"); ap.add_argument("--gifts", action="store_true", default=True); ap.add_argument("--festivals", action="store_true", default=True); ap.add_argument("--directive", default=None); ap.add_argument("--hands", action="store_true", default=True); ap.add_argument("--no-hands", dest="hands", action="store_false"); ap.add_argument("--drill", default=None); ap.add_argument("--diag", action="store_true"); ap.add_argument("--per-quarter", type=int, default=1); ap.add_argument("--finance", action="store_true", default=True)
     return ap
 def main():
     a = build_parser().parse_args()
@@ -212,6 +185,8 @@ def main():
                 cands += hands.jobs(lambda *x: c3(env, "look", *x), hs_p[-1]["treasury"] if hs_p else 0, a.reserve)
                 cands += hands.housing(lambda *x: c3(env, "look", *x), lambda: scan_map(env), tried_strips, tg.get("Population", 0),
                                        hs_p[-1].get("mood", 0) if hs_p else 0, hs_p[-1]["treasury"] if hs_p else 0, books(env), a.reserve)
+            if m % 3 == 2 and not a.no_build and "fire_collapse" not in DIRECTIVE["hands_off"]:
+                cands += hands.fire_collapse(lambda *x: c3(env, "look", *x), tried_safety, m // 3, hs_g[-1]["treasury"] if hs_g else 0)
             if m % 12 == 9 and a.finance and not a.no_build and not hold:
                 fin_t = c3(env, "look", "finance")
                 mood_t = hs_g[-1].get("mood", 0) if hs_g else 0
@@ -242,7 +217,9 @@ def main():
                                 break
                     else:
                         r = act(env, c.orders)
-                    if c.key is not None and c.key[0] == "strips":
+                    if c.key is not None and c.key[0] == "safety":
+                        tried_safety[c.key[1:]] = m // 3
+                    elif c.key is not None and c.key[0] == "strips":
                         tried_strips.update(c.key[1])
                     elif c.key is not None and ("built" in r or "not enough money" not in r):   # a chain step: built, or refused for a lasting reason
                         tried_chain.add(c.key)
@@ -273,9 +250,6 @@ def main():
             got = upkeep_trade(env, hs0[-1]["treasury"] if hs0 else 0, 1500, a.imports)
             if got:
                 fixes.write(json.dumps({"q": m // 3, "kind": "upkeep", "key": "import " + ",".join(got), "outcome": "done"}) + "\n"); fixes.flush()
-        if a.safety and not a.no_build and m % 3 == 2:
-            hsx = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
-            safety_hand(env, fixes, m // 3, hsx[-1]["treasury"] if hsx else 0, tried_safety)
         if m % 3 == 0:
             hs = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
             tre_hist.append(hs[-1]["treasury"] if hs else 0)

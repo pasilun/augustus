@@ -156,6 +156,25 @@ class T(unittest.TestCase):
         self.assertEqual(hands.forum(loss.replace("-895", "+895"), look, lambda: grid), [])         # no loss year
         self.assertEqual(hands.forum(loss, look, lambda: {(1, 1): "0"}), [])                        # fewer than 8 uncovered
         self.assertEqual(hands.forum(loss, lambda *a: "- (3,3): needs a road", lambda: grid), [])   # no plot with a road beside it
+    def test_fire_collapse(self):
+        risk = ("Risks (x):\nFire risk: 7 buildings building up, 1 URGENT (fire at 100, urgent at 70). Fix: a prefecture.\n- URGENT Library at (114,69): 95\n- house at (96,120): 65\n- house at (95,119): 30\n"
+                "Damage: 8 buildings building up, 0 URGENT (collapse at 200). Fix: engineers.\n- house at (57,48): 130\n- house at (57,46): 101\n- Theater at (54,46): 40")
+        look = lambda *a: risk
+        c = hands.fire_collapse(look, {}, 5, 3000)
+        self.assertEqual([(x.orders[0]["type"], x.orders[0]["x"], x.orders[0]["y"]) for x in c], [("prefecture", 114, 69), ("engineers_post", 57, 48)])
+        self.assertTrue(all(x.cls == "safety" for x in c)); self.assertEqual(c[0].key, ("safety", "prefecture", 11, 6))
+        moved = hands.fire_collapse(look, {("prefecture", 11, 6): 3}, 5, 3000)
+        self.assertEqual([(x.orders[0]["type"], x.orders[0]["x"]) for x in moved], [("prefecture", 96), ("engineers_post", 57)])            # block locked for 4 quarters: the next building
+        self.assertEqual(len(hands.fire_collapse(look, {("prefecture", 11, 6): 1}, 5, 3000)), 2)                                           # lock expired
+        self.assertEqual(hands.fire_collapse(look, {}, 5, 399), [])                                                                          # treasury under 400
+        calm = "Fire risk: 1 buildings\n- house at (60,45): 50\nDamage: 1\n- house at (57,48): 100"
+        self.assertEqual(hands.fire_collapse(lambda *a: calm, {}, 5, 3000), [])                                                              # under 60% and not URGENT
+    def test_hands_off(self):
+        from ap import directive
+        d, bad = directive.validate({})
+        self.assertEqual(d["hands_off"], ["fire_collapse"]); self.assertEqual(bad, [])
+        self.assertEqual(directive.validate({"hands_off": []})[0]["hands_off"], [])
+        self.assertEqual(directive.validate({"hands_off": "x"})[1], ["hands_off must be a list of hand names"])
     def test_crime(self):
         t = "y 40 ..45..\ny 41 .2.7.."
         c = hands.crime(t, 10, 0)
