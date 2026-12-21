@@ -12,13 +12,24 @@ def labour(text):
             out.append(Cand("labour priority %s (%s of %s)" % (name, have, need), "survival", 0, 0, 10.0,
                             [{"do": "labour", "sector": CRITICAL[name], "priority": 2}]))
     return out
-def gods(text, months_since_limit=12):
-    """Each god under mood 40, or under 55 with a festival more than a year ago, gets a small festival (survival)."""
-    out = []
-    for god, mood, months in re.findall(r"- (Ceres|Neptune|Mercury|Mars|Venus): mood (\d+)/100, coverage \d+%, wrath bolts \d+, (\d+) months since a festival", text):
-        mood, months = int(mood), int(months)
+def gods(text, yearly=False, treasury=None, yearly_reserve=1200, months_since_limit=12):
+    """Festivals (survival). A god's mood falls with the months since its last festival and a low mood gathers wrath (Ceres' wrath
+    cursed Lugdunum's farms and wiped the city). Emergency: any god under mood 40, or under 55 a year after its last festival.
+    Yearly (yearly=True, once a year in the loop): the lowest-mood god, unless it is content (mood >= 75, no wrath bolts, festival
+    within 24 months), and only when the treasury (if given) is at least yearly_reserve."""
+    gods = [(int(m[2]), m[1], int(m[4]), int(m[3])) for m in re.finditer(
+        r"- (Ceres|Neptune|Mercury|Mars|Venus): mood (\d+)/100, coverage \d+%, wrath bolts (\d+), (\d+) months since a festival", text)]
+    # gods holds (mood, name, months, bolts)
+    out, seen = [], set()
+    for mood, god, months, bolts in sorted(gods):
         if mood < 40 or (mood < 55 and months >= months_since_limit):
             out.append(Cand("festival %s (mood %d)" % (god, mood), "survival", 250, 0, 100.0 - mood,
+                            [{"do": "festival", "god": god.lower(), "size": "small"}]))
+            seen.add(god)
+    if yearly and gods and (treasury is None or treasury >= yearly_reserve):
+        mood, god, months, bolts = min(gods)
+        if god not in seen and not (mood >= 75 and bolts == 0 and months < 24):
+            out.append(Cand("festival %s (yearly, mood %d)" % (god, mood), "survival", 250, 0, 100.0 - mood,
                             [{"do": "festival", "god": god.lower(), "size": "small"}]))
     return out
 def crime(overlay_text, x0=0, y0=0):

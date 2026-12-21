@@ -11,6 +11,19 @@ class T(unittest.TestCase):
         t = "- Ceres: mood 76/100, coverage 100%, wrath bolts 0, 36 months since a festival.\n- Mars: mood 30/100, coverage 100%, wrath bolts 0, 2 months since a festival.\n- Venus: mood 50/100, coverage 100%, wrath bolts 0, 20 months since a festival."
         c = hands.gods(t)
         self.assertEqual(sorted(x.orders[0]["god"] for x in c), ["mars", "venus"])
+    def test_gods_yearly(self):
+        calm = "- Ceres: mood 80/100, coverage 100%, wrath bolts 0, 10 months since a festival.\n- Mars: mood 76/100, coverage 100%, wrath bolts 0, 30 months since a festival."
+        self.assertEqual(hands.gods(calm), [])                                     # no yearly flag, nothing urgent
+        c = hands.gods(calm, yearly=True, treasury=5000)
+        self.assertEqual([x.orders[0]["god"] for x in c], ["mars"])                # lowest mood, festival over 24 months ago
+        self.assertEqual(hands.gods(calm, yearly=True, treasury=900), [])          # under the 1,200 reserve
+        content = "- Ceres: mood 80/100, coverage 100%, wrath bolts 0, 10 months since a festival."
+        self.assertEqual(hands.gods(content, yearly=True, treasury=5000), [])      # content god: no festival
+        wrath = "- Venus: mood 70/100, coverage 100%, wrath bolts 2, 3 months since a festival."
+        self.assertEqual(len(hands.gods(wrath, yearly=True, treasury=5000)), 1)    # wrath bolts: festival
+        urgent = "- Mars: mood 30/100, coverage 100%, wrath bolts 0, 2 months since a festival."
+        self.assertEqual(len(hands.gods(urgent, yearly=True, treasury=5000)), 1)   # emergency and yearly name one god: one candidate
+        self.assertEqual(len(hands.gods(urgent, treasury=100)), 1)                 # emergency ignores the yearly reserve
     def test_crime(self):
         t = "y 40 ..45..\ny 41 .2.7.."
         c = hands.crime(t, 10, 0)

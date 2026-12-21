@@ -23,7 +23,7 @@ hand is unit-tested with fixture text and a fake `look`. A hand never calls `act
 Each item: the hand lives in `ap/hands.py`, returns `Cand`s with orders, has a test in `tests/test_hands.py` named
 `test_<hand>`, and its old direct code is removed from `autopilot.py`.
 
-- [ ] 4.1 `festival`: merge `festival_hand` into `hands.gods` (yearly lowest-mood god plus the mood rule); class survival.
+- [x] 4.1 `festival`: merge `festival_hand` into `hands.gods` (yearly lowest-mood god plus the mood rule); class survival.
 - [ ] 4.2 `favour`: gift (sentinel at favour <= 25 and the yearly best gift) as candidates; `send_request` stays a monthly standing order in the loop. Class survival.
 - [ ] 4.3 `chains`: `repair_chains` as candidates (raw producer, then workshop, on "fits now, road beside it" plots); class growth.
 - [ ] 4.4 `exports`: export floor replaces `upkeep_trade`'s stop: stop exporting a good houses wait for; resume when stock covers `export_floor_months` of use. Class gating.

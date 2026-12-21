@@ -232,19 +232,6 @@ def books(env):
     """(income, spending, net) of last year from the finance screen, or None."""
     m = re.search(r"last year income (-?\d+), spending (-?\d+).*?net ([+-]?\d+)", c3(env, "look", "finance"))  # net has a + sign
     return tuple(int(v) for v in m.groups()) if m else None
-def festival_hand(env, treasury, reserve):
-    """A god's mood falls with the months since its last festival and a low mood gathers wrath (manual-god-moods; Ceres' wrath
-    cursed Lugdunum's farms and wiped the city). One festival a year for the lowest-mood god."""
-    rel = c3(env, "look", "religion")
-    gods = [(int(m[2]), m[1].lower(), int(m[4]), int(m[3])) for m in re.finditer(r"- (\w+): mood (\d+)/100, coverage (\d+)%, wrath bolts (\d+), (\d+) months", rel)]
-    gods = [(int(mm[2]), mm[1].lower(), int(mm[5]), int(mm[4])) for mm in re.finditer(r"- (\w+): mood (\d+)/100, coverage (\d+)%, wrath bolts (\d+), (\d+) months", rel)]
-    if not gods or treasury < reserve:
-        return None
-    mood, god, months, bolts = min(gods)
-    if mood >= 75 and bolts == 0 and months < 24:
-        return None
-    r = act(env, [{"do": "festival", "god": god, "size": "small"}])
-    return god
 def culture_now(rat):
     m = re.search(r"culture (\d+)/", rat.lower())
     return int(m[1]) if m else 0
@@ -329,7 +316,8 @@ def main():
         if a.hands:
             # hands as candidates: labour priority and gods every month; crime and health every quarter; the arbiter picks
             lab_t = c3(env, "look", "labour")
-            cands = hands.labour(lab_t) + hands.gods(c3(env, "look", "religion"))
+            hs_g = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
+            cands = hands.labour(lab_t) + (hands.gods(c3(env, "look", "religion"), yearly=(m % 12 == 3), treasury=hs_g[-1]["treasury"] if hs_g else 0) if a.festivals else [])
             crime_q += sum(1 for x in new if x["kind"] == "crime")
             if m % 3 == 2:
                 grid = scan_map(env, overlay="crime") if crime_q else {}
@@ -368,9 +356,6 @@ def main():
             with open(os.path.join(a.dir, "diag-year%d.txt" % (m // 12)), "w") as df:
                 for sc in ("housing", "supply", "stores", "labour", "risk", "finance", "trade", "population"):
                     df.write("##### " + sc + "\n" + "\n".join(c3(env, "look", sc).splitlines()[:45]) + "\n")
-        if a.festivals and m % 12 == 3:
-            hsf = [json.loads(l) for l in open(os.path.join(a.dir, "history.jsonl"))]
-            festival_hand(env, hsf[-1]["treasury"] if hsf else 0, 1200)
         if m % 12 == 6:      # favour below its target (or 40): the best gift the savings allow, once a year
             fav = re.search(r"Favour (\d+)/", c3(env, "look", "ratings"))
             if fav and int(fav[1]) < max(40, tg.get("Favour", 0) + (10 if a.gifts else 0)):
