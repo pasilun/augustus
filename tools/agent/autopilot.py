@@ -278,12 +278,14 @@ def judge(pending, fixes, q, gs, cult, stats, banned):
             banned[(p["key"], p["xy"][0], p["xy"][1])] = q + 8
         fixes.write(json.dumps({**p, "outcome": out, "q_judged": q}) + "\n"); fixes.flush()
     pending[:] = keep
-def main():
+def build_parser():
     ap = argparse.ArgumentParser()
     ap.add_argument("--save", required=True); ap.add_argument("--dir", required=True)
     ap.add_argument("--years", type=int, default=20); ap.add_argument("--reserve", type=int, default=3000)
     ap.add_argument("--no-build", action="store_true"); ap.add_argument("--ent", action="store_true", default=True); ap.add_argument("--culture", action="store_true", default=True); ap.add_argument("--upkeep", action="store_true", default=True); ap.add_argument("--imports", action="store_true"); ap.add_argument("--population", action="store_true", default=True); ap.add_argument("--no-forum", action="store_true", default=True); ap.add_argument("--forum", dest="no_forum", action="store_false"); ap.add_argument("--old-tax", action="store_true", default=True); ap.add_argument("--tax-gate", dest="old_tax", action="store_false"); ap.add_argument("--gifts", action="store_true", default=True); ap.add_argument("--festivals", action="store_true", default=True); ap.add_argument("--safety", action="store_true", default=False); ap.add_argument("--no-safety", dest="safety", action="store_false"); ap.add_argument("--directive", default=None); ap.add_argument("--hands", action="store_true", default=True); ap.add_argument("--no-hands", dest="hands", action="store_false"); ap.add_argument("--drill", default=None); ap.add_argument("--diag", action="store_true"); ap.add_argument("--per-quarter", type=int, default=1); ap.add_argument("--finance", action="store_true", default=True)
-    a = ap.parse_args()
+    return ap
+def main():
+    a = build_parser().parse_args()
     env = dict(os.environ, FORK_AGENT_DIR=os.path.abspath(a.dir))
     subprocess.run([os.path.join(HERE, "start.sh"), a.save, a.dir], capture_output=True)
     time.sleep(8)
@@ -458,6 +460,8 @@ def main():
                                   "treasury": hist.get("treasury"), "favour": hist.get("favour"), "culture": hist.get("culture"),
                                   "built": built, "refused": refused}) + "\n"); log.flush()
     print("FIX SUCCESS BY KIND (success, failure):", json.dumps(stats), flush=True)
+    open(os.path.join(a.dir, "DONE"), "w").write("finished %d years\n" % a.years)   # apscore scores only finished runs
     json.dump(stats, open(os.path.join(a.dir, "fix_stats.json"), "w"))
     c3(env, "quit")
-main()
+if __name__ == "__main__":
+    main()

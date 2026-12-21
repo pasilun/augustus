@@ -1,0 +1,18 @@
+#!/usr/bin/env python3
+"""Pins the autopilot's default flags. Changing a default means editing PINNED here with a reason in REASONS, in the
+same commit, and only when PLAN.md allows it (step 7 bench or later). python3 tools/agent/tests/test_defaults.py"""
+import os, sys, unittest
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import autopilot
+PINNED = {"culture": True, "diag": False, "directive": None, "drill": None, "ent": True, "festivals": True, "finance": True,
+          "gifts": True, "hands": True, "imports": False, "no_build": False, "no_forum": True, "old_tax": True,
+          "per_quarter": 1, "population": True, "reserve": 3000, "safety": False, "upkeep": True, "years": 20}
+REASONS = {"hands": "21 Dec: bench 17 vs 16 (s7 vs s8), before PLAN.md existed",
+           "safety": "21 Dec: bench 14 with one collapse (s1)"}
+class T(unittest.TestCase):
+    def test_defaults_pinned(self):
+        got = vars(autopilot.build_parser().parse_args(["--save", "x", "--dir", "y"]))
+        got.pop("save"); got.pop("dir")
+        self.assertEqual(got, PINNED, "a default changed: edit PINNED and REASONS in the same commit, only if PLAN.md allows")
+if __name__ == "__main__":
+    unittest.main()

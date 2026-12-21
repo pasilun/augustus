@@ -3,6 +3,10 @@
 # then: python3 tools/agent/apscore.py /tmp/nm/<arm>-*   (replicates: a default changes only when the TOTAL rises)
 cd "$(dirname "$0")/../.."
 ARM=${1:?arm}; FLAGS=$2; YEARS=${3:-6}
+if ! grep -q '^## Step 7.*\[open\]\|^## Step 7.*\[done\]' tools/agent/PLAN.md; then
+  [ -n "$BENCH_REASON" ] || { echo "REFUSED: PLAN.md step 7 is not open (see apbench.sh)."; exit 1; }
+fi
+echo "$(date -u +%F) $ARM \"$FLAGS\" $YEARS reason: ${BENCH_REASON:-step 7} (apbench2)" >> tools/agent/bench-log.txt
 n=0
 while IFS= read -r f; do
   [ -f "/home/claude/c3game/$f" ] || cp "test/fork-saves/$f" /home/claude/c3game/ 2>/dev/null

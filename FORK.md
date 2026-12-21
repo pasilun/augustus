@@ -2554,3 +2554,12 @@ Bench (5 grown saves, 10 years): hands on 17/25 (first version with unchecked cr
 
 Two things I reported earlier were wrong. (1) The "18/25" bench numbers for s2, s5 and the first hands arm were read while two of the five runs were still going; the finished totals are **16** (current defaults, `s5` and `s8`), 17 (hands on, `s7`), 14 with one collapse (safety hand on, `s1`). The earlier "noise of +-2" was the same mistake: two repeats of the default (`s5`, `s8`) are identical in every row, so a run is deterministic and a one-criterion difference is a real effect of the change (of that save at that threshold), not noise. (2) `history.jsonl` does not collect lines from the dry run: the mixed timelines in `drill-favour` came from my reusing a directory a leftover game still wrote to; all bench histories have strictly rising months. `apscore.py` now counts debt as any month under -300 Dn (it sampled every 12th line before, which flagged -33 on one arm and missed -65 on another).
 Decision by the rule (total rises, no debt, no collapse): hands on is the default now (17 against 16: Lugdunum culture 67 against 61, target 65; the gain is one criterion on one save, so it is weak evidence). Safety hand stays off (14, one collapse). Run the next bench only after the whole run has finished (`pgrep -f autopilot.py` is empty).
+
+## Handover guard rails (21 December)
+
+To stop drift from plan v5 when Sonnet takes over: `tools/agent/PLAN.md` (the checklist, steps 4-9 itemised with rules),
+`tools/agent/gate.py N` (the done-when checks per step, prints STEP N: PASS/FAIL; today step 4 fails on 13 hands and the
+old direct hand code), `apbench.sh`/`apbench2.sh` refuse before step 7 unless `BENCH_REASON` is set (logged in
+`tools/agent/bench-log.txt`), `apscore.py` refuses a TOTAL while any run lacks its `DONE` file (written by the autopilot at the
+end), `tests/test_defaults.py` pins the default flags. `autopilot.py` now has `build_parser()` and a `__main__` guard.
+Verified: gate 4 runs (FAIL as expected), unit tests pass, the bench refuses without a reason, apscore refuses an unfinished run.

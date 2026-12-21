@@ -106,6 +106,13 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
+**Start here (21 December, handover to Sonnet):** the work is the checklist `tools/agent/PLAN.md` (autopilot plan v5, steps 4-9).
+Read its Rules first and follow them exactly: only the first unchecked item; one item per commit with its test and ticked box;
+new ideas go to "Ideas, not now"; no bench and no default changes before step 7 (`apbench.sh` and `tests/test_defaults.py`
+enforce it); a step ends only when `python3 tools/agent/gate.py N` prints `STEP N: PASS`, then stop and report to Patrik with
+the gate output and wait for "go". Never quote a bench number without the TOTAL line from `apscore.py`. Current baseline:
+16/25 on the five grown saves, 10 years, no debt, no collapse (`s8`).
+
 **Start here (20 December, latest):** the goal is a no-model autopilot (`tools/agent/autopilot.py`) that wins the scenario on Patrik's built cities (`test/fork-saves/`: Lugdunum, Tarsus, Valentia; hold Mediolanum; 21-40 as the weak case). Follow "Autopilot plan v5: ledger, arbiter and directive" (it carries out v4's full scope: screens, ledger, incidents, hands as candidates, arbiter with a directive, drills, regret; an LLM writes the directive only at the end) in the review doc https://claude.ai/artifact/W8ZXFL24MXN28psAvjPHt5 (Steps 0-6, each with files, tests and a done-when). Evidence and runs so far: FORK.md "Collapse cause and a no-model baseline" and the sections after it. Older notes below are about the model-driven governor.
 
 **Start here (15 December, evening):** best run yet: 21-40 house level 5.89 to 8.21 over 10 years, no collapse, $0.12 (run 49565441469; FORK.md "Food: farms lay their own road" and the run line after it). What made it: a playbook of game rules from the source (`rule-` notes, fixed, in the cached system prompt), housing groups with an exact Detail line (entertainment points and venues, goods chain stops, Food line), build orders that lay a short road, trends and an order ledger each turn, and the cost cuts (turn caching, one-reply strategist without the controls sheet). Next: clear_for drift for desirability (the open block), repeat on another save, then save this playbook as the starting one.

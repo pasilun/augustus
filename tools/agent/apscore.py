@@ -3,12 +3,14 @@
 import json, os, sys
 def main():
     tot, debt, n = 0, 0, 0
-    coll = [0]
+    coll = [0]; unfinished = [0]
     print("%-26s %5s %5s %5s | %6s %4s %4s %4s %4s | %6s %s" % ("run", "L5", "L10", "L20", "people", "cult", "pros", "peac", "favr", "treas", "met"))
     for d in sys.argv[1:]:
         hp = os.path.join(d, "history.jsonl")
         if not os.path.exists(hp):
             print("%-26s no history" % os.path.basename(d)); continue
+        if not os.path.exists(os.path.join(d, "DONE")):
+            print("%-26s UNFINISHED (no DONE file): not scored" % os.path.basename(d)); unfinished[0] += 1; continue
         h = [json.loads(l) for l in open(hp) if l.strip()]
         if not h:
             continue
@@ -39,5 +41,7 @@ def main():
                 kinds[r["msg"]] = kinds.get(r["msg"], 0) + 1
         falls = [r["cause"] for r in rows if "cause" in r]
         print("  incidents %-18s serious: %s; population falls: %d%s" % (os.path.basename(d.rstrip("/")), ", ".join("%s x%d" % kv for kv in sorted(kinds.items())) or "none", len(falls), (" (" + falls[0] + ")") if falls else ""))
+    if unfinished[0]:
+        print("NO TOTAL: %d run(s) unfinished. Wait until every run has a DONE file (pgrep -f autopilot.py is empty)." % unfinished[0]); return
     print("TOTAL criteria met %d over %d runs; runs that went into debt: %d; collapsed (people under half the start, scored 0): %d" % (tot, n, debt, coll[0]))
 main()
