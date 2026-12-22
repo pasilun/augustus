@@ -135,6 +135,7 @@ def run(a):
     built = refused = 0
     tried, tre_hist, tried_safety, tried_chain, tried_crime = set(), [], {}, set(), {}
     district = {"plan": None, "stage": 0, "taken": set()}
+    zones = {}          # when farms and an industry block were last built
     pending, stats, banned = [], {}, {}
     hold, pend_new, last_gift, crime_q, sick_q, bk, last_row = False, [], -99, 0, 0, None, None
     seen_msgs, last_people = set(), None
@@ -169,6 +170,10 @@ def run(a):
             r = "".join(act(env, c.orders[i:i + 10]) for i in range(0, len(c.orders), 10))
         if c.key is not None and c.key[0] == "safety":
             tried_safety[c.key[1:]] = m // 3
+        elif c.key is not None and c.key[0] in ("farms", "industry"):
+            if "keeps a reserve" not in r:
+                zones[c.key[0] + "_q"] = c.key[1]
+            built += 1 if "placed" in r else 0
         elif c.key is not None and c.key[0] == "district":
             built += 0 if "refused" in r else 1
             hands.district_done(district, r)
@@ -275,10 +280,10 @@ def run(a):
                     cands += hands.fire_collapse(look, tried_safety, q, tre)
             if not a.no_build and not hold:
                 cands += hands.chains(look, tried_chain)
+                lots = district["plan"]["lots"] if district["plan"] else ()
+                cands = hands.farms(look, zones, q, district["plan"]) + hands.industry(look, zones, q, lots) + cands
                 if a.population:          # first, so the dry run prices it
                     cands = hands.district(look, lambda: scan_map(env, 0, 162, 40), district, hs.get("mood", 0)) + cands
-                    if m % 12 == 3:
-                        cands += hands.jobs(look, tre, a.reserve)
                 if m % 12 == 9 and a.finance:
                     fin_t = look("finance")
                     cands += hands.tax(fin_t, hs.get("mood", 0), DIRECTIVE["tax_max"], DIRECTIVE["tax_mood_min"], a.old_tax)

@@ -33,7 +33,7 @@ def annotate(cands, check, limit=12):
                 c.cost = max(0, int(m[1]))
     return cands
 def choose(cands, ledger, directive):
-    """ledger needs: treasury, unemployed, last_net (None unknown). Returns {'picks': [...], 'rejected': [(name, reason)]}.
+    """A candidate that brings in more than it costs to run is not held back by a loss year. ledger needs: treasury, unemployed, last_net (None unknown). Returns {'picks': [...], 'rejected': [(name, reason)]}.
     Spending on gating and growth keeps reserve_dn for problems and has to earn back, when the ledger carries `surplus`
     (last year's net, exports included): its running cost must be covered by surplus and earnings, and its price by a year
     of them, unless the money is idle (still above `cushion`, half a year's spending, after paying). `wage` prices workers."""
@@ -52,7 +52,8 @@ def choose(cands, ledger, directive):
             rej.append((c.name, "unknown class")); continue
         if used[c.cls] >= d["max_picks"].get(c.cls, 1):
             rej.append((c.name, "class full")); continue
-        if loss_year and c.cls in d["loss_year_blocks"]:
+        pays = c.earns > 0 and c.earns > c.hires * wage / 10      # brings in more than it costs to run
+        if loss_year and c.cls in d["loss_year_blocks"] and not pays:
             rej.append((c.name, "loss year")); continue
         if c.land_hurts and c.cls != "survival":
             rej.append((c.name, "land")); continue

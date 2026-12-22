@@ -58,14 +58,16 @@ def _site(look, name):
             return int(m[1]), int(m[2])
     return None
 def chains(look, tried):
-    """A good that houses use and the city makes none of (growth): the raw producer first, then the workshop, each on a plot
-    with a road beside it. `tried` is a set of (good, building) the loop has already built or refused for a reason other than money."""
+    """Repair a chain the city half has (growth): a good houses use with workshops but no raw producer, or producers but no
+    workshop, each missing part on a plot with a road beside it. `tried` is a set of (good, building) the loop has already built or refused for a reason other than money."""
     out = []
     for ln in look("supply").splitlines():
         m = re.match(r"- (\w+): raw \w+ \((\d+) producers.*?; (\d+) workshops", ln)
         if not m or m[1] not in CHAINS or "HOUSES USE IT" not in ln:
             continue
         raw, work = CHAINS[m[1]]
+        if int(m[2]) == 0 and int(m[3]) == 0:        # no chain yet: that is the industry hand's job
+            continue
         for need, b in ((int(m[2]) == 0 and "the land has none" not in ln, raw), (int(m[3]) == 0, work)):
             if need and b and (m[1], b) not in tried:
                 xy = _site(look, b)
@@ -156,24 +158,97 @@ def district_done(state, reply):
     if state["stage"] >= len(plan["stages"]):
         state["taken"] |= set(plan["lots"] + plan["road"])
         state["plan"], state["stage"] = None, 0
-def jobs(look, treasury, reserve=3000):
-    """Unemployment over 10% (growth): a workshop whose raw material the city makes but that has none yet (Weapons from Iron,
-    Furniture from Timber), on a plot with a road beside it. One candidate per good."""
-    un = re.search(r"(\d+) unemployed \((\d+)%\)", look("labour"))
-    if not un or int(un[2]) <= 10 or treasury <= reserve:
-        return []
-    sup, out = look("supply"), []
-    for good, prodre, wk in (("Weapons", r"Weapons: raw Iron \((\d+) producers", "weapons_workshop"),
-                             ("Furniture", r"Furniture: raw Timber \((\d+) producers", "furniture_workshop")):
-        m = re.search(prodre, sup)
-        line = next((l for l in sup.splitlines() if l.startswith("- " + good)), "")
-        idle = re.search(r"workshops \((\d+) idle", line)
-        if m and int(m[1]) > 0 and idle and int(idle[1]) == 0:
-            xy = _site(look, wk)
-            if xy:
-                out.append(Cand("jobs: %s at (%d,%d), %s%% unemployed" % (wk, xy[0], xy[1], un[2]), "growth", 60, 0, float(un[2]),
-                                [{"do": "build", "what": wk, "x": xy[0], "y": xy[1]}]))
+def plots(look, name, max_road=3, min_houses=0, away=(), min_away=6):
+    """Plots from `look sites NAME` that fit now, nearest first: (x, y, road, houses, warehouse) with the tiles to the road,
+    the houses and a warehouse. `away` are planned house lots, kept `min_away` tiles off."""
+    out = []
+    for ln in look("sites", name).splitlines():
+        m = re.match(r"- \((\d+),(\d+)\): fits now(, road beside it|; the nearest road is (\d+) tiles? away)", ln)
+        if not m:
+            continue
+        x, y, road = int(m[1]), int(m[2]), 0 if "beside" in m[3] else int(m[4])
+        hm, wm = re.search(r"houses (\d+) tiles", ln), re.search(r"warehouse (\d+) tiles", ln)
+        houses, store = int(hm[1]) if hm else 99, int(wm[1]) if wm else 99
+        if road <= max_road and houses >= min_houses and not any(max(abs(x - p), abs(y - q)) < min_away for p, q in away):
+            out.append((x, y, road, houses, store))
     return out
+def _reach(name, x, y):
+    return {"do": "build", "type": name, "x": x, "y": y, "reach": True}
+FARMS = ("wheat_farm", "vegetable_farm", "fruit_farm", "pig_farm")
+def farms(look, state, q, district_plan=None):
+    """Food: under 3 months in store, or fewer than a year ago, with every farm staffed: two farms on land that takes them, plus a granary for a district
+    that has none. No months at all is survival; otherwise it needs idle hands. At most once a year."""
+    hou = look("housing")
+    months = re.search(r"Food: (\d+) months in store", hou)
+    if not months:
+        return []
+    seen = state.setdefault("food_months", {})       # by quarter: the same season a year ago is the fair comparison
+    seen[q] = int(months[1])
+    falling = q - 4 in seen and seen[q] < seen[q - 4]
+    if q - state.get("farms_q", -99) < 4:
+        return []
+    lab = look("labour")
+    staffed = re.search(r"(\d+) farms or wharves \((\d+) fully staffed\)", hou)
+    if (int(months[1]) >= 3 and not falling) or (staffed and int(staffed[2]) < int(staffed[1])):
+        return []
+    empty = int(months[1]) == 0
+    idle = re.search(r"(\d+) unemployed", lab)
+    if not empty and not (idle and int(idle[1]) >= 20):
+        return []
+    for farm in FARMS:
+        found = plots(look, farm, min_houses=4)[:2]
+        if not found:
+            continue
+        orders = [_reach(farm, x, y) for x, y, _, _, _ in found]
+        if district_plan and not district_plan.get("granary"):
+            x1, y1, x2, y2 = district_plan["box"]
+            orders.append(_reach("granary", (x1 + x2) // 2, (y1 + y2) // 2))
+        return [Cand("farms: %d %s (food %s months)" % (len(found), farm, months[1]), "survival" if empty else "growth", 0, 0, 20.0,
+                     orders, key=("farms", q))]
+    return []
+# a workshop makes about 40/100 of a load a month (resource.c production_per_month); what Rome's partners pay per load
+EXPORT_PRICE = {"Pottery": 140, "Furniture": 150, "Oil": 140, "Wine": 160, "Weapons": 180}
+LOADS_A_YEAR = 4.8
+def industry(look, state, q, lots=()):
+    """Jobs (growth): with unemployment over 10% or people leaving, an industry block away from the houses: the raw producer if
+    the land has none yet, one or two workshops, a warehouse when none is near, and the export order when a route buys the
+    good. Picks a good a route buys first, then one houses use and the city lacks. At most once a year."""
+    if q - state.get("industry_q", -99) < 4:
+        return []
+    lab, pop = look("labour"), look("population")
+    un = re.search(r"(\d+) unemployed \((\d+)%\)", lab)
+    mig = re.search(r"Migration (-?\d+)%", pop)
+    if not (un and (int(un[2]) > 10 or (mig and int(mig[1]) < 0))):
+        return []
+    goods = []
+    for ln in look("supply").splitlines():
+        m = re.match(r"- (\w+): raw \w+ \((\d+) producers.*?; (\d+) workshops \((\d+) idle", ln)
+        if not m or m[1] not in CHAINS or not CHAINS[m[1]][1]:
+            continue
+        good, producers, idle = m[1], int(m[2]), int(m[4])
+        if idle > 0 or (producers == 0 and "the land has none" in ln):
+            continue
+        sells = "a route buys it" in ln
+        if not (sells or "HOUSES USE IT" in ln):
+            continue
+        rank = 0 if sells else 1 if int(m[3]) == 0 else 2
+        goods.append((rank, good, producers, sells))
+    count = 2 if int(un[1]) >= 30 else 1
+    for rank, good, producers, sells in sorted(goods):
+        raw, work = CHAINS[good]
+        sites = plots(look, work, min_houses=6, away=lots)[:count]
+        raws = [] if producers or not raw else plots(look, raw, min_houses=6, away=lots)[:1]
+        if not sites or (raw and not producers and not raws):
+            continue
+        orders = [_reach(raw, x, y) for x, y, _, _, _ in raws] + [_reach(work, x, y) for x, y, _, _, _ in sites]
+        if sites[0][4] > 20:
+            orders.append(_reach("warehouse", sites[0][0], sites[0][1]))
+        if sells:
+            orders.append({"do": "trade", "good": good.lower(), "set": "export", "amount": 4})
+        earns = len(sites) * LOADS_A_YEAR * EXPORT_PRICE[good] if sells else 0
+        return [Cand("industry %s: %d workshops, %s%% unemployed" % (good, len(sites), un[2]), "growth", 0, 0, float(un[2]),
+                     orders, key=("industry", q), earns=earns)]
+    return []
 NEEDS = [  # (text in the group's description, buildings to try in order)
     ("religious", ["temple_ceres", "temple_venus", "temple_mercury", "temple_mars", "temple_neptune"]),
     ("bath", ["baths"]), ("school", ["school"]), ("library", ["library"]), ("academy", ["academy"]),

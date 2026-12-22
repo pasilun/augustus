@@ -43,10 +43,9 @@ class T(unittest.TestCase):
             return sup if a[0] == "supply" else sites if a[0] == "sites" else ""
         c = hands.chains(look, set())
         names = sorted(x.key for x in c)
-        self.assertEqual(names, [("Oil", "oil_workshop"), ("Pottery", "clay_pit"), ("Pottery", "pottery_workshop"), ("Weapons", "weapons_workshop")])
+        self.assertEqual(names, [("Oil", "oil_workshop")])                                    # only half-built chains are repaired
         self.assertEqual(c[0].orders[0], {"do": "build", "what": c[0].key[1], "x": 10, "y": 12}); self.assertEqual(c[0].cls, "growth")
-        c2 = hands.chains(look, {("Pottery", "clay_pit"), ("Pottery", "pottery_workshop")})
-        self.assertEqual(sorted(x.key for x in c2), [("Oil", "oil_workshop"), ("Weapons", "weapons_workshop")])
+        self.assertEqual(hands.chains(look, {("Oil", "oil_workshop")}), [])
         self.assertEqual(hands.chains(lambda *a: sup if a[0] == "supply" else "- (3,3): needs a road", set()), [])   # no site with a road beside it
     def test_exports(self):
         sup = ("- Furniture: raw Timber (3 producers, 7 in warehouses); 4 workshops (0 idle); 1 in warehouses; made 14, used 14; 9 markets have it; export, a route buys it, HOUSES USE IT.\n"
@@ -109,19 +108,45 @@ class T(unittest.TestCase):
         state = {"plan": {"lots": [(1, 1)], "road": [(1, 0)], "stages": [{}, {}]}, "stage": 0, "taken": set()}
         hands.district_done(state, "- fountain: 0 of 1 placed near (1,1).")
         self.assertIsNone(state["plan"]); self.assertEqual(state["taken"], {(1, 1), (1, 0)})
-    def test_jobs(self):
-        sup = ("- Weapons: raw Iron (6 producers, 0 in warehouses); 0 workshops (0 idle for lack of raw material, 0 workers); made 0.\n"
-               "- Furniture: raw Timber (3 producers); 4 workshops (2 idle for lack of raw material, 40 workers); made 14.")
-        def look(*a):
-            return {"labour": "- 80 employed, 40 unemployed (33%); wages 30 Dn", "supply": sup}.get(a[0], "- (7,8): fits now, road beside it" if a[0] == "sites" else "")
-        c = hands.jobs(look, 9000)
-        self.assertEqual([x.orders[0]["what"] for x in c], ["weapons_workshop"])        # furniture workshops sit idle: not another
-        self.assertEqual((c[0].orders[0]["x"], c[0].orders[0]["y"], c[0].cls), (7, 8, "growth"))
-        self.assertEqual(hands.jobs(look, 2000), [])                                    # under the reserve
-        calm = lambda *a: "- 80 employed, 5 unemployed (6%); wages 30 Dn" if a[0] == "labour" else look(*a)
-        self.assertEqual(hands.jobs(calm, 9000), [])                                    # unemployment 10% or less
-        noroad = lambda *a: "- (7,8): needs a road" if a[0] == "sites" else look(*a)
-        self.assertEqual(hands.jobs(noroad, 9000), [])                                  # no plot with a road beside it
+    def test_farms(self):
+        def looks(months, staffed="26 (26 fully staffed)", idle=0):
+            n, m = staffed.split(" (")
+            return lambda s, *x: {"housing": "Food: %d months in store; granaries hold Fish 1; %s farms or wharves (%s;" % (months, n, m),
+                                  "labour": "- 80 employed, %d unemployed (%d%%); wages 30 Dn" % (idle, idle)}.get(s,
+                "- (5,6): fits now; the nearest road is 1 tiles away (build a road to it); warehouse 9 tiles, houses 8 tiles.\n- (9,9): fits now, road beside it; warehouse 9 tiles, houses 2 tiles.\n- (20,6): fits now, road beside it; warehouse 9 tiles, houses 9 tiles." if s == "sites" else "")
+        st = {}
+        c = hands.farms(looks(0), st, 8)
+        self.assertEqual((c[0].cls, c[0].key), ("survival", ("farms", 8)))
+        self.assertEqual([(o["type"], o["x"], o["y"], o["reach"]) for o in c[0].orders], [("wheat_farm", 5, 6, True), ("wheat_farm", 20, 6, True)])   # not beside houses
+        self.assertEqual(hands.farms(looks(5), st, 8), [])                                   # enough food
+        self.assertEqual(hands.farms(looks(0, "26 (20 fully staffed)"), st, 8), [])          # farms short of hands
+        self.assertEqual(hands.farms(looks(2), st, 8), [])                                   # low but nobody idle
+        self.assertEqual(hands.farms(looks(2, idle=40), st, 8)[0].cls, "growth")
+        self.assertEqual(hands.farms(looks(0), {"farms_q": 6}, 8), [])                       # once a year
+        plan = {"granary": None, "box": (0, 0, 6, 10)}
+        self.assertEqual(hands.farms(looks(0), {}, 8, plan)[0].orders[-1], {"do": "build", "type": "granary", "x": 3, "y": 5, "reach": True})
+        st = {}
+        self.assertEqual(hands.farms(looks(9, idle=40), st, 4), [])                          # plenty, nothing to compare with
+        self.assertEqual(hands.farms(looks(9, idle=40), st, 6), [])
+        self.assertEqual(hands.farms(looks(6, idle=40), st, 8)[0].cls, "growth")             # fewer than a year ago
+    def test_industry(self):
+        sup = ("- Pottery: raw Clay (0 producers, 0 in warehouses); 0 workshops (0 idle for lack of raw material, 0 workers); made 0; no trade, HOUSES USE IT.\n"
+               "- Furniture: raw Timber (0 producers, 0 in warehouses, the land has none); 0 workshops (0 idle for lack of raw material, 0 workers); HOUSES USE IT.\n"
+               "- Weapons: raw Iron (1 producers, 4 in warehouses); 2 workshops (0 idle for lack of raw material, 20 workers); made 8; export, a route buys it.")
+        def looks(idle=165, pct=27, mig=-10):
+            return lambda s, *x: {"labour": "- 446 employed, %d unemployed (%d%%); wages 30 Dn" % (idle, pct), "population": "1421 people. Migration %d%%." % mig,
+                                  "supply": sup}.get(s, "- (51,20): fits now, road beside it; warehouse 25 tiles, houses 28 tiles.\n- (54,23): fits now, road beside it; warehouse 19 tiles, houses 22 tiles." if s == "sites" else "")
+        c = hands.industry(looks(), {}, 4)
+        self.assertEqual(c[0].name, "industry Weapons: 2 workshops, 27% unemployed")        # the good a route buys comes first
+        self.assertEqual([o.get("type") or o["do"] for o in c[0].orders], ["weapons_workshop", "weapons_workshop", "warehouse", "trade"])
+        self.assertAlmostEqual(c[0].earns, 2 * 4.8 * 180)
+        self.assertEqual(hands.industry(looks(5, 3, 100), {}, 4), [])                          # no jobs problem
+        self.assertEqual(hands.industry(looks(), {"industry_q": 3}, 4), [])                    # once a year
+        sup = sup.split("\n")[0] + "\n" + sup.split("\n")[1]
+        c = hands.industry(looks(20, 12), {}, 4)                                              # pottery: houses use it, none yet; timber land has none
+        self.assertEqual([o["type"] for o in c[0].orders], ["clay_pit", "pottery_workshop", "warehouse"])
+        self.assertEqual(c[0].earns, 0)
+        self.assertEqual(hands.industry(looks(), {}, 4, lots=[(52, 21)]), [])                  # no plot far from planned houses
     def test_services(self):
         fx = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "test", "fork-saves", "fixtures")
         txt = ("- 20 houses, 600 people: needs more religious coverage.\n  Houses at (10,10), (11,11), (12,12), (13,13)\n"

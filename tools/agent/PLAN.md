@@ -116,10 +116,12 @@ the loop calls the game. Every build plan is checked with the game's dry run (`c
   cost within last year's surplus (exports included) plus what the spend brings in a year, less its running cost (wages of
   the workers the dry run reports; for new residents their share of imports). Idle money above half a year's spending may
   still be spent. Decision tests per rule.
-- [ ] 8.4 Supporting zones: `hands.farms` (food months falling or under 3 with farms staffed: farms on the nearest meadow area
+- [x] 8.4 Supporting zones: `hands.farms` (food months falling or under 3 with farms staffed: farms on the nearest meadow area
   plus a granary within reach of the district) and `hands.industry` (unemployment over 10% or migration under 0: an industry
   block of raw producer, workshop and warehouse beside its resource, 6 or more tiles from house lots). `hands.jobs` is removed;
   `hands.chains` keeps only repairs of existing chains. Tests `test_farms`, `test_industry`.
+  Built: "falling" is against the same quarter a year before; farms also need 20 idle hands unless no month is left.
+  A candidate that earns more than its wages is allowed after a loss year.
 - [ ] 8.5 `ap/balance.py`: `needs(row)` ranks housing, jobs, food, services and money from the ledger row (room, unemployed,
   migration, food months, coverage, net, criteria gaps). Every `Cand` gets a `supplies` tag; the arbiter multiplies `gain` by
   the need it supplies, so the zone the city lacks grows first. This wires `coverage_floor` (a service under the floor is a need)
@@ -163,4 +165,5 @@ the loop calls the game. Every build plan is checked with the game's dry run (`c
 - `broke` drill is inert (Rome's rescue masks debt).
 - 9 __pycache__ .pyc files are still tracked in git although .gitignore lists them; untrack them.
 - Lugdunum: rock leaves room only for the small district (13 lots) near the main road; its other free areas are cut off or too broken.
-- After the first district Tarsus had a loss year (net -890 against +1,164 before): check in 8.4 whether it is the food imports of the new residents.
+- Tarsus loss year after the first district: checked in 8.4, a one-off (next year +1,350; wheat import already set).
+- A district whose aqueduct is refused is abandoned after its reservoir and roads are paid, and another starts next quarter (four in a row on the Tarsus 3-year smoke). Dry-run the water first and pause after a failure.

@@ -165,7 +165,11 @@ class TPayback(unittest.TestCase):
         self.assertEqual(self.why(self.g(cost=500, cls="safety"), self.led(surplus=0)), "picked")
     def test_a_loss_year_still_blocks_growth(self):
         led = dict(self.led(surplus=-900), last_net=-900)
-        self.assertEqual(self.why(self.g(cost=50, earns=999), led), "loss year")
+        self.assertEqual(self.why(self.g(cost=50), led), "loss year")
+    def test_a_spend_that_pays_for_itself_is_not_blocked_by_a_loss_year(self):
+        led = dict(self.led(surplus=-900), last_net=-900)
+        self.assertEqual(self.why(self.g(cost=300, earns=1200, hires=30), led), "picked")
+        self.assertEqual(self.why(self.g(cost=300, earns=80, hires=30), led), "loss year")
     def test_tarsus_district_stage_fits_the_surplus(self):
         from ap import hands
         led, _ = fixture("Tarsus", services=False); led.update(cushion=9180, wage=32)
