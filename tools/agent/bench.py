@@ -13,7 +13,7 @@ An item judged BETTER becomes the baseline, from the run that judged it.
 --item 10.1 also adds a line to scores.jsonl with the verdict against the baseline (PLAN.md guards 3 and 4).
 --baseline stores the result; later runs print the difference to it. A baseline holds only for one machine and one build of
 the C code. Every run gets a new directory, and only games started here are ever stopped. Details: benchsum.py DIR."""
-import argparse, glob, hashlib, json, os, re, shutil, signal, subprocess, sys, time
+import argparse, concurrent.futures, glob, hashlib, json, os, re, shutil, signal, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT = os.environ.get("C3_OUT", "/tmp/nm")
@@ -35,8 +35,10 @@ def sh(cmd):
 
 def unit():
     bad = []
-    for t in sorted(glob.glob(os.path.join(HERE, "tests", "test_*.py"))):
-        r = subprocess.run([sys.executable, t], capture_output=True, text=True)
+    tests = sorted(glob.glob(os.path.join(HERE, "tests", "test_*.py")))
+    with concurrent.futures.ThreadPoolExecutor(os.cpu_count() or 2) as pool:     # the files side by side
+        done = pool.map(lambda t: subprocess.run([sys.executable, t], capture_output=True, text=True), tests)
+    for t, r in zip(tests, done):
         if r.returncode:
             bad.append((os.path.basename(t), [l for l in r.stderr.splitlines() if l.startswith(("FAIL", "ERROR", "AssertionError"))][:6]))
     print("unit: all OK" if not bad else "unit FAILED: " + "; ".join("%s %s" % b for b in bad))
@@ -209,10 +211,12 @@ def main():
     cities, subset, name = pick(a.kind, a.cities) if a.kind != "unit" else ([], False, "")
     if a.item and (a.kind != "full" or subset or a.years):
         sys.exit("--item needs bench.py full on all five saves and 10 years")
-    if not unit():
+    tested = concurrent.futures.ThreadPoolExecutor(1).submit(unit)    # while the games play, so it costs no extra time
+    if a.kind != "full" and not tested.result():
         sys.exit(1)
     if a.kind == "unit":
         return
+    started = time.time()
     env = dict(l.split("=", 1) for l in sh(". tools/agent/env.sh; env | grep '^C3_'").splitlines())
     data = env["C3_DATA"]
     if not glob.glob(os.path.join(data, "[cC]3.sg2")) or not os.path.exists(os.path.join(ROOT, "build", "augustus")):
@@ -267,6 +271,9 @@ def main():
                 f.write(json.dumps({"item": a.item, "commit": commit, "total": total(now), "verdict": None if a.baseline else said}) + "\n")
             if two_in_a_row([json.loads(l) for l in open(SCORES)]):
                 print("STOP: two items in a row without BETTER")
+    if not tested.result():
+        sys.exit("NO RESULT: the unit tests failed")
+    print("%.0f s in all, unit tests included" % (time.time() - started))
     marks = old["marks"] if old else ""
     if a.kind == "full" and not subset and not old:
         s = subprocess.run([sys.executable, os.path.join(HERE, "apscore.py")] + [os.path.join(top, n) for n, _, start in games if start == a.first],
