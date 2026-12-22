@@ -18,4 +18,5 @@ fi
 mkdir -p "$C3_RUNS"
 cmake -B build -DCMAKE_BUILD_TYPE=Release >/tmp/c3-cmake.log 2>&1 || { tail -5 /tmp/c3-cmake.log; exit 1; }
 cmake --build build -j"$(nproc)" --target augustus >/tmp/c3-build.log 2>&1 || { grep -m5 'error' /tmp/c3-build.log; exit 1; }
+[ -e build/assets ] || ln -s ../res/assets build/assets      # without Augustus' own data the same save plays differently
 echo "ready: game files $C3_DATA, $(nproc) cores. Next: python3 tools/agent/bench.py quick --baseline"

@@ -2741,3 +2741,18 @@ s12r-Valentia
 command (`unit`, `quick`, `full`): it runs as many cities at once as there are cores, stops a run that shows no new month for 2 minutes, never touches
 a game it did not start, and prints a short table against a stored baseline. `CLAUDE.md` went from about 22,000 to 9,000 characters; the older notes
 are in `tools/agent/HISTORY.md`.
+
+### Correction: the benches before and after the fixes used different data (22 December)
+
+The game reads Augustus' own `res/assets` through a link in the build folder that only `selftest.sh` made. r11 ran without it; the 8.13 "after" runs and s12r ran with
+it, so those before/after tables are not like for like. The same code without the link, against r11:
+
+| Without assets | r11 (before) | Now |
+|---|---|---|
+| People | 31,465 (+7.8%) | 32,604 (+11.7%) |
+| Weakest save | -6% | +3% |
+| Criteria met | 20 of 30 | 21 of 30 |
+| Runs in debt | 3 | 1 (Mediolanum) |
+
+`start.sh` and `setup.sh` now always make the link, as in the real game, so the number to beat is s12r: +8.8%, 21 of 30, two in debt. This probably also explains why
+s11 and r11 differed (not checked).

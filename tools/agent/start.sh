@@ -25,6 +25,7 @@ if [ $RESUME = 1 ]; then
 fi
 rm -f "$DIR/request.json" "$DIR/request.json.tmp" "$DIR/response.txt" "$DIR/response.tmp"
 echo "$DIR" > /tmp/c3-agent-dir
+[ -e "$ROOT/build/assets" ] || ln -s ../res/assets "$ROOT/build/assets"   # without it the same save plays differently
 cd "$DIR"
 env FORK_SIMULATE="$SAVE" FORK_SIM_GOVERNANCE=agent FORK_AGENT_DIR="$DIR" FORK_LOGIC_ONLY=1 FORK_PLAYLOG=0 \
     FORK_AGENT_RESUME=$RESUME \
