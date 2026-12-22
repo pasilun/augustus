@@ -139,6 +139,12 @@ def run(a):
     DIRECTIVE, dbad = load_directive(a.directive)
     json.dump(DIRECTIVE, open(os.path.join(a.dir, "directive.json"), "w"))
 
+    def district_log():
+        """The districts' events (planned, rejected, finished, abandoned and why) to districts.jsonl."""
+        if district.get("log"):
+            with open(os.path.join(a.dir, "districts.jsonl"), "a") as f:
+                f.writelines(json.dumps(e) + "\n" for e in district.pop("log"))
+
     def execute(c, m):
         """Carry out one picked candidate; returns the game's reply (or a note)."""
         nonlocal built, refused, last_gift
@@ -180,6 +186,7 @@ def run(a):
                 tried_chain.add(c.key)
             built += replies.OK in got
         fixes.write(json.dumps({"q": m // 3, "kind": "hand", "key": c.name, "outcome": r.strip()[:100]}) + "\n"); fixes.flush()
+        district_log()
         return r
     cult0 = [None]
     for m in range(a.years * 12):
@@ -285,6 +292,7 @@ def run(a):
                 if a.population:          # first, so the dry run prices it
                     cands = hands.district(look, lambda: scan_map(env, 0, 162, 40), district, hs.get("mood", 0), DIRECTIVE, led_h.get("needs"), q=q,
                                            check=lambda o: c3(env, "act", json.dumps({"orders": [{"do": "check", "plan": o}]}))) + cands
+                    district_log()
                 if m % 12 == 9 and a.finance:
                     fin_t = look("finance")
                     cands += hands.tax(fin_t, hs.get("mood", 0), DIRECTIVE["tax_max"], DIRECTIVE["tax_mood_min"], a.old_tax)

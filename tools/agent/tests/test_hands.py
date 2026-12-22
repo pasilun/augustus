@@ -153,21 +153,57 @@ class T(unittest.TestCase):
         lands = [frozenset(planner.clear_land(grid, (p["x"], p["y"]))) for p in pipes if p]
         self.assertTrue(lands); self.assertEqual(len(lands), len(set(lands)))        # never the same piece twice
 
-    def test_district_waits_after_a_paid_one_fails(self):
-        plan = {"lots": [(1, 1)], "road": [(1, 0)], "stages": [{}, {}]}
-        state = {"plan": plan, "stage": 0, "taken": set(), "q": 3}
-        hands.district_done(state, ["- road from (1,0) to (2,0): done for 8 Dn.", "- fountain: 0 of 1 placed near (1,1)."])
+    def stages(self):
+        road = {"do": "drag", "what": "road", "x1": 1, "y1": 0, "x2": 2, "y2": 0}
+        well = {"do": "build", "type": "fountain", "x": 1, "y": 1}
+        lots = [{"do": "drag", "what": "housing", "x1": x, "y1": 2, "x2": x + 3, "y2": 2} for x in (0, 4, 8)]
+        return {"id": "d1", "lots": [(1, 1)], "road": [(1, 0)], "stages": [
+            {"name": "road and water", "orders": [road, well]}, {"name": "houses", "orders": lots},
+            {"name": "market and temple", "orders": [{"do": "build", "type": "market"}, {"do": "build", "type": "temple_ceres"}]},
+            {"name": "safety", "orders": [{"do": "build", "type": "prefecture"}]}]}
+
+    ROAD_OK = "- road from (1,0) to (2,0): done for 8 Dn."
+    BUILT = "- built x at (1,1) for 40 Dn."
+    NO = "- x at (1,1), 1x1: not built: houses stand there."
+    POOR = "- x at (1,1): not enough money (40 Dn)."
+    LOTS = "- housing from (0,2) to (3,2): done for 40 Dn."
+    NO_LOTS = "- housing from (0,2) to (3,2): nothing was placed (the game found no way or no clear land)."
+
+    def test_district_advances_only_on_its_essentials(self):
+        state = {"plan": self.stages(), "stage": 0, "taken": set(), "q": 3}
+        hands.district_done(state, [self.ROAD_OK, self.NO])                  # no water: only that is tried again
+        self.assertEqual((state["stage"], [o["type"] for o in state["todo"]]), (0, ["fountain"]))
+        hands.district_done(state, [self.BUILT])
+        self.assertEqual(state["stage"], 1); self.assertNotIn("todo", state)
+        hands.district_done(state, [self.LOTS, self.NO_LOTS, self.NO_LOTS])   # a third of the lots
+        self.assertEqual((state["stage"], len(state["todo"])), (1, 2))
+        hands.district_done(state, [self.LOTS, self.NO_LOTS])                 # now two thirds
+        self.assertEqual(state["stage"], 2)
+        hands.district_done(state, [self.BUILT, self.NO])                     # a temple holds nothing back
+        self.assertEqual(state["stage"], 3)
+        hands.district_done(state, [self.BUILT])
+        self.assertEqual((state["plan"], state["log"][-1]["event"]), (None, "finished"))
+
+    def test_district_is_given_up_after_two_retries_and_waits(self):
+        state = {"plan": self.stages(), "stage": 0, "taken": set(), "q": 3}
+        hands.district_done(state, [self.ROAD_OK, self.NO])
+        hands.district_done(state, [self.NO])
+        self.assertIsNotNone(state["plan"])
+        hands.district_done(state, [self.NO])
         self.assertEqual((state["plan"], state["wait_until"]), (None, 7))
+        self.assertIn("road and water", state["log"][-1]["reason"])
         self.assertEqual(hands.district(None, None, state, 70, q=6), [])
 
-    def test_district_refused_aqueduct_is_not_a_money_problem(self):
-        state = {"plan": {"lots": [(1, 1)], "road": [(1, 0)], "stages": [{}, {}]}, "stage": 0, "taken": set()}
-        hands.district_done(state, ["- aqueduct from the reservoir at (1,2) to (3,4): refused: the game laid nothing (water, rock, buildings or houses in the way, or not enough money)."])
-        self.assertIsNone(state["plan"])
-    def test_district_without_road_or_water_is_given_up(self):
-        state = {"plan": {"lots": [(1, 1)], "road": [(1, 0)], "stages": [{}, {}]}, "stage": 0, "taken": set()}
-        hands.district_done(state, ["- fountain: 0 of 1 placed near (1,1)."])
-        self.assertIsNone(state["plan"]); self.assertEqual(state["taken"], {(1, 1), (1, 0)})
+    def test_district_short_of_money_does_not_count_as_a_try_but_not_for_ever(self):
+        state = {"plan": self.stages(), "stage": 0, "taken": set(), "q": 3, "since": 3}
+        hands.district_done(state, [self.ROAD_OK, self.POOR])
+        for _ in range(3):
+            hands.district_done(state, [self.POOR])
+        self.assertEqual((state["stage"], state.get("tries")), (0, None))
+        self.assertEqual(hands.district(None, None, state, 70, q=7), [])
+        self.assertEqual((state["plan"], state["log"][-1]["event"]), (None, "abandoned"))
+        self.assertIn("4 quarters", state["log"][-1]["reason"])
+
     def test_farms(self):
         def looks(months, staffed="26 (26 fully staffed)", idle=0):
             n, m = staffed.split(" (")

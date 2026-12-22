@@ -178,8 +178,11 @@ run again only after 8.13 and Patrik's go. 8.12 is parked under "Ideas, not now"
   quarter, sites without an aqueduct first. If a paid stage still fails, wait 4 quarters before a new district.
   Built: all four stages are dry-run together (essentials of the later ones too); after "no way from any reservoir" no more piped
   sites on that piece of clear land (a rule of thumb). Tarsus in the game: 2 refusals, then a site that joins (8 before).
-- [ ] 8.11 A stage advances only if its essential orders succeeded: water for stage 1, at least half the lots for stage 2, the market
+- [x] 8.11 A stage advances only if its essential orders succeeded: water for stage 1, at least half the lots for stage 2, the market
   for stage 3. Only the missing orders are retried, twice; then the district is given up and the reason logged.
+  Built: missing essentials are retried twice (money does not count as a try); a stage not done in 4 quarters drops the district
+  (a safety stage is just let go). Events in `districts.jsonl`. 3-year smoke, Tarsus and Mediolanum 09-12: Tarsus 3 planned, 1
+  finished, 1 dropped unpaid (money), 1 waiting; Mediolanum 1 planned, 2 stages in. No district abandoned after paying.
 - [x] 8.16 Why finished districts add few people (Valentia: 176 lots, +585 people, house level 9.32 to 8.44). Measure first: per
   district, people and level of its houses over 3 years, and what the rest of the city lost meanwhile. Report the cause before fixing.
   Result (FORK.md "8.16"): the districts stay tents on ground at -8 to -23; statues took them from 698 to 932 people in 2 years (660

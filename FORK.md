@@ -2652,3 +2652,11 @@ Measured on Valentia, 10 years, r11's code plus a scratch per-house log (same pe
 - After the statues the next blocks are entertainment and, in places, still desirability. One save, one run per arm.
 - **Burnt lots are never rebuilt:** 62 of the 176 lots are empty or ruins, and housing cannot be dragged on a ruin without clearing it first.
 - Not known: why the lots burn (prefectures are staffed), and whether statues pay back.
+
+### 8.9 to 8.11: replies, dry runs and stages (22 December)
+
+One reader for the game's replies; all stages dry-run before paying; a stage advances only on its essentials. Found on the way: the
+map scan copied the last column out to x=160 on maps narrower than that (Lugdunum is 100 wide), so districts could be planned off
+the map. 3-year smoke, people at month 36 against r11: Tarsus 4,604 (4,584), Mediolanum 09-12 6,293 (6,265); noise-sized. No order
+was refused in either run, so the retry and give-up paths ran in unit tests only. On Tarsus the second district waited 4 quarters for
+money above the reserve and was dropped; its land is not tried again.

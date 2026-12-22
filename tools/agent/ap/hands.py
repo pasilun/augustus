@@ -142,17 +142,23 @@ def _find_district(grid, area, kind, taken, cut=()):
     return plan
 
 
-def missing(stage, got):
-    """The orders of a stage still to do, given the verdict on each: empty when what the stage is for has succeeded. Water
-    (and its road) for the first, half the lots for the houses, the market for the third; safety needs both posts."""
-    orders = stage["orders"]
+def _area(o):
+    return (abs(o["x2"] - o["x1"]) + 1) * (abs(o["y2"] - o["y1"]) + 1)
+
+
+def essential_failed(stage, orders, got):
+    """Which of `orders` (the stage's, or those still to do), with the verdict on each, keep the stage from counting as
+    done: a failed water order (stage 1), failed house lots while less than half of all the stage's lots are in (stage 2),
+    a failed market (stage 3). Roads, the granary, the temple and the safety posts never hold a district back."""
     failed = [o for o, v in zip(orders, got) if v != replies.OK]
-    if stage["name"] == "houses":
-        area = lambda o: (abs(o["x2"] - o["x1"]) + 1) * (abs(o["y2"] - o["y1"]) + 1)
-        return failed if 2 * sum(map(area, failed)) > sum(map(area, orders)) else []
-    if stage["name"] == "market and temple":
+    name = stage["name"]
+    if name == "road and water":
+        return [o for o in failed if o.get("do") != "drag"]
+    if name == "houses":
+        return failed if 2 * sum(map(_area, failed)) > sum(map(_area, stage["orders"])) else []
+    if name == "market and temple":
         return [o for o in failed if o.get("type") == "market"]
-    return failed
+    return []
 
 
 def site_verdict(check, plan):
@@ -177,18 +183,38 @@ def site_verdict(check, plan):
                     return "cut"
         if n == 0 and replies.MONEY in got:
             return "wait"
+        if n == 0 and replies.REFUSED in got:       # the first stage is paid at once: nothing in it may be refused
+            return "pass"
         # later stages are paid in later quarters: only what the land refuses counts there
-        if missing(stage, [replies.OK if v == replies.MONEY else v for v in got]):
+        if essential_failed(stage, stage["orders"], [replies.OK if v == replies.MONEY else v for v in got]):
             return "pass"
     return "ok"
 
 
-def give_up(state, plan):
+STUCK = 4             # quarters a stage may wait to be paid for before the district is dropped
+RETRIES = 2           # of a stage's missing essentials
+
+
+def note(state, event, plan, **more):
+    """For the run's districts.jsonl (the loop writes and empties state["log"])."""
+    state.setdefault("log", []).append({"q": state.get("q", 0), "event": event, "id": plan.get("id"), **more})
+
+
+def _clear_stage(state):
+    state["since"] = state.get("q", 0)
+    state.pop("todo", None)
+    state.pop("tries", None)
+
+
+def give_up(state, plan, reason=""):
     """Drop a plan and keep off its land. A plan already paid for also holds back the next one for a while."""
     state["taken"] |= set(plan["lots"] + plan["road"])
-    if state.pop("paid", False):
+    paid = state.pop("paid", False)
+    if paid:
         state["wait_until"] = state.get("q", 0) + PAUSE
+    note(state, "abandoned" if state.get("plan") is plan else "rejected", plan, paid=paid, stage=state.get("stage", 0), reason=reason)
     state["plan"], state["stage"] = None, 0
+    _clear_stage(state)
     if plan.get("kind") == "villa":
         state.pop("villa_box", None)
 
@@ -210,7 +236,7 @@ def _new_district(grid, state, kind, check):
         if got == "cut":
             pipe = next(o for o in plan["stages"][0]["orders"] if o.get("do") == "aqueduct")
             state["cut"] = set(state.get("cut", ())) | planner.clear_land(grid, (pipe["x"], pipe["y"]))
-        give_up(state, plan)
+        give_up(state, plan, "dry run: " + got)
     return None
 
 
@@ -239,35 +265,66 @@ def district(look, scan, state, mood, directive=None, need=None, check=None, q=0
         if plan is None:
             return []
         state["plan"], state["stage"] = plan, 0
+        _clear_stage(state)
+        note(state, "planned", plan, lots=len(plan["lots"]))
         if plan["kind"] == "villa":
             state["villa_box"] = plan["box"]
         state["earns"] = resident_earns(look("finance"), lab, people) * NEW_PER_LOT * len(plan["lots"]) / len(plan["stages"])
+    elif q - state.get("since", q) >= STUCK:
+        name = plan["stages"][state["stage"]]["name"]
+        why = "stage %s not done in %d quarters" % (name, STUCK)
+        if name == "safety":                  # the district stands; only its posts are missing
+            finish(state, plan, why)
+        else:
+            give_up(state, plan, why)
+        return []
     elif not state.get("paid"):                # nothing built yet: the price or the way may have changed
         got = site_verdict(check, plan)
         if got != "ok":
             if got != "wait":
-                give_up(state, plan)
+                give_up(state, plan, "dry run: " + got)
             return []
     stage = plan["stages"][state["stage"]]
     cls = "safety" if stage["name"] == "safety" else "growth"      # a built block is not left unguarded after a loss year
-    return [Cand("district %s: %s" % (plan["id"], stage["name"]), cls, 0, 0, 10.0, stage["orders"],
+    return [Cand("district %s: %s" % (plan["id"], stage["name"]), cls, 0, 0, 10.0, state.get("todo") or stage["orders"],
                  key=("district", plan["id"], state["stage"]), earns=state.get("earns", 0), supplies="housing")]
 def district_done(state, each):
-    """After a stage was carried out (`each`: the game's reply to every order): go on to the next. Short of money, or no
-    answer: try again next quarter. A first stage with a refused order gives the district up and keeps off its land."""
+    """After a stage's orders were carried out (`each`: the game's reply to every one). The next stage only when its
+    essentials are in; short of money, the rest is tried another quarter; refused, the missing essentials are tried RETRIES
+    more times and then the district is given up."""
     plan = state["plan"]
+    stage = plan["stages"][state["stage"]]
+    orders = state.get("todo") or stage["orders"]
     got = [replies.verdict(r) for r in each]
     state["paid"] = state.get("paid", False) or replies.OK in got
-    if replies.MONEY in got or replies.OK not in got and replies.REFUSED not in got:
+    if all(v == replies.NONE for v in got):
         return
-    if state["stage"] == 0 and replies.REFUSED in got:
-        give_up(state, plan)
+    left = essential_failed(stage, orders, got)
+    if replies.MONEY in got and (left or stage["name"] == "safety"):
+        state["todo"] = [o for o, v in zip(orders, got) if v != replies.OK]
+        return
+    if left:
+        state["tries"] = state.get("tries", 0) + 1
+        if state["tries"] > RETRIES:
+            why = next(r.strip()[:200] for o, r in zip(orders, each) if o in left)
+            give_up(state, plan, "stage %s: %s" % (stage["name"], why))
+        else:
+            state["todo"] = left
         return
     state["stage"] += 1
+    _clear_stage(state)
     if state["stage"] >= len(plan["stages"]):
-        state["paid"] = False
-        state["taken"] |= set(plan["lots"] + plan["road"])
-        state["plan"], state["stage"] = None, 0
+        finish(state, plan)
+
+
+def finish(state, plan, reason=""):
+    note(state, "finished", plan, reason=reason)
+    state["paid"] = False
+    state["taken"] |= set(plan["lots"] + plan["road"])
+    state["plan"], state["stage"] = None, 0
+    _clear_stage(state)
+
+
 def plots(look, name, max_road=3, min_houses=0, away=(), min_away=6):
     """Plots from `look sites NAME` that fit now, nearest first: (x, y, road, houses, warehouse) with the tiles to the road,
     the houses and a warehouse. `away` are planned house lots, kept `min_away` tiles off."""
