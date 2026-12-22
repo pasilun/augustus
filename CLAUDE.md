@@ -109,16 +109,19 @@ and the whole conversation so far. So cost grows with the number of steps and th
 The work: an autopilot without a model (`tools/agent/autopilot.py`) that grows and runs a city like a player. The win criteria are only a
 scorecard. No other game development until this works (Patrik). Older notes: `tools/agent/HISTORY.md` (don't read it by default).
 
-**Now (22 December):** step 8 of `tools/agent/PLAN.md`, 8.20-8.26 done. Bench s14 (five saves): people +16.2% (needs +20%), weakest save +5%
-(+5%), 17 of 25 criteria (19), no run in debt. 8.21 and 8.24 were tried and reverted. Options in FORK.md "8.26". Next: Patrik decides.
+**Now (22 December):** new plan, `tools/agent/PLAN.md` (v6): run the city well first, then grow it. Reason: in s14 the five cities gained 16% people,
+but city quality (people x house level) stood still (+1%). Next: step 9 (9.1 to 9.4), no change to how it plays, then stop and report.
+
+**Before each item, read "Guards against digging too deep" in PLAN.md.** In short: no item without a scoreboard number behind it, count the size before
+fixing, all five cities decide, two items in a row that don't help means stop, report the whole before the details.
 
 **How to work here, to keep it fast and cheap (Patrik, 22 December):**
 
 - One Sonnet session does the work itself: no subagents, no team consults for this step.
-- Start with `grep -n -A8 '^- \[ \]' tools/agent/PLAN.md`, and read only the FORK.md section an item names. Never read FORK.md whole.
-- One test command, `tools/agent/bench.py`: `unit` after every edit, `quick` after every change in behaviour, `full` (five
-  saves, without Lugdunum) once, at 8.25 (8.21 and 8.24 use `full --cities`, which 8.20 adds). It waits and prints a short table against the baseline. Don't read run logs whole; `benchsum.py DIR` sums a run up.
+- Start with PLAN.md down to the open step (short). Read only the FORK.md section an item names. Never read FORK.md or PLAN-v5.md whole.
+- One test command, `tools/agent/bench.py`: `unit` after every edit, `quick` only to see that nothing is broken, `full` (five saves, about 4 minutes) to decide
+  whether an item is kept. Don't read run logs whole; `benchsum.py DIR` sums a run up.
 - First time on a machine: `tools/agent/setup.sh`, then `bench.py quick --baseline`. After a change to C code, build with
   `cmake --build build -j --target augustus 2>&1 | grep -E 'error|Built'`.
-- One item, one commit, pushed to `empire-step2` only. If two attempts at an item don't improve `quick`, stop and tell Patrik what was measured.
+- One item, one commit, pushed to `empire-step2` only.
 - A change to how the autopilot and the game talk (`agent.c`, `loop.c3`) also needs a stress test: six games at once, 20,000 calls each.

@@ -19,7 +19,7 @@ def unit_tests():
         out.append(("fork_tests", ok and " 0 failures" in last[0], last[0]))
     return out
 def items_ticked(step):
-    plan = rd("PLAN.md")
+    plan = rd("PLAN-v5.md")
     sec = re.search(r"^## Step %d:.*?(?=^## )" % step, plan, re.S | re.M)
     boxes = re.findall(r"^- \[( |x)\] (%d\.\d+)" % step, sec.group(0) if sec else "", re.M)
     open_ = [i for b, i in boxes if b == " "]
@@ -55,7 +55,7 @@ def step6():
         out.append(("drillscore.py --gate (FAILs must be listed under Known gaps)", False, "not built"))
     return out
 def step7():
-    plan = rd("PLAN.md")
+    plan = rd("PLAN-v5.md")
     m = re.findall(r"TOTAL criteria met (\d+) over (\d+) runs; runs that went into debt: (\d+); collapsed.*?: (\d+)", plan)
     return [("bench TOTAL recorded in PLAN.md", bool(m), ""),
             ("total >= 16, no debt, no collapse", bool(m) and int(m[-1][0]) >= 16 and m[-1][2] == "0" and m[-1][3] == "0", str(m[-1]) if m else "")]
@@ -70,7 +70,7 @@ def step8():
     dead = [k for k in directive.DEFAULT if k != "note" and ('"%s"' % k) not in code]
     out.append(("every directive key is read", not dead, "unread: " + ", ".join(dead) if dead else ""))
     out.append(("land row in the ledger", '"land"' in rd("ap/ledger.py"), ""))
-    plan = rd("PLAN.md")
+    plan = rd("PLAN-v5.md")
     sec = re.search(r"^## Step 8:.*?(?=^## )", plan, re.S | re.M)
     sec = sec.group(0) if sec else ""
     m = re.findall(r"TOTAL criteria met (\d+) over (\d+) runs; runs that went into debt: (\d+); collapsed.*?: (\d+)", sec)
