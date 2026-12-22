@@ -114,6 +114,7 @@ Do S7 first (fork as the default), since it changes the results. After S7 every 
 | S13 (Python: `survey`, `_find`) | 17.9 to 15.1 | not measured | `land.py`, `planner.py`; results byte-identical |
 | S15 (profile) | no change | not measured | `perf`: 78% of samples look up the victory video and sound files; unit tests: one test takes 29 s |
 | S16 (no video or speech lookup under `FORK_SIMULATE`) | 15.6 to 5.4 | 38.6 after; before over 100 (stopped) | `video.c`, `speech.c`; results byte-identical |
+| S17 (measure: where a game's time goes) | no change | not measured | Mediolanum 09-12 3.5 s, Valentia 5.1; `advance` 45-47%; table under S16 |
 
 S8, the 27.7 s profiled run, largest first. S7 (fork as the default) was not done; `FORK_DRY_RUN=fork` was set by hand.
 
@@ -169,6 +170,43 @@ Shares of all samples: sound decoding (vorbis, ogg, mdct, SDL mixer, audio threa
 
 `bench.py unit`, each file alone (50 s in sum): `test_planner` 35.1 s, `test_hands` 13.1, `test_land` 0.5, `test_loop` 0.3, `test_arbiter` 0.2. Slowest
 single tests of `test_planner`: `test_no_order_lands_on_another_building` 29.1 s, `test_six_cities` 3.8, `test_taken_tiles_are_not_reused` 0.6.
+
+S17 (measured, nothing changed). 2 years, one game, today's build, after the builds had finished (one run each; load average still 5.9 from them). Mediolanum
+09-12: 3.49 s; the build before S16 (`16ae3a310~1`) 3.64, same `history`, `decisions` and `actions`: **S16 did nothing to speak of there.** A first run
+during the builds took 6.1 s (Valentia 9.2), so load moves these a lot. Timed with `perf_counter` around the calls and functions, no cProfile.
+
+| Wall time | Mediolanum 09-12, s | share | Valentia, s | share |
+|---|---|---|---|---|
+| `advance` (24 calls, waiting for them included) | 1.56 | 45% | 2.38 | 47% |
+| other game calls (556 and 803; `look map` 0.19 / 0.34, dry runs 0.03 / 0.28) | 0.61 | 18% | 1.06 | 21% |
+| Python `land.survey` (8 and 10 calls) | 0.60 | 17% | 0.65 | 13% |
+| Python `planner.district` with `_find` in it | 0 | 0 | 0.23 | 4% |
+| `start.sh`: game start and save loading (it asks every 0.2 s) | 0.47 | 13% | 0.47 | 9% |
+| other Python | 0.12 | 3% | 0.21 | 4% |
+| Python starting up and imports (wall minus the timed part) | 0.12 | 3% | 0.10 | 2% |
+| total | 3.49 | | 5.09 | |
+
+Waiting and polling is inside the call rows, not apart. Estimate: wall minus on-CPU time of the game (perf samples / 499: 2.1 and 3.1 s) and of Python
+(1.02 and 1.44 s) leaves 0.3 and 0.55 s; a guess, the game run under `perf` is another run and the two can overlap. Response file times are too coarse to measure it.
+
+`perf -F 499 --call-graph fp`, game only, throwaway `-O3 -g -fno-omit-frame-pointer` build, whole game life: **1,068 and 1,547 samples**. Med = Mediolanum
+09-12, Val = Valentia; counts with callees are share times total. (`main` and the start frames, about 97%, left out.)
+
+| Own time, Med | samples | Own time, Val | samples | With callees | Med | Val |
+|---|---|---|---|---|---|---|
+| `map_terrain_is` | 62 (5.9%) | `map_terrain_is` | 98 (6.4%) | `fork_simulate_run` | 975 | 1450 |
+| `map_grid_is_valid_offset` | 41 (3.8%) | `..._calculate_distances_water_boat` | 62 (4.3%) | `fork_agent_run` | 909 | 1377 |
+| `fight_plague` | 38 (3.7%) | `..._exists_tile_in_radius_with_type` | 53 (3.6%) | `plays_run_month` | 810 | 1182 |
+| `map_routing_calculate_distances` | 34 (3.2%) | `get_image` | 47 (3.2%) | `game_tick_run` | 792 | 1174 |
+| `get_image` | 22 (2.2%) | `map_grid_is_valid_offset` | 46 (3.0%) | `figure_action_handle` (walkers) | 436 | 692 |
+| `figure_service_provide_coverage` | 22 (2.1%) | `fight_plague` | 42 (2.9%) | `walk_ticks` | 160 | 258 |
+| `memset` | 20 (1.9%) | `id_slot` | 40 (2.7%) | `figure_route_add` | 110 | 212 |
+| `map_terrain_exists_tile_in_radius_with_type` | 20 (1.9%) | `ordered_queue_reorder` | 39 (2.7%) | `map_tiles_update_all_water` | 62 | 181 |
+| `controls_sites` | 21 (1.9%) | `figure_action_handle` | 24 (1.7%) | `image_load_climate` | 104 | 104 |
+| `add_desirability_at_distance` | 18 (1.8%) | `map_routing_citizen_can_travel_over_land` | 24 (1.7%) | `assets_init` | 102 | 102 |
+
+Three largest of wall time (Med / Val): `advance` 45% / 47%, the other game calls 18% / 21%, `land.survey` 17% / 13%. Inside the game no single function is
+above 6.4% own time.
 
 ## Not now
 
