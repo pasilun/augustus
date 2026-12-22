@@ -2962,3 +2962,8 @@ Noise = 14.1 (`bench.NOISE`). The autopilot beats leaving it alone on quality by
 
 - Keyed by the text of both names, found ids only, emptied when images load; test in `test/fork/test_assets.c`.
 - Mediolanum 2 years 20.8 to 17.5 s; history, decisions and actions byte-identical on Mediolanum and Syracusae.
+
+## 10.2: `--no-districts`
+
+`autopilot.py --no-districts` starts no new district (`state["closed"]` in `hands._district_stage`); a started one, rebuilds, services, farms and
+industry go on. Pass it to the bench as `--flags="--no-districts"` (with a space argparse refuses it). Trial: Tarsus, 2 years.

@@ -300,7 +300,7 @@ def _district_stage(look, scan, state, mood, directive, need, check, q):
     allow_villas, one is for villas when the city lacks prosperity more than housing (`need`, balance.needs)."""
     state["q"] = q
     plan = state["plan"]
-    if plan is None and q < state.get("wait_until", 0):
+    if plan is None and (state.get("closed") or q < state.get("wait_until", 0)):    # closed: --no-districts
         return []
     if plan is None:
         pop, lab = look("population"), look("labour")

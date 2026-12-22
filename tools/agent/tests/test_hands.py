@@ -81,8 +81,12 @@ class T(unittest.TestCase):
         self.assertEqual(hands.district(looks(500), lambda: dict(grid), state, 70), [])       # plenty of room
         self.assertEqual(hands.district(looks(20, 100), lambda: dict(grid), state, 70), [])   # 20% unemployed
         self.assertEqual(hands.district(looks(20), lambda: dict(grid), state, 40), [])        # mood under 50
+        closed = {"plan": None, "stage": 0, "taken": set(), "closed": True}                     # --no-districts
+        self.assertEqual(hands.district(looks(20), lambda: dict(grid), closed, 70), [])
+        self.assertIsNone(closed["plan"])
         c = hands.district(looks(20), lambda: dict(grid), state, 70)
         self.assertEqual((len(c), c[0].cls, c[0].key[2]), (1, "growth", 0))
+        self.assertEqual(hands.district(looks(20), lambda: dict(grid), dict(state, closed=True), 70)[0].key[2], 0)  # a started one goes on
         self.assertEqual(c[0].orders, state["plan"]["stages"][0]["orders"])
         # 1.5 Dn a resident a year, 10 residents a lot, spread over the stages
         self.assertAlmostEqual(c[0].earns, 1.5 * 10 * len(state["plan"]["lots"]) / len(state["plan"]["stages"]))

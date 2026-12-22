@@ -169,7 +169,7 @@ def run(a):
     log, fixes, led, decl, inc_log = op("autopilot.jsonl"), op("fixes.jsonl"), op("ledger.jsonl"), op("decisions.jsonl"), op("incidents.jsonl")
     built = refused = 0
     tried, tre_hist, tried_safety, tried_chain, tried_crime = set(), [], {}, set(), {}
-    district = {"plan": None, "stage": 0, "taken": set()}
+    district = {"plan": None, "stage": 0, "taken": set(), "closed": a.no_districts}
     zones = {}          # when farms and an industry block were last built
     pending, stats, banned = [], {}, {}
     pend_new, last_gift, crime_q, sick_q, bk, last_row = [], -99, 0, 0, None, None

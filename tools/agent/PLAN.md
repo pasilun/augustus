@@ -94,7 +94,7 @@ debt in two or more of its runs. What an item builds has to be worth its running
   If the total quality noise is still over 10 points, stop and tell Patrik before 10.2.
 Each task below is one worker of at most 5 minutes (working rule 5).
 
-- [ ] 10.2 *Code.* A flag `--no-districts` that turns off new districts only (services, farms, industry and repairs stay). Unit test. Trial on Tarsus: no district is started.
+- [x] 10.2 *Code.* A flag `--no-districts` that turns off new districts only (services, farms, industry and repairs stay). Unit test. Trial on Tarsus: no district is started.
 - [ ] 10.3 *Round.* `full --runs 3 --flags "--no-districts" --baseline`. The baseline of this step, no verdict. Scoreboard into FORK.md "10.3".
 - [ ] 10.4 *Reading.* From the runs of 10.3, the 9.3 table again (causes by houses held, first five lines). If desirability and pottery are no longer the two largest, stop
   and tell Patrik.

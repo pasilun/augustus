@@ -5,7 +5,7 @@ import os, sys, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import autopilot
 PINNED = {"culture": True, "diag": False, "directive": None, "drill": None, "ent": True, "festivals": True, "finance": True,
-          "gifts": True, "imports": False, "delay": 0, "no_build": False, "no_forum": True, "old_tax": True,
+          "gifts": True, "imports": False, "delay": 0, "no_build": False, "no_districts": False, "no_forum": True, "old_tax": True,
           "per_quarter": 1, "population": True, "reserve": 3000, "upkeep": True, "years": 20}
 REASONS = {"hands_off (directive)": "21 Dec, 7.2: fire_collapse on scored TOTAL 15 over 5 runs (s10) vs 18 (s9); stays off",
            "hands": "removed 21 Dec (item 5.1): the hands are the autopilot; bench 17 vs 16 (s7 vs s8) was the last measure of hands off",
