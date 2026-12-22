@@ -26,11 +26,11 @@ assert "total" in bench.board({"a": s})
 
 city = lambda q, low=0, books=0, lows=None: dict(s, quality=q, low=low, books=books, lows=lows or [low] * 3)
 was = {"a": city(50), "b": city(50)}
-v = lambda after, before=was: bench.verdict(before, after, noise=1, books_noise=100, city_noise={"a": 2, "b": 0.5})
+v = lambda after, before=was: bench.verdict(before, after, noise=1, books_noise=100)
 assert v({"a": city(53), "b": city(50)}) == "BETTER"
 assert v({"a": city(50.5), "b": city(50)}) == "SAME"
-assert v({"a": city(55), "b": city(49)}) == "WORSE"                                  # one city down more than its noise
-assert v({"a": city(48.5), "b": city(55)}) == "BETTER"                               # within its own noise
+assert v({"a": city(56), "b": city(47)}) == "WORSE"                                  # one city down more than 5%
+assert v({"a": city(55), "b": city(48)}) == "BETTER"                                 # 4% down is not
 assert v({"a": city(53, books=-101), "b": city(50)}) == "WORSE"                      # the books
 assert v({"a": city(53, -900), "b": city(50)}) == "WORSE"                            # new debt
 assert v({"a": city(53, -900, lows=[-900, 0, 0]), "b": city(50)}) == "BETTER"        # in one run of three only

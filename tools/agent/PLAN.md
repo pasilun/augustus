@@ -29,11 +29,11 @@ quality is counted this way.)
    is seen in. No such number: it is not an item.
 2. **Size before fix.** Before changing code, count what the problem costs. Under 3% of the people in a city, or under 500 Dn a year, or seen in only one
    city: one line in "Ideas, not now", and carry on. This holds for bugs too, unless the bug makes the run or the scoreboard wrong.
-3. **All five cities and three runs decide, never one.** The same code gives total quality up to 14 points apart when it starts a month or two later, and
+3. **All four cities and three runs decide, never one.** The same code gives total quality up to 14 points apart when it starts a month or two later, and
    Mediolanum alone ranged from 51 to 65 (FORK.md "9.2"). An item is kept only on the verdict of `bench.py full --runs 3` (3.5 to 4.5 minutes; 10.1; Mediolanum 11-12 is left out for now): the
    average of three runs that start 0, 1 and 2 months in, against the same three starts of the code before it.
-   - BETTER: total quality up by more than the noise, total books not down by more than their noise, no city's average down by more than its own noise, no
-     city newly in debt (under -300 Dn) in two or more of its three runs. Kept.
+   - BETTER: total quality up by more than the noise (6), total books not down by more than their noise (5,383 Dn), no city's average down by more than
+     5%, no city newly in debt (under -300 Dn) in two or more of its three runs. Kept.
    - SAME: total quality within the noise and none of the other three broken. Reverted, unless the item said beforehand that it only repairs the run or the
      measuring.
    - WORSE: anything else. Reverted. No second version without a new `Because:`.
@@ -84,10 +84,9 @@ quality is counted this way.)
 ## Step 10: keep what you have [open]
 
 **Question: with no new districts, does every city stay at least as good as it was, and pay its way?** Expansion is off for the whole step, so that nothing hides
-a decline. Marks (Patrik, 22 December), on the average of three runs: total quality 227 or more (212 at the start), no city under 90% of its starting quality, the
-books of the last three years not negative in total and in at least three of five cities, no city in debt in two or more of its runs. Left alone, the
-cities make +13,581 Dn in those years and today's autopilot loses 2,000 to 16,000, so money counts as much as houses: what an item builds has to be worth its
-running costs.
+a decline. Marks for four cities (Patrik, 22 December), on the average of three runs: total quality 164 or more (153 at the
+start), no city under 90% of its starting quality, the books of the last three years not negative in total and in at least three of four cities, no city in
+debt in two or more of its runs. What an item builds has to be worth its running costs.
 
 - [x] 10.1 `bench.py full --runs 3` (measuring only). Because: one run can't tell an item of less than 14 points from chance. The runs start 0, 1 and 2 months in,
   as in 9.2; the scoreboard shows averages and guard 3 judges as written above. The baseline and `scores.jsonl` hold the averages. Then the noise again: the same
@@ -141,6 +140,7 @@ today's autopilot loses 2,000 to 16,000 Dn in the five cities, which make +13,58
 
 ## Ideas, not now
 
+- Loading a save changes how a city goes on; which state is not saved is unknown (FORK.md "10.1 S6").
 - 8.21 (farms only when granaries are empty) and 8.24 (land of unpaid districts stays open) were reverted on single runs, within what is now known to be noise:
   not shown to be good or bad. Try again only if a step's question needs them.
 - One gating buy a quarter turns away most education and entertainment wants (439 "class full" in 9.3; 51 and 32 houses held).

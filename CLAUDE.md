@@ -111,7 +111,7 @@ scorecard. No other game development until this works (Patrik). Older notes: `to
 
 **Now (22 December):** `tools/agent/PLAN.md` (v6), step 10 is open, its marks are set. Step 9 found: the autopilot beats leaving a city alone on quality
 (213 to 227 against 185) but loses money doing it, and one run is too noisy to judge by (14 points). 10.1 is done (FORK.md "10.1"; Mediolanum 11-12 left out for now). Next: the first unticked task of step 10, one task a session.
-The quality mark still needs restating for four cities (Patrik).
+Step 10's marks for four cities are set (PLAN.md step 10).
 
 **Before each item, read "Guards against digging too deep" in PLAN.md.** In short: no item without a scoreboard number behind it, count the size before
 fixing, all five cities decide, two items in a row that don't help means stop, report the whole before the details.

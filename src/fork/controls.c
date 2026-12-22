@@ -957,10 +957,10 @@ int controls_dry_run(const char *answer, char *report, size_t size)
         return 0;
     }
 #ifndef _WIN32
-    // "fork": on a copy of the process. Not the default: putting the city back by a load changes how it goes on,
+    // On a copy of the process. "reload" is the old way, by save and load: that changes how the city goes on,
     // so the two give different games (FORK.md "10.1 S6").
     const char *way = getenv("FORK_DRY_RUN");
-    if (way && strcmp(way, "fork") == 0) {
+    if (!way || strcmp(way, "reload") != 0) {
         int forked = dry_run_forked(steps, report, size);
         if (forked >= 0) {
             return forked;

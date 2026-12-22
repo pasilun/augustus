@@ -75,6 +75,7 @@ about 18 s (0.15 s a month, measured on another machine), so most of the time is
 Goals, in order: **30 s**, then **the engine alone** (S9), then what tuning the engine gives. One task a session, at most 5 minutes (PLAN.md, working rule 5).
 Do S7 first (fork as the default), since it changes the results. After S7 every change has to give byte-identical `history.jsonl`, `decisions.jsonl` and `actions.jsonl`.
 
+- [x] S7 *Code.* Fork is the default for dry runs; `FORK_DRY_RUN=reload` gives the old way.
 - [x] S8 *Measure.* `C3_PROFILE=1`: `loop.c3` adds up seconds and calls by tool and screen, and the rest is Python's own time, split with `cProfile`. Mediolanum, 2 years,
   alone on the machine. Table below, largest first. Fix nothing.
 - [ ] S9 *Measure.* The floor: Mediolanum, 2 years, with no autopilot and no calls but `advance`. Seconds a month, and `perf` for the ten most expensive functions, if it is

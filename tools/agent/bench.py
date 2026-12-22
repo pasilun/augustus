@@ -24,10 +24,10 @@ BENCH = {"quick": ["Tarsus", "Valentia"], "full": ["Tarsus", "Valentia", "Syracu
 # Mediolanum (11-12) is left out of full for now (Patrik, 22 December): its games were the longest of a round.
 ORDER = ["Lugdunum", "Mediolanum", "Valentia", "Mediolanum0912", "Tarsus", "Syracusae"]   # longest game first (SPEED.md)
 STALL = 120            # seconds without a new game month: the run hangs
-# Noise, all on averages over three runs: what differs between the same code started 0-2 and 3-5 months in (FORK.md "10.1")
-NOISE = 3.9            # total city quality
+# Noise, on averages over three runs (Patrik, 22 December; measured in FORK.md "10.1" and "10.1 S6")
+NOISE = 6              # total city quality
 BOOKS_NOISE = 5383     # total books, Dn
-CITY_NOISE = {"Tarsus": 0.1, "Valentia": 1.7, "Syracusae": 0.6, "Mediolanum0912": 1.6}    # each city's quality
+CITY_DOWN = 0.05       # a city down by more than this share of its quality counts as worse
 DEBT = -300            # a lowest treasury under this is debt, as in apscore.py
 SCORES = os.path.join(HERE, "scores.jsonl")
 
@@ -166,14 +166,12 @@ def board(scores):
     return "\n".join(out)
 
 
-def verdict(before, after, noise=NOISE, books_noise=BOOKS_NOISE, city_noise=CITY_NOISE):
-    """Guard 3, on the averages of the runs. WORSE: total books down by more than their noise, a city down by more than its
-    own, or a city newly in debt in two or more runs. Else BETTER (total quality up by more than the noise) or SAME (within
-    it). A city with no measured noise gets the largest of the others'."""
+def verdict(before, after, noise=NOISE, books_noise=BOOKS_NOISE):
+    """Guard 3, on the averages of the runs. WORSE: total books down by more than their noise, a city down by more than 5%,
+    or a city newly in debt in two or more runs. Else BETTER (total quality up by more than the noise) or SAME (within it)."""
     a, b = total(after), total(before)
     gain = a["quality"] - b["quality"]
-    other = max(city_noise.values(), default=0)
-    down = any(before[c]["quality"] - after[c]["quality"] > city_noise.get(c, other) for c in after)
+    down = any(after[c]["quality"] < (1 - CITY_DOWN) * before[c]["quality"] for c in after)
     def in_debt(r):
         lows = r.get("lows", [r["low"]])
         return sum(l < DEBT for l in lows) >= min(2, len(lows))

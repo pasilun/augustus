@@ -2952,3 +2952,8 @@ Noise = 14.1 (`bench.NOISE`). The autopilot beats leaving it alone on quality by
   reload dry run and no orders, both cities drift from month 3 (Mediolanum: exports; Syracusae: people, level). Which unsaved state does it is not known.
 - Stress: 6 games x 20,000 calls with the fork, no wrong answers, no child processes left.
 - The forked round judged "BETTER" (+4.0 quality, noise 3.9) though no hand changed: the noise constants of 10.1 are too tight.
+
+## 10.1 S7: fork is the default for dry runs
+
+- `FORK_DRY_RUN=reload` gives save and reload. Games differ from those before S7, so no older baseline compares.
+- Guard 3 (Patrik): total quality noise 6, no city down more than 5% (replaces the per-city noise).
