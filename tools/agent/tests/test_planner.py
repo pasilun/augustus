@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """ap/planner.py on hand-made maps and the six scanned bench maps. python3 tools/agent/tests/test_planner.py"""
-import json, os, random, sys, unittest
+import concurrent.futures, json, os, random, sys, traceback, unittest
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
 sys.path.insert(0, os.path.join(ROOT, "tools", "agent"))
 from ap import land, planner
@@ -17,6 +17,38 @@ def field(w=40, h=20, ch=",", road=True):
     return g
 def cheb(a, b):
     return max(abs(a[0] - b[0]), abs(a[1] - b[1]))
+def overlap(seed):
+    """One random map: (what overlaps or broke, naming the seed, or None; reservoirs ordered)."""
+    size = {"reservoir": 3, "granary": 3, "market": 2, "temple_ceres": 2, "medium_statue": 2}
+    piped = 0
+    try:
+        rnd = random.Random(seed)
+        w, h = rnd.randint(30, 50), rnd.randint(20, 36)
+        g = field(w, h, ".")
+        for x in range(rnd.randint(1, 3)):                        # water along the left edge
+            g.update({(x, y): "~" for y in range(h - 1)})
+        g.update({p: "T" for p in rnd.sample(sorted(g), rnd.randint(0, w * h // 12)) if g[p] == "."})
+        d = planner.district(g)
+        if d is None:
+            return None, 0
+        taken = {}
+        for o in (o for s in d["stages"] for o in s["orders"]):
+            if o.get("what") == "road":
+                continue
+            if o["do"] == "drag":
+                what = o["what"]
+                cells = [(x, y) for x in range(o["x1"], o["x2"] + 1) for y in range(o["y1"], o["y2"] + 1)]
+            else:
+                what = "reservoir" if o["do"] == "aqueduct" else o["type"]
+                piped += what == "reservoir"
+                cells = planner._square(o["x"], o["y"], size.get(what, 1))
+            for p in cells:
+                if p in taken:
+                    return "seed %d: %s on %s at %s" % (seed, what, taken[p], p), piped
+                taken[p] = what
+    except Exception:
+        return "seed %d: %s" % (seed, traceback.format_exc()), piped
+    return None, piped
 class Base(unittest.TestCase):
     def check(self, g, d, label=""):
         built = d["road"] + d["connect"]
@@ -65,32 +97,11 @@ class T(Base):
         self.assertNotIn((x, y), a["road"])
         self.assertEqual(planner.district(field(16, 7))["services"]["prefecture"][0][1], 4)
     def test_no_order_lands_on_another_building(self):          # buildings only: road drags are left out
-        size = {"reservoir": 3, "granary": 3, "market": 2, "temple_ceres": 2, "medium_statue": 2}
         piped = 0
-        for seed in range(300):
-            rnd = random.Random(seed)
-            w, h = rnd.randint(30, 50), rnd.randint(20, 36)
-            g = field(w, h, ".")
-            for x in range(rnd.randint(1, 3)):                        # water along the left edge
-                g.update({(x, y): "~" for y in range(h - 1)})
-            g.update({p: "T" for p in rnd.sample(sorted(g), rnd.randint(0, w * h // 12)) if g[p] == "."})
-            d = planner.district(g)
-            if d is None:
-                continue
-            taken = {}
-            for o in (o for s in d["stages"] for o in s["orders"]):
-                if o.get("what") == "road":
-                    continue
-                if o["do"] == "drag":
-                    what = o["what"]
-                    cells = [(x, y) for x in range(o["x1"], o["x2"] + 1) for y in range(o["y1"], o["y2"] + 1)]
-                else:
-                    what = "reservoir" if o["do"] == "aqueduct" else o["type"]
-                    piped += what == "reservoir"
-                    cells = planner._square(o["x"], o["y"], size.get(what, 1))
-                for p in cells:
-                    self.assertNotIn(p, taken, (seed, what, "on", taken.get(p), p))
-                    taken[p] = what
+        with concurrent.futures.ProcessPoolExecutor() as pool:     # the 300 maps spread over the processors
+            for failure, n in pool.map(overlap, range(300), chunksize=4):
+                self.assertIsNone(failure)
+                piped += n
         self.assertGreater(piped, 80)
     def test_housing_drags_cover_exactly_the_lots(self):
         d = planner.district(field())

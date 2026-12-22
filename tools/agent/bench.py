@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """bench.py quick|full|unit [--runs N] [--baseline] [--cities A,B] [--years N] [--jobs N] [--flags "..."]: the one test command; it waits and prints a few lines.
-  unit   the Python tests (seconds)
+  unit   the Python tests (seconds); not run again while nothing changed since they passed (--force runs them)
   quick  Tarsus and Valentia, 3 years: after every change
   full   the four bench saves (Mediolanum is left out for now), 10 years: once, when a batch of changes is in (logged in bench-log.txt)
 --cities plays those saves instead (any of SAVES, Lugdunum too): own baseline, no GROWTH/TOTAL line, nothing in bench-log.txt.
@@ -36,7 +36,23 @@ def sh(cmd):
     return subprocess.run(cmd, shell=True, cwd=ROOT, capture_output=True, text=True).stdout.strip()
 
 
-def unit():
+def tested_key(top=ROOT):
+    """A hash of all the unit tests depend on: every .py file under tools/agent, the fixtures, the Python version."""
+    files = glob.glob(os.path.join(top, "tools", "agent", "**", "*.py"), recursive=True) + \
+        glob.glob(os.path.join(top, "test", "fork-saves", "fixtures", "**"), recursive=True)
+    h = hashlib.sha256(sys.version.encode())
+    for f in sorted(filter(os.path.isfile, files)):
+        with open(f, "rb") as g:
+            data = g.read()
+        h.update(("\0%s\0%d\0" % (os.path.relpath(f, top), len(data))).encode() + data)
+    return h.hexdigest()
+
+
+def unit(force=False):
+    passed, key = os.path.join(OUT, "unit-pass"), tested_key()       # only a pass is remembered
+    if not force and os.path.exists(passed) and open(passed).read() == key:
+        print("unit: all OK (unchanged since the last pass)")
+        return True
     bad = []
     tests = sorted(glob.glob(os.path.join(HERE, "tests", "test_*.py")))
     with concurrent.futures.ThreadPoolExecutor(os.cpu_count() or 2) as pool:     # the files side by side
@@ -45,6 +61,10 @@ def unit():
         if r.returncode:
             bad.append((os.path.basename(t), [l for l in r.stderr.splitlines() if l.startswith(("FAIL", "ERROR", "AssertionError"))][:6]))
     print("unit: all OK" if not bad else "unit FAILED: " + "; ".join("%s %s" % b for b in bad))
+    if not bad:
+        os.makedirs(OUT, exist_ok=True)
+        with open(passed, "w") as f:
+            f.write(key)
     return not bad
 
 
@@ -209,6 +229,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("kind", choices=["unit", "quick", "full"])
     ap.add_argument("--baseline", action="store_true")
+    ap.add_argument("--force", action="store_true", help="run the unit tests even if nothing changed since they passed")
     ap.add_argument("--item", default="", help="plan item, e.g. 10.2: log the verdict in scores.jsonl (all five saves)")
     ap.add_argument("--cities", default="", help="comma-separated names to play instead of the kind's saves")
     ap.add_argument("--years", type=int)
@@ -222,7 +243,7 @@ def main():
         sys.exit("--item needs bench.py full on all its saves and 10 years")
     if a.item and a.runs != 3:
         sys.exit("--item needs --runs 3 (PLAN.md guard 3)")
-    tested = concurrent.futures.ThreadPoolExecutor(1).submit(unit)    # while the games play, so it costs no extra time
+    tested = concurrent.futures.ThreadPoolExecutor(1).submit(unit, a.force)    # while the games play, so it costs no extra time
     if a.kind != "full" and not tested.result():
         sys.exit(1)
     if a.kind == "unit":
