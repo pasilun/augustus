@@ -143,6 +143,26 @@ the loop calls the game. Every build plan is checked with the game's dry run (`c
   `TOTAL criteria met 20 over 6 runs; runs that went into debt: 1; collapsed (people under half the start, scored 0): 0`
   (s9: 22 over 6, no debt). 26 of 37 planned districts were abandoned at their first stage (Tarsus 10 of 11, Valentia 13 of 20).
 
+Review of 8.1-8.6 and s11 (22 December): four faults the unit tests miss. (a) "not built" replies and aqueducts that stop short
+count as success, so a district may go on without water; (b) a houses stage that is refused whole still moves on; (c) after a loss
+year the market/temple stage can be blocked by payback, and safety waits behind it; (d) `first_of` (forum) stops at the first "not
+built", since that text contains "built". Items 8.8-8.13 come before 8.7 is run again; no bench until they are ticked.
+
+- [ ] 8.8 Diagnose s11, no code changes (run r11 = the same code, rerun for its logs): the cause of the debt run and of Mediolanum's
+  -6%, with months and ledger figures; what became of the districts that were not abandoned; counted reasons for abandoned and
+  rejected ones. A short summary in FORK.md. If the cause is outside 8.9-8.12, stop and report.
+- [ ] 8.9 One function reads the game's reply per order: ok, refused or no money. Refused includes "not built", "nothing was placed",
+  "stops short", "does not touch the reservoir", "did not join", "off the map" and "0 of N" (not "10 of 10"). Used by `district_done`,
+  `execute` (chains, farms, industry) and `first_of`. Tests with exact strings from `src/fork/*.c`.
+- [ ] 8.10 Dry-run the whole first stage before paying. If any order is refused, mark the site taken and try the next, at most 5 a
+  quarter, sites without an aqueduct first. If a paid stage still fails, wait 4 quarters before a new district.
+- [ ] 8.11 A stage advances only if its essential orders succeeded: water for stage 1, at least half the lots for stage 2, the market
+  for stage 3. Only the missing orders are retried, twice; then the district is given up and the reason logged.
+- [ ] 8.12 Once houses stand, market/temple and safety are not blocked by payback or a loss year. The reserve still applies.
+- [ ] 8.13 Smoke run, Tarsus and Valentia, 3 years: districts planned, finished and abandoned, people before and after. Pass: no
+  district abandoned after paying, at least one finished in each. Then 8.7 again as s12 with the same saves and pass marks, and a
+  per-run summary (yearly people, treasury, districts, top rejection reasons) committed for review.
+
 ## Step 9: regret [ ]
 
 - [ ] 9.1 `tools/agent/regret.py`: 20 sampled decisions from `decisions.jsonl`; for each, try the best rejected candidate instead (game `try` on a copy, 4 quarters) and report how often the rejected one did better.
