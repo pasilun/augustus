@@ -24,3 +24,9 @@ def verdict(reply):
     if any(w in low for w in _REFUSED) or re.search(r"(?<!\d)0 of \d+ placed", low):
         return REFUSED
     return OK
+
+
+def steps(report):
+    """A dry run's report, one text per step in order, each as a real order's report would read."""
+    parts = re.split(r"^(\d+)\. ", report or "", flags=re.M)
+    return ["- " + parts[i + 1].split("\nThe plan costs")[0] for i in range(1, len(parts) - 1, 2)]

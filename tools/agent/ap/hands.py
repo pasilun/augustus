@@ -122,7 +122,11 @@ NEW_PER_LOT = 10      # residents a new lot is counted on for: an insula holds a
 WATER_DN_PER_LOT = 40
 
 
-def _find_district(grid, area, kind, taken):
+SITES_A_QUARTER = 5
+PAUSE = 4             # quarters without a new district after a paid one failed
+
+
+def _find_district(grid, area, kind, taken, cut=()):
     """The plan to try: a site whose fountains are already in a reservoir's range (its water is free) before one that needs
     a reservoir and an aqueduct; in the housing area before anywhere."""
     areas = [area, None] if area else [None]
@@ -130,43 +134,95 @@ def _find_district(grid, area, kind, taken):
         p = planner.district(grid, a, kind, taken=taken, pipes_ok=False)
         if p and p["water"] == "fountain" and len(p["lots"]) >= 25:
             return p
-    plan = planner.district(grid, area, kind, taken=taken) if area else None
-    if plan is None or len(plan["lots"]) < 25:
-        plan = planner.district(grid, kind=kind, taken=taken) or plan
+    plan = planner.district(grid, area, kind, taken=taken, cut=cut) if area else None
+    if plan is None or len(plan["lots"]) < 25 or plan["water"] == "well":     # a fountain anywhere before wells here
+        other = planner.district(grid, kind=kind, taken=taken, cut=cut)
+        if other and (plan is None or len(plan["lots"]) < 25 or other["water"] == "fountain"):
+            plan = other
     return plan
 
 
-def water_verdict(check, plan):
-    """The game's dry run of the first stage, for the price of its reservoir and aqueduct: "ok" (or nothing to pipe),
-    "wait" (not enough money now) or "pass" (no way there, or dearer than the district is worth)."""
-    orders = plan["stages"][0]["orders"] if plan["stages"] else []
-    pipe = next((o for o in orders if o.get("do") == "aqueduct" and o.get("to") == "reservoir"), None)
-    if not check or not pipe:
-        return "ok"
-    line = re.search(r"reservoir at \(%d,%d\)[^\n]*" % (pipe["x"], pipe["y"]), check(orders) or "")
-    if not line:
-        return "ok"                                   # no answer: the real order will say
-    got = replies.verdict("- " + line[0])
-    cost = re.search(r"(\d+) Dn", line[0])
-    if cost and int(cost[1]) > WATER_DN_PER_LOT * len(plan["lots"]):
-        return "pass"
-    return {replies.MONEY: "wait", replies.REFUSED: "pass"}.get(got, "ok")
+def missing(stage, got):
+    """The orders of a stage still to do, given the verdict on each: empty when what the stage is for has succeeded. Water
+    (and its road) for the first, half the lots for the houses, the market for the third; safety needs both posts."""
+    orders = stage["orders"]
+    failed = [o for o, v in zip(orders, got) if v != replies.OK]
+    if stage["name"] == "houses":
+        area = lambda o: (abs(o["x2"] - o["x1"]) + 1) * (abs(o["y2"] - o["y1"]) + 1)
+        return failed if 2 * sum(map(area, failed)) > sum(map(area, orders)) else []
+    if stage["name"] == "market and temple":
+        return [o for o in failed if o.get("type") == "market"]
+    return failed
+
+
+def site_verdict(check, plan):
+    """The game's dry run of all the stages together, before anything is paid: "ok"; "wait" (not enough money for the first
+    stage now); "pass" (something essential is refused, or the water is dearer than the district is worth); "cut" (no
+    aqueduct finds its way there)."""
+    stages = plan["stages"]
+    said = replies.steps(check([o for s in stages for o in s["orders"]])) if check else []
+    if len(said) < sum(len(s["orders"]) for s in stages):
+        return "ok"                                   # no full answer: the real orders will say
+    k = 0
+    for n, stage in enumerate(stages):
+        mine = said[k:k + len(stage["orders"])]
+        k += len(mine)
+        got = [replies.verdict(r) for r in mine]
+        for o, r, v in zip(stage["orders"], mine, got):
+            if o.get("do") == "aqueduct":
+                cost = re.search(r"(\d+) Dn", r)
+                if cost and int(cost[1]) > WATER_DN_PER_LOT * len(plan["lots"]):
+                    return "pass"
+                if "no way from any" in r:
+                    return "cut"
+        if n == 0 and replies.MONEY in got:
+            return "wait"
+        # later stages are paid in later quarters: only what the land refuses counts there
+        if missing(stage, [replies.OK if v == replies.MONEY else v for v in got]):
+            return "pass"
+    return "ok"
 
 
 def give_up(state, plan):
-    """Drop a plan and keep off its land."""
+    """Drop a plan and keep off its land. A plan already paid for also holds back the next one for a while."""
     state["taken"] |= set(plan["lots"] + plan["road"])
+    if state.pop("paid", False):
+        state["wait_until"] = state.get("q", 0) + PAUSE
     state["plan"], state["stage"] = None, 0
     if plan.get("kind") == "villa":
         state.pop("villa_box", None)
 
 
-def district(look, scan, state, mood, directive=None, need=None, check=None):
+def _new_district(grid, state, kind, check):
+    """Up to SITES_A_QUARTER sites, each dry-run before it is taken up."""
+    area = land.survey(grid)["housing"]
+    dear = set()                                      # too dear today: tried again another quarter
+    for _ in range(SITES_A_QUARTER):
+        plan = _find_district(grid, area, kind, state["taken"] | dear, state.get("cut", ()))
+        if plan is None or plan["water"] == "well" and state.get("cut"):    # not wells only because the pipes were cut
+            return None
+        got = site_verdict(check, plan)
+        if got == "ok":
+            return plan
+        if got == "wait":
+            dear |= set(plan["lots"] + plan["road"])
+            continue
+        if got == "cut":
+            pipe = next(o for o in plan["stages"][0]["orders"] if o.get("do") == "aqueduct")
+            state["cut"] = set(state.get("cut", ())) | planner.clear_land(grid, (pipe["x"], pipe["y"]))
+        give_up(state, plan)
+    return None
+
+
+def district(look, scan, state, mood, directive=None, need=None, check=None, q=0):
     """A housing district, one stage a quarter (growth). A new one is planned when the city has little room left (under 150
     or 10% of its people), unemployment is under 10% and mood 50 or more; an unfinished one carries on. `state` is kept by
     the loop: {"plan", "stage", "taken"}. Cost and workers come from the game's dry run. A district is for insulae; with
     allow_villas, one is for villas when the city lacks prosperity more than housing (`need`, balance.needs)."""
+    state["q"] = q
     plan = state["plan"]
+    if plan is None and q < state.get("wait_until", 0):
+        return []
     if plan is None:
         pop, lab = look("population"), look("labour")
         room = re.search(r"room for (\d+) more", pop)
@@ -179,23 +235,17 @@ def district(look, scan, state, mood, directive=None, need=None, check=None):
         villa = bool(directive and directive.get("allow_villas") and not state.get("villa_box")
                      and need and need.get("prosperity", 0) > need.get("housing", 0))
         kind = "villa" if villa else "insula"
-        area = land.survey(grid)["housing"]
-        plan = _find_district(grid, area, kind, state["taken"])
+        plan = _new_district(grid, state, kind, check)
         if plan is None:
-            return []
-        verdict = water_verdict(check, plan)
-        if verdict != "ok":
-            if verdict == "pass":
-                give_up(state, plan)
             return []
         state["plan"], state["stage"] = plan, 0
         if plan["kind"] == "villa":
             state["villa_box"] = plan["box"]
         state["earns"] = resident_earns(look("finance"), lab, people) * NEW_PER_LOT * len(plan["lots"]) / len(plan["stages"])
-    elif state["stage"] == 0:                  # still unpaid for: the price or the way may have changed
-        verdict = water_verdict(check, plan)
-        if verdict != "ok":
-            if verdict == "pass":
+    elif not state.get("paid"):                # nothing built yet: the price or the way may have changed
+        got = site_verdict(check, plan)
+        if got != "ok":
+            if got != "wait":
                 give_up(state, plan)
             return []
     stage = plan["stages"][state["stage"]]
@@ -207,6 +257,7 @@ def district_done(state, each):
     answer: try again next quarter. A first stage with a refused order gives the district up and keeps off its land."""
     plan = state["plan"]
     got = [replies.verdict(r) for r in each]
+    state["paid"] = state.get("paid", False) or replies.OK in got
     if replies.MONEY in got or replies.OK not in got and replies.REFUSED not in got:
         return
     if state["stage"] == 0 and replies.REFUSED in got:
@@ -214,6 +265,7 @@ def district_done(state, each):
         return
     state["stage"] += 1
     if state["stage"] >= len(plan["stages"]):
+        state["paid"] = False
         state["taken"] |= set(plan["lots"] + plan["road"])
         state["plan"], state["stage"] = None, 0
 def plots(look, name, max_road=3, min_houses=0, away=(), min_away=6):

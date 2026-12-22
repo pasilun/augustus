@@ -196,9 +196,19 @@ def _build(kind, cell):
     return {"do": "build", "type": kind, "x": cell[0], "y": cell[1]}
 
 
-def _reservoir_spots(grid):
+CLEAR = ".,m"                # what an aqueduct runs over freely; roads it only crosses
+
+
+def clear_land(grid, corner):
+    """The clear land joined to the 3x3 at `corner`. When the game finds no way there, it finds none to the rest of this
+    piece either (an aqueduct reaching another spot of it could go on over the clear land): a rule of thumb, since a narrow
+    neck can stop an aqueduct."""
+    return set(_flood(grid, [c for c in _square(corner[0], corner[1], 3) if grid.get(c, " ") in CLEAR], CLEAR)[0])
+
+
+def _reservoir_spots(grid, cut=()):
     """Where a reservoir would fill: free 3x3 corners beside open water, or with a way over clear land for an aqueduct from a
-    reservoir the city already has. {corner: beside water}."""
+    reservoir the city already has, outside `cut` (land the game found no way to). {corner: beside water}."""
     ours = [p for p, ch in grid.items() if ch == "R"]
     piped = _flood(grid, ours, PASS + "a")[0] if ours else {}
     spots = {}
@@ -206,7 +216,7 @@ def _reservoir_spots(grid):
         cells = _square(p[0], p[1], 3)
         if ch in FREE and all(grid.get(c, " ") in FREE for c in cells):
             wet = any(_near(grid, c, "~", 1) for c in cells)
-            if wet or any(piped.get(c, 0) > 0 for c in cells):
+            if wet or p not in cut and any(piped.get(c, 0) > 0 for c in cells):
                 spots[p] = wet
     return spots
 
@@ -236,11 +246,11 @@ def _reservoir(spots, d):
     return [{"do": "aqueduct", "from": "reservoir", "to": "reservoir", "x": p[0], "y": p[1]}]      # builds it and pipes it
 
 
-def district(grid, area=None, kind="insula", god="ceres", max_connect=25, taken=None, pipes_ok=True):
+def district(grid, area=None, kind="insula", god="ceres", max_connect=25, taken=None, pipes_ok=True, cut=()):
     """A district plan in `area` (a land.survey area; None: anywhere), or None when nothing fits. `taken` is a set of tiles
     already planned. The largest size that can be watered wins: fountains on land already in a reservoir's range, else a
     reservoir first (beside water, or joined by aqueduct); wells only when no size can have a fountain."""
-    spots = _reservoir_spots(grid) if pipes_ok else {}       # pipes_ok False: only land already in a reservoir's range
+    spots = _reservoir_spots(grid, cut) if pipes_ok else {}       # pipes_ok False: only land already in a reservoir's range
 
     def watered(d):
         return all(grid.get(p) == "," for p in d["fountains"]) or _reservoir(spots, d) is not None

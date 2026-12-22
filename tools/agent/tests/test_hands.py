@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import os, sys, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from ap import hands
+from ap import planner, hands
 class T(unittest.TestCase):
     def test_labour(self):
         t = "- Food Production: no priority, need 122, have 90\n- Industry and Commerce: no priority, need 80, have 10\n- Prefectures: priority, need 36, have 20\n- Water Services: no priority, need 20, have 20"
@@ -107,15 +107,58 @@ class T(unittest.TestCase):
         hands.district(looks(20), lambda: dict(grid), v, 70, {"allow_villas": True}, need)
         self.assertEqual((v["plan"]["kind"], v["villa_box"]), ("villa", v["plan"]["box"]))
         self.assertFalse(set(state["plan"]["lots"]) & state["taken"]); self.assertTrue(d2)
-    def test_district_prices_its_water_in_a_dry_run(self):
+    def test_district_dry_runs_every_stage_before_paying(self):
         pipe = {"do": "aqueduct", "from": "reservoir", "to": "reservoir", "x": 3, "y": 4}
-        plan = {"lots": [(i, 1) for i in range(30)], "road": [(1, 0)], "stages": [{"orders": [pipe]}]}
-        says = lambda t: lambda orders: "1. aqueduct to the reservoir at (3,4)%s\n" % t
-        self.assertEqual(hands.water_verdict(says(" from the one at (9,9): joined, it has water, 800 Dn."), plan), "ok")
-        self.assertEqual(hands.water_verdict(says(" from the one at (9,9): joined, it has water, 1201 Dn."), plan), "pass")   # 30 lots: 1200
-        self.assertEqual(hands.water_verdict(says(": refused: not enough money (800 Dn, 100 in the treasury)."), plan), "wait")
-        self.assertEqual(hands.water_verdict(says(": refused: the game finds no way from any of the 2 reservoirs with water."), plan), "pass")
-        self.assertEqual(hands.water_verdict(None, plan), "ok")
+        rect = lambda x: {"do": "drag", "what": "housing", "x1": x, "y1": 1, "x2": x + 9, "y2": 1}
+        plan = {"lots": [(i, 1) for i in range(30)], "road": [(1, 0)], "stages": [
+            {"name": "road and water", "orders": [pipe]}, {"name": "houses", "orders": [rect(0), rect(10), rect(20)]},
+            {"name": "market and temple", "orders": [{"do": "build", "type": "market"}, {"do": "build", "type": "temple_ceres"}]}]}
+        ok = ["aqueduct to the reservoir at (3,4) from the one at (9,9): joined, it has water, 800 Dn."] + \
+            ["housing from (0,1) to (9,1): done for 100 Dn."] * 3 + ["built market at (1,1) for 40 Dn.", "built temple at (1,1) for 50 Dn."]
+        def verdict(**change):
+            said = list(ok)
+            for k, v in change.items():
+                said[int(k[1:])] = v
+            return hands.site_verdict(lambda orders: "".join("%d. %s\n" % (n + 1, t) for n, t in enumerate(said)) +
+                                      "The plan costs 1 Dn of 2 in the treasury and needs 0 workers.", plan)
+        self.assertEqual(verdict(), "ok")
+        self.assertEqual(verdict(s0="aqueduct to the reservoir at (3,4) from the one at (9,9): joined, it has water, 1201 Dn."), "pass")   # 30 lots: 1200
+        self.assertEqual(verdict(s0="aqueduct to the reservoir at (3,4): refused: not enough money (800 Dn, 100 in the treasury)."), "wait")
+        self.assertEqual(verdict(s0="aqueduct to the reservoir at (3,4): refused: the game finds no way from any of the 2 reservoirs with water."), "cut")
+        self.assertEqual(verdict(s4="market at (1,1), 2x2: not built: houses stand there."), "pass")     # a later stage's market
+        self.assertEqual(verdict(s4="market at (1,1): not enough money (40 Dn)."), "ok")                  # paid in a later quarter
+        self.assertEqual(verdict(s5="temple at (1,1), 2x2: not built: a road runs there."), "ok")          # a temple is not essential
+        none = "housing from (0,1) to (9,1): nothing was placed (the game found no way or no clear land)."
+        self.assertEqual((verdict(s1=none), verdict(s1=none, s2=none)), ("ok", "pass"))                    # half the lots
+        self.assertEqual(hands.site_verdict(None, plan), "ok")
+
+    def test_district_tries_five_sites_and_leaves_land_without_a_way(self):
+        grid = {(x, y): "." for x in range(80) for y in range(60)}
+        for x in range(80):
+            grid[(x, 59)] = "="
+            grid[(x, 29)] = "="                                   # two pieces of clear land
+        for c in planner._square(70, 50, 3):
+            grid[c] = "R"
+        asked = []
+        def check(orders):
+            asked.append(orders)
+            return "".join("%d. %s\n" % (n + 1, "aqueduct to the reservoir at (%d,%d): refused: the game finds no way from any of the 1 "
+                           "reservoirs with water." % (o["x"], o["y"]) if o["do"] == "aqueduct" else "built x.")
+                           for n, o in enumerate(orders))
+        state = {"plan": None, "stage": 0, "taken": set()}
+        look = lambda s, *x: {"population": "1000 people in 50 houses: room for 0 more.", "labour": "- 500 employed, 0 unemployed (0%)"}.get(s, "")
+        self.assertEqual(hands.district(look, lambda: dict(grid), state, 70, check=check), [])
+        pipes = [next((o for o in a if o["do"] == "aqueduct"), None) for a in asked]
+        self.assertLessEqual(len(asked), 5)
+        lands = [frozenset(planner.clear_land(grid, (p["x"], p["y"]))) for p in pipes if p]
+        self.assertTrue(lands); self.assertEqual(len(lands), len(set(lands)))        # never the same piece twice
+
+    def test_district_waits_after_a_paid_one_fails(self):
+        plan = {"lots": [(1, 1)], "road": [(1, 0)], "stages": [{}, {}]}
+        state = {"plan": plan, "stage": 0, "taken": set(), "q": 3}
+        hands.district_done(state, ["- road from (1,0) to (2,0): done for 8 Dn.", "- fountain: 0 of 1 placed near (1,1)."])
+        self.assertEqual((state["plan"], state["wait_until"]), (None, 7))
+        self.assertEqual(hands.district(None, None, state, 70, q=6), [])
 
     def test_district_refused_aqueduct_is_not_a_money_problem(self):
         state = {"plan": {"lots": [(1, 1)], "road": [(1, 0)], "stages": [{}, {}]}, "stage": 0, "taken": set()}
