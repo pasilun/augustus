@@ -109,10 +109,8 @@ and the whole conversation so far. So cost grows with the number of steps and th
 The work: an autopilot without a model (`tools/agent/autopilot.py`) that grows and runs a city like a player. The win criteria are only a
 scorecard. No other game development until this works (Patrik). Older notes: `tools/agent/HISTORY.md` (don't read it by default).
 
-**Now (22 December):** step 8 of `tools/agent/PLAN.md`. Bench s13 (8.17, 8.18 in): people +14.1% (needs +15%), weakest save +2% (+5%),
-20 of 30 criteria (22), one run in debt (0). 8.19 is a finding only (FORK.md "8.19").
-Next: 8.20 to 8.26 in PLAN.md, top to bottom, one commit each; then stop and report. 8.7 stays unticked until a bench passes: skip it.
-New bench: without Lugdunum (no space on that map), marks +20% people, weakest +5%, 19 of 25, no debt; s13 on those five: about +16%, +5%, 17, 0.
+**Now (22 December):** step 8 of `tools/agent/PLAN.md`, 8.20-8.26 done. Bench s14 (five saves): people +16.2% (needs +20%), weakest save +5%
+(+5%), 17 of 25 criteria (19), no run in debt. 8.21 and 8.24 were tried and reverted. Options in FORK.md "8.26". Next: Patrik decides.
 
 **How to work here, to keep it fast and cheap (Patrik, 22 December):**
 

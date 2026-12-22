@@ -253,12 +253,15 @@ item uses. An item whose code is reverted is still one commit: the finding in FO
   sites ("dry run: ...") and paid ones stay barred. Tests for all three. Measure with `full --cities Mediolanum,Tarsus`
   (the same baseline as 8.21, stored again if 8.21 to 8.23 changed the code): report districts planned and finished. Keep it if no city loses more than 1% people or ends in debt when it did not before; else revert and report.
   Tried and reverted: Mediolanum -598 people, ends -841, 0 districts finished instead of 2; Tarsus unchanged (FORK.md "8.24").
-- [ ] 8.25 The bench once, as s14 (`bench.py full`), after 8.20-8.24. Five saves, the pass marks above. Record it as s13 was: the GROWTH and TOTAL lines here, a table and the figures by save in FORK.md, with end treasuries
+- [x] 8.25 The bench once, as s14 (`bench.py full`), after 8.20-8.24. Five saves, the pass marks above. Record it as s13 was: the GROWTH and TOTAL lines here, a table and the figures by save in FORK.md, with end treasuries
   (Valentia fell from 41,961 in s12 to 20,083 in s13, which the s13 note does not say). Compare with s13 on the same five saves only.
   Then 8.26, pass or fail.
-- [ ] 8.26 Look, no fix: from the s14 runs, which of the five criteria each save fails and by how much (`apscore.py` and `targets.json`), and for the
+  s14 (FAILED): `GROWTH people 24761 to 28777 over 5 runs; smallest change +5%` and
+  `TOTAL criteria met 17 over 5 runs; runs that went into debt: 0; collapsed (people under half the start, scored 0): 0`. The same as s13 on these saves.
+- [x] 8.26 Look, no fix: from the s14 runs, which of the five criteria each save fails and by how much (`apscore.py` and `targets.json`), and for the
   weakest save its yearly money, house level, biggest housing group's need and top rejection reasons. FORK.md "8.26", at most 25 lines,
   ending with one or two options for Patrik. Then stop and report.
+  Done: FORK.md "8.26".
 
 ## Step 9: regret [ ]
 

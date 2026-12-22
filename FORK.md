@@ -2836,3 +2836,51 @@ Mediolanum 09-12 +5%.
 - In the Mediolanum log the first site was taken up again in quarter 8, partly paid and abandoned at "market and temple"; a second district
   was paid and abandoned at "houses". So cheaper second chances let the city start districts it could not finish. Why it could not pay the
   later stages was not looked into: the dry run prices only the first stage.
+
+### s14, the five-save bench after 8.20-8.24 (22 December): failed
+
+`7dd77dd46`, Patrik's Linux machine, 8 cores. `GROWTH people 24761 to 28777 over 5 runs; smallest change +5%` and
+`TOTAL criteria met 17 over 5 runs; runs that went into debt: 0; collapsed (people under half the start, scored 0): 0`.
+
+| | s13, same five saves | s14 | To pass |
+|---|---|---|---|
+| People | 24,761 to 28,777 (+16.2%) | the same | +20% |
+| Weakest save | +5% (Mediolanum 09-12) | the same | +5% |
+| Criteria met | 17 of 25 | 17 of 25 | 19 |
+| Runs in debt | 0 | 0 | 0 |
+
+| Save | People | Change | End treasury | Lowest | House level | Districts finished | Criteria |
+|---|---|---|---|---|---|---|---|
+| Tarsus | 5,197 | +19% | 1,471 | -73 | 8.21 | 2 | 3/5 |
+| Valentia | 6,902 | +27% | 20,083 | 18,857 | 8.25 | 5 | 3/5 |
+| Mediolanum | 7,580 | +8% | 3,019 | 106 | 7.81 | 2 | 5/5 |
+| Syracusae | 2,159 | +52% | 1,527 | -50 | 6.31 | 1 | 3/5 |
+| Mediolanum 09-12 | 6,867 | +5% | 2,678 | 2,290 | 6.21 | 2 | 3/5 |
+
+Every save's people and end treasury are the same as in s13: the two changes kept from this round (8.22, 8.23) moved nothing on these saves,
+and 8.21 and 8.24 were reverted. Valentia's end treasury is 20,083 in both (41,961 in s12: the fall came with s13).
+
+## 8.26: what s14 fails (a look, no fix)
+
+| Save | Failed criteria (got / target) |
+|---|---|
+| Tarsus | people 5,197 / 6,000; prosperity 44 / 60 |
+| Valentia | people 6,902 / 10,000; prosperity 51 / 65 |
+| Mediolanum | none |
+| Syracusae | people 2,159 / 4,000; prosperity 9 / 20 |
+| Mediolanum 09-12 | people 6,867 / 7,000; culture 39 / 40 |
+
+Weakest save, Mediolanum 09-12:
+- Money: treasury 9,676 at the start, 8,759 in year 4, 10,699 in year 5, then 8,832, 6,934, 3,886, 2,678 (years 7-10). Expenses were above income in
+  years 7-9 (11,157 against 11,800 to 12,000 a year).
+- House level 8.3 at the start, 7.84 in year 7, 6.21 at the end.
+- Biggest housing group's need at the end: pottery from the local market, 120 houses (41 at the start). Then desirability, 36 houses. Why the
+  pottery does not arrive was not looked into.
+- Top rejections over 43 decisions: class full 81 (doctor, amphitheater, school, academy, baths, library), no payback 37 (10 of them the rebuild of
+  district d119-10), loss year 6 (farms), money 4.
+
+Options for Patrik:
+1. Find out why pottery does not reach the houses in Mediolanum 09-12, then give the autopilot a hand for it. Likely helps prosperity, which fails on
+   three saves (not tested).
+2. The lever 8.7 already names: the game tries two district plans 4 quarters ahead and keeps the better. It aims at the people shortfall (Valentia
+   3,098, Syracusae 1,841).
