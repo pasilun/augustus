@@ -92,7 +92,7 @@ class T(unittest.TestCase):
         hands.district_done(state, ["not enough money in the treasury"])
         self.assertEqual(state["stage"], 1)
         state["stage"] = 3
-        self.assertEqual(hands.district(looks(500), lambda: dict(grid), state, 70)[0].cls, "safety")
+        self.assertEqual(hands.district(looks(500), lambda: dict(grid), state, 70)[0].cls, "growth")
         state["stage"] = 1
         for _ in range(len(state["plan"]["stages"]) - 1):
             hands.district_done(state, ["- built"])
@@ -107,6 +107,19 @@ class T(unittest.TestCase):
         hands.district(looks(20), lambda: dict(grid), v, 70, {"allow_villas": True}, need)
         self.assertEqual((v["plan"]["kind"], v["villa_box"]), ("villa", v["plan"]["box"]))
         self.assertFalse(set(state["plan"]["lots"]) & state["taken"]); self.assertTrue(d2)
+    def test_burnt_and_empty_lots_are_cleared_and_housed_again(self):
+        lots = [(x, 1) for x in range(10)]
+        plan = {"id": "d1", "lots": lots, "services": {"prefecture": [(0, 2)], "engineers_post": [(1, 2)]}}
+        grid = {p: "h" for p in lots + [(0, 2), (1, 2)]}
+        state = {"done": {"d1": plan}}
+        self.assertEqual(hands.rebuild(lambda: grid, state, 0), [])
+        grid.update({(x, 1): "x" for x in range(4)}); grid.update({(x, 1): "," for x in range(5, 9)}); grid[(0, 2)] = "x"
+        c = hands.rebuild(lambda: grid, state, 0)[0]
+        area = lambda what: sum(o["x2"] - o["x1"] + 1 for o in c.orders if o.get("what") == what)
+        self.assertEqual((area("housing"), area("clear")), (hands.REBUILD_A_QUARTER, 5))       # 4 lots and the post's ruin
+        self.assertIn("prefecture", [o.get("type") for o in c.orders])
+        state["owed"] = {"d1": ([], 0)}
+        self.assertEqual(hands.rebuild(lambda: grid, state, 0), [])
     def test_statues_that_could_not_be_paid_stay_owed(self):
         orders = [{"do": "build", "type": "medium_statue", "x": x, "y": 1} for x in (1, 3)]
         state = {"plan": {"id": "d1", "lots": [(1, 2)], "road": [], "stages": [{"name": "statues", "orders": orders}]},

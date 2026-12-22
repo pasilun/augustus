@@ -204,8 +204,10 @@ Approved by Patrik (22 December): fix the tents, then bench again.
   Built: a fifth stage, "statues" (medium, outside the ring, one to 5 lots at most); prefecture and engineers' post across the ring road
   when free; statues a district could not pay for stay owed. Month 36, district lots, before to after: Valentia 4.65 to 7.18 people a lot,
   desirability -12.8 to -4.2; Tarsus 2.04 to 2.36, -13.8 to -11.8 (mostly small tents still). Not covered: districts already in a loaded save.
-- [ ] 8.18 Burnt and empty lots in a finished district are cleared and housing is laid again, a few a quarter, after its desirability is in.
+- [x] 8.18 Burnt and empty lots in a finished district are cleared and housing is laid again, a few a quarter, after its desirability is in.
   First find why they burn.
+  Cause: the lots burn between the houses and the prefecture, two quarters later. Built: both posts go up with the houses; a finished
+  district's ruined and empty lots are cleared and housed again, 6 a quarter, and a lost post rebuilt (`hands.rebuild`).
 - [ ] 8.19 Why Mediolanum ends at -1,873 Dn in s12 (4,881 in r11, before 8.15). Find the cause and report it; no fix without Patrik.
 
 ## Step 9: regret [ ]

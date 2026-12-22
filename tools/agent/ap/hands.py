@@ -155,7 +155,8 @@ def essential_failed(stage, orders, got):
     if name == "road and water":
         return [o for o in failed if o.get("do") != "drag"]
     if name == "houses":
-        return failed if 2 * sum(map(_area, failed)) > sum(map(_area, stage["orders"])) else []
+        drags = lambda of: sum(_area(o) for o in of if o.get("do") == "drag")
+        return failed if 2 * drags(failed) > drags(stage["orders"]) else []
     if name == "market and temple":
         return [o for o in failed if o.get("type") == "market"]
     return []
@@ -191,7 +192,8 @@ def site_verdict(check, plan):
     return "ok"
 
 
-EXTRAS = ("safety", "statues")   # the last stages: never a reason to drop a district
+EXTRAS = ("statues",)            # the last stage: never a reason to drop a district
+REBUILD_A_QUARTER = 6
 STUCK = 4             # quarters a stage may wait to be paid for before the district is dropped
 RETRIES = 2           # of a stage's missing essentials
 
@@ -243,11 +245,32 @@ def _new_district(grid, state, kind, check):
 
 def district(look, scan, state, mood, directive=None, need=None, check=None, q=0):
     """The district's next stage, and the statues a finished district could not pay for (state["owed"], offered until in)."""
-    out = _district_stage(look, scan, state, mood, directive, need, check, q)
+    out = _district_stage(look, scan, state, mood, directive, need, check, q) + rebuild(scan, state, q)
     for i, (orders, earns) in list(state.get("owed", {}).items())[:1]:
         out.append(Cand("district %s: statues owed" % i, "growth", 0, 0, 10.0, orders, key=("statues", i), earns=earns,
                         supplies="housing"))
     return out
+
+
+def rebuild(scan, state, q):
+    """Burnt and empty lots of a finished district are cleared and housed again, a few a quarter, and a lost safety post
+    rebuilt; a district still owed its statues waits for them. One district a quarter, taking turns."""
+    done = [p for i, p in state.get("done", {}).items() if i not in state.get("owed", {})]
+    if not done:
+        return []
+    grid = scan()
+    for plan in done[q % len(done):] + done[:q % len(done)]:
+        gone = lambda p: grid.get(p) in ("x", ".", ",")
+        posts = [(n, plan["services"][n][0]) for n in ("prefecture", "engineers_post") if gone(plan["services"][n][0])]
+        lots = sorted((p for p in plan["lots"] if gone(p)), key=lambda p: (grid[p] != "x", p[1], p[0]))[:REBUILD_A_QUARTER]
+        if not lots and not posts:
+            continue
+        ruins = [p for p in lots + [c for _, c in posts] if grid[p] == "x"]
+        orders = [planner._drag("clear", r) for r in planner.rectangles(ruins)]
+        orders += [planner._build(n, c) for n, c in posts] + [planner._drag("housing", r) for r in planner.rectangles(lots)]
+        return [Cand("district %s: rebuild %d lots" % (plan["id"], len(lots)), "growth", 0, 0, 10.0, orders,
+                     key=("rebuild", plan["id"]), earns=plan.get("lot_earns", 0) * len(lots), supplies="housing")]
+    return []
 
 
 def statues_done(state, i, each):
@@ -288,6 +311,7 @@ def _district_stage(look, scan, state, mood, directive, need, check, q):
         if plan["kind"] == "villa":
             state["villa_box"] = plan["box"]
         state["earns"] = resident_earns(look("finance"), lab, people) * NEW_PER_LOT * len(plan["lots"]) / len(plan["stages"])
+        plan["lot_earns"] = state["earns"] * len(plan["stages"]) / max(1, len(plan["lots"]))
     elif q - state.get("since", q) >= STUCK:
         name = plan["stages"][state["stage"]]["name"]
         why = "stage %s not done in %d quarters" % (name, STUCK)
@@ -305,7 +329,7 @@ def _district_stage(look, scan, state, mood, directive, need, check, q):
                 give_up(state, plan, "dry run: " + got)
             return []
     stage = plan["stages"][state["stage"]]
-    cls = "safety" if stage["name"] == "safety" else "growth"      # a built block is not left unguarded after a loss year
+    cls = "growth"
     return [Cand("district %s: %s" % (plan["id"], stage["name"]), cls, 0, 0, 10.0, state.get("todo") or stage["orders"],
                  key=("district", plan["id"], state["stage"]), earns=state.get("earns", 0), supplies="housing")]
 def district_done(state, each):
@@ -320,6 +344,8 @@ def district_done(state, each):
     if all(v == replies.NONE for v in got):
         return
     left = essential_failed(stage, orders, got)
+    if stage["name"] == "houses":       # a safety post that was only too dear is waited for: without it the houses burn
+        left = left or [o for o, v in zip(orders, got) if o.get("do") == "build" and v == replies.MONEY]
     if replies.MONEY in got and (left or stage["name"] in EXTRAS):
         state["todo"] = [o for o, v in zip(orders, got) if v != replies.OK]
         return
@@ -339,6 +365,7 @@ def district_done(state, each):
 
 def finish(state, plan, reason=""):
     note(state, "finished", plan, reason=reason)
+    state.setdefault("done", {})[plan["id"]] = plan
     state["paid"] = False
     state["taken"] |= set(plan["lots"] + plan["road"])
     state["plan"], state["stage"] = None, 0

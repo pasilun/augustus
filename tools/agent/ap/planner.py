@@ -325,10 +325,10 @@ def district(grid, area=None, kind="insula", god="ceres", max_connect=25, taken=
         market.append(_build("granary", granary[0]))
     stages = [
         {"name": "road and water", "orders": [_drag("road", s) for s in road] + [_build(water, f) for f in d["fountains"]] + pipes},
-        {"name": "houses", "orders": [_drag("housing", r) for r in rectangles(d["lots"])]},
-        {"name": "market and temple", "orders": market + [_build("temple_%s" % god, d["services"]["temple"][0])]},
-        {"name": "safety", "orders": [_build("prefecture", d["services"]["prefecture"][0]),
-                                      _build("engineers_post", d["services"]["engineers_post"][0])]},
+        # the posts go up with the houses: tents with no prefecture burn within months
+        {"name": "houses", "orders": [_build(n, d["services"][n][0]) for n in ("prefecture", "engineers_post")]
+                                     + [_drag("housing", r) for r in rectangles(d["lots"])]},
+        {"name": "market and temple", "orders": market + [_build("temple_%s" % god, d["services"]["temple"][0])]}
     ]
     used = set(d["road"] + d["connect"] + d["fountains"] + (granary or [])) | {p for c in d["services"].values() for p in c}
     used |= set(taken or ())

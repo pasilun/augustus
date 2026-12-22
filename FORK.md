@@ -2770,3 +2770,11 @@ room. `bench.py quick`, 3 years, same machine as its baseline (which matched s12
 
 Treasury is lower by the price (Tarsus -1,332, Valentia -2,558). Districts differ between the two runs (a plan moves when the posts and
 statues change), and Valentia finished 2 against 3. Most district houses in Tarsus are still small tents.
+
+### 8.18: burnt lots (22 December)
+
+Logged each district lot monthly, 7 years, Tarsus and Valentia. Lots turned to ruins mostly between the houses stage and the safety
+stage two quarters later: e.g. Valentia d61-64 lost 10 lots before its prefecture at month 9, d42-54 10 at month 23 (prefecture at 24).
+The posts are now part of the houses stage, and `hands.rebuild` clears and re-houses 6 lots a quarter. Not solved: one Valentia district
+(d114-56) still had 28 lots ruined at some point, mostly after its prefecture (month 37 on); the rebuild had brought most back by year 7.
+`quick` at year 3: Tarsus 4,943 (baseline 4,604), Valentia 6,879 (5,925).

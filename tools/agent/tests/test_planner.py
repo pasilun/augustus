@@ -39,18 +39,17 @@ class T(Base):
         d = planner.district(g)
         self.assertEqual((len(d["lots"]), d["water"], len(d["fountains"])), (45, "fountain", 2))
         self.check(g, d)
-    def test_stages_are_road_water_houses_market_safety(self):
+    def test_stages_are_road_water_houses_with_posts_market_statues(self):
         d = planner.district(field())
-        self.assertEqual([s["name"] for s in d["stages"]], ["road and water", "houses", "market and temple", "safety", "statues"])
+        self.assertEqual([s["name"] for s in d["stages"]], ["road and water", "houses", "market and temple", "statues"])
         kinds = [[o.get("type") or o.get("what") for o in s["orders"]] for s in d["stages"]]
         self.assertEqual(kinds[0].count("fountain"), 2)
-        self.assertEqual(set(kinds[1]), {"housing"})
+        self.assertEqual((kinds[1][:2], set(kinds[1][2:])), (["prefecture", "engineers_post"], {"housing"}))
         self.assertEqual(kinds[2], ["market", "granary", "temple_ceres"])
-        self.assertEqual(kinds[3], ["prefecture", "engineers_post"])
     def test_statues_stand_on_free_land_and_reach_every_lot(self):
         g = field()
         d = planner.district(g)
-        spots = [(o["x"], o["y"]) for o in d["stages"][4]["orders"]]
+        spots = [(o["x"], o["y"]) for o in d["stages"][3]["orders"]]
         cells = [c for p in spots for c in planner._square(p[0], p[1], 2)]
         busy = set(d["lots"] + d["road"] + d["connect"] + d["granary"]) | {p for c in d["services"].values() for p in c}
         self.assertTrue(0 < len(spots) <= len(d["lots"]) // planner.LOTS_A_STATUE)
@@ -68,7 +67,7 @@ class T(Base):
     def test_housing_drags_cover_exactly_the_lots(self):
         d = planner.district(field())
         cells = []
-        for o in d["stages"][1]["orders"]:
+        for o in [o for o in d["stages"][1]["orders"] if o["do"] == "drag"]:
             cells += [(x, y) for x in range(o["x1"], o["x2"] + 1) for y in range(o["y1"], o["y2"] + 1)]
         self.assertEqual(sorted(cells), sorted(d["lots"]))
     def test_rectangles_merge_matching_rows(self):
