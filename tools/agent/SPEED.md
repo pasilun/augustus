@@ -47,7 +47,7 @@ The same results, byte for byte: `history.jsonl`, `decisions.jsonl` and `actions
   - *Dry runs:* keep the saved copy in memory or on `/dev/shm`, save once for several checks in a row while nothing has changed, or don't ask the same check twice.
   - *District search:* reuse the result while neither the map nor the land already taken has changed.
   - *Waiting:* `loop.c3` and `agent.c` look for each other's files every 0.5 ms. A change here needs the stress test of CLAUDE.md (six games at once, 20,000 calls each).
-- [ ] S5 No round played twice. An item judged BETTER becomes the baseline from the run that judged it, so the next item needs no baseline round. A round that is the same
+- [x] S5 No round played twice. An item judged BETTER becomes the baseline from the run that judged it, so the next item needs no baseline round. A round that is the same
   commit, flags and starts as a stored one is not played again (never for a working copy with changes). Then update the times in PLAN.md and CLAUDE.md
   ("about 12 minutes"), write the result in FORK.md (at most 15 lines: before, after, what gave how much, what sets the limit now), and go on with 10.1.
 
