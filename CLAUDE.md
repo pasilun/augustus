@@ -112,13 +112,14 @@ scorecard. No other game development until this works (Patrik). Older notes: `to
 **Now (22 December):** step 8 of `tools/agent/PLAN.md`. Bench s13 (8.17, 8.18 in): people +14.1% (needs +15%), weakest save +2% (+5%),
 20 of 30 criteria (22), one run in debt (0). 8.19 is a finding only (FORK.md "8.19").
 Next: 8.20 to 8.26 in PLAN.md, top to bottom, one commit each; then stop and report. 8.7 stays unticked until a bench passes: skip it.
+New bench: without Lugdunum (no space on that map), marks +20% people, weakest +5%, 19 of 25, no debt; s13 on those five: about +16%, +5%, 17, 0.
 
 **How to work here, to keep it fast and cheap (Patrik, 22 December):**
 
 - One Sonnet session does the work itself: no subagents, no team consults for this step.
 - Start with `grep -n -A8 '^- \[ \]' tools/agent/PLAN.md`, and read only the FORK.md section an item names. Never read FORK.md whole.
-- One test command, `tools/agent/bench.py`: `unit` after every edit, `quick` after every change in behaviour, `full` on all six
-  saves once, at 8.25 (8.21 and 8.24 use `full --cities`, which 8.20 adds). It waits and prints a short table against the baseline. Don't read run logs whole; `benchsum.py DIR` sums a run up.
+- One test command, `tools/agent/bench.py`: `unit` after every edit, `quick` after every change in behaviour, `full` (five
+  saves, without Lugdunum) once, at 8.25 (8.21 and 8.24 use `full --cities`, which 8.20 adds). It waits and prints a short table against the baseline. Don't read run logs whole; `benchsum.py DIR` sums a run up.
 - First time on a machine: `tools/agent/setup.sh`, then `bench.py quick --baseline`. After a change to C code, build with
   `cmake --build build -j --target augustus 2>&1 | grep -E 'error|Built'`.
 - One item, one commit, pushed to `empire-step2` only. If two attempts at an item don't improve `quick`, stop and tell Patrik what was measured.

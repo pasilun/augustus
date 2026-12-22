@@ -216,22 +216,24 @@ Approved by Patrik (22 December): fix the tents, then bench again.
   `TOTAL criteria met 20 over 6 runs; runs that went into debt: 1; collapsed (people under half the start, scored 0): 0`.
 
 Proposed after the review of 8.17-8.19 and s13 (22 December); starting the Sonnet session is Patrik's go. Work top to bottom. The review
-reran s13 on a second machine and got the same figures. Lugdunum's yearly figures are the same in s12 and s13: it never gets a
-district, so it alone fails "weakest save" and "no debt". Items marked *seen in code* were reproduced on made-up input, not measured in a city.
-Lugdunum's limit is space (Patrik, 22 December): no expansion is expected there in this iteration. What counts there is no debt and no lost people.
+reran s13 on a second machine and got the same figures. Items marked *seen in code* were reproduced on made-up input, not measured in a city.
+**The bench from here on: five saves, without Lugdunum** (Patrik, 22 December: its map has no space, so expansion can't work there now).
+Pass marks: people +20%, weakest save +5%, 19 of 25 criteria, no run in debt (under -300 Dn). s13 on these five: people 24,761 to about 28,700
+(+16%), weakest +5% (Mediolanum 09-12), 17 of 25, no debt. These replace the marks in 8.7.
 Each item is measured against the code just before it: after an item that is kept, store the baseline again (`--baseline`) for the run the next
 item uses. An item whose code is reverted is still one commit: the finding in FORK.md and the ticked box.
 
-- [ ] 8.20 `bench.py --cities Lugdunum,Mediolanum` (names from `SAVES`, with `quick` or `full`). A subset has its own baseline file, prints no
-  GROWTH/TOTAL line and writes nothing to `bench-log.txt`; an unknown name stops with the list of names. Then, before 8.21, store the baseline:
-  `bench.py full --cities Lugdunum,Mediolanum --baseline`. Expected: 4,532 people / -581 Dn and 7,580 / 3,019; if not, stop and tell Patrik.
+- [ ] 8.20 `bench.py`: `full` plays the five saves, not Lugdunum, and `--cities Mediolanum,Tarsus` (any names from `SAVES`, Lugdunum too) plays a
+  subset. A subset has its own baseline file, prints no GROWTH/TOTAL line and writes nothing to `bench-log.txt`; an unknown name stops with
+  the list of names. An old six-save baseline is not compared with a five-save run. Then, before 8.21, store the baseline:
+  `bench.py full --cities Mediolanum,Tarsus --baseline`. Expected: 7,580 people / 3,019 Dn and 5,197 / 1,471; if not, stop and tell Patrik.
 - [ ] 8.21 The farm hand builds in a city that can't afford it. `hands.farms` makes "Food: 0 months" a *survival* order, which skips the loss-year,
   payback and idle-hands checks. In s13 all 7 farm orders in Lugdunum (4 after a loss year, 2 with the treasury below zero) and all 4 in
   Mediolanum came this way. First look, from the logs of the 8.20 baseline: on those quarters, what did the granaries hold, and were
   people hungry? (`hands.food` says the line can read 0 with food in the granaries; not checked.) Then: survival only when the city is really
   short of food, else growth. Say in FORK.md which test for "really short" was chosen and why. Test: 0 months with stock is growth, 0 months
-  without is survival. Measure with `full --cities Lugdunum,Mediolanum`. Keep it if treasury rises and people fall by no more than 1% in either
-  city; else revert the code and report.
+  without is survival. Measure with `full --cities Mediolanum,Tarsus` (Tarsus had no farm orders, so it should not change). Keep it if
+  Mediolanum's treasury rises and people fall by no more than 1% in either city; else revert the code and report.
 - [ ] 8.22 A finished district's safety posts are always replaced (*seen in code*, three holes in 8.18). (a) `rebuild` skips a district that is owed
   statues, also when its prefecture is gone. (b) A lost post alone is class growth with `earns` 0, so a loss year or a break-even city refuses it.
   (c) A houses stage that only lacks its posts for `STUCK` quarters goes to `give_up`: the standing houses are never looked after again.
@@ -242,18 +244,15 @@ item uses. An item whose code is reverted is still one commit: the finding in FO
   post and nothing retries it). `planner._posts_outside` gets the reservoir's 3x3 as used land. Test: over a few hundred seeded random maps with
   water at an edge, no order of a plan shares a tile with another building's. `unit` is enough.
 - [ ] 8.24 A district dropped only for lack of money keeps its land open. `give_up` adds every dropped plan to `taken`, for good. Mediolanum lost
-  two sites of 46 lots that way, unpaid after 4 quarters, and Tarsus two sites. (Lugdunum lost its one small site too, but is not the aim here.)
+  two sites of 46 lots that way, unpaid after 4 quarters, and Tarsus two sites.
   Do: when nothing was paid and the reason is the `STUCK` wait, the land is not added to `taken`, but the same site waits `PAUSE` quarters. Refused
   sites ("dry run: ...") and paid ones stay barred. Tests for all three. Measure with `full --cities Mediolanum,Tarsus`
-  (store that baseline first): report districts planned and finished. Keep it if no city loses more than 1% people or ends in debt when it did not before; else revert and report.
-- [ ] 8.25 The bench once, as s14 (`bench.py full`), after 8.20-8.24. Pass marks as 8.7: people +15%, weakest save +5%, 22
-  of 30, no run in debt. Record it as s13 was: the GROWTH and TOTAL lines here, a table and the figures by save in FORK.md, with end treasuries
-  (Valentia fell from 41,961 in s12 to 20,083 in s13, which the s13 note does not say). Give the
-  weakest save with and without Lugdunum: the +5% mark may not fit a full map, and Patrik decides that; don't change the mark. Then 8.26, pass or fail.
-- [ ] 8.26 Look, no fix: what a full city can still gain, on Lugdunum (4,426 to 4,532 people in 10 years). Not new land. From the s14 logs, by year:
-  money in and out, unemployment, mood, house level, the biggest housing group's need and the top rejection reasons; what keeps
-  the houses it has from rising a level, and what `reserve_dn` 3,000 blocks (its treasury was under 3,000 at nearly every year's end). Also
-  list, for all six saves, which of the five criteria fail and by how much (`apscore.py` on the s14 runs). FORK.md "8.26", at most 25 lines,
+  (the same baseline as 8.21, stored again if 8.21 to 8.23 changed the code): report districts planned and finished. Keep it if no city loses more than 1% people or ends in debt when it did not before; else revert and report.
+- [ ] 8.25 The bench once, as s14 (`bench.py full`), after 8.20-8.24. Five saves, the pass marks above. Record it as s13 was: the GROWTH and TOTAL lines here, a table and the figures by save in FORK.md, with end treasuries
+  (Valentia fell from 41,961 in s12 to 20,083 in s13, which the s13 note does not say). Compare with s13 on the same five saves only.
+  Then 8.26, pass or fail.
+- [ ] 8.26 Look, no fix: from the s14 runs, which of the five criteria each save fails and by how much (`apscore.py` and `targets.json`), and for the
+  weakest save its yearly money, house level, biggest housing group's need and top rejection reasons. FORK.md "8.26", at most 25 lines,
   ending with one or two options for Patrik. Then stop and report.
 
 ## Step 9: regret [ ]
