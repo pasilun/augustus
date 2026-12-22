@@ -201,7 +201,6 @@ run again only after 8.13 and Patrik's go. 8.12 is parked under "Ideas, not now"
 - Valentia: 16-25 collapses and 23-35 fires per 10 years even with prefects and engineers fully staffed; find why (after step 7).
 - Lugdunum wipe (4,726 people to 0 in one month, s1, unnamed; did not repeat).
 - `broke` drill is inert (Rome's rescue masks debt).
-- 9 __pycache__ .pyc files are still tracked in git although .gitignore lists them; untrack them.
 - Lugdunum: rock leaves room only for the small district (13 lots) near the main road; its other free areas are cut off or too broken.
 - Tarsus loss year after the first district: checked in 8.4, a one-off (next year +1,350; wheat import already set).
 - A district whose aqueduct is refused is abandoned after its reservoir and roads are paid, and another starts next quarter (four in a row on the Tarsus 3-year smoke). Dry-run the water first and pause after a failure.
