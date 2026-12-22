@@ -218,6 +218,7 @@ Approved by Patrik (22 December): fix the tents, then bench again.
 Proposed after the review of 8.17-8.19 and s13 (22 December); starting the Sonnet session is Patrik's go. Work top to bottom. The review
 reran s13 on a second machine and got the same figures. Lugdunum's yearly figures are the same in s12 and s13: it never gets a
 district, so it alone fails "weakest save" and "no debt". Items marked *seen in code* were reproduced on made-up input, not measured in a city.
+Lugdunum's limit is space (Patrik, 22 December): no expansion is expected there in this iteration. What counts there is no debt and no lost people.
 Each item is measured against the code just before it: after an item that is kept, store the baseline again (`--baseline`) for the run the next
 item uses. An item whose code is reverted is still one commit: the finding in FORK.md and the ticked box.
 
@@ -240,18 +241,20 @@ item uses. An item whose code is reverted is still one commit: the finding in FO
 - [ ] 8.23 A post outside the ring never lands on the district's own new reservoir (*seen in code*: 20 of 389 random maps; the game would refuse the
   post and nothing retries it). `planner._posts_outside` gets the reservoir's 3x3 as used land. Test: over a few hundred seeded random maps with
   water at an edge, no order of a plan shares a tile with another building's. `unit` is enough.
-- [ ] 8.24 A district dropped only for lack of money keeps its land open. `give_up` adds every dropped plan to `taken`, for good. Lugdunum's only plan
-  (d16-86, 15 lots) was dropped unpaid after 4 quarters and no other was ever planned; Mediolanum lost two sites of 46 lots the same way.
+- [ ] 8.24 A district dropped only for lack of money keeps its land open. `give_up` adds every dropped plan to `taken`, for good. Mediolanum lost
+  two sites of 46 lots that way, unpaid after 4 quarters, and Tarsus two sites. (Lugdunum lost its one small site too, but is not the aim here.)
   Do: when nothing was paid and the reason is the `STUCK` wait, the land is not added to `taken`, but the same site waits `PAUSE` quarters. Refused
-  sites ("dry run: ...") and paid ones stay barred. Tests for all three. Measure with `full --cities Lugdunum,Mediolanum`: report whether
-  Lugdunum now gets a district. Keep it if no city loses more than 1% people or ends in debt when it did not before; else revert and report.
+  sites ("dry run: ...") and paid ones stay barred. Tests for all three. Measure with `full --cities Mediolanum,Tarsus`
+  (store that baseline first): report districts planned and finished. Keep it if no city loses more than 1% people or ends in debt when it did not before; else revert and report.
 - [ ] 8.25 The bench once, as s14 (`bench.py full`), after 8.20-8.24. Pass marks as 8.7: people +15%, weakest save +5%, 22
   of 30, no run in debt. Record it as s13 was: the GROWTH and TOTAL lines here, a table and the figures by save in FORK.md, with end treasuries
-  (Valentia fell from 41,961 in s12 to 20,083 in s13, which the s13 note does not say). Then 8.26, pass or fail.
-- [ ] 8.26 Look, no fix: why Lugdunum does not grow (4,426 to 4,532 in 10 years; +5% is 4,648). From the s14 logs: room, unemployment,
-  mood, the biggest housing group's need and the top rejection reasons by year, and what `reserve_dn` 3,000 blocks there (its treasury was under
-  3,000 at nearly every year's end). Also list, for all six saves, which of the five criteria fail and by how much (`apscore.py` on the s14
-  runs). FORK.md "8.26", at most 25 lines, ending with one or two options for Patrik. Then stop and report.
+  (Valentia fell from 41,961 in s12 to 20,083 in s13, which the s13 note does not say). Give the
+  weakest save with and without Lugdunum: the +5% mark may not fit a full map, and Patrik decides that; don't change the mark. Then 8.26, pass or fail.
+- [ ] 8.26 Look, no fix: what a full city can still gain, on Lugdunum (4,426 to 4,532 people in 10 years). Not new land. From the s14 logs, by year:
+  money in and out, unemployment, mood, house level, the biggest housing group's need and the top rejection reasons; what keeps
+  the houses it has from rising a level, and what `reserve_dn` 3,000 blocks (its treasury was under 3,000 at nearly every year's end). Also
+  list, for all six saves, which of the five criteria fail and by how much (`apscore.py` on the s14 runs). FORK.md "8.26", at most 25 lines,
+  ending with one or two options for Patrik. Then stop and report.
 
 ## Step 9: regret [ ]
 
