@@ -2633,3 +2633,22 @@ The `hold` skip is removed; no hand under it read it. Smoke run, Mediolanum 11-1
 people 7,098 to 7,187, level 8.85 to 8.51, treasury 5,697 to 2,701, unemployment 9% to 4%, prosperity 59 to 55, houses waiting
 for pottery 16 to 11. One district went through all four stages, a second began; farms were ordered twice more at 0 food months.
 Why level fell is not established. No 10-year run, so the -6% of s11 is not rechecked.
+
+### 8.16: why finished districts add few people (22 December)
+
+Measured on Valentia, 10 years, r11's code plus a scratch per-house log (same people every month as r11).
+
+- **The districts stay tents.** The start houses kept their level (8.9 to 9.6) and nearly their people (5,451 to 5,338). The six districts
+  ended with 698 people in 176 lots; four of the six averaged under level 1.
+- **Cause: undesirable ground.** Tents there read -8 to -23, and a small tent needs -10 to grow (`c3_model.txt`). They have water, a
+  temple and staffed markets with food in stock. Test from the year-10 save, 2 years, people in the six districts:
+
+| Arm | Start | 6 months | 24 months |
+|---|---|---|---|
+| Nothing | 698 | 716 | 660 |
+| 60 gardens on empty and burnt lots | 698 | 770 | 679 |
+| 70 orders, mostly medium statues, in and up to 4 tiles around | 698 | 968 | 932 |
+
+- After the statues the next blocks are entertainment and, in places, still desirability. One save, one run per arm.
+- **Burnt lots are never rebuilt:** 62 of the 176 lots are empty or ruins, and housing cannot be dragged on a ruin without clearing it first.
+- Not known: why the lots burn (prefectures are staffed), and whether statues pay back.
