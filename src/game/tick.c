@@ -39,6 +39,7 @@
 #include "figure/formation.h"
 #include "figuretype/crime.h"
 #include "fork/fork.h"
+#include "fork/simulate.h"
 #include "game/file.h"
 #include "game/settings.h"
 #include "game/time.h"
@@ -103,7 +104,9 @@ static void advance_month(void)
     building_connectable_update_connections();
     map_tiles_update_all_roads();
     map_tiles_update_all_highways();
-    map_tiles_update_all_water();
+    if (!fork_simulate_requested()) { // nobody sees the water pictures, and loading a save works them out anew
+        map_tiles_update_all_water();
+    }
     map_tiles_update_all_marshland();
     map_tiles_update_all_beach();
     map_routing_update_land_citizen();
