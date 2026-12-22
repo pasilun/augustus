@@ -110,7 +110,7 @@ The work: an autopilot without a model (`tools/agent/autopilot.py`) that grows a
 scorecard. No other game development until this works (Patrik). Older notes: `tools/agent/HISTORY.md` (don't read it by default).
 
 **Now (22 December):** `tools/agent/PLAN.md` (v6), step 10 is open, its marks are set. Step 9 found: the autopilot beats leaving a city alone on quality
-(213 to 227 against 185) but loses money doing it, and one run is too noisy to judge by (14 points). Next: 10.1 to 10.5, then stop and report.
+(213 to 227 against 185) but loses money doing it, and one run is too noisy to judge by (14 points). 10.1 is done (FORK.md "10.1"; Mediolanum 11-12 left out for now). Next: 10.2; the quality mark needs restating for four cities.
 
 **Before each item, read "Guards against digging too deep" in PLAN.md.** In short: no item without a scoreboard number behind it, count the size before
 fixing, all five cities decide, two items in a row that don't help means stop, report the whole before the details.
