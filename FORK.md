@@ -2893,3 +2893,19 @@ Options for Patrik:
   they are years 7 to 9 of the run.
 - `--item N.M` logs totals and verdict (guard 3, against the stored baseline) to `tools/agent/scores.jsonl`; STOP after two items in a row without
   BETTER, counted within one step.
+
+## 9.2: two references (`0ade0a29b`)
+
+City quality at the end (average of the last 12 months). Noise runs: the same code, starting 1 and 2 months later (the city plays alone first).
+
+| City | Start | Autopilot (3 runs) | Left alone (`--no-build`) | Books, last 3 years: autopilot / alone | Lowest treasury: autopilot / alone |
+|---|---|---|---|---|---|
+| Tarsus | 41.9 | 43.2, 41.8, 40.4 | 39.5 | -2,622 (-5,603, -943) / -2,257 | -73 (-1,962, 2,029) / 159 |
+| Valentia | 48.4 | 60.5, 63.0, 65.9 | 49.1 | -1,120 (-3,607, 2,518) / 13,766 | 18,857 (18,659, 18,855) / 19,167 |
+| Mediolanum | 59.3 | 64.7, 51.2, 59.4 | 45.0 | -3,452 (-3,335, -232) / 346 | 106 (-3,652, -354) / 977 |
+| Syracusae | 8.4 | 13.9, 14.2, 13.8 | 10.1 | -1,712 (-1,288, -1,466) / 2,565 | -50 (-50, 165) / -50 |
+| Mediolanum 09-12 | 54.2 | 45.0, 43.1, 46.6 | 40.9 | -1,475 (-2,184, -1,901) / -839 | 2,290 (3,784, 3,737) / 6,341 |
+| **Total** | **212.2** | **227.4, 213.3, 226.1** | **184.5** | **-10,381 (-16,017, -2,024) / 13,581** | |
+
+Noise = 14.1 (`bench.NOISE`). The autopilot beats leaving it alone on quality by 29 to 43, with worse books. Single cities swing more than guard 3's
+5% on noise alone (Mediolanum 51.2 to 64.7), and debt (under -300) appears in one noise run and not in the other two.

@@ -59,7 +59,7 @@ quality is counted this way.)
   averages over the last 12 months, since one month swings too much; the start is the first month. `--item 10.1` adds a line to `tools/agent/scores.jsonl`
   (item, commit, totals, verdict of guard 3) and prints `STOP: two items in a row without BETTER` when that holds (guard 4). The old GROWTH and
   TOTAL lines stay, below. Tests for the verdict and the STOP.
-- [ ] 9.2 Two references, no code kept. (a) *Leaving it alone*: the five saves with `--no-build`, which
+- [x] 9.2 Two references, no code kept. (a) *Leaving it alone*: the five saves with `--no-build`, which
   builds nothing but still does the upkeep (festivals, gifts, tax, exports). (b) *Noise*: three runs of the same code that differ
   only in something that should not matter (choose it, and say what). The noise is the largest difference in total quality between them; put it in
   `bench.py` as a constant. Table in FORK.md "9.2": today's autopilot against (a), city by city.

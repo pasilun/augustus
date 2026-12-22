@@ -18,7 +18,7 @@ SAVES = {"Tarsus": "Tarsus 18-12-26 20-36.svx", "Valentia": "Valentia 20-12-26 1
          "Mediolanum0912": "Mediolanum 09-12-26 18-22.svx"}
 BENCH = {"quick": ["Tarsus", "Valentia"], "full": ["Tarsus", "Valentia", "Mediolanum", "Syracusae", "Mediolanum0912"]}
 STALL = 120            # seconds without a new game month: the run hangs
-NOISE = 0.0            # total city quality: the largest difference between runs that should not differ (PLAN.md 9.2)
+NOISE = 14.1           # total city quality: the largest difference between runs that should not differ (FORK.md "9.2")
 DEBT = -300            # a lowest treasury under this is debt, as in apscore.py
 SCORES = os.path.join(HERE, "scores.jsonl")
 
