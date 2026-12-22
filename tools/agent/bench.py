@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""bench.py quick|full|unit [--baseline] [--years N] [--jobs N] [--flags "..."]: the one test command; it waits and prints a few lines.
+  unit   the Python tests (seconds)
+  quick  Tarsus and Valentia, 3 years: after every change
+  full   the six bench saves, 10 years: once, when a batch of changes is in (logged in bench-log.txt)
+--baseline stores the result; later runs print the difference to it. A baseline holds only for one machine and one build of
+the C code. Every run gets a new directory, and only games started here are ever stopped. Details: benchsum.py DIR."""
+import argparse, glob, json, os, re, shutil, signal, subprocess, sys, time
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+OUT = os.environ.get("C3_OUT", "/tmp/nm")
+SAVES = {"Tarsus": "Tarsus 18-12-26 20-36.svx", "Valentia": "Valentia 20-12-26 13-34.svx", "Lugdunum": "Lugdunum 16-12-26 21-28.svx",
+         "Mediolanum": "Mediolanum 11-12-26 11-23.svx", "Syracusae": "Syracusae 03-12-26 21-40.svx",
+         "Mediolanum0912": "Mediolanum 09-12-26 18-22.svx"}
+STALL = 120            # seconds without a new game month: the run hangs
+
+
+def sh(cmd):
+    return subprocess.run(cmd, shell=True, cwd=ROOT, capture_output=True, text=True).stdout.strip()
+
+
+def unit():
+    bad = []
+    for t in sorted(glob.glob(os.path.join(HERE, "tests", "test_*.py"))):
+        r = subprocess.run([sys.executable, t], capture_output=True, text=True)
+        if r.returncode:
+            bad.append((os.path.basename(t), [l for l in r.stderr.splitlines() if l.startswith(("FAIL", "ERROR", "AssertionError"))][:6]))
+    print("unit: all OK" if not bad else "unit FAILED: " + "; ".join("%s %s" % b for b in bad))
+    return not bad
+
+
+def stop(d, p):
+    """End a run started here: its autopilot, then its game (which ignores a plain kill)."""
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    try:
+        pid = int(open(os.path.join(d, "game.pid")).read())
+        if os.path.realpath("/proc/%d/cwd" % pid) == os.path.realpath(d):
+            os.kill(pid, signal.SIGKILL)
+    except (OSError, ValueError):
+        pass
+
+
+def play(cities, years, jobs, flags, top, data):
+    todo, live, failed = list(cities), {}, []
+    try:
+        while todo or live:
+            while todo and len(live) < jobs:
+                c = todo.pop(0)
+                d = os.path.join(top, c)
+                os.makedirs(d)
+                if not os.path.exists(os.path.join(data, SAVES[c])):
+                    shutil.copy(os.path.join(ROOT, "test", "fork-saves", SAVES[c]), data)
+                p = subprocess.Popen([sys.executable, os.path.join(HERE, "autopilot.py"), "--save", SAVES[c], "--dir", d, "--years", str(years), *flags],
+                                     stdout=open(d + ".out", "w"), stderr=subprocess.STDOUT, start_new_session=True, cwd=ROOT)
+                live[c] = (p, d, time.time())
+            time.sleep(0.3)
+            for c, (p, d, t0) in list(live.items()):
+                h = os.path.join(d, "history.jsonl")
+                last = max(t0, os.path.getmtime(h) if os.path.exists(h) else 0)
+                if p.poll() is None and time.time() - last < STALL:
+                    continue
+                if not os.path.exists(os.path.join(d, "DONE")):
+                    failed.append(c)
+                    tail = [l for l in open(d + ".out").read().splitlines() if l.strip()][-1:]
+                    print("%s %s: %s" % (c, "HUNG" if p.poll() is None else "CRASHED", tail))
+                stop(d, p)
+                del live[c]
+    finally:
+        for p, d, _ in live.values():
+            stop(d, p)
+    return failed
+
+
+def numbers(d):
+    rows = lambda n: [json.loads(l) for l in open(os.path.join(d, n))] if os.path.exists(os.path.join(d, n)) else []
+    h, ev = rows("history.jsonl"), rows("districts.jsonl")
+    n = lambda k, paid=None: sum(e["event"] == k and (paid is None or bool(e.get("paid")) == paid) for e in ev)
+    return {"start": h[0]["people"], "people": h[-1]["people"], "treasury": h[-1]["treasury"], "low": min(x["treasury"] for x in h),
+            "level": h[-1]["level"], "built": n("finished"), "lost": n("abandoned", True)}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("kind", choices=["unit", "quick", "full"])
+    ap.add_argument("--baseline", action="store_true")
+    ap.add_argument("--years", type=int)
+    ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
+    ap.add_argument("--flags", default="", help="more autopilot.py flags")
+    a = ap.parse_args()
+    if not unit():
+        sys.exit(1)
+    if a.kind == "unit":
+        return
+    env = dict(l.split("=", 1) for l in sh(". tools/agent/env.sh; env | grep '^C3_'").splitlines())
+    data = env["C3_DATA"]
+    if not glob.glob(os.path.join(data, "[cC]3.sg2")) or not os.path.exists(os.path.join(ROOT, "build", "augustus")):
+        sys.exit("No game files in %s or no build: run tools/agent/setup.sh" % data)
+    years = a.years or (3 if a.kind == "quick" else 10)
+    cities = list(SAVES)[:2] if a.kind == "quick" else list(SAVES)
+    top = os.path.join(OUT, "%s-%s" % (a.kind, time.strftime("%m%d-%H%M%S")))
+    t = time.time()
+    failed = play(cities, years, a.jobs, a.flags.split(), top, data)
+    for f in glob.glob(os.path.join(data, "fork_dry_run_*.svx")):          # a stopped game leaves its dry-run copy
+        pid = int(re.search(r"(\d+)\.svx$", f)[1])
+        if not os.path.exists("/proc/%d" % pid):
+            os.remove(f)
+    commit = sh("git rev-parse --short HEAD") + ("+changes" if sh("git status --porcelain -uno") else "")
+    print("%s %d years, %s, %.0f s, %s" % (a.kind, years, commit, time.time() - t, top))
+    if failed:
+        sys.exit("NO RESULT: %s did not finish" % ", ".join(failed))
+    res = {c: numbers(os.path.join(top, c)) for c in cities}
+    bp = os.path.join(OUT, "baseline-%s-%d.json" % (a.kind, years))
+    base = json.load(open(bp)) if os.path.exists(bp) else None
+    print("%-15s %6s %6s %5s %7s %7s %5s  districts" % ("city", "start", "people", "%", "money", "lowest", "level") + ("   against baseline " + base["commit"] if base else ""))
+    for c, r in res.items():
+        line = "%-15s %6d %6d %+4.0f%% %7d %7d %5.2f  %d done, %d lost" % (c, r["start"], r["people"], 100 * r["people"] / r["start"] - 100,
+                                                                         r["treasury"], r["low"], r["level"], r["built"], r["lost"])
+        b = base and base["res"].get(c)
+        print(line + ("   people %+d, money %+d, level %+.2f" % (r["people"] - b["people"], r["treasury"] - b["treasury"], r["level"] - b["level"]) if b else ""))
+    if a.kind == "full":
+        s = subprocess.run([sys.executable, os.path.join(HERE, "apscore.py")] + [os.path.join(top, c) for c in cities], capture_output=True, text=True).stdout
+        print("\n".join(l for l in s.splitlines() if l.startswith(("GROWTH", "TOTAL", "NO TOTAL"))))
+        with open(os.path.join(HERE, "bench-log.txt"), "a") as f:
+            f.write("%s full %s \"%s\" %d\n" % (time.strftime("%F"), commit, a.flags, years))
+    if a.baseline:
+        json.dump({"commit": commit, "res": res}, open(bp, "w"))
+        print("stored as the baseline")
+
+
+main()

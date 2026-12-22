@@ -203,6 +203,7 @@ Approved by Patrik (22 December): fix the tents, then bench again.
   them too. Measured on Valentia and Tarsus: district people and level per lot against s12 at month 36.
 - [ ] 8.18 Burnt and empty lots in a finished district are cleared and housing is laid again, a few a quarter, after its desirability is in.
   First find why they burn.
+- [ ] 8.19 Why Mediolanum ends at -1,873 Dn in s12 (4,881 in r11, before 8.15). Find the cause and report it; no fix without Patrik.
 
 ## Step 9: regret [ ]
 

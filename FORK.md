@@ -2734,3 +2734,10 @@ s12r-Valentia
   districts {'planned': 10, 'finished': 9, 'rejected': 3}; reasons {'dry run: cut': 2, 'dry run: pass': 1}
   rejected service class full x22, entertainment class full x8, export class full x1
 ```
+
+### Running it on your own machine (22 December)
+
+`tools/agent/setup.sh` checks the libraries, puts a separate copy of the game files in `~/c3game` and builds. `tools/agent/bench.py` is the one test
+command (`unit`, `quick`, `full`): it runs as many cities at once as there are cores, stops a run that shows no new month for 2 minutes, never touches
+a game it did not start, and prints a short table against a stored baseline. `CLAUDE.md` went from about 22,000 to 9,000 characters; the older notes
+are in `tools/agent/HISTORY.md`.

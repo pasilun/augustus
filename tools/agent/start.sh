@@ -2,14 +2,14 @@
 # Starts the game as a tool server in the background.
 #   tools/agent/start.sh <save file name> <dir>      a new run (the save is in the game folder)
 #   tools/agent/start.sh --resume <dir>              continues a run that ended with `c3 quit` (reads <dir>/state.json)
-# The run save goes to /home/claude/c3runs. Then use: FORK_AGENT_DIR=<dir> tools/agent/c3 <tool> ...
+# The run save goes to $C3_RUNS (env.sh). Then use: FORK_AGENT_DIR=<dir> tools/agent/c3 <tool> ...
 # A resumed run keeps its dir: month-of-governorship counting, predictions, journal, history.jsonl and calls.log go on.
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 RESUME=0
 if [ "$1" = "--resume" ]; then RESUME=1; shift; fi
 if [ $RESUME = 1 ]; then DIR=${1:?dir}; else SAVE=${1:?save file name in the game folder}; DIR=${2:?dir}; fi
-C3_DATA=${C3_DATA:-/home/claude/c3game}
-mkdir -p "$DIR/home"; mkdir -p /home/claude/c3runs 2>/dev/null
+. "$ROOT/tools/agent/env.sh"
+mkdir -p "$DIR/home" "$C3_RUNS"
 DIR=$(cd "$DIR" && pwd)
 # no old game may still be listening in this dir: wait for it to exit (never kill it)
 if [ -f "$DIR/game.pid" ] && kill -0 "$(cat "$DIR/game.pid")" 2>/dev/null; then
@@ -30,7 +30,7 @@ env FORK_SIMULATE="$SAVE" FORK_SIM_GOVERNANCE=agent FORK_AGENT_DIR="$DIR" FORK_L
     FORK_AGENT_RESUME=$RESUME \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy HOME="$DIR/home" \
     FORK_AGENT_PLAYBOOK="${FORK_AGENT_PLAYBOOK:-$ROOT/tools/plays}" \
-    FORK_SIM_SAVE_OUT="${FORK_SIM_SAVE_OUT:-/home/claude/c3runs/agent-$(date +%H%M%S).svx}" \
+    FORK_SIM_SAVE_OUT="${FORK_SIM_SAVE_OUT:-$C3_RUNS/agent-$(date +%m%d-%H%M%S)-$$.svx}" \
     nohup "$ROOT/build/augustus" "$C3_DATA" > "$DIR/game.log" 2>&1 &
 echo $! > "$DIR/game.pid"
 for i in $(seq 1 600); do
