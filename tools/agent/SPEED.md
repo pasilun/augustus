@@ -63,6 +63,9 @@ The same results, byte for byte: `history.jsonl`, `decisions.jsonl` and `actions
 
 10 is the default. With `C3_OUT` and `C3_RUNS` in `/dev/shm`: 192 s, no gain, left as it is.
 
+- [x] S6 Dry runs by `fork()` instead of save and reload (Patrik, 22 December). Result: faster, not identical, so reload stays the default and
+  `FORK_DRY_RUN=fork` turns the fork on. Numbers in FORK.md "10.1 S6".
+
 ## Not now
 
 - Fewer cities, fewer years or fewer starts: faster, but it makes the verdict weaker, and noise is the bigger problem. Only Patrik decides that.

@@ -112,7 +112,7 @@ def round_file(commit, built, flags, years, games):
     """Where a round is stored; None with uncommitted changes, which no name can stand for."""
     if commit.endswith("+changes"):
         return None
-    key = json.dumps([commit, built, flags, years, games])
+    key = json.dumps([commit, built, flags, years, games, os.environ.get("FORK_DRY_RUN", "")])
     return os.path.join(OUT, "rounds", hashlib.sha1(key.encode()).hexdigest()[:16] + ".json")
 
 

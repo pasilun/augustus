@@ -43,6 +43,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#ifndef _WIN32
+#include <errno.h>
+#include <sys/wait.h>
+#endif
 
 #define MAX_ORDERS 12
 #define NAME_LENGTH 40
@@ -820,36 +824,11 @@ int controls_sites_for_type(int type, char *buf, size_t size)
     return 0;
 }
 
-// ---- The dry run: a plan tried on a copy of the city, which is then put back ----
+// ---- The dry run: a plan tried on a copy of the city, which is then thrown away (or, the old way, put back) ----
 
-int controls_dry_run(const char *answer, char *report, size_t size)
+// Every step in order, then what it all costs. Changes the city it runs in; frees the steps.
+static int run_steps(cJSON *steps, char *report, size_t size)
 {
-    report[0] = 0;
-    const char *start = answer ? strstr(answer, "\"plan\"") : 0;
-    const char *open = start ? strchr(start, '[') : 0;
-    cJSON *steps = open ? cJSON_Parse(open) : 0;
-    if (!steps) { // the array may be followed by more JSON: cut at the matching bracket
-        int depth = 0;
-        const char *p = open;
-        for (; p && *p; p++) {
-            depth += *p == '[' ? 1 : *p == ']' ? -1 : 0;
-            if (depth == 0) {
-                break;
-            }
-        }
-        steps = p && *p ? cJSON_ParseWithLength(open, (size_t) (p - open + 1)) : 0;
-    }
-    if (!cJSON_IsArray(steps)) {
-        cJSON_Delete(steps);
-        return 0;
-    }
-    char tmp[64]; // per process, so parallel games do not swap cities through one shared file
-    snprintf(tmp, sizeof(tmp), "fork_dry_run_%d.svx", (int) getpid());
-    if (!game_file_write_saved_game(tmp)) {
-        append(report, size, "- the dry run could not copy the city.\n");
-        cJSON_Delete(steps);
-        return 0;
-    }
     int treasury = city_finance_treasury(), idle = city_labor_workers_unemployed();
     placed_workers = 0;
     cJSON *wrap = cJSON_CreateObject();
@@ -874,7 +853,128 @@ int controls_dry_run(const char *answer, char *report, size_t size)
         treasury - city_finance_treasury(), treasury, workers, idle,
         workers > idle ? ": the rest would be taken from other work unless houses are added" : "");
     cJSON_free(text);
-    cJSON_Delete(wrap);
+    cJSON_Delete(wrap); // the steps with it
+    return k;
+}
+
+#ifndef _WIN32
+static int write_all(int fd, const void *data, size_t n)
+{
+    for (const char *p = data; n;) {
+        ssize_t w = write(fd, p, n);
+        if (w < 0 && errno != EINTR) {
+            return 0;
+        }
+        if (w > 0) {
+            p += w;
+            n -= (size_t) w;
+        }
+    }
+    return 1;
+}
+
+// Reads until the buffer is full or the other end is closed; returns the bytes read.
+static size_t read_up_to(int fd, char *data, size_t max)
+{
+    size_t n = 0;
+    while (n < max) {
+        ssize_t r = read(fd, data + n, max - n);
+        if (r == 0 || (r < 0 && errno != EINTR)) {
+            break;
+        }
+        if (r > 0) {
+            n += (size_t) r;
+        }
+    }
+    return n;
+}
+
+// The steps run in a child process, on its own copy of the city, which leaves with it. Returns the number of steps,
+// 0 if the child died, or -1 if no child could be started (the steps are then still the caller's).
+static int dry_run_forked(cJSON *steps, char *report, size_t size)
+{
+    int fd[2];
+    if (pipe(fd)) {
+        return -1;
+    }
+    fflush(0); // or what is buffered now could be written twice
+    pid_t child = fork();
+    if (child < 0) {
+        close(fd[0]);
+        close(fd[1]);
+        return -1;
+    }
+    if (child == 0) {
+        close(fd[0]);
+        int k = run_steps(steps, report, size);
+        fflush(0); // the log lines of the steps
+        int sent = write_all(fd[1], &k, sizeof(k)) && write_all(fd[1], report, strlen(report));
+        _exit(sent ? 0 : 1);
+    }
+    close(fd[1]);
+    int k = 0;
+    size_t got = read_up_to(fd[0], (char *) &k, sizeof(k));
+    size_t length = read_up_to(fd[0], report, size - 1);
+    report[length] = 0;
+    char spare[512]; // to the end, so the child is not stopped on a full pipe
+    while (read_up_to(fd[0], spare, sizeof(spare))) {
+    }
+    close(fd[0]);
+    int status = 0;
+    pid_t done;
+    do {
+        done = waitpid(child, &status, 0);
+    } while (done < 0 && errno == EINTR);
+    cJSON_Delete(steps);
+    if (got != sizeof(k) || done != child || !WIFEXITED(status) || WEXITSTATUS(status)) {
+        report[0] = 0;
+        append(report, size, "- the dry run failed.\n");
+        return 0;
+    }
+    return k;
+}
+#endif
+
+int controls_dry_run(const char *answer, char *report, size_t size)
+{
+    report[0] = 0;
+    const char *start = answer ? strstr(answer, "\"plan\"") : 0;
+    const char *open = start ? strchr(start, '[') : 0;
+    cJSON *steps = open ? cJSON_Parse(open) : 0;
+    if (!steps) { // the array may be followed by more JSON: cut at the matching bracket
+        int depth = 0;
+        const char *p = open;
+        for (; p && *p; p++) {
+            depth += *p == '[' ? 1 : *p == ']' ? -1 : 0;
+            if (depth == 0) {
+                break;
+            }
+        }
+        steps = p && *p ? cJSON_ParseWithLength(open, (size_t) (p - open + 1)) : 0;
+    }
+    if (!cJSON_IsArray(steps)) {
+        cJSON_Delete(steps);
+        return 0;
+    }
+#ifndef _WIN32
+    // "fork": on a copy of the process. Not the default: putting the city back by a load changes how it goes on,
+    // so the two give different games (FORK.md "10.1 S6").
+    const char *way = getenv("FORK_DRY_RUN");
+    if (way && strcmp(way, "fork") == 0) {
+        int forked = dry_run_forked(steps, report, size);
+        if (forked >= 0) {
+            return forked;
+        }
+    }
+#endif
+    char tmp[64]; // per process, so parallel games do not swap cities through one shared file
+    snprintf(tmp, sizeof(tmp), "fork_dry_run_%d.svx", (int) getpid());
+    if (!game_file_write_saved_game(tmp)) {
+        append(report, size, "- the dry run could not copy the city.\n");
+        cJSON_Delete(steps);
+        return 0;
+    }
+    int k = run_steps(steps, report, size);
     if (game_file_load_saved_game(tmp) != FILE_LOAD_SUCCESS) {
         append(report, size, "- WARNING: the city could not be put back after the dry run.\n");
     }

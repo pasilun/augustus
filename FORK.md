@@ -2943,3 +2943,12 @@ Noise = 14.1 (`bench.NOISE`). The autopilot beats leaving it alone on quality by
 - Noise, starts 0-2 against 3-5: total quality 3.9, books 5,383 Dn; Tarsus 0.1, Valentia 1.7, Syracusae 0.6, Mediolanum 09-12 1.6. One pair only, so
   these are rough, and 0.1 for Tarsus is tight.
 - Baseline, starts 0-2: quality 152.9 to 163.8, books -7,134, 17,760 to 21,363 people. Step 10's marks (227 on five cities) don't apply to four.
+
+## 10.1 S6: dry runs by fork (`controls_dry_run`; `FORK_DRY_RUN=fork`, default is still save and reload)
+
+- A dry run: Mediolanum 133 ms to 3.5 ms, Syracusae 120 to 2.3 ms, same report text. 10-year games: 165 to 142 s and 35 to 22 s.
+- One round: 212 s to 194 s (one run each; rounds vary 178 to 251 s, so the gain per round is not well measured).
+- Not identical: history, decisions and actions differ on Mediolanum and Syracusae. A forked dry run plays 12 months exactly like no dry run. After one
+  reload dry run and no orders, both cities drift from month 3 (Mediolanum: exports; Syracusae: people, level). Which unsaved state does it is not known.
+- Stress: 6 games x 20,000 calls with the fork, no wrong answers, no child processes left.
+- The forked round judged "BETTER" (+4.0 quality, noise 3.9) though no hand changed: the noise constants of 10.1 are too tight.
