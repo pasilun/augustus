@@ -223,10 +223,11 @@ Pass marks: people +20%, weakest save +5%, 19 of 25 criteria, no run in debt (un
 Each item is measured against the code just before it: after an item that is kept, store the baseline again (`--baseline`) for the run the next
 item uses. An item whose code is reverted is still one commit: the finding in FORK.md and the ticked box.
 
-- [ ] 8.20 `bench.py`: `full` plays the five saves, not Lugdunum, and `--cities Mediolanum,Tarsus` (any names from `SAVES`, Lugdunum too) plays a
+- [x] 8.20 `bench.py`: `full` plays the five saves, not Lugdunum, and `--cities Mediolanum,Tarsus` (any names from `SAVES`, Lugdunum too) plays a
   subset. A subset has its own baseline file, prints no GROWTH/TOTAL line and writes nothing to `bench-log.txt`; an unknown name stops with
   the list of names. An old six-save baseline is not compared with a five-save run. Then, before 8.21, store the baseline:
   `bench.py full --cities Mediolanum,Tarsus --baseline`. Expected: 7,580 people / 3,019 Dn and 5,197 / 1,471; if not, stop and tell Patrik.
+  Done: baseline stored, as expected: Mediolanum 7,580 / 3,019, Tarsus 5,197 / 1,471.
 - [ ] 8.21 The farm hand builds in a city that can't afford it. `hands.farms` makes "Food: 0 months" a *survival* order, which skips the loss-year,
   payback and idle-hands checks. In s13 all 7 farm orders in Lugdunum (4 after a loss year, 2 with the treasury below zero) and all 4 in
   Mediolanum came this way. First look, from the logs of the 8.20 baseline: on those quarters, what did the granaries hold, and were

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""bench.py quick|full|unit [--baseline] [--years N] [--jobs N] [--flags "..."]: the one test command; it waits and prints a few lines.
+"""bench.py quick|full|unit [--baseline] [--cities A,B] [--years N] [--jobs N] [--flags "..."]: the one test command; it waits and prints a few lines.
   unit   the Python tests (seconds)
   quick  Tarsus and Valentia, 3 years: after every change
-  full   the six bench saves, 10 years: once, when a batch of changes is in (logged in bench-log.txt)
+  full   the five bench saves, 10 years: once, when a batch of changes is in (logged in bench-log.txt)
+--cities plays those saves instead (any of SAVES, Lugdunum too): own baseline, no GROWTH/TOTAL line, nothing in bench-log.txt.
 --baseline stores the result; later runs print the difference to it. A baseline holds only for one machine and one build of
 the C code. Every run gets a new directory, and only games started here are ever stopped. Details: benchsum.py DIR."""
 import argparse, glob, json, os, re, shutil, signal, subprocess, sys, time
@@ -12,6 +13,7 @@ OUT = os.environ.get("C3_OUT", "/tmp/nm")
 SAVES = {"Tarsus": "Tarsus 18-12-26 20-36.svx", "Valentia": "Valentia 20-12-26 13-34.svx", "Lugdunum": "Lugdunum 16-12-26 21-28.svx",
          "Mediolanum": "Mediolanum 11-12-26 11-23.svx", "Syracusae": "Syracusae 03-12-26 21-40.svx",
          "Mediolanum0912": "Mediolanum 09-12-26 18-22.svx"}
+BENCH = {"quick": ["Tarsus", "Valentia"], "full": ["Tarsus", "Valentia", "Mediolanum", "Syracusae", "Mediolanum0912"]}
 STALL = 120            # seconds without a new game month: the run hangs
 
 
@@ -74,6 +76,19 @@ def play(cities, years, jobs, flags, top, data):
     return failed
 
 
+def pick(kind, names):
+    """The saves to play, whether they are a subset of the kind's own, and the baseline's file name."""
+    if not names:
+        return BENCH[kind], False, kind
+    asked = [n.strip() for n in names.split(",")]
+    unknown = [n for n in asked if n not in SAVES]
+    if unknown:
+        sys.exit("unknown city %s; the names are %s" % (", ".join(unknown), ", ".join(SAVES)))
+    cities = [c for c in SAVES if c in asked]
+    subset = set(cities) != set(BENCH[kind])
+    return cities, subset, "%s-%s" % (kind, "+".join(cities)) if subset else kind
+
+
 def numbers(d):
     rows = lambda n: [json.loads(l) for l in open(os.path.join(d, n))] if os.path.exists(os.path.join(d, n)) else []
     h, ev = rows("history.jsonl"), rows("districts.jsonl")
@@ -86,10 +101,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("kind", choices=["unit", "quick", "full"])
     ap.add_argument("--baseline", action="store_true")
+    ap.add_argument("--cities", default="", help="comma-separated names to play instead of the kind's saves")
     ap.add_argument("--years", type=int)
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--flags", default="", help="more autopilot.py flags")
     a = ap.parse_args()
+    cities, subset, name = pick(a.kind, a.cities) if a.kind != "unit" else ([], False, "")
     if not unit():
         sys.exit(1)
     if a.kind == "unit":
@@ -99,7 +116,6 @@ def main():
     if not glob.glob(os.path.join(data, "[cC]3.sg2")) or not os.path.exists(os.path.join(ROOT, "build", "augustus")):
         sys.exit("No game files in %s or no build: run tools/agent/setup.sh" % data)
     years = a.years or (3 if a.kind == "quick" else 10)
-    cities = list(SAVES)[:2] if a.kind == "quick" else list(SAVES)
     top = os.path.join(OUT, "%s-%s" % (a.kind, time.strftime("%m%d-%H%M%S")))
     t = time.time()
     failed = play(cities, years, a.jobs, a.flags.split(), top, data)
@@ -112,15 +128,17 @@ def main():
     if failed:
         sys.exit("NO RESULT: %s did not finish" % ", ".join(failed))
     res = {c: numbers(os.path.join(top, c)) for c in cities}
-    bp = os.path.join(OUT, "baseline-%s-%d.json" % (a.kind, years))
+    bp = os.path.join(OUT, "baseline-%s-%d.json" % (name, years))
     base = json.load(open(bp)) if os.path.exists(bp) else None
+    if base and set(base["res"]) != set(cities):          # an old six-save baseline is no measure for five
+        base = None
     print("%-15s %6s %6s %5s %7s %7s %5s  districts" % ("city", "start", "people", "%", "money", "lowest", "level") + ("   against baseline " + base["commit"] if base else ""))
     for c, r in res.items():
         line = "%-15s %6d %6d %+4.0f%% %7d %7d %5.2f  %d done, %d lost" % (c, r["start"], r["people"], 100 * r["people"] / r["start"] - 100,
                                                                          r["treasury"], r["low"], r["level"], r["built"], r["lost"])
         b = base and base["res"].get(c)
         print(line + ("   people %+d, money %+d, level %+.2f" % (r["people"] - b["people"], r["treasury"] - b["treasury"], r["level"] - b["level"]) if b else ""))
-    if a.kind == "full":
+    if a.kind == "full" and not subset:
         s = subprocess.run([sys.executable, os.path.join(HERE, "apscore.py")] + [os.path.join(top, c) for c in cities], capture_output=True, text=True).stdout
         print("\n".join(l for l in s.splitlines() if l.startswith(("GROWTH", "TOTAL", "NO TOTAL"))))
         with open(os.path.join(HERE, "bench-log.txt"), "a") as f:
@@ -130,4 +148,5 @@ def main():
         print("stored as the baseline")
 
 
-main()
+if __name__ == "__main__":
+    main()
