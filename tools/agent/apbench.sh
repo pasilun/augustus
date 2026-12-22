@@ -7,6 +7,10 @@ ARM=${1:?arm}; FLAGS=$2; YEARS=${3:-10}
 if ! grep -q '^## Step 7.*\[open\]\|^## Step 7.*\[done\]' tools/agent/PLAN.md; then
   [ -n "$BENCH_REASON" ] || { echo "REFUSED: PLAN.md step 7 is not open. Finish the current step (tools/agent/gate.py), or set BENCH_REASON=\"why\" (it is logged in tools/agent/bench-log.txt)."; exit 1; }
 fi
+# a game left over from a stopped run still writes into its directory (it ignores a plain kill)
+if pgrep -f "build/augustus" >/dev/null; then
+  echo "REFUSED: a game is still running (pgrep -fa build/augustus). Quit it, or kill -9 it if it hangs."; exit 1
+fi
 echo "$(date -u +%F) $ARM \"$FLAGS\" $YEARS reason: ${BENCH_REASON:-step 7}" >> tools/agent/bench-log.txt
 for f in "Lugdunum 16-12-26 21-28.svx" "Mediolanum 11-12-26 11-23.svx" "Tarsus 18-12-26 20-36.svx" "Valentia 20-12-26 13-34.svx" "Syracusae 03-12-26 21-40.svx" "Mediolanum 09-12-26 18-22.svx"; do
   [ -f "/home/claude/c3game/$f" ] || cp "test/fork-saves/$f" /home/claude/c3game/ 2>/dev/null

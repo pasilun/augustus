@@ -2682,3 +2682,55 @@ start slept 8 seconds. `ap/loop.py` now calls the game from its own process and 
 (a month about 0.15 s, a dry run about 0.07 s, which saves and reloads the city) and the land survey. `tools/agent/c3` and `driver.py` are unchanged.
 The first version of this lost requests: the game deleted `request.json` after answering, by which time the next request could be there (five of six
 bench runs hung; that s12 is void). It now deletes it before answering; checked with 120,000 calls from six games at once.
+
+### s12, the bench after the fixes (22 December): still failed, a little better
+
+Run directory s12r (214 s; the first two starts were void: lost requests, then leftover games). Same machine as r11.
+
+| | r11 (before) | s12 | To pass |
+|---|---|---|---|
+| People | 29,187 to 31,465 (+7.8%) | 29,187 to 31,752 (+8.8%) | +15% |
+| Weakest save | -6% | +2% | +5% |
+| Criteria met | 20 of 30 | 21 of 30 | 22 |
+| Runs in debt | 3 | 2 (Lugdunum, Mediolanum) | 0 |
+
+No district was abandoned after paying. Mediolanum gained people (6,634 to 7,246) but went from 4,881 to -1,873 Dn. Per run, by year:
+
+```
+s12r-Lugdunum
+  people   4426 4502 4517 4465 4541 4661 4666 4527 4450 4439 4532
+  treasury 1215 3410 2269 1879 1381 1431 512 -149 -462 1080 -581
+  level    7.66 7.79 7.53 7.37 7.38 7.75 7.58 7.23 7.2 7.48 7.41
+  districts {'planned': 1, 'abandoned': 1}; reasons {'stage road and water not done in # quarters': 1}
+  rejected farms loss year x14, baths money x8, tax loss year x7, service class full x6, district money x4, prefecture money x3
+s12r-Mediolanum
+  people   7001 7017 7120 7126 7554 7445 7555 7206 7368 7246 7246
+  treasury 1609 4684 5541 3634 2998 2294 976 -254 -266 -967 -1873
+  level    8.47 9 9.07 8.41 8.64 8.72 8.56 7.33 7.77 7.42 8.06
+  districts {'planned': 6, 'abandoned': 5, 'finished': 1, 'rejected': 1}; reasons {'stage road and water not done in # quarters': 3, 'dry run: pass': 3}
+  rejected service no payback x28, service money x18, festival money x16, district money x13, farms loss year x12, service class full x10
+s12r-Mediolanum0912
+  people   6536 6328 6474 6293 6443 6633 6781 6816 6993 6748 6946
+  treasury 9676 8938 8644 8625 8556 7181 7496 9225 4957 1769 1141
+  level    8.3 7.53 7.62 7.64 7.01 7.24 7.92 7.88 7.44 6.5 6.73
+  districts {'planned': 7, 'finished': 3, 'rejected': 3, 'abandoned': 3}; reasons {'dry run: pass': 4, 'stage road and water not done in # quarters': 2}
+  rejected service class full x69, service no payback x46, entertainment class full x13, district no payback x13, entertainment no payback x7, farms loss year x3
+s12r-Syracusae
+  people   1421 1809 1713 1784 1870 1982 1967 1965 1953 1923 1915
+  treasury 165 8965 6955 7259 5544 4689 3988 3017 1857 1142 662
+  level    5.89 5.51 5.77 6.62 6.59 6.33 6.42 6.44 6.41 6.56 6.55
+  districts {'planned': 1, 'finished': 1}; reasons {}
+  rejected industry loss year x19, tax loss year x3, farms running costs x1, baths money x1, prefecture money x1
+s12r-Tarsus
+  people   4352 4462 4464 4604 4826 4826 4466 4713 4774 4820 4955
+  treasury 3571 3364 2741 3944 4000 8353 7214 3688 3733 4510 2612
+  level    9.63 9.23 9.28 9.44 9.58 9.16 8.83 8.61 8.58 7.99 7.82
+  districts {'planned': 9, 'finished': 4, 'abandoned': 4, 'rejected': 5}; reasons {'dry run: cut': 5, 'stage road and water not done in # quarters': 4}
+  rejected service class full x50, district money x11, district no payback x9, entertainment class full x8, tax loss year x5, export class full x1
+s12r-Valentia
+  people   5451 5534 5842 5925 6082 6268 6262 6158 6124 6145 6169
+  treasury 21123 22865 24905 28080 30602 36241 37263 38458 40204 41927 41961
+  level    8.87 9.24 9.27 9.11 8.96 8.5 8.66 8.54 8.36 8.49 8.19
+  districts {'planned': 10, 'finished': 9, 'rejected': 3}; reasons {'dry run: cut': 2, 'dry run: pass': 1}
+  rejected service class full x22, entertainment class full x8, export class full x1
+```

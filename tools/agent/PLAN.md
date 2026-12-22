@@ -193,6 +193,17 @@ run again only after 8.13 and Patrik's go. 8.12 is parked under "Ideas, not now"
   Result: passed (FORK.md "8.13"). Waiting for Patrik: 8.7 again as s12, and whether to build the fix for 8.16 (desirability in the
   district layout; clear and rebuild burnt lots).
 
+  s12 (run s12r, FAILED, 8.7 stays open): `GROWTH people 29187 to 31752 over 6 runs; smallest change +2%` and
+  `TOTAL criteria met 21 over 6 runs; runs that went into debt: 2; collapsed (people under half the start, scored 0): 0`.
+
+Approved by Patrik (22 December): fix the tents, then bench again.
+
+- [ ] 8.17 A district gets the desirability its houses need: medium statues (60 Dn, +10 over 4 tiles, no workers) in the layout or just outside
+  it, services that lower desirability kept away from lots where the layout allows, paid as part of the district. Existing tent districts get
+  them too. Measured on Valentia and Tarsus: district people and level per lot against s12 at month 36.
+- [ ] 8.18 Burnt and empty lots in a finished district are cleared and housing is laid again, a few a quarter, after its desirability is in.
+  First find why they burn.
+
 ## Step 9: regret [ ]
 
 - [ ] 9.1 `tools/agent/regret.py`: 20 sampled decisions from `decisions.jsonl`; for each, try the best rejected candidate instead (game `try` on a copy, 4 quarters) and report how often the rejected one did better.
