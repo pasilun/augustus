@@ -87,7 +87,9 @@ Do S7 first (fork as the default), since it changes the results. After S7 every 
   table is full, look it up the old way. Empty it whenever images are loaded: in `assets_init` after the early return and again after `asset_image_load_all`, and in
   `assets_load_single_group`. A test in `fork_tests`: the same id with and without the table, for a first, a middle and a last name of a group, and for an unknown name.
   Then Mediolanum, 2 years, before and after; and S9's gdb sampling again if there is time, for what is on top now.
-- [ ] S10 *Build.* Link-time optimization (`CMAKE_INTERPROCEDURAL_OPTIMIZATION`), then `-march=native`, one at a time, in `setup.sh`'s cmake line only. No code change.
+- [x] S10 *Build.* Link-time optimization (`CMAKE_INTERPROCEDURAL_OPTIMIZATION`), then `-march=native`, one at a time, in `setup.sh`'s cmake line only. No code change.
+  Result: **neither kept** (under 5%), `setup.sh` unchanged. Mediolanum, 2 years, alone, two games each: plain 17.2 and 17.7 s; LTO 17.1 and 17.0 (2% faster);
+  LTO with `-march=native` 16.7 and 17.0 (3%). `history`, `decisions` and `actions` byte-identical for both, Mediolanum and Syracusae, 2 years (10 years not run).
 - [-] S11 (skipped: S9) *Engine, results unchanged.* `src/map/routing.c`: (a) `ordered_enqueue` looks through the whole queue for a tile it already holds; keep each tile's place in the queue in a
   grid instead, updated in the swaps, the pop and the insert. Same place found, same order. (b) `valid_offset`: test `determined` before calling `map_grid_is_valid_offset`.
 - [-] S12 (skipped: S9) *Engine, results unchanged.* Only if path finding is still over 30%: remember finished searches. Same start, goal, directions and kind of walker, and no change in
@@ -103,6 +105,7 @@ Do S7 first (fork as the default), since it changes the results. After S7 every 
 |---|---|---|---|
 | S8 (measure, forked dry runs) | 20.4 plain, 27.7 under cProfile | 142 (S6) | nothing changed |
 | S14 (image ids remembered) | 20.8 to 17.5 (`advance` alone 16.6 to 12.2) | not measured | `assets.c`; Syracusae 3.1 to 2.2; results byte-identical |
+| S10 (LTO, `-march=native`) | 17.5 to 17.1 (LTO), 16.9 (both) | not measured | nothing kept: under 5% |
 
 S8, the 27.7 s profiled run, largest first. S7 (fork as the default) was not done; `FORK_DRY_RUN=fork` was set by hand.
 
