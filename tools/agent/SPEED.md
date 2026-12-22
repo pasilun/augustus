@@ -1,0 +1,54 @@
+# Faster bench rounds: measure, then speed up
+
+Asked for by Patrik on 22 December. Part of 10.1 in PLAN.md (it only changes the measuring, not how the autopilot plays), done on his Ubuntu machine.
+
+**Question: how fast can one verdict be, with exactly the same results?** A verdict (`bench.py full --runs 3`) is 15 games: five cities, three starts, 10 years.
+**Target: a round in 3 minutes or less. Stop as soon as it is reached**, also if parts are left. Budget: one session, S1 to S5.
+
+## What is known (from the s13 rerun on a 2-core cloud machine; times on Ubuntu are not measured)
+
+| City | Seconds for one game | Game calls |
+|---|---|---|
+| Mediolanum | 98 | 3,685 |
+| Valentia | 73 | 4,398 |
+| Mediolanum 09-12 | 71 | 3,777 |
+| Tarsus | 54 | 4,109 |
+| Syracusae | 25 | 4,149 |
+
+- The five together are 321 s, so 15 games are about 960 s of work: 2 minutes on 8 equally fast cores, if they are kept busy.
+- **No round can be shorter than its longest game** (98 s here). More cores don't help below that; only a faster Mediolanum does.
+- Three benches in a row waste cores: each has five games for eight cores and ends with one core waiting for Mediolanum.
+- Calls don't explain the time: Syracusae makes more than Mediolanum in a quarter of the time. Suspects, not measured: dry runs (each saves and reloads the
+  city; about 0.07 s), the simulated months (about 0.15 s each, more in a big city), the map scan (16 calls a time; each quarter once for the ledger and
+  again for the districts), and the search for district sites in Python.
+
+## Rule for every change
+
+The same results, byte for byte: `history.jsonl`, `decisions.jsonl` and `actions.jsonl` of a run before and after are equal (`cmp`). Check Mediolanum and Syracusae,
+10 years. Not equal: revert, whatever the gain. One change, one commit, message `10.1 S3: ...`, with seconds before and after.
+
+## The work
+
+- [ ] S1 One queue. `bench.py full --runs 3` puts all 15 games in one queue for `--jobs` workers, longest city first (order from the table). It prints the seconds for each
+  game, for the round, and *busy*: the games' seconds together / (jobs x round). If 10.1 already did this, only add what is missing. Check that games side by side
+  give the same results as one alone. Keep in mind what they share: the game folder (dry-run copies `fork_dry_run_<pid>.svx`), `$C3_RUNS`, and
+  `/tmp/c3-agent-dir`, which every start overwrites.
+- [ ] S2 How many at once. First `lscpu` (real cores or threads), `free -h`, and whether `/tmp` and `~/c3game` are on disk (`df -T`). Then one round each with `--jobs` 4, 6, 8,
+  10 and 12, nothing else running. Table: round seconds, average seconds per game, busy, peak memory. The best becomes the default for `--jobs`. Then once more
+  with `C3_OUT` and `C3_RUNS` in `/dev/shm`, if memory allows: does the disk matter? Under 5% gain: leave it as it is.
+  **If a round takes 3 minutes or less now, skip to S5.**
+- [ ] S3 Where one game's time goes. With `C3_PROFILE=1`, `loop.c3` adds up seconds and calls by tool and screen (look map, look housing, dry run, act, advance), and the rest is Python's
+  own time (split it with `cProfile`). Mediolanum and Syracusae alone, nothing else running. One table in FORK.md "10.1 speed", largest first. Off by default.
+- [ ] S4 The largest one or two items of S3, no more, and only what is over 15% of Mediolanum's time. Likely ones, the table decides:
+  - *Map scan:* scan once a quarter and reuse it until an order changes the city. In the game, one answer for the whole map instead of 16.
+  - *Dry runs:* keep the saved copy in memory or on `/dev/shm`, save once for several checks in a row while nothing has changed, or don't ask the same check twice.
+  - *District search:* reuse the result while neither the map nor the land already taken has changed.
+  - *Waiting:* `loop.c3` and `agent.c` look for each other's files every 0.5 ms. A change here needs the stress test of CLAUDE.md (six games at once, 20,000 calls each).
+- [ ] S5 No round played twice. An item judged BETTER becomes the baseline from the run that judged it, so the next item needs no baseline round. A round that is the same
+  commit, flags and starts as a stored one is not played again (never for a working copy with changes). Then update the times in PLAN.md and CLAUDE.md
+  ("about 12 minutes"), write the result in FORK.md (at most 15 lines: before, after, what gave how much, what sets the limit now), and go on with 10.1.
+
+## Not now
+
+- Fewer cities, fewer years or fewer starts: faster, but it makes the verdict weaker, and noise is the bigger problem. Only Patrik decides that.
+- Stopping a round early when an item is clearly worse: worth a look when the noise after 10.1 is known.
