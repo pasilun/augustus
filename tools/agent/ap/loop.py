@@ -2,10 +2,34 @@
 """ap/loop.py: the autopilot's main loop. Monthly: standing orders (Caesar's requests), incident recorder, survival hands and
 one survival-only arbiter call. Quarterly: the ledger row and ONE arbiter call over the candidates of every hand (so the
 budgets are shared), executed pick by pick; decisions.jsonl has every pick and rejection. Yearly: the directive is reloaded."""
+import atexit
 import json, os, re, subprocess, sys, time
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 from . import screens, incidents, ledger, arbiter, directive, hands, replies
+PROFILE = {}        # C3_PROFILE=1: what was asked of the game -> [calls, seconds]
+
+
 def c3(env, *a):
+    """c3_call, counted and timed when C3_PROFILE=1 (written to <dir>/profile.json when the process ends)."""
+    if not os.environ.get("C3_PROFILE"):
+        return c3_call(env, *a)
+    if not PROFILE:
+        atexit.register(lambda: json.dump(PROFILE, open(os.path.join(env["FORK_AGENT_DIR"], "profile.json"), "w")))
+    what = a[0]
+    if a[0] == "look":
+        what = "look " + " ".join(x for x in a[1:3] if not x.isdigit())
+    elif a[0] == "act":
+        what = "act check (dry run)" if '"check"' in a[1] else "act orders"
+    t = time.monotonic()
+    try:
+        return c3_call(env, *a)
+    finally:
+        got = PROFILE.setdefault(what, [0, 0.0])
+        got[0] += 1
+        got[1] += time.monotonic() - t
+
+
+def c3_call(env, *a):
     """One call to the game, as tools/agent/c3 makes it, but from this process: starting a program for each of the
     thousands of calls took most of a run's time. The game renames its answer into place, so it is whole when it is there."""
     d = env["FORK_AGENT_DIR"]
