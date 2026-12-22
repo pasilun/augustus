@@ -1,6 +1,7 @@
 #include "effect.h"
 
 #include "core/file.h"
+#include "fork/simulate.h"
 #include "game/settings.h"
 #include "sound/device.h"
 
@@ -62,7 +63,7 @@ void sound_effect_set_volume(int percentage)
 
 void sound_effect_play(sound_effect_type effect)
 {
-    if (!setting_sound(SOUND_TYPE_EFFECTS)->enabled) {
+    if (!setting_sound(SOUND_TYPE_EFFECTS)->enabled || fork_simulate_requested()) { // fork: nobody listens
         return;
     }
     if (sound_device_is_file_playing_on_channel(effect_filenames[effect], SOUND_TYPE_EFFECTS)) {
