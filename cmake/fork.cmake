@@ -73,6 +73,7 @@ macro(fork_setup_targets)
         ${PROJECT_SOURCE_DIR}/src/fork/screens_parse.c
         ${PROJECT_SOURCE_DIR}/src/fork/agent_parse.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_agent.c
+        ${PROJECT_SOURCE_DIR}/test/fork/test_assets.c
         ${PROJECT_SOURCE_DIR}/src/fork/holding_supply.c
         ${PROJECT_SOURCE_DIR}/src/fork/playlog_line.c
         ${PROJECT_SOURCE_DIR}/src/fork/save_ext.c

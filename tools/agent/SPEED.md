@@ -81,7 +81,7 @@ Do S7 first (fork as the default), since it changes the results. After S7 every 
 - [x] S9 *Measure.* Where the engine's 0.64 s a month go: Mediolanum, 2 years, `advance` only, `perf record -g` (build with `-O3 -g`; without perf: gprof in a build folder of its own).
   Table below: the ten most expensive functions with their share, and the share of `route_queue_from_to` with everything it calls. Fix nothing. **Under 30% for that one:
   the reading below is wrong; skip S11 and S12, and report what is on top instead.**
-- [ ] S14 *Engine, results unchanged. Next, before S10 (Patrik, 22 December).* `assets_get_image_id` (`src/assets/assets.c`) goes through a group's images one by one, comparing names, on
+- [x] S14 *Engine, results unchanged. Next, before S10 (Patrik, 22 December).* `assets_get_image_id` (`src/assets/assets.c`) goes through a group's images one by one, comparing names, on
   every call; the walkers' actions call it on every step (S9: about 60%). Remember the answers: a fixed hash table in `assets.c`, keyed by the *text* of both names (keep copies;
   callers such as `rich_text.c` pass buffers, so never key by pointer), holding the id. Only answers that were found, and never for the group `ASSET_EXTERNAL_FILE_LIST`. When the
   table is full, look it up the old way. Empty it whenever images are loaded: in `assets_init` after the early return and again after `asset_image_load_all`, and in
@@ -102,6 +102,7 @@ Do S7 first (fork as the default), since it changes the results. After S7 every 
 | Task | Mediolanum, 2 years, s | 10 years, s | What gave it |
 |---|---|---|---|
 | S8 (measure, forked dry runs) | 20.4 plain, 27.7 under cProfile | 142 (S6) | nothing changed |
+| S14 (image ids remembered) | 20.8 to 17.5 (`advance` alone 16.6 to 12.2) | not measured | `assets.c`; Syracusae 3.1 to 2.2; results byte-identical |
 
 S8, the 27.7 s profiled run, largest first. S7 (fork as the default) was not done; `FORK_DRY_RUN=fork` was set by hand.
 
@@ -127,6 +128,9 @@ stack read with gdb every 0.2 s, **27 samples**, so shares are rough.
 
 Six more at 3% own: `figure_prefect_action`, `walk_ticks`, `figure_action_handle`, `map_image_set`, `mdct_butterfly_first`. **The reading above was wrong:**
 path finding is not the cost; walkers looking up their pictures by name is. That is S14.
+
+After S14: a second gdb sampling got only 7 samples, too few for shares. `assets_get_image_id` is not in them; walkers (`figure_action_handle`) are
+in 5 of 7, with no single function on top.
 
 ## Not now
 

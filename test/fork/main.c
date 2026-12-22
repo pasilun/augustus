@@ -12,6 +12,7 @@ int main(void)
     test_tools();
     test_screens();
     test_agent();
+    test_assets();
     printf("%d checks, %d failures\n", test_checks, test_failures);
     return test_failures ? 1 : 0;
 }

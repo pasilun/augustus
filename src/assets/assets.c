@@ -18,12 +18,53 @@ static struct {
     int font_lookup[ASSET_FONT_MAX_KEY];
 } data;
 
+// Ids already looked up by name: the walkers ask on every step, and a look through a group compares name after name.
+// Keyed by the text of both names (callers pass buffers); only found ids; emptied whenever images are loaded.
+#define ID_SLOTS 2048
+#define ID_KEY 96
+static struct {
+    char key[ID_KEY]; // "group\nimage"
+    int id;
+} id_cache[ID_SLOTS];
+static int ids_cached;
+
+static void forget_ids(void)
+{
+    memset(id_cache, 0, sizeof(id_cache));
+    ids_cached = 0;
+}
+
+// The slot that holds this pair, or the free one it would go in; -1 if the pair is not to be remembered.
+static int id_slot(const char *group, const char *image, char *key)
+{
+    if (!group || strcmp(group, ASSET_EXTERNAL_FILE_LIST) == 0) {
+        return -1;
+    }
+    size_t a = strlen(group), b = strlen(image);
+    if (a + b + 2 > ID_KEY) {
+        return -1;
+    }
+    memcpy(key, group, a);
+    key[a] = '\n';
+    memcpy(key + a + 1, image, b + 1);
+    unsigned int hash = 2166136261u;
+    for (const char *c = key; *c; c++) {
+        hash = (hash ^ (unsigned char) *c) * 16777619u;
+    }
+    int i = (int) (hash % ID_SLOTS);
+    while (id_cache[i].key[0] && strcmp(id_cache[i].key, key) != 0) {
+        i = (i + 1) % ID_SLOTS; // never full: see below
+    }
+    return i;
+}
+
 void assets_init(int force_reload, color_t **main_images, int *main_image_widths)
 {
     if (graphics_renderer()->has_image_atlas(ATLAS_EXTRA_ASSET) && !force_reload) {
         asset_image_reload_climate();
         return;
     }
+    forget_ids();
 
     graphics_renderer()->free_image_atlas(ATLAS_EXTRA_ASSET);
 
@@ -44,6 +85,7 @@ void assets_init(int force_reload, color_t **main_images, int *main_image_widths
     asset_image_load_all(main_images, main_image_widths);
 
     group_set_for_external_files();
+    forget_ids();
 
     // By default, if the requested image is not found, the roadblock image will be shown.
     // This ensures compatibility with previous release versions of Augustus, which only had roadblocks
@@ -223,6 +265,7 @@ int assets_load_single_group(const char *file_name, color_t **main_images, int *
         log_error("Not enough memory to initialize extra assets. The game will probably crash.", 0, 0);
         return 0;
     }
+    forget_ids();
     xml_init();
     graphics_renderer()->free_image_atlas(ATLAS_EXTRA_ASSET);
     return xml_process_assetlist_file(file_name) && asset_image_load_all(main_images, main_image_widths);
@@ -243,6 +286,11 @@ int assets_get_image_id(const char *assetlist_name, const char *image_name)
     if (!image_name || !*image_name) {
         return data.roadblock_image_id;
     }
+    char key[ID_KEY];
+    int slot = id_slot(assetlist_name, image_name, key);
+    if (slot >= 0 && id_cache[slot].key[0]) {
+        return id_cache[slot].id;
+    }
     image_groups *group = group_get_from_name(assetlist_name);
     if (!group) {
         log_info("Asset group not found: ", assetlist_name, 0);
@@ -251,6 +299,11 @@ int assets_get_image_id(const char *assetlist_name, const char *image_name)
     const asset_image *img = asset_image_get_from_id(group->first_image_index);
     while (img && img->index <= (unsigned int) group->last_image_index) {
         if (img->id && strcmp(img->id, image_name) == 0) {
+            if (slot >= 0 && ids_cached < ID_SLOTS * 3 / 4) {
+                memcpy(id_cache[slot].key, key, strlen(key) + 1);
+                id_cache[slot].id = img->index + IMAGE_MAIN_ENTRIES;
+                ids_cached++;
+            }
             return img->index + IMAGE_MAIN_ENTRIES;
         }
         img = asset_image_get_from_id(img->index + 1);

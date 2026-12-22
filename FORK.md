@@ -2957,3 +2957,8 @@ Noise = 14.1 (`bench.NOISE`). The autopilot beats leaving it alone on quality by
 
 - `FORK_DRY_RUN=reload` gives save and reload. Games differ from those before S7, so no older baseline compares.
 - Guard 3 (Patrik): total quality noise 6, no city down more than 5% (replaces the per-city noise).
+
+## 10.1 S14: looked-up image ids are remembered (`assets.c`)
+
+- Keyed by the text of both names, found ids only, emptied when images load; test in `test/fork/test_assets.c`.
+- Mediolanum 2 years 20.8 to 17.5 s; history, decisions and actions byte-identical on Mediolanum and Syracusae.
