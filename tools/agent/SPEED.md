@@ -100,7 +100,8 @@ Do S7 first (fork as the default), since it changes the results. After S7 every 
   15.31 and 14.82 after (16% faster). `history`, `decisions`, `actions` byte-identical, Mediolanum and Syracusae, 2 years (10 years not run).
   Wall time before the change: `survey` 2.5 s, `_find` 1.5 s.
 
-**The speed round is closed** (S10 and S13 done): no more optimizing, next is 10.2 in PLAN.md.
+**The speed round is closed again** (22 December, after S15 to S19, which Patrik asked for): nothing large is left that one task can fix; `advance` is half of a game and flat (S17).
+The seconds of a full round are not measured since S2. Next is 10.3 in PLAN.md, on Patrik's go.
 
 **Reading the engine (22 December, no run)** pointed at path finding (870 searches a month, counted in the saves). S9 measured it: not a single sample. Measure before the next guess.
 
