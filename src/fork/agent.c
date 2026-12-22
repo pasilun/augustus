@@ -912,13 +912,16 @@ int fork_agent_run(void (*run_month)(void))
     printf("{\"agent\":\"ready\",\"dir\":\"%s\"}\n", dir);
     fflush(stdout);
     static char out[BIG];
+    int waited = 0; // naps since the last request: short ones while calls keep coming (about 2 seconds), then long ones
     while (!quit_requested) {
         char *text = read_file(request);
         if (!text) {
-            struct timespec ts = { 0, 20 * 1000 * 1000 };
+            struct timespec ts = { 0, waited < 4000 ? 500 * 1000 : 20 * 1000 * 1000 };
+            waited++;
             nanosleep(&ts, 0);
             continue;
         }
+        waited = 0;
         char tool[32] = "", arg[BIG / 2];
         if (!agent_parse_request(text, tool, sizeof(tool), arg, sizeof(arg))) {
             if (!strchr(text, '}')) { // half written: wait a moment and read again

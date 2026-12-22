@@ -5,10 +5,28 @@ budgets are shared), executed pick by pick; decisions.jsonl has every pick and r
 import json, os, re, subprocess, sys, time
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 from . import screens, incidents, ledger, arbiter, directive, hands, replies
-C3 = os.path.join(HERE, "c3")
 def c3(env, *a):
-    r = subprocess.run([sys.executable, C3, *a], env=env, capture_output=True, text=True)
-    return r.stdout + r.stderr
+    """One call to the game, as tools/agent/c3 makes it, but from this process: starting a program for each of the
+    thousands of calls took most of a run's time. The game renames its answer into place, so it is whole when it is there."""
+    d = env["FORK_AGENT_DIR"]
+    req, resp = os.path.join(d, "request.json"), os.path.join(d, "response.txt")
+    if os.path.exists(resp):
+        os.remove(resp)
+    with open(req + ".tmp", "w") as f:
+        json.dump({"tool": a[0], "arg": " ".join(a[1:])}, f)
+    os.rename(req + ".tmp", req)
+    start = time.monotonic()
+    while True:
+        try:
+            with open(resp) as f:
+                text = f.read()
+            os.remove(resp)
+            return text
+        except FileNotFoundError:
+            waited = time.monotonic() - start
+        if waited > 600:
+            return "ERROR: no answer in 10 minutes (is the game running?)\n"
+        time.sleep(0.0005 if waited < 1 else 0.02)
 ACTLOG = [None]
 def act(env, orders):
     r = c3(env, "act", json.dumps({"orders": orders}))
@@ -115,8 +133,7 @@ def load_directive(path):
         return directive.validate(directive.DEFAULT)
 def run(a):
     env = dict(os.environ, FORK_AGENT_DIR=os.path.abspath(a.dir))
-    subprocess.run([os.path.join(HERE, "start.sh"), a.save, a.dir], capture_output=True)
-    time.sleep(8)
+    subprocess.run([os.path.join(HERE, "start.sh"), a.save, a.dir], capture_output=True)      # returns when the game is ready
     rat = c3(env, "look", "ratings")
     tg = {k: int(v) for k, v in re.findall(r"- (Culture|Prosperity|Peace|Favour) \d+/(\d+)", rat)}
     pm = re.search(r"Population (\d+)/(\d+)", rat)

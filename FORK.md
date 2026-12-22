@@ -2673,3 +2673,10 @@ Tarsus and Valentia, 3 years, with 8.14, 8.15, 8.9-8.11 (r11 = the code before t
 No district was abandoned after paying and each city finished at least one, so 8.13 passes. Rungs: Python tests (10 files), `fork_tests` 420 checks,
 self-test `--quick` on Tarsus (these two before the last Python-only fix). Not run: ASan, the 10-year bench. Mediolanum 11-12 after 8.15 (3 years):
 people 7,187 (7,098), but level 8.51 (8.85) and treasury 2,701 (5,697); cause not established.
+
+### Faster runs (22 December)
+
+About 80% of an autopilot run was waiting: each game call started a Python program and both sides polled every 20 ms (about 50 ms a call), and each
+start slept 8 seconds. `ap/loop.py` now calls the game from its own process and `agent.c` polls every 0.5 ms while calls keep coming. Valentia alone:
+2 years took 53.7 s before, 3 years take 13.1 s now, with identical history, actions and decisions over 3 years. What is left is the game itself
+(a month about 0.15 s, a dry run about 0.07 s, which saves and reloads the city) and the land survey. `tools/agent/c3` and `driver.py` are unchanged.
