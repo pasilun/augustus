@@ -109,8 +109,8 @@ and the whole conversation so far. So cost grows with the number of steps and th
 The work: an autopilot without a model (`tools/agent/autopilot.py`) that grows and runs a city like a player. The win criteria are only a
 scorecard. No other game development until this works (Patrik). Older notes: `tools/agent/HISTORY.md` (don't read it by default).
 
-**Now (22 December):** `tools/agent/PLAN.md` (v6), step 9 done: scoreboard in `bench.py full`, noise 14.1, the autopilot beats leaving a city alone on
-quality (227 against 185) but not on money. Next: Patrik sets step 10's marks and how to judge items (FORK.md "9.4").
+**Now (22 December):** `tools/agent/PLAN.md` (v6), step 10 is open, its marks are set. Step 9 found: the autopilot beats leaving a city alone on quality
+(213 to 227 against 185) but loses money doing it, and one run is too noisy to judge by (14 points). Next: 10.1 to 10.5, then stop and report.
 
 **Before each item, read "Guards against digging too deep" in PLAN.md.** In short: no item without a scoreboard number behind it, count the size before
 fixing, all five cities decide, two items in a row that don't help means stop, report the whole before the details.
@@ -119,8 +119,8 @@ fixing, all five cities decide, two items in a row that don't help means stop, r
 
 - One Sonnet session does the work itself: no subagents, no team consults for this step.
 - Start with PLAN.md down to the open step (short). Read only the FORK.md section an item names. Never read FORK.md or PLAN-v5.md whole.
-- One test command, `tools/agent/bench.py`: `unit` after every edit, `quick` only to see that nothing is broken, `full` (five saves, about 4 minutes) to decide
-  whether an item is kept. Don't read run logs whole; `benchsum.py DIR` sums a run up.
+- One test command, `tools/agent/bench.py`: `unit` after every edit, `quick` only to see that nothing is broken, `full --runs 3` (five saves, about
+  12 minutes; 10.1 adds it) to decide whether an item is kept. Don't read run logs whole; `benchsum.py DIR` sums a run up.
 - First time on a machine: `tools/agent/setup.sh`, then `bench.py quick --baseline`. After a change to C code, build with
   `cmake --build build -j --target augustus 2>&1 | grep -E 'error|Built'`.
 - One item, one commit, pushed to `empire-step2` only.

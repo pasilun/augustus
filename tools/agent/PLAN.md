@@ -29,10 +29,13 @@ quality is counted this way.)
    is seen in. No such number: it is not an item.
 2. **Size before fix.** Before changing code, count what the problem costs. Under 3% of the people in a city, or under 500 Dn a year, or seen in only one
    city: one line in "Ideas, not now", and carry on. This holds for bugs too, unless the bug makes the run or the scoreboard wrong.
-3. **All five cities decide, never one.** Small changes swing a single city by thousands of Dn. An item is kept only on the verdict of
-   `bench.py full` (about 4 minutes), against the code before it:
-   - BETTER: total city quality up by more than the noise (9.2), no city down more than 5%, no new debt. Kept.
-   - SAME: within the noise. Reverted, unless the item said beforehand that it only repairs the run or the measuring.
+3. **All five cities and three runs decide, never one.** The same code gives total quality up to 14 points apart when it starts a month or two later, and
+   Mediolanum alone ranged from 51 to 65 (FORK.md "9.2"). An item is kept only on the verdict of `bench.py full --runs 3` (about 12 minutes; 10.1): the
+   average of three runs that start 0, 1 and 2 months in, against the same three starts of the code before it.
+   - BETTER: total quality up by more than the noise, total books not down by more than their noise, no city's average down by more than its own noise, no
+     city newly in debt (under -300 Dn) in two or more of its three runs. Kept.
+   - SAME: total quality within the noise and none of the other three broken. Reverted, unless the item said beforehand that it only repairs the run or the
+     measuring.
    - WORSE: anything else. Reverted. No second version without a new `Because:`.
 4. **Two in a row, then stop.** After two items in a row that are not BETTER, stop and report. Don't start a third. The report says what the two had
    in common and whether the step's question is still the right one. `bench.py` prints the STOP itself (9.1).
@@ -71,22 +74,33 @@ quality is counted this way.)
   in Tarsus as districts bring people without jobs.
 - [x] 9.4 Report (guard 7) and propose the pass marks of step 10 in numbers, from 9.2. **Stop.**
 
-## Step 10: keep what you have [ ]
+## Step 10: keep what you have [open]
 
 **Question: with no new districts, does every city stay at least as good as it was, and pay its way?** Expansion is off for the whole step, so that nothing hides
-a decline. At most four items; the causes come from the 9.3 table, biggest first.
+a decline. Marks (Patrik, 22 December), on the average of three runs: total quality 227 or more (212 at the start), no city under 90% of its starting quality, the
+books of the last three years not negative in total and in at least three of five cities, no city in debt in two or more of its runs. Left alone, the
+cities make +13,581 Dn in those years and today's autopilot loses 2,000 to 16,000, so money counts as much as houses: what an item builds has to be worth its
+running costs.
 
-- [ ] 10.1 A switch that turns off new districts only (services, farms, industry and repairs stay). Its run is the baseline of this step, so it gets no verdict.
-- [ ] 10.2 Houses about to decline are served first: the hand reads the "WILL DECLINE" lines and answers the biggest cause of 9.3, ahead of anything that adds.
-- [ ] 10.3 The second cause of 9.3.
-- [ ] 10.4 The third cause of 9.3.
-- [ ] 10.5 Report. Proposed pass (Patrik sets it after 9.4): no city ends below its starting quality, total quality +5%, the last three years' books not
-  negative in at least four of five, no debt. **Stop.**
+- [ ] 10.1 `bench.py full --runs 3` (measuring only). Because: one run can't tell an item of less than 14 points from chance. The runs start 0, 1 and 2 months in,
+  as in 9.2; the scoreboard shows averages and guard 3 judges as written above. The baseline and `scores.jsonl` hold the averages. Then the noise again: the same
+  code with starts 3, 4 and 5 against 0, 1 and 2; the differences in total quality, total books and each city's quality become the constants (FORK.md "10.1").
+  If the total quality noise is still over 10 points, stop and tell Patrik before 10.2.
+- [ ] 10.2 A switch that turns off new districts only (services, farms, industry and repairs stay), on for the whole step. Its three runs are the baseline of this step, so it
+  gets no verdict. From these runs, make the 9.3 table again: without new tents the ranking may change. If desirability and pottery are no longer the two
+  largest, stop and tell Patrik.
+- [ ] 10.3 Desirability around houses that already stand. Because: it holds 322 houses in an average month, in all five cities, and no hand answers it. The hand takes the
+  largest groups waiting for it and offers medium statues, or gardens and plazas where a statue doesn't fit, close to them (8.16: statues worked, gardens
+  hardly; `planner.statues` picks spots). A few a quarter, within the arbiter's money rules.
+- [ ] 10.4 Pottery that reaches the houses. Because: it holds 127 houses, 93 of them in Mediolanum 09-12, seen in three cities. First find where the chain stops there (8
+  staffed workshops, no loads in the warehouses, 1 of 25 markets has it): clay, output, export orders, or markets not fetching it. At most 15 lines
+  in FORK.md. Then a hand for that link only, written so that it also works for furniture (41 houses) and oil. Lines marked "WILL DECLINE" go first.
+- [ ] 10.5 Report (guard 7, with the pictures of guard 6) against the marks. **Stop**, pass or fail.
 
 ## Step 11: live within a budget [ ]
 
-**Question: does the city spend by a plan, or on whatever comes next?** Because: in 8.21 and 8.24 money freed in Mediolanum went into things it could not carry, and the
-city ended in debt both times. At most three items.
+**Question: does the city spend by a plan, or on whatever comes next?** Because: over the last three years
+today's autopilot loses 2,000 to 16,000 Dn in the five cities, which make +13,581 when left alone (FORK.md "9.2"). At most three items.
 
 - [ ] 11.1 A yearly budget: expected income, less running costs and what keeping the houses takes (step 10), less the reserve. Only what is left may go to
   growth. The arbiter spends from these pots instead of judging one purchase at a time.
@@ -113,6 +127,10 @@ city ended in debt both times. At most three items.
 - drill money is inert: Rome's rescue masks debt, so it passes without testing the reserve (same as the old `broke` drill).
 
 ## Ideas, not now
+
+- 8.21 (farms only when granaries are empty) and 8.24 (land of unpaid districts stays open) were reverted on single runs, within what is now known to be noise:
+  not shown to be good or bad. Try again only if a step's question needs them.
+- One gating buy a quarter turns away most education and entertainment wants (439 "class full" in 9.3; 51 and 32 houses held).
 
 - Drills collapse, health and defence fail (Known gaps); fire, money, food, crime and labour pass without testing much (21 December review).
 - The scenarios' time limits are not on any screen yet.
