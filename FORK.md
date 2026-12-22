@@ -2884,3 +2884,12 @@ Options for Patrik:
    three saves (not tested).
 2. The lever 8.7 already names: the game tries two district plans 4 quarters ahead and keeps the better. It aims at the people shortfall (Valentia
    3,098, Syracusae 1,841).
+
+## 9.1: the scoreboard
+
+- `bench.py full` prints per city and in total: people and city quality (people x level / 1000, average of the last 12 months, "start>end"), books,
+  unemployment, lowest treasury. The GROWTH and TOTAL lines stay below.
+- Books: the ledger's "last year's net" read at the start of each new year; the last three are summed. The run's tenth year is not in the ledger, so
+  they are years 7 to 9 of the run.
+- `--item N.M` logs totals and verdict (guard 3, against the stored baseline) to `tools/agent/scores.jsonl`; STOP after two items in a row without
+  BETTER, counted within one step.

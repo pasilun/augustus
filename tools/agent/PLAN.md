@@ -54,7 +54,7 @@ quality is counted this way.)
 
 **Question: does the autopilot run a city better than leaving it alone, and what drags the houses down?** No change to how it plays.
 
-- [ ] 9.1 The scoreboard in `bench.py full`. Because: s14 shows +16% people and hides that quality stood still. Per city and in total: people, city quality
+- [x] 9.1 The scoreboard in `bench.py full`. Because: s14 shows +16% people and hides that quality stood still. Per city and in total: people, city quality
   (people x level / 1000), books (net of the last three years, from the ledger), unemployment, lowest treasury. People, quality and unemployment are
   averages over the last 12 months, since one month swings too much; the start is the first month. `--item 10.1` adds a line to `tools/agent/scores.jsonl`
   (item, commit, totals, verdict of guard 3) and prints `STOP: two items in a row without BETTER` when that holds (guard 4). The old GROWTH and

@@ -14,4 +14,29 @@ try:
     raise AssertionError("an unknown name did not stop the bench")
 except SystemExit as e:
     assert "Rome" in str(e) and "Syracusae" in str(e)
+
+month = lambda people, level, treasury, unemp: {"people": people, "level": level, "treasury": treasury, "unemployment": unemp}
+h = [month(1000, 5, 500, 8)] + [month(9999, 9, -400, 0)] + [month(2000, 6, 100, 4), month(2200, 6, 100, 6)] * 6
+ledger = [{"m": m, "net": n} for m, n in ((0, 7777), (3, 7777), (12, -100), (24, 200), (36, None), (48, 300), (60, 400))]
+s = bench.score(h, ledger)
+assert s == {"people0": 1000, "people": 2100, "quality0": 5.0, "quality": 12.6, "books": 900, "unemp0": 8, "unemp": 5.0, "low": -400}, s
+two = bench.total({"a": s, "b": dict(s, people0=3000, unemp0=4, low=50)})
+assert (two["quality"], two["books"], two["unemp0"], two["low"]) == (25.2, 1800, 5.0, -400), two
+assert "total" in bench.board({"a": s})
+
+city = lambda q, low=0: dict(s, quality=q, low=low)
+was = {"a": city(50), "b": city(50)}
+assert bench.verdict(was, {"a": city(53), "b": city(50)}, 1) == "BETTER"
+assert bench.verdict(was, {"a": city(50.5), "b": city(50)}, 1) == "SAME"
+assert bench.verdict(was, {"a": city(60), "b": city(47)}, 1) == "WORSE"            # one city down more than 5%
+assert bench.verdict(was, {"a": city(53, -900), "b": city(50)}, 1) == "WORSE"      # new debt
+assert bench.verdict(was, {"a": city(45), "b": city(50)}, 1) == "WORSE"
+assert bench.verdict({"a": city(50, -900)}, {"a": city(55, -900)}, 1) == "BETTER"  # the debt is not new
+
+e = lambda item, v: {"item": item, "verdict": v}
+assert bench.two_in_a_row([e("10.2", "SAME"), e("10.3", "WORSE")])
+assert not bench.two_in_a_row([e("10.2", "SAME"), e("10.3", "BETTER")])
+assert not bench.two_in_a_row([e("10.2", "SAME"), e("10.2", "WORSE")])             # one item run twice
+assert bench.two_in_a_row([e("10.2", "SAME"), e("10.1", None), e("10.3", "SAME")])  # a baseline run is no item
+assert not bench.two_in_a_row([e("10.4", "SAME"), e("11.1", "SAME")])              # a new step starts afresh
 print("OK")

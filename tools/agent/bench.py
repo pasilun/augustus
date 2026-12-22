@@ -4,6 +4,9 @@
   quick  Tarsus and Valentia, 3 years: after every change
   full   the five bench saves, 10 years: once, when a batch of changes is in (logged in bench-log.txt)
 --cities plays those saves instead (any of SAVES, Lugdunum too): own baseline, no GROWTH/TOTAL line, nothing in bench-log.txt.
+A full run prints the scoreboard: per city and in total people, city quality (people x level / 1000; both averaged over the last
+12 months, "a>b" from the first month), books (net of the last three years the ledger saw), unemployment, lowest treasury.
+--item 10.1 also adds a line to scores.jsonl with the verdict against the baseline (PLAN.md guards 3 and 4).
 --baseline stores the result; later runs print the difference to it. A baseline holds only for one machine and one build of
 the C code. Every run gets a new directory, and only games started here are ever stopped. Details: benchsum.py DIR."""
 import argparse, glob, json, os, re, shutil, signal, subprocess, sys, time
@@ -15,6 +18,9 @@ SAVES = {"Tarsus": "Tarsus 18-12-26 20-36.svx", "Valentia": "Valentia 20-12-26 1
          "Mediolanum0912": "Mediolanum 09-12-26 18-22.svx"}
 BENCH = {"quick": ["Tarsus", "Valentia"], "full": ["Tarsus", "Valentia", "Mediolanum", "Syracusae", "Mediolanum0912"]}
 STALL = 120            # seconds without a new game month: the run hangs
+NOISE = 0.0            # total city quality: the largest difference between runs that should not differ (PLAN.md 9.2)
+DEBT = -300            # a lowest treasury under this is debt, as in apscore.py
+SCORES = os.path.join(HERE, "scores.jsonl")
 
 
 def sh(cmd):
@@ -89,11 +95,63 @@ def pick(kind, names):
     return cities, subset, "%s-%s" % (kind, "+".join(cities)) if subset else kind
 
 
+def score(history, ledger):
+    """One city's scoreboard line from its run."""
+    mean = lambda f: sum(f(r) for r in history[-12:]) / len(history[-12:])
+    quality = lambda r: r["people"] * r["level"] / 1000
+    books = [r["net"] for r in ledger if r["m"] and r["m"] % 12 == 0 and r["net"] is not None]
+    return {"people0": history[0]["people"], "people": round(mean(lambda r: r["people"])), "quality0": round(quality(history[0]), 2),
+            "quality": round(mean(quality), 2), "books": sum(books[-3:]), "unemp0": history[0]["unemployment"],
+            "unemp": round(mean(lambda r: r["unemployment"]), 1), "low": min(r["treasury"] for r in history)}
+
+
+def total(scores):
+    rows = list(scores.values())
+    add = lambda k: sum(r[k] for r in rows)
+    weighted = lambda k, by: round(sum(r[k] * r[by] for r in rows) / max(1, add(by)), 1)
+    return {"people0": add("people0"), "people": add("people"), "quality0": round(add("quality0"), 2), "quality": round(add("quality"), 2),
+            "books": add("books"), "unemp0": weighted("unemp0", "people0"), "unemp": weighted("unemp", "people"), "low": min(r["low"] for r in rows)}
+
+
+def board(scores):
+    line = "%-15s %6s>%-6s %6s>%-6s %7s %5s>%-5s %7s"
+    out = [line % ("city", "people", "", "quality", "", "books", "unemp", "", "lowest")]
+    for c, r in list(scores.items()) + [("total", total(scores))]:
+        out.append(line % (c, r["people0"], r["people"], "%.1f" % r["quality0"], "%.1f" % r["quality"], "%+d" % r["books"],
+                           "%g%%" % r["unemp0"], "%g%%" % r["unemp"], r["low"]))
+    return "\n".join(out)
+
+
+def verdict(before, after, noise):
+    """Guard 3: BETTER (total quality up by more than the noise, no city down more than 5%, no new debt), SAME (within the
+    noise), else WORSE."""
+    gain = total(after)["quality"] - total(before)["quality"]
+    down = any(after[c]["quality"] < 0.95 * before[c]["quality"] for c in after)
+    debt = any(after[c]["low"] < DEBT <= before[c]["low"] for c in after)
+    if gain > noise and not down and not debt:
+        return "BETTER"
+    return "SAME" if abs(gain) <= noise else "WORSE"
+
+
+def two_in_a_row(lines):
+    """Guard 4: the last two items of the latest step that got a verdict are both not BETTER. An item run again counts once."""
+    last = {}
+    for e in lines:
+        if e["verdict"]:
+            last.pop(e["item"], None)
+            last[e["item"]] = e["verdict"]
+    if not last:
+        return False
+    step = list(last)[-1].split(".")[0]
+    got = [v for i, v in last.items() if i.split(".")[0] == step]
+    return len(got) >= 2 and "BETTER" not in got[-2:]
+
+
 def numbers(d):
     rows = lambda n: [json.loads(l) for l in open(os.path.join(d, n))] if os.path.exists(os.path.join(d, n)) else []
     h, ev = rows("history.jsonl"), rows("districts.jsonl")
     n = lambda k, paid=None: sum(e["event"] == k and (paid is None or bool(e.get("paid")) == paid) for e in ev)
-    return {"start": h[0]["people"], "people": h[-1]["people"], "treasury": h[-1]["treasury"], "low": min(x["treasury"] for x in h),
+    return {"score": score(h, rows("ledger.jsonl")), "start": h[0]["people"], "people": h[-1]["people"], "treasury": h[-1]["treasury"], "low": min(x["treasury"] for x in h),
             "level": h[-1]["level"], "built": n("finished"), "lost": n("abandoned", True)}
 
 
@@ -101,12 +159,15 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("kind", choices=["unit", "quick", "full"])
     ap.add_argument("--baseline", action="store_true")
+    ap.add_argument("--item", default="", help="plan item, e.g. 10.2: log the verdict in scores.jsonl (all five saves)")
     ap.add_argument("--cities", default="", help="comma-separated names to play instead of the kind's saves")
     ap.add_argument("--years", type=int)
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--flags", default="", help="more autopilot.py flags")
     a = ap.parse_args()
     cities, subset, name = pick(a.kind, a.cities) if a.kind != "unit" else ([], False, "")
+    if a.item and (a.kind != "full" or subset or a.years):
+        sys.exit("--item needs bench.py full on all five saves and 10 years")
     if not unit():
         sys.exit(1)
     if a.kind == "unit":
@@ -138,6 +199,19 @@ def main():
                                                                          r["treasury"], r["low"], r["level"], r["built"], r["lost"])
         b = base and base["res"].get(c)
         print(line + ("   people %+d, money %+d, level %+.2f" % (r["people"] - b["people"], r["treasury"] - b["treasury"], r["level"] - b["level"]) if b else ""))
+    if a.kind == "full":
+        now = {c: r["score"] for c, r in res.items()}
+        print(board(now))
+        was = base and {c: r.get("score") for c, r in base["res"].items()}
+        said = None
+        if was and all(was.values()):
+            said = verdict(was, now, NOISE)
+            print("against %s: total quality %+.1f (noise %.1f): %s" % (base["commit"], total(now)["quality"] - total(was)["quality"], NOISE, said))
+        if a.item:
+            with open(SCORES, "a") as f:
+                f.write(json.dumps({"item": a.item, "commit": commit, "total": total(now), "verdict": None if a.baseline else said}) + "\n")
+            if two_in_a_row([json.loads(l) for l in open(SCORES)]):
+                print("STOP: two items in a row without BETTER")
     if a.kind == "full" and not subset:
         s = subprocess.run([sys.executable, os.path.join(HERE, "apscore.py")] + [os.path.join(top, c) for c in cities], capture_output=True, text=True).stdout
         print("\n".join(l for l in s.splitlines() if l.startswith(("GROWTH", "TOTAL", "NO TOTAL"))))

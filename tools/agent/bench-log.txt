@@ -7,3 +7,4 @@
 2026-12-22 s12r "" 10 reason: 8.7 as s12, third start: leftover games wrote into the second's directories
 2026-12-22 full 3622a8cf4 "" 10
 2026-12-22 full 7dd77dd46 "" 10
+2026-12-22 full b7e6bd66f+changes "" 10
