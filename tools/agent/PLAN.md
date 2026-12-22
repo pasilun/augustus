@@ -168,9 +168,12 @@ run again only after 8.13 and Patrik's go. 8.12 is parked under "Ideas, not now"
   New districts too, by the same rules as any city (the targets are a scorecard, not the aim). Loop test with a fake game.
   Built: `hold` and `won` are gone. Smoke run, Mediolanum 11-12, 3 years: people 7,098 to 7,187, level 8.85 to 8.51, treasury
   5,697 to 2,701, houses waiting for pottery 16 to 11 (mixed).
-- [ ] 8.9 One function reads the game's reply per order: ok, refused or no money. Refused includes "not built", "nothing was placed",
+- [x] 8.9 One function reads the game's reply per order: ok, refused or no money. Refused includes "not built", "nothing was placed",
   "stops short", "does not touch the reservoir", "did not join", "off the map" and "0 of N" (not "10 of 10"). Used by `district_done`,
   `execute` (chains, farms, industry) and `first_of`. Tests with exact strings from `src/fork/*.c`.
+  Built: `ap/replies.py` (ok / refused / no money / no reply), one order per reply; the game now says "already there" for a road
+  drag over road; `scan_map` no longer copies the map's last column past its edge (Lugdunum is 100 wide, the scan had 161, so
+  districts were planned off the map); actions.jsonl keeps whole replies. `try_build` (build wants) still has its own reading.
 - [ ] 8.10 Dry-run the whole first stage before paying. If any order is refused, mark the site taken and try the next, at most 5 a
   quarter, sites without an aqueduct first. If a paid stage still fails, wait 4 quarters before a new district.
 - [ ] 8.11 A stage advances only if its essential orders succeeded: water for stage 1, at least half the lots for stage 2, the market

@@ -4,7 +4,7 @@ one survival-only arbiter call. Quarterly: the ledger row and ONE arbiter call o
 budgets are shared), executed pick by pick; decisions.jsonl has every pick and rejection. Yearly: the directive is reloaded."""
 import json, os, re, subprocess, sys, time
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-from . import screens, incidents, ledger, arbiter, directive, hands
+from . import screens, incidents, ledger, arbiter, directive, hands, replies
 C3 = os.path.join(HERE, "c3")
 def c3(env, *a):
     r = subprocess.run([sys.executable, C3, *a], env=env, capture_output=True, text=True)
@@ -13,7 +13,7 @@ ACTLOG = [None]
 def act(env, orders):
     r = c3(env, "act", json.dumps({"orders": orders}))
     if ACTLOG[0] and not (len(orders) == 1 and orders[0].get("do") == "send_request"):
-        ACTLOG[0].write(json.dumps({"orders": orders, "reply": r.strip()[:160]}) + "\n"); ACTLOG[0].flush()
+        ACTLOG[0].write(json.dumps({"orders": orders, "reply": r.strip()}) + "\n"); ACTLOG[0].flush()
     return r
 groups = hands.groups
 def site(env, name):
@@ -29,6 +29,9 @@ def scan_map(env, lo=10, hi=150, step=40, overlay=None):
         for x0 in range(lo, hi, step):
             txt = c3(env, "look", *(("overlay", overlay) if overlay else ("map",)), str(x0), str(y0), str(x0 + step - 1), str(y0 + step - 1))
             rows = txt.splitlines()
+            # past the map's edge the game clamps the window to its last column: place the columns where they really are
+            at = re.search(r"\bx (\d+)-\d+, y", txt)
+            left = int(at[1]) if at else x0
             hdr = next((i for i, r in enumerate(rows) if r.startswith("     ") and r.strip().isdigit()), None)
             if hdr is None:
                 continue
@@ -36,7 +39,7 @@ def scan_map(env, lo=10, hi=150, step=40, overlay=None):
                 m = re.match(r"y\s*(\d+) (.*)", r)
                 if m:
                     for dx, ch in enumerate(m[2]):
-                        grid[(x0 + dx, int(m[1]))] = ch
+                        grid[(left + dx, int(m[1]))] = ch
     return grid
 def books(env):
     """(income, spending, net) of last year from the finance screen, or None."""
@@ -154,24 +157,28 @@ def run(a):
             r = ""
             for o_ in o["orders"]:
                 r = act(env, [o_])
-                if "built" in r:
+                if replies.verdict(r) in (replies.OK, replies.MONEY):
                     break
         elif not c.orders:                    # an alert: nothing to do in the game, the decision is logged
             r = "alert"
-        else:      # the game takes at most 12 orders at a time
-            r = "".join(act(env, c.orders[i:i + 10]) for i in range(0, len(c.orders), 10))
+        else:      # one order at a time, so each has its own reply
+            each = [act(env, [o_]) for o_ in c.orders]
+            r = "".join(each)
         if c.key is not None and c.key[0] == "safety":
             tried_safety[c.key[1:]] = m // 3
         elif c.key is not None and c.key[0] in ("farms", "industry"):
-            if "keeps a reserve" not in r:
+            got = [replies.verdict(x) for x in each]
+            if replies.OK in got or replies.MONEY not in got:     # short of money for all of it: again next quarter
                 zones[c.key[0] + "_q"] = c.key[1]
-            built += 1 if "placed" in r else 0
+            built += replies.OK in got
         elif c.key is not None and c.key[0] == "district":
-            built += 0 if "refused" in r else 1
-            hands.district_done(district, r)
-        elif c.key is not None and ("built" in r or "not enough money" not in r):   # a chain step: built, or refused for a lasting reason
-            tried_chain.add(c.key)
-            built += 1 if "built" in r else 0
+            built += replies.OK in [replies.verdict(x) for x in each]
+            hands.district_done(district, each)
+        elif c.key is not None:                                   # a chain step: built, or refused for a lasting reason
+            got = [replies.verdict(x) for x in each]
+            if replies.OK in got or replies.REFUSED in got and replies.MONEY not in got:
+                tried_chain.add(c.key)
+            built += replies.OK in got
         fixes.write(json.dumps({"q": m // 3, "kind": "hand", "key": c.name, "outcome": r.strip()[:100]}) + "\n"); fixes.flush()
         return r
     cult0 = [None]

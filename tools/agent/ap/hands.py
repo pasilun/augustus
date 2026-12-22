@@ -2,7 +2,7 @@
 Every candidate says why it exists in its name, so decisions.jsonl reads like a log."""
 import re
 from .arbiter import Cand
-from . import land, planner
+from . import land, planner, replies
 CRITICAL = {"Food Production": "food", "Prefectures": "fire", "Engineering": "collapse", "Water Services": "water",
             "Health and Education": "health"}
 def labour(text):
@@ -146,12 +146,11 @@ def water_verdict(check, plan):
     line = re.search(r"reservoir at \(%d,%d\)[^\n]*" % (pipe["x"], pipe["y"]), check(orders) or "")
     if not line:
         return "ok"                                   # no answer: the real order will say
+    got = replies.verdict("- " + line[0])
     cost = re.search(r"(\d+) Dn", line[0])
     if cost and int(cost[1]) > WATER_DN_PER_LOT * len(plan["lots"]):
         return "pass"
-    if "not enough money" in line[0]:
-        return "wait"
-    return "pass" if "refused" in line[0] or "did not join" in line[0] else "ok"
+    return {replies.MONEY: "wait", replies.REFUSED: "pass"}.get(got, "ok")
 
 
 def give_up(state, plan):
@@ -203,14 +202,14 @@ def district(look, scan, state, mood, directive=None, need=None, check=None):
     cls = "safety" if stage["name"] == "safety" else "growth"      # a built block is not left unguarded after a loss year
     return [Cand("district %s: %s" % (plan["id"], stage["name"]), cls, 0, 0, 10.0, stage["orders"],
                  key=("district", plan["id"], state["stage"]), earns=state.get("earns", 0), supplies="housing")]
-def district_done(state, reply):
-    """After a stage was carried out: go on to the next. Short of money: try again next quarter. A first stage that laid no
-    road or water gives the district up and keeps off its land."""
+def district_done(state, each):
+    """After a stage was carried out (`each`: the game's reply to every order): go on to the next. Short of money, or no
+    answer: try again next quarter. A first stage with a refused order gives the district up and keeps off its land."""
     plan = state["plan"]
-    low = reply.lower().replace("or not enough money)", ")")      # the game names money among other reasons for a refusal
-    if "not enough money" in low or "keeps a reserve" in low:
+    got = [replies.verdict(r) for r in each]
+    if replies.MONEY in got or replies.OK not in got and replies.REFUSED not in got:
         return
-    if state["stage"] == 0 and ("0 of " in low or "refused" in low or "did not join" in low):
+    if state["stage"] == 0 and replies.REFUSED in got:
         give_up(state, plan)
         return
     state["stage"] += 1

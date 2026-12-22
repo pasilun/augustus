@@ -87,15 +87,15 @@ class T(unittest.TestCase):
         # 1.5 Dn a resident a year, 10 residents a lot, spread over the four stages
         self.assertAlmostEqual(c[0].earns, 1.5 * 10 * len(state["plan"]["lots"]) / 4)
         # an unfinished district carries on even when room is plentiful
-        hands.district_done(state, "- road: done for 24 Dn.")
+        hands.district_done(state, ["- road: done for 24 Dn."])
         self.assertEqual(hands.district(looks(500), lambda: dict(grid), state, 70)[0].key[2], 1)
-        hands.district_done(state, "not enough money in the treasury")
+        hands.district_done(state, ["not enough money in the treasury"])
         self.assertEqual(state["stage"], 1)
         state["stage"] = 3
         self.assertEqual(hands.district(looks(500), lambda: dict(grid), state, 70)[0].cls, "safety")
         state["stage"] = 1
         for _ in range(3):
-            hands.district_done(state, "- built")
+            hands.district_done(state, ["- built"])
         self.assertIsNone(state["plan"]); self.assertTrue(state["taken"])
         # the next district keeps off the first one's land
         d2 = hands.district(looks(20), lambda: dict(grid), state, 70)
@@ -119,11 +119,11 @@ class T(unittest.TestCase):
 
     def test_district_refused_aqueduct_is_not_a_money_problem(self):
         state = {"plan": {"lots": [(1, 1)], "road": [(1, 0)], "stages": [{}, {}]}, "stage": 0, "taken": set()}
-        hands.district_done(state, "- aqueduct from the reservoir at (1,2) to (3,4): refused: the game laid nothing (water, rock, buildings or houses in the way, or not enough money).")
+        hands.district_done(state, ["- aqueduct from the reservoir at (1,2) to (3,4): refused: the game laid nothing (water, rock, buildings or houses in the way, or not enough money)."])
         self.assertIsNone(state["plan"])
     def test_district_without_road_or_water_is_given_up(self):
         state = {"plan": {"lots": [(1, 1)], "road": [(1, 0)], "stages": [{}, {}]}, "stage": 0, "taken": set()}
-        hands.district_done(state, "- fountain: 0 of 1 placed near (1,1).")
+        hands.district_done(state, ["- fountain: 0 of 1 placed near (1,1)."])
         self.assertIsNone(state["plan"]); self.assertEqual(state["taken"], {(1, 1), (1, 0)})
     def test_farms(self):
         def looks(months, staffed="26 (26 fully staffed)", idle=0):

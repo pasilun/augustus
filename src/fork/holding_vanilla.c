@@ -674,6 +674,22 @@ static void water_near(int ax, int ay, char *report, size_t size)
     }
 }
 
+// Every tile of a straight line is road already
+static int road_all_along(int x1, int y1, int x2, int y2)
+{
+    if (x1 != x2 && y1 != y2) {
+        return 0;
+    }
+    for (int y = y1 < y2 ? y1 : y2; y <= (y1 < y2 ? y2 : y1); y++) {
+        for (int x = x1 < x2 ? x1 : x2; x <= (x1 < x2 ? x2 : x1); x++) {
+            if (!map_terrain_is(map_grid_offset(x, y), TERRAIN_ROAD)) {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
 void holding_vanilla_drag(building_type type, const char *label, const cJSON *order, char *report, size_t size)
 {
     int x1 = json_int(order, "x1", -1), y1 = json_int(order, "y1", -1);
@@ -691,6 +707,8 @@ void holding_vanilla_drag(building_type type, const char *label, const cJSON *or
     int spent = before - city_finance_treasury();
     if (spent > 0) {
         append(report, size, "- %s from (%d,%d) to (%d,%d): done for %d Dn.\n", label, x1, y1, x2, y2, spent);
+    } else if (type == BUILDING_ROAD && road_all_along(x1, y1, x2, y2)) {
+        append(report, size, "- %s from (%d,%d) to (%d,%d): already there, 0 Dn.\n", label, x1, y1, x2, y2);
     } else {
         append(report, size, "- %s from (%d,%d) to (%d,%d): nothing was placed", label, x1, y1, x2, y2);
         if (type == BUILDING_AQUEDUCT) {
