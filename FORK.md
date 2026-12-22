@@ -2812,3 +2812,13 @@ On Patrik's Linux machine, 8 cores, game files from `pasilun/c3-data`. `quick` t
 
 By save: Tarsus +19%, Valentia +27%, Lugdunum +2% (no district finished), Mediolanum +8% (ends 3,019 Dn), Syracusae +52%,
 Mediolanum 09-12 +5%.
+
+## 8.21: the farm hand's "0 months" (tried, reverted)
+
+- On every farm order in the 8.20 runs (4 in Mediolanum, 7 in a Lugdunum run) the granaries held food (700 to 5,000 units) while the line read
+  0 months: the figure is stock / one month's food, rounded down. All farms were staffed. Mediolanum had no hunger (1 house, 2 months, asked for
+  market food). Lugdunum had houses without market food all 10 years (up to 42 of 152) with stocked granaries: distribution, not farms.
+- Tried: survival only when the granaries hold nothing (the test the item gives; with stock it is growth and needs idle hands).
+  `full --cities Mediolanum,Tarsus`: Tarsus unchanged; Mediolanum 7,435 people (-145, -1.9%), treasury -1,176 (-4,195), lowest -2,950, one
+  district finished instead of two. Both keep conditions failed, so the code is reverted.
+- Why it got worse (read from the decisions, not tested): the money no longer spent on farms went to markets and libraries early on.
