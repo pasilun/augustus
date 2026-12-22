@@ -66,7 +66,32 @@ The same results, byte for byte: `history.jsonl`, `decisions.jsonl` and `actions
 - [x] S6 Dry runs by `fork()` instead of save and reload (Patrik, 22 December). Result: faster, not identical, so reload stays the default and
   `FORK_DRY_RUN=fork` turns the fork on. Numbers in FORK.md "10.1 S6".
 
+## Second round: one game as fast as it can go (Patrik, 22 December: "iterate until ms")
+
+**Question: how fast can one 10-year game of Mediolanum be, with the same results?** Now 142 s with forked dry runs. The game engine alone is estimated at
+about 18 s (0.15 s a month, measured on another machine), so most of the time is around the engine, not in it. A game is 96,000 steps of the whole city
+(120 months x 800); under one second would mean about 10 microseconds a step, against roughly 190 today. That is not in reach with the real engine.
+
+Goals, in order: **30 s**, then **the engine alone** (S9), then what tuning the engine gives. One task a session, at most 5 minutes (PLAN.md, working rule 5).
+Do S7 first (fork as the default), since it changes the results. After S7 every change has to give byte-identical `history.jsonl`, `decisions.jsonl` and `actions.jsonl`.
+
+- [ ] S8 *Measure.* `C3_PROFILE=1`: `loop.c3` adds up seconds and calls by tool and screen, and the rest is Python's own time, split with `cProfile`. Mediolanum, 2 years,
+  alone on the machine. Table below, largest first. Fix nothing.
+- [ ] S9 *Measure.* The floor: Mediolanum, 2 years, with no autopilot and no calls but `advance`. Seconds a month, and `perf` for the ten most expensive functions, if it is
+  installed. Table below. Fix nothing.
+- [ ] S10 and on *Code.* The largest line of S8, one a task: reuse instead of asking again (map scan, site search), one answer for the whole map instead of 16 pieces, faster
+  Python where it searches. Measure on Mediolanum, 2 years; write seconds before and after below. Then the next largest line.
+- [ ] Last *Code.* The engine: compiler settings only (`-O3 -march=native`, LTO, PGO), one at a time. Only when S9 is more than half of what is left. No change to the engine's
+  code without Patrik.
+
+**Stop and report when** a goal is reached, when two code tasks in a row give under 10%, or after six code tasks. Then back to step 10 in PLAN.md.
+
+| Task | Mediolanum, 2 years, s | 10 years, s | What gave it |
+|---|---|---|---|
+
 ## Not now
 
 - Fewer cities, fewer years or fewer starts: faster, but it makes the verdict weaker, and noise is the bigger problem. Only Patrik decides that.
 - Stopping a round early when an item is clearly worse: worth a look when the noise after 10.1 is known.
+- A simplified city model that plays 10 years in milliseconds (people, goods and money by month, no walkers). It could sort out bad ideas fast, but it can't show whether
+  pottery reaches a house, which is what step 10 is about, and it has to be checked against the real engine all the time. Only if the goals above are not enough.
