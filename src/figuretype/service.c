@@ -248,6 +248,9 @@ void figure_tavern_action(figure *f)
 
 static int fight_plague(figure *f, int force)
 {
+    if (!building_plague_possible) {
+        return 0;
+    }
     int building_with_plague_id = 0;
 
     // Find in houses
@@ -292,6 +295,7 @@ static int fight_plague(figure *f, int force)
 
     // No plague in buildings
     if (!building_with_plague_id) {
+        building_plague_possible = 0;
         return 0;
     }
 

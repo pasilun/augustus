@@ -158,6 +158,7 @@ Keep this list short; every line here is a potential merge conflict.
 | `src/game/game.c` | `fork_init()` at the end of `game_pre_init()`, once the game files have loaded (opened from Finder, Augustus tries several folders first, and the fork must read `keys.json` from the right one); `fork_on_frame()` at the end of `game_run()`; `fork_shutdown()` in `game_exit()` |
 | `src/game/tick.c` | `fork_on_month_end()` in `advance_month()`, after ratings and before the monthly autosave. S22: under `FORK_SIMULATE` the monthly water picture update is skipped (loading a save redoes it) |
 | `src/window/video.c`, `src/sound/speech.c`, `src/sound/effect.c` | S16: under `FORK_SIMULATE` no video or speech file is looked for (a won city did it on every step, 78% of samples in S15); the windows follow one another as before. S21: the same for sound effects (the prefect's fire splash asked on every step) |
+| `src/building/building.c`, `.h`, `state.c`, `destruction.c`, `src/city/health.c`, `src/figuretype/service.c` | S23: `building_plague_possible`, false only after a doctor's search found no plague, set wherever `has_plague` can become 1 (and on type change or undo); while false `fight_plague` skips the search. All play, same results |
 | `src/game/file.c` | `fork_new_game()` in `clear_scenario_data()` |
 | `src/platform/SDL2/augustus.c` | after `game_init()`: run `fork_selftest_run()` if `FORK_SELFTEST` is set |
 | `src/game/file_io.c` | write the trailer after the standard save; read it after loading from file or buffer |
