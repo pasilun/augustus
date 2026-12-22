@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import bench
 
 assert bench.pick("full", "") == (bench.BENCH["full"], False, "full")
-assert "Lugdunum" not in bench.BENCH["full"] and len(bench.BENCH["full"]) == 5
+assert "Lugdunum" not in bench.BENCH["full"] and len(bench.BENCH["full"]) == 4 and "Mediolanum" not in bench.BENCH["full"]
 assert bench.pick("full", "Tarsus, Mediolanum") == (["Tarsus", "Mediolanum"], True, "full-Tarsus+Mediolanum")
 assert bench.pick("full", "Lugdunum")[1]
 assert not bench.pick("quick", "Valentia,Tarsus")[1]

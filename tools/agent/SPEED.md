@@ -22,6 +22,9 @@ Asked for by Patrik on 22 December. Part of 10.1 in PLAN.md (it only changes the
   city; about 0.07 s), the simulated months (about 0.15 s each, more in a big city), the map scan (16 calls a time; each quarter once for the ledger and
   again for the districts), and the search for district sites in Python.
 
+**22 December, Patrik:** Mediolanum (11-12) is left out of the rounds for now. A round is 4 cities x 3 starts = 12 games. Step 10's marks were set on
+five cities and are not changed.
+
 ## Rule for every change
 
 The same results, byte for byte: `history.jsonl`, `decisions.jsonl` and `actions.jsonl` of a run before and after are equal (`cmp`). Check Mediolanum and Syracusae,

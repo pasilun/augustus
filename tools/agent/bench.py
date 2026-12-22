@@ -2,7 +2,7 @@
 """bench.py quick|full|unit [--runs N] [--baseline] [--cities A,B] [--years N] [--jobs N] [--flags "..."]: the one test command; it waits and prints a few lines.
   unit   the Python tests (seconds)
   quick  Tarsus and Valentia, 3 years: after every change
-  full   the five bench saves, 10 years: once, when a batch of changes is in (logged in bench-log.txt)
+  full   the four bench saves (Mediolanum is left out for now), 10 years: once, when a batch of changes is in (logged in bench-log.txt)
 --cities plays those saves instead (any of SAVES, Lugdunum too): own baseline, no GROWTH/TOTAL line, nothing in bench-log.txt.
 A full run prints the scoreboard: per city and in total people, city quality (people x level / 1000; both averaged over the last
 12 months, "a>b" from the first month), books (net of the last three years the ledger saw), unemployment, lowest treasury.
@@ -18,7 +18,8 @@ OUT = os.environ.get("C3_OUT", "/tmp/nm")
 SAVES = {"Tarsus": "Tarsus 18-12-26 20-36.svx", "Valentia": "Valentia 20-12-26 13-34.svx", "Lugdunum": "Lugdunum 16-12-26 21-28.svx",
          "Mediolanum": "Mediolanum 11-12-26 11-23.svx", "Syracusae": "Syracusae 03-12-26 21-40.svx",
          "Mediolanum0912": "Mediolanum 09-12-26 18-22.svx"}
-BENCH = {"quick": ["Tarsus", "Valentia"], "full": ["Tarsus", "Valentia", "Mediolanum", "Syracusae", "Mediolanum0912"]}
+BENCH = {"quick": ["Tarsus", "Valentia"], "full": ["Tarsus", "Valentia", "Syracusae", "Mediolanum0912"]}
+# Mediolanum (11-12) is left out of full for now (Patrik, 22 December): its games were the longest of a round.
 ORDER = ["Lugdunum", "Mediolanum", "Valentia", "Mediolanum0912", "Tarsus", "Syracusae"]   # longest game first (SPEED.md)
 STALL = 120            # seconds without a new game month: the run hangs
 NOISE = 14.1           # total city quality: the largest difference between runs that should not differ (FORK.md "9.2")
