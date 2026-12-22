@@ -148,7 +148,7 @@ count as success, so a district may go on without water; (b) a houses stage that
 year the market/temple stage can be blocked by payback, and safety waits behind it; (d) `first_of` (forum) stops at the first "not
 built", since that text contains "built". Items 8.8-8.13 come before 8.7 is run again; no bench until they are ticked.
 
-- [ ] 8.8 Diagnose s11, no code changes (run r11 = the same code, rerun for its logs): the cause of the debt run and of Mediolanum's
+- [x] 8.8 Diagnose s11, no code changes (run r11 = the same code, rerun for its logs): the cause of the debt run and of Mediolanum's
   -6%, with months and ledger figures; what became of the districts that were not abandoned; counted reasons for abandoned and
   rejected ones. A short summary in FORK.md. If the cause is outside 8.9-8.12, stop and report.
 - [ ] 8.9 One function reads the game's reply per order: ok, refused or no money. Refused includes "not built", "nothing was placed",
@@ -162,6 +162,9 @@ built", since that text contains "built". Items 8.8-8.13 come before 8.7 is run 
 - [ ] 8.13 Smoke run, Tarsus and Valentia, 3 years: districts planned, finished and abandoned, people before and after. Pass: no
   district abandoned after paying, at least one finished in each. Then 8.7 again as s12 with the same saves and pass marks, and a
   per-run summary (yearly people, treasury, districts, top rejection reasons) committed for review.
+  8.8 result (FORK.md "8.8: why s11 failed"): causes outside 8.9-8.12 were found, so work stops here for Patrik. Proposed order, waiting
+  for his go: (1) aqueducts through the game's drag-a-reservoir tool from every reservoir; (2) `hold` no longer stops upkeep; (3) 8.9;
+  (4) 8.10 and 8.11; (5) find why finished districts add few people; (6) 8.13. 8.12 moves to "Ideas, not now" (not seen in the bench).
 
 ## Step 9: regret [ ]
 

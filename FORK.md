@@ -2596,3 +2596,25 @@ Items 8.1-8.6 are built and unit-tested (land survey, district planner and hand,
 Mediolanum -6%, criteria 20 of 30 (s9 22), one run into debt, no collapse. Two faults seen: a district whose aqueduct is
 refused is abandoned after its reservoir and roads are paid (26 of 37 planned), and `hands.groups` skips the "WILL DECLINE"
 lines. Not verified: that fixing them reaches the pass mark. Farm hand and villa role were not exercised enough to judge.
+
+### 8.8: why s11 failed (22 December)
+
+Same code rerun as r11 for its logs: people 29,187 to 31,465, `TOTAL criteria met 20 over 6 runs; runs that went into debt: 3; collapsed (people under half the start, scored 0): 0`.
+It does not equal s11 (31,088, one debt run); cause unknown. Two 2-year repeats on this machine matched r11 exactly (Tarsus, Lugdunum),
+so compare benches only on one machine and build.
+
+- **Aqueducts never work (27 of 27 refused).** `aqueduct_line` (plays.c) tries one start tile beside the one nearest reservoir. On Tarsus
+  that reservoir (56,94) is boxed in by buildings and roads. Laying the aqueduct before the new reservoir fails the same way, so order is not
+  the cause. Throwaway prototype, not committed: the game's own `BUILDING_DRAGGABLE_RESERVOIR` from every reservoir, cheapest first, placed
+  24 of 32 dry districts in the dry run (Tarsus 6/12, Valentia 8/9, Mediolanum0912 3/3, Syracusae 7/8; 224-2,280 Dn). Not verified: that
+  the new reservoirs fill.
+- **The autopilot stops managing a city that meets its targets** (`hold` in loop.py): no goods-chain repair, services, farms, industry, tax
+  or districts in such a quarter. Mediolanum lost 6% to a pottery shortage (houses waiting for pottery 41 to 124, months 108-120); that
+  `hold` caused it is likely, not proven.
+- **Finished districts add few people.** Valentia built six (176 lots) for +585 people while house level fell 9.32 to 8.44, with no one
+  unemployed and entertainment up to 368 workers short. Cause not established.
+- **Debt:** Tarsus likely from paid-for abandoned districts (2,676 Dn); Lugdunum a chronic deficit from the start; Mediolanum0912 falling
+  tax and exports after a weapons demand cut, with 18% unemployed.
+- **Markets refused on three Mediolanum0912 districts counted as built.** An unaffordable open district also blocks every later one
+  (Lugdunum 35 quarters).
+- Of the review's faults, (a) is confirmed for markets only; (b), (c) and (d) are real in the code but did not occur in this bench.
