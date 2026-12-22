@@ -223,7 +223,7 @@ def run(a):
         cands += hands.curse(new, tre, look)
         if m % 3 == 0 or any(x["kind"] == "invasion" for x in new):
             cands += hands.defence(look("scenario"), new, hs.get("year", 0), hs.get("month", 0), lab_t, look("housing"), look("military"))
-        led_h = ledger.for_arbiter(last_row, tre) if last_row else {"treasury": tre, "unemployed": int(un[1]) if un else 0, "last_net": None}
+        led_h = ledger.for_arbiter(last_row, tre, DIRECTIVE) if last_row else {"treasury": tre, "unemployed": int(un[1]) if un else 0, "last_net": None}
         if un:
             led_h["unemployed"] = int(un[1])   # this month's labour screen is newer than the quarter's row
         Dq = DIRECTIVE
@@ -238,7 +238,7 @@ def run(a):
                 decl.write(json.dumps({**arbiter.log_line(q, led_h, dec), "month": m}) + "\n"); decl.flush()
         else:
             # quarterly: the ledger row, then one arbiter call over every hand
-            last_row = ledger.row(m, look("ratings"), look("finance"), look("housing"), msgs, pend_new, lab_t, look("religion"), look("risk"), look("scenario"), scan_map(env, 0, 162, 40)); ledger.append(led, last_row); pend_new = []
+            last_row = ledger.row(m, look("ratings"), look("finance"), look("housing"), msgs, pend_new, lab_t, look("religion"), look("risk"), look("scenario"), scan_map(env, 0, 162, 40), look("population")); ledger.append(led, last_row); pend_new = []
             hold = won(env, tg)
             if a.diag and m % 12 == 0:
                 with open(os.path.join(a.dir, "diag-year%d.txt" % (m // 12)), "w") as df:
@@ -250,7 +250,7 @@ def run(a):
             keep = max(a.reserve, DIRECTIVE["reserve_dn"])          # for problems; the arbiter judges the rest by payback
             can = tre_hist[-1] > keep and (len(tre_hist) < 5 or tre_hist[-1] >= tre_hist[-5] - 300) and (not bk or bk[2] >= -300)
             budget = 3 if (can and bk and bk[2] > 0 and tre_hist[-1] > dyn + 2000) else a.per_quarter
-            led_h = ledger.for_arbiter(last_row, tre)
+            led_h = ledger.for_arbiter(last_row, tre, DIRECTIVE)
             if un:
                 led_h["unemployed"] = int(un[1])
             led_h["cushion"] = dyn

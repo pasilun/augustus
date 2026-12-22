@@ -1,0 +1,12 @@
+Risks (what the fire and damage overlays show, worst first):
+Fire risk: 0 buildings building up, 0 URGENT (fire at 100, urgent at 70). Fix: a prefecture on a road among them (30 Dn, 6 workers; its walker resets the risk of what it passes).
+Damage: 9 buildings building up, 4 URGENT (collapse at 200, urgent at 140). Fix: an engineers_post on a road among them (30 Dn, 5 workers; its walker resets the risk of what it passes).
+- URGENT Academy at (67,107): 196
+- URGENT School at (71,102): 193
+- URGENT Library at (70,107): 188
+- URGENT Hospital at (68,103): 187
+- Wheat at (100,60): 80
+- Vegetables at (106,60): 78
+- Wheat at (103,56): 77
+- Wheat at (103,60): 77
+- Wheat at (106,56): 76

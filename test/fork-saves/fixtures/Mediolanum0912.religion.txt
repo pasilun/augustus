@@ -1,0 +1,8 @@
+Religion advisor:
+- Advice: Neptune protects sailors and their ships from the perils of the seas. Displease him, and you risk the lives of sea merchants and fishermen.
+- Ceres: mood 79/100, coverage 91%, wrath bolts 0, 24 months since a festival.
+- Neptune: mood 27/100, coverage 80%, wrath bolts 11, 224 months since a festival.
+- Mercury: mood 100/100, coverage 100%, wrath bolts 0, 184 months since a festival.
+- Mars: mood 100/100, coverage 100%, wrath bolts 0, 12 months since a festival.
+- Venus: mood 72/100, coverage 100%, wrath bolts 0, 224 months since a festival.
+- Festivals: The memory of the earlier festival is fading from people's minds.

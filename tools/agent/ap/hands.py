@@ -11,7 +11,7 @@ def labour(text):
     for name, state, need, have in re.findall(r"^- ([A-Za-z &/]+?): (priority|no priority), need (\d+), have (\d+)", text, re.M):
         if name in CRITICAL and state == "no priority" and int(need) > int(have):
             out.append(Cand("labour priority %s (%s of %s)" % (name, have, need), "survival", 0, 0, 10.0,
-                            [{"do": "labour", "sector": CRITICAL[name], "priority": 2}]))
+                            [{"do": "labour", "sector": CRITICAL[name], "priority": 2}], supplies="services"))
     return out
 def gods(text, yearly=False, treasury=None, yearly_reserve=1200, months_since_limit=12):
     """Festivals (survival). A god's mood falls with the months since its last festival and a low mood gathers wrath (Ceres' wrath
@@ -25,13 +25,13 @@ def gods(text, yearly=False, treasury=None, yearly_reserve=1200, months_since_li
     for mood, god, months, bolts in sorted(gods):
         if mood < 40 or (mood < 55 and months >= months_since_limit):
             out.append(Cand("festival %s (mood %d)" % (god, mood), "survival", 250, 0, 100.0 - mood,
-                            [{"do": "festival", "god": god.lower(), "size": "small"}]))
+                            [{"do": "festival", "god": god.lower(), "size": "small"}], supplies="services"))
             seen.add(god)
     if yearly and gods and (treasury is None or treasury >= yearly_reserve):
         mood, god, months, bolts = min(gods)
         if god not in seen and not (mood >= 75 and bolts == 0 and months < 24):
             out.append(Cand("festival %s (yearly, mood %d)" % (god, mood), "survival", 250, 0, 100.0 - mood,
-                            [{"do": "festival", "god": god.lower(), "size": "small"}]))
+                            [{"do": "festival", "god": god.lower(), "size": "small"}], supplies="services"))
     return out
 GIFT_SIZES = ("lavish", "generous", "modest")
 def favour(fav, target, month, last_gift, gifts=True):
@@ -48,7 +48,7 @@ def favour(fav, target, month, last_gift, gifts=True):
         why = "yearly"
     if not why:
         return []
-    return [Cand("gift (favour %d, %s)" % (fav, why), "survival", 0, 0, 100.0 - fav, [{"do": "gift_best"}])]
+    return [Cand("gift (favour %d, %s)" % (fav, why), "survival", 0, 0, 100.0 - fav, [{"do": "gift_best"}], supplies="favour")]
 CHAINS = {"Pottery": ("clay_pit", "pottery_workshop"), "Oil": ("olives_farm", "oil_workshop"),
           "Furniture": (None, "furniture_workshop"), "Weapons": ("iron_mine", "weapons_workshop")}
 def _site(look, name):
@@ -73,7 +73,7 @@ def chains(look, tried):
                 xy = _site(look, b)
                 if xy:
                     out.append(Cand("chain %s: %s at (%d,%d)" % (m[1], b, xy[0], xy[1]), "growth", 60, 0, 5.0,
-                                    [{"do": "build", "what": b, "x": xy[0], "y": xy[1]}], key=(m[1], b)))
+                                    [{"do": "build", "what": b, "x": xy[0], "y": xy[1]}], key=(m[1], b), supplies="jobs"))
     return out
 FLOOR_GOODS = ("pottery", "furniture", "oil", "wine")
 def exports(look, floor_months=2):
@@ -91,7 +91,7 @@ def exports(look, floor_months=2):
         used = int(u[-1][2]) if u else 0
         floor = max(2, -(-used * floor_months // 12))
         out.append(Cand("export floor %s: keep %d (used %d this year)" % (g[1], floor, used), "gating", 0, 0, 3.0,
-                        [{"do": "trade", "good": g[1].lower(), "set": "export", "amount": floor}]))
+                        [{"do": "trade", "good": g[1].lower(), "set": "export", "amount": floor}], supplies="money"))
     return out
 def imports(look, last_net, treasury, reserve=1500):
     """A raw material the land lacks, which a route sells, with workshops idle for lack of it (growth): import 15 loads a year.
@@ -108,7 +108,7 @@ def imports(look, last_net, treasury, reserve=1500):
     if not best:
         return []
     return [Cand("import %s (%d workshops idle)" % (best[1], best[0]), "growth", 100, 0, float(best[0]),
-                 [{"do": "trade", "good": best[1], "set": "import", "amount": 15}])]
+                 [{"do": "trade", "good": best[1], "set": "import", "amount": 15}], supplies="jobs")]
 def resident_earns(finance, labour, people):
     """What one more resident brings in a year, from last year's books: their tax less their share of the imports."""
     tax = re.search(r"Last year: income taxes (\d+)", finance)
@@ -142,7 +142,7 @@ def district(look, scan, state, mood):
     stage = plan["stages"][state["stage"]]
     cls = "safety" if stage["name"] == "safety" else "growth"      # a built block is not left unguarded after a loss year
     return [Cand("district %s: %s" % (plan["id"], stage["name"]), cls, 0, 0, 10.0, stage["orders"],
-                 key=("district", plan["id"], state["stage"]), earns=state.get("earns", 0))]
+                 key=("district", plan["id"], state["stage"]), earns=state.get("earns", 0), supplies="housing")]
 def district_done(state, reply):
     """After a stage was carried out: go on to the next. Short of money: try again next quarter. A first stage that laid no
     road or water gives the district up and keeps off its land."""
@@ -204,7 +204,7 @@ def farms(look, state, q, district_plan=None):
             x1, y1, x2, y2 = district_plan["box"]
             orders.append(_reach("granary", (x1 + x2) // 2, (y1 + y2) // 2))
         return [Cand("farms: %d %s (food %s months)" % (len(found), farm, months[1]), "survival" if empty else "growth", 0, 0, 20.0,
-                     orders, key=("farms", q))]
+                     orders, key=("farms", q), supplies="food")]
     return []
 # a workshop makes about 40/100 of a load a month (resource.c production_per_month); what Rome's partners pay per load
 EXPORT_PRICE = {"Pottery": 140, "Furniture": 150, "Oil": 140, "Wine": 160, "Weapons": 180}
@@ -247,7 +247,7 @@ def industry(look, state, q, lots=()):
             orders.append({"do": "trade", "good": good.lower(), "set": "export", "amount": 4})
         earns = len(sites) * LOADS_A_YEAR * EXPORT_PRICE[good] if sells else 0
         return [Cand("industry %s: %d workshops, %s%% unemployed" % (good, len(sites), un[2]), "growth", 0, 0, float(un[2]),
-                     orders, key=("industry", q), earns=earns)]
+                     orders, key=("industry", q), earns=earns, supplies="jobs")]
     return []
 NEEDS = [  # (text in the group's description, buildings to try in order)
     ("religious", ["temple_ceres", "temple_venus", "temple_mercury", "temple_mars", "temple_neptune"]),
@@ -286,7 +286,7 @@ def _want(people, key, opts, xys, kind, tried, banned, q, m):
         return None
     cls = "growth" if kind == "culture" else "gating"
     return Cand("%s %s@%d,%d" % (kind, opts[0], live[0][0], live[0][1]), cls, 60, 0, float(people),
-                [{"do": "want", "key": key, "kind": kind, "opts": list(opts), "xys": live, "people": people}])
+                [{"do": "want", "key": key, "kind": kind, "opts": list(opts), "xys": live, "people": people}], supplies="services")
 def services(housing_text, tried, banned, q, m, ent=True):
     """What the largest stuck housing groups wait for (gating): temple, baths, school, library, academy, barber, doctor,
     hospital, amphitheater, theater, market, well, fountain from NEEDS; groups that want entertainment get the bundle
@@ -335,7 +335,7 @@ def tax(finance_text, mood, tax_max=10, tax_mood_min=70, old_tax=True):
     if rate >= tax_max or mood < tax_mood_min or not (old_tax or reg >= 90):
         return []
     return [Cand("tax %d -> %d (net %s, %d%% registered, mood %d)" % (rate, rate + 1, net[1], reg, mood), "gating", 0, 0, 2.0,
-                 [{"do": "tax", "value": rate + 1}])]
+                 [{"do": "tax", "value": rate + 1}], supplies="money")]
 def forum(finance_text, look, scan):
     """Forum (gating): a loss year with under 90% of people registered for tax and 8 or more houses no collector reaches (the tax
     overlay shows 0): a forum on the nearest of 3 plots with a road beside it to the most crowded uncovered spot. The order
@@ -358,7 +358,7 @@ def forum(finance_text, look, scan):
         return []
     plots = sorted(cand)[:3]
     return [Cand("forum near (%d,%d), %d houses uncovered" % (ax, ay, len(zeros)), "gating", 100, 0, float(len(zeros)),
-                 [{"do": "first_of", "orders": [{"do": "build", "what": "forum", "x": x, "y": y} for _, x, y in plots]}])]
+                 [{"do": "first_of", "orders": [{"do": "build", "what": "forum", "x": x, "y": y} for _, x, y in plots]}], supplies="money")]
 def fire_collapse(look, tried, q, treasury):
     """Fire and collapse (safety). From `look risk`: a prefecture beside the worst building whose fire risk is URGENT or at 60% or
     more of the limit (100), an engineers post for damage likewise (limit 200). One building per kind per call; a 10x10 block
@@ -379,7 +379,7 @@ def fire_collapse(look, tried, q, treasury):
                 continue
             out.append(Cand("%s beside %s at (%d,%d), risk %s" % (b, m[2], x, y, m[5]), "safety", 30, 6 if b == "prefecture" else 5,
                             float(m[5]) / limit * 10, [{"do": "build", "type": b, "x": x, "y": y, "reach": True}],
-                            key=("safety", b, x // 10, y // 10)))
+                            key=("safety", b, x // 10, y // 10), supplies="services"))
             break
     return out
 WRATH = {41: "ceres", 42: "neptune", 43: "mercury", 44: "mars", 45: "venus", 81: "neptune", 82: "mars"}
@@ -397,12 +397,12 @@ def curse(new_messages, treasury, look=None):
         seen.add(god)
         size = "large" if treasury >= 2000 else "small"
         out.append(Cand("wrath of %s: %s festival" % (god, size), "survival", 500 if size == "large" else 250, 0, 200.0,
-                        [{"do": "festival", "god": god, "size": size}]))
+                        [{"do": "festival", "god": god, "size": size}], supplies="services"))
         if god == "ceres" and look is not None:
             out += food(look, treasury, reserve=500)
         elif god in ("mercury", "neptune", "mars"):
             out.append(Cand("ALERT wrath of %s: no repair order exists (%s)" % (god, {"mercury": "stores lose goods", "neptune": "ships sink", "mars": "legions cursed"}[god]),
-                            "survival", 0, 0, 1.0, []))
+                            "survival", 0, 0, 1.0, [], supplies="services"))
     return out
 INVASION_MSGS = {22, 23, 26, 27, 114}
 def defence(scenario_text, new_messages, year, month, labour_text, housing_text, military_text=""):
@@ -421,12 +421,12 @@ def defence(scenario_text, new_messages, year, month, labour_text, housing_text,
     why = ("invasion of up to %d soldiers in %d months" % (due[0][1], due[0][0])) if due else msgs[0]["name"]
     out = []
     if not re.search(r"- Military: priority", labour_text):
-        out.append(Cand("defence (%s): military labour priority" % why, "survival", 0, 0, 100.0, [{"do": "labour", "sector": "military", "priority": 2}]))
+        out.append(Cand("defence (%s): military labour priority" % why, "survival", 0, 0, 100.0, [{"do": "labour", "sector": "military", "priority": 2}], supplies="peace"))
     tw = re.search(r"(\d+) towers", military_text)
     gs = [g for g in sorted(groups(housing_text), key=lambda g: -g["people"]) if g["xy"]]
     if gs and not (tw and int(tw[1]) >= 2):
         x, y = gs[0]["xy"][0]
-        out.append(Cand("defence (%s): tower at (%d,%d)" % (why, x, y), "survival", 150, 6, 50.0, [{"do": "build", "type": "tower", "x": x, "y": y, "reach": True}]))
+        out.append(Cand("defence (%s): tower at (%d,%d)" % (why, x, y), "survival", 150, 6, 50.0, [{"do": "build", "type": "tower", "x": x, "y": y, "reach": True}], supplies="peace"))
     return out
 def crime(overlay_text, x0=0, y0=0):
     """The house with the highest crime risk (5 or more) gets a prefecture beside it (safety)."""
@@ -438,7 +438,7 @@ def crime(overlay_text, x0=0, y0=0):
     if not best:
         return []
     return [Cand("prefecture for crime %d at (%d,%d)" % best, "safety", 30, 6, float(best[0]),
-                 [{"do": "build", "type": "prefecture", "x": best[1], "y": best[2], "reach": True}])]
+                 [{"do": "build", "type": "prefecture", "x": best[1], "y": best[2], "reach": True}], supplies="peace")]
 def health(text, sickness_messages, grp_xy):
     """Sickness messages in the quarter and a health advice about baths or clinics: build one beside the largest house group (safety)."""
     out = []
@@ -450,7 +450,7 @@ def health(text, sickness_messages, grp_xy):
     b = "baths" if "bath" in adv else "doctor" if ("clinic" in adv or "doctor" in adv) else "hospital" if "hospital" in adv else None
     if b:
         out.append(Cand("%s for health %d, %d sickness messages" % (b, h, sickness_messages), "safety", 100, 8, 5.0,
-                        [{"do": "build", "type": b, "x": grp_xy[0], "y": grp_xy[1], "reach": True}]))
+                        [{"do": "build", "type": b, "x": grp_xy[0], "y": grp_xy[1], "reach": True}], supplies="services"))
     return out
 def food(look, treasury, reserve=1500):
     """Food (survival). Only the supply screen's FOOD IS SHORT line counts (the housing line "0 months in store" is also 0 on
@@ -465,4 +465,4 @@ def food(look, treasury, reserve=1500):
         return []
     g = short.group(1).lower()
     return [Cand("food import %s (food short, farms staffed)" % g, "survival", 0, 0, 50.0,
-                 [{"do": "trade", "good": g, "set": "import", "amount": 15}])]
+                 [{"do": "trade", "good": g, "set": "import", "amount": 15}], supplies="food")]

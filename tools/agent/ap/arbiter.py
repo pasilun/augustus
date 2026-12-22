@@ -14,6 +14,7 @@ class Cand:
     key: tuple = None             # what the loop remembers once this was tried (e.g. a chain step), None if nothing
     earns: float = 0              # Dn a year it brings in (tax of new residents, less their imports)
     hires: int = 0                # workers the dry run says it employs: their wages are its running cost
+    supplies: str = ""            # what it gives the city (balance.needs): the class's candidates go by that need
 def annotate(cands, check, limit=12):
     """Fill workers (and cost, when the candidate has none) from the game's dry run: `check(orders)` returns the game's text
     "The plan costs N Dn of T in the treasury and needs W workers". Only build, drag and aqueduct plans are checked, at most `limit` of them;
@@ -47,7 +48,8 @@ def choose(cands, ledger, directive):
     loss_year = ledger.get("last_net") is not None and ledger["last_net"] < 0
     picks, rej, used = [], [], {c: 0 for c in d["class_order"]}
     order = {c: i for i, c in enumerate(d["class_order"])}
-    for c in sorted(cands, key=lambda c: (order.get(c.cls, 99), -(c.gain / max(c.cost, 1)), c.name)):
+    need = ledger.get("needs") or {}        # inside a class, what the city lacks most goes first
+    for c in sorted(cands, key=lambda c: (order.get(c.cls, 99), -need.get(c.supplies, 0), -(c.gain / max(c.cost, 1)), c.name)):
         if c.cls not in order:
             rej.append((c.name, "unknown class")); continue
         if used[c.cls] >= d["max_picks"].get(c.cls, 1):

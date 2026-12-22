@@ -122,11 +122,12 @@ the loop calls the game. Every build plan is checked with the game's dry run (`c
   `hands.chains` keeps only repairs of existing chains. Tests `test_farms`, `test_industry`.
   Built: "falling" is against the same quarter a year before; farms also need 20 idle hands unless no month is left.
   A candidate that earns more than its wages is allowed after a loss year.
-- [ ] 8.5 `ap/balance.py`: `needs(row)` ranks housing, jobs, food, services and money from the ledger row (room, unemployed,
+- [x] 8.5 `ap/balance.py`: `needs(row)` ranks housing, jobs, food, services and money from the ledger row (room, unemployed,
   migration, food months, coverage, net, criteria gaps). Every `Cand` gets a `supplies` tag; the arbiter multiplies `gain` by
   the need it supplies, so the zone the city lacks grows first. This wires `coverage_floor` (a service under the floor is a need)
   and `criterion_weights` (the scorecard weights, not a win target). Tests `tests/test_balance.py` on the six fixtures, written by
   hand: Syracusae jobs first; Tarsus and Valentia housing first; Lugdunum housing and prosperity.
+  Built: inside a class the need decides before gain per cost (a plain multiplier is swamped by cost).
 - [ ] 8.6 House level per district: each district has a role, `insula` or `villa`. `hands.services` does not build what lifts an
   insula district's houses past grand insula; one villa district is allowed when prosperity is the larger gap and
   `allow_villas` is true. Wire `festival_months` (gods hand) and `standing_orders` (orders run every month) or remove them; after

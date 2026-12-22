@@ -1,0 +1,31 @@
+Housing (from each house's info panel): 163 houses, 6536 people; a citizen's average house level 8.30 (0 small tent ... 19 luxury palace). Groups by what the houses need next, those that will decline first, then the cheapest fix:
+Food: 1 months in store; granaries hold Wheat 1596, Vegetables 2098; 64 farms or wharves (64 fully staffed); 162 of 163 houses get 2 or more food types (grand insula needs 2; each extra type adds mood). A route sells: Meat (route open: set an import).
+- WILL DECLINE: 2 houses, 152 people: This house will devolve soon. It has run out of pottery, and its local market has at best an erratic supply.
+  Fix: the city makes Pottery: keep its workshop supplied and a market stocking it.
+  Detail: Pottery: 8 workshops (8 with workers), 2 loads in warehouses, 6 of 16 markets hold it. The chain stops at the first zero: workshop, then warehouse stock, then a market on the same roads as that warehouse. Houses at (146,58) (149,58).
+- WILL DECLINE: 2 houses, 108 people: This house will devolve soon, as it has run out of furniture and its local market has at best an erratic supply.
+  Fix: the city makes Furniture: keep its workshop supplied and a market stocking it.
+  Detail: Furniture: 4 workshops (4 with workers), 0 loads in warehouses, 6 of 16 markets hold it. The chain stops at the first zero: workshop, then warehouse stock, then a market on the same roads as that warehouse. Houses at (132,84) (76,99).
+- 41 houses, 1309 people: This house cannot evolve. It needs supplies of pottery provided to it by its local market before a wealthier class of citizen will move in.
+  Fix: the city makes Pottery: keep its workshop supplied and a market stocking it.
+  Detail: Pottery: 8 workshops (8 with workers), 2 loads in warehouses, 6 of 16 markets hold it. The chain stops at the first zero: workshop, then warehouse stock, then a market on the same roads as that warehouse. Houses at (131,76) (132,75) (133,75) and more.
+- 26 houses, 920 people: This house cannot evolve. It needs supplies of furniture provided to it by its local market before a wealthier class of citizen will move in.
+  Fix: the city makes Furniture: keep its workshop supplied and a market stocking it.
+  Detail: Furniture: 4 workshops (4 with workers), 0 loads in warehouses, 6 of 16 markets hold it. The chain stops at the first zero: workshop, then warehouse stock, then a market on the same roads as that warehouse. Houses at (76,103) (76,95) (76,97) and more.
+- 50 houses, 2367 people: You need to improve the desirability of the local area - perhaps by placing some gardens or plaza, for example.
+  Fix: gardens and plazas around the houses (about 10 tiles); no workshops or farms beside them (about 120 Dn, 0 workers). Houses at (136,75) (137,75) (99,97) and more.
+- 1 houses, 80 people: This house cannot evolve, as it needs a second type of food, supplied from a local market, to encourage wealthier plebes to move in.
+  Fix: a market in reach, stocked from a granary (about 40 Dn, 5 workers). Houses at (79,105).
+- 2 houses, 136 people: This house cannot evolve, as it does not have access to a local bath-house.
+  Fix: a bathhouse in reach (about 50 Dn, 10 workers). Houses at (124,77) (124,79).
+- 1 houses, 84 people: This house cannot evolve, as there is some entertainment to be found in the location, but not enough.
+  Fix: an amphitheater on a road through these houses (+10 points); a second theater adds nothing (about 100 Dn, 12 workers).
+  Detail: These houses have 25 entertainment points on average and need 35. Reached by: theater 1 of 1 houses (10 points), amphitheater 0 (10, or 15 with gladiators: 0), tavern 1 (10-15, needs wine). Houses at (92,96).
+- 17 houses, 706 people: This house cannot evolve, as its access to education needs to be improved by access to a library.
+  Fix: a library in reach (about 75 Dn, 20 workers). Houses at (107,99) (92,98) (80,95) and more.
+- 4 houses, 56 people: This house cannot evolve, as it has no basic educational facilities provided by either a school or a library.
+  Fix: a library in reach (about 75 Dn, 20 workers). Houses at (82,103) (139,75) (139,76) and more.
+- 1 houses, 42 people: This house cannot evolve, as its already excellent access to education needs to be improved by access to an academy.
+  Fix: an academy in reach (about 100 Dn, 30 workers). Houses at (104,101).
+- 12 houses, 476 people: This house cannot evolve, as it effectively has no health provision. It does not have access to a clinic, or a hospital.
+  Fix: a hospital in reach (about 300 Dn, 30 workers). Houses at (140,78) (140,80) (140,82) and more.
