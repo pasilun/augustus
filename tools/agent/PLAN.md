@@ -151,6 +151,17 @@ built", since that text contains "built". Items 8.8-8.13 come before 8.7 is run 
 - [x] 8.8 Diagnose s11, no code changes (run r11 = the same code, rerun for its logs): the cause of the debt run and of Mediolanum's
   -6%, with months and ledger figures; what became of the districts that were not abandoned; counted reasons for abandoned and
   rejected ones. A short summary in FORK.md. If the cause is outside 8.9-8.12, stop and report.
+
+Order approved by Patrik (22 December), after 8.8 (FORK.md "8.8: why s11 failed"). Work top to bottom, whatever the numbers; 8.7 is
+run again only after 8.13 and Patrik's go. 8.12 is parked under "Ideas, not now" (never seen in the bench).
+
+- [ ] 8.14 Aqueducts through the game's own tool: `aqueduct_line` (src/fork/plays.c) uses `BUILDING_DRAGGABLE_RESERVOIR` from every
+  reservoir in use, cheapest first, and lays the new reservoir and its aqueduct in one order; the planner sends that one order instead
+  of reservoir plus aqueduct. The reply says joined or refused, and what it costs. The cost counts: a cheaper dry site wins, and a site
+  whose water costs more than the district is worth is passed over. Test in the game: the new reservoir fills and the fountains give
+  water within a year (not verified by the prototype). `fork_tests` still pass.
+- [ ] 8.15 A city that meets its targets is still managed: `hold` no longer stops chains, services, farms, industry, tax or forum.
+  New districts too, by the same rules as any city (the targets are a scorecard, not the aim). Loop test with a fake game.
 - [ ] 8.9 One function reads the game's reply per order: ok, refused or no money. Refused includes "not built", "nothing was placed",
   "stops short", "does not touch the reservoir", "did not join", "off the map" and "0 of N" (not "10 of 10"). Used by `district_done`,
   `execute` (chains, farms, industry) and `first_of`. Tests with exact strings from `src/fork/*.c`.
@@ -158,13 +169,11 @@ built", since that text contains "built". Items 8.8-8.13 come before 8.7 is run 
   quarter, sites without an aqueduct first. If a paid stage still fails, wait 4 quarters before a new district.
 - [ ] 8.11 A stage advances only if its essential orders succeeded: water for stage 1, at least half the lots for stage 2, the market
   for stage 3. Only the missing orders are retried, twice; then the district is given up and the reason logged.
-- [ ] 8.12 Once houses stand, market/temple and safety are not blocked by payback or a loss year. The reserve still applies.
+- [ ] 8.16 Why finished districts add few people (Valentia: 176 lots, +585 people, house level 9.32 to 8.44). Measure first: per
+  district, people and level of its houses over 3 years, and what the rest of the city lost meanwhile. Report the cause before fixing.
 - [ ] 8.13 Smoke run, Tarsus and Valentia, 3 years: districts planned, finished and abandoned, people before and after. Pass: no
-  district abandoned after paying, at least one finished in each. Then 8.7 again as s12 with the same saves and pass marks, and a
+  district abandoned after paying, at least one finished in each. Then stop and report; after his go, 8.7 again as s12 with the same saves and pass marks, and a
   per-run summary (yearly people, treasury, districts, top rejection reasons) committed for review.
-  8.8 result (FORK.md "8.8: why s11 failed"): causes outside 8.9-8.12 were found, so work stops here for Patrik. Proposed order, waiting
-  for his go: (1) aqueducts through the game's drag-a-reservoir tool from every reservoir; (2) `hold` no longer stops upkeep; (3) 8.9;
-  (4) 8.10 and 8.11; (5) find why finished districts add few people; (6) 8.13. 8.12 moves to "Ideas, not now" (not seen in the bench).
 
 ## Step 9: regret [ ]
 
@@ -197,3 +206,4 @@ built", since that text contains "built". Items 8.8-8.13 come before 8.7 is run 
 - Tarsus loss year after the first district: checked in 8.4, a one-off (next year +1,350; wheat import already set).
 - A district whose aqueduct is refused is abandoned after its reservoir and roads are paid, and another starts next quarter (four in a row on the Tarsus 3-year smoke). Dry-run the water first and pause after a failure.
 - `hands.groups` does not read the "WILL DECLINE" lines, so no hand serves houses that are about to fall (found in 8.6).
+- (was 8.12) Once houses stand, market/temple and safety are not blocked by payback or a loss year. The reserve still applies.
