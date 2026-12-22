@@ -112,6 +112,14 @@ def _fits(grid, d, need_range):
     return not any(_near(grid, p, INDUSTRY, AWAY - 1) for p in d["lots"])
 
 
+def _need(tpl, turned, need_range):
+    """What a placement needs under each of its tiles, as (dx, dy, letters allowed): _fits' tile tests, without building the placement."""
+    d = _place(tpl, 0, 0, turned)
+    cells = [(p, FREE + ROADS) for p in d["road"]] + [(p, FREE) for p in d["lots"]]
+    cells += [(p, FREE) for c in d["services"].values() for p in c] + [(p, "," if need_range else FREE) for p in d["fountains"]]
+    return [(p[0], p[1], ok) for p, ok in cells]
+
+
 def _find(grid, inner, area, need_range, max_connect, taken, ok=None):
     """The best placement of one size: the shortest connecting road, then nearest to houses."""
     houses = [p for p, ch in grid.items() if ch in "hHg"]
@@ -125,8 +133,16 @@ def _find(grid, inner, area, need_range, max_connect, taken, ok=None):
         origins = sorted(grid, key=lambda p: (p[1], p[0]))
     tpl, best = template(inner), None
     for turned in (False, True):
+        need = _need(tpl, turned, need_range)
         for x0, y0 in origins:
             if grid.get((x0, y0), " ") not in FREE + ROADS:
+                continue
+            for dx, dy, fits in need:
+                if grid.get((x0 + dx, y0 + dy), " ") not in fits:
+                    break
+            else:
+                fits = None
+            if fits is not None:
                 continue
             d = _place(tpl, x0, y0, turned)
             if not _fits(grid, d, need_range) or (taken and any(p in taken for p in d["lots"] + d["road"])):

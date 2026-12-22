@@ -94,8 +94,13 @@ Do S7 first (fork as the default), since it changes the results. After S7 every 
   grid instead, updated in the swaps, the pop and the insert. Same place found, same order. (b) `valid_offset`: test `determined` before calling `map_grid_is_valid_offset`.
 - [-] S12 (skipped: S9) *Engine, results unchanged.* Only if path finding is still over 30%: remember finished searches. Same start, goal, directions and kind of walker, and no change in
   `terrain_land_citizen` since: the same path. Not for enemies, animals or when a fight is on. The counters in `stats` go up as before (they are saved).
-- [ ] S13 *Python.* `land._distances` (a search over the whole map, tile by tile, through a generator) and `planner._find`: about 5 s of the 20. Same answers, faster: flat arrays instead
+- [x] S13 *Python.* `land._distances` (a search over the whole map, tile by tile, through a generator) and `planner._find`: about 5 s of the 20. Same answers, faster: flat arrays instead
   of dictionaries of tuples, or numpy.
+  Result: **kept**. `survey` uses a flat list, `_find` tests a spot's tiles before building the placement. Mediolanum, 2 years, alone: 17.99 and 17.82 s before,
+  15.31 and 14.82 after (16% faster). `history`, `decisions`, `actions` byte-identical, Mediolanum and Syracusae, 2 years (10 years not run).
+  Wall time before the change: `survey` 2.5 s, `_find` 1.5 s.
+
+**The speed round is closed** (S10 and S13 done): no more optimizing, next is 10.2 in PLAN.md.
 
 **Reading the engine (22 December, no run)** pointed at path finding (870 searches a month, counted in the saves). S9 measured it: not a single sample. Measure before the next guess.
 
@@ -106,6 +111,7 @@ Do S7 first (fork as the default), since it changes the results. After S7 every 
 | S8 (measure, forked dry runs) | 20.4 plain, 27.7 under cProfile | 142 (S6) | nothing changed |
 | S14 (image ids remembered) | 20.8 to 17.5 (`advance` alone 16.6 to 12.2) | not measured | `assets.c`; Syracusae 3.1 to 2.2; results byte-identical |
 | S10 (LTO, `-march=native`) | 17.5 to 17.1 (LTO), 16.9 (both) | not measured | nothing kept: under 5% |
+| S13 (Python: `survey`, `_find`) | 17.9 to 15.1 | not measured | `land.py`, `planner.py`; results byte-identical |
 
 S8, the 27.7 s profiled run, largest first. S7 (fork as the default) was not done; `FORK_DRY_RUN=fork` was set by hand.
 
