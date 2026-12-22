@@ -42,6 +42,17 @@ void test_assets(void)
         CHECK(assets_get_image_id("G", buffer) == plain);
         CHECK(lookups == 0); // the second answer came from the table
     }
+    char reused[16]; // the same two pointers, another name each time
+    for (int n = 0; n < 6; n++) {
+        strcpy(reused, names[n % 3]);
+        CHECK(assets_get_image_id("G", reused) == n % 3 + IMAGE_MAIN_ENTRIES);
+    }
+    strcpy(reused, "first");
+    assets_get_image_id("G", reused);
+    forget_ids();
+    lookups = 0;
+    CHECK(assets_get_image_id("G", reused) == IMAGE_MAIN_ENTRIES);
+    CHECK(lookups == 1); // forgotten with the rest
     CHECK(assets_get_image_id("G", "none") == data.roadblock_image_id);
     lookups = 0;
     CHECK(assets_get_image_id("G", "none") == data.roadblock_image_id);

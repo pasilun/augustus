@@ -81,6 +81,7 @@ Do S7 first (fork as the default), since it changes the results. After S7 every 
 - [x] S9 *Measure.* Where the engine's 0.64 s a month go: Mediolanum, 2 years, `advance` only, `perf record -g` (build with `-O3 -g`; without perf: gprof in a build folder of its own).
   Table below: the ten most expensive functions with their share, and the share of `route_queue_from_to` with everything it calls. Fix nothing. **Under 30% for that one:
   the reading below is wrong; skip S11 and S12, and report what is on top instead.**
+- [x] S24 *Engine, results unchanged (Patrik, 22 December).* A table by the two text pointers in front of S14's, in `assets.c`. Kept, see the table.
 - [x] S14 *Engine, results unchanged. Next, before S10 (Patrik, 22 December).* `assets_get_image_id` (`src/assets/assets.c`) goes through a group's images one by one, comparing names, on
   every call; the walkers' actions call it on every step (S9: about 60%). Remember the answers: a fixed hash table in `assets.c`, keyed by the *text* of both names (keep copies;
   callers such as `rich_text.c` pass buffers, so never key by pointer), holding the id. Only answers that were found, and never for the group `ASSET_EXTERNAL_FILE_LIST`. When the
@@ -100,7 +101,7 @@ Do S7 first (fork as the default), since it changes the results. After S7 every 
   15.31 and 14.82 after (16% faster). `history`, `decisions`, `actions` byte-identical, Mediolanum and Syracusae, 2 years (10 years not run).
   Wall time before the change: `survey` 2.5 s, `_find` 1.5 s.
 
-**Reopened by Patrik for S20 to S24.** Before that, the speed round was closed (22 December, after S15 to S19, which Patrik asked for): nothing large is left that one task can fix; `advance` is half of a game and flat (S17).
+**Closed again (22 December, after S20 to S24).** Patrik had reopened it for S20 to S24. Nothing large is left that one task can fix; `advance` is half of a game and flat (S17). Gains of a few percent are judged by `perf stat` instructions on the game process, not by wall time. Before that it was closed after S15 to S19, which Patrik asked for.
 The seconds of a full round are not measured since S2. Next is 10.3 in PLAN.md, on Patrik's go.
 
 **Reading the engine (22 December, no run)** pointed at path finding (870 searches a month, counted in the saves). S9 measured it: not a single sample. Measure before the next guess.
@@ -122,6 +123,7 @@ The seconds of a full round are not measured since S2. Next is 10.3 in PLAN.md, 
 | S21 (no sound-effect lookup under `FORK_SIMULATE`) | 2 years, alone, twice: Valentia 4.2/4.2 to 3.9/3.9, Mediolanum0912 2.7/2.7 to 2.7/2.7 | not measured | `effect.c`; 10 years, all four byte-identical. strace of 2 years Valentia after: only `setup` and `ROME4` music names asked, once each, no city ambience |
 | S22 (monthly water update) | built: skipped when nobody plays | Valentia 4.2 to 3.6 s, Mediolanum0912 2.7 to 2.7 s (2 years, twice each) | kept: four cities over 10 years byte-identical. First try (each tile once) stopped: `get_image` in `image_context.c` steps a variant counter on every call, so a player would see other pictures; normal play is unchanged |
 | S23 (doctors skip the plague search while there can be none) | 2 years, alone, three times each: Valentia 3.6 to 3.6 s, Mediolanum0912 2.7 to 2.7 s: too small to see | not measured | kept: four cities over 10 years byte-identical; temporary check beside the old search: 2,351,945 calls, 76,488 with plague, 0 disagreements; **reverted: too small for six upstream files.** `perf` instructions, game only, 2 years, two runs: Valentia 13,689 to 13,549 M (-1.0%), Mediolanum0912 11,162 to 11,014 M (-1.3%), under the 2% rule (cycles 7,837 to 7,946 and 6,742 to 6,287 M) |
+| S24 (image ids found by the two text pointers first, texts still compared) | 2 years, alone, under `perf stat`: Valentia 3.6 s, Mediolanum0912 2.7 s, both runs; 10 years, four side by side: Valentia 22.8, Mediolanum0912 24.6, Tarsus 27.9, Syracusae 7.2 s | not measured | kept: `perf` instructions, game only, 2 years, two runs: Valentia 13,689 to 13,373 M (-2.3%), Mediolanum0912 11,162 to 11,015 M (-1.3%), average -1.8% (rule: 1%); cycles 7,837 to 7,825 and 6,742 to 6,474 M, too noisy to judge; `assets.c` only; results byte-identical |
 
 S8, the 27.7 s profiled run, largest first. S7 (fork as the default) was not done; `FORK_DRY_RUN=fork` was set by hand.
 

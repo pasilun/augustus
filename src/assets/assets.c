@@ -8,6 +8,7 @@
 #include "graphics/renderer.h"
 #include "core/png_read.h"
 
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -28,8 +29,43 @@ static struct {
 } id_cache[ID_SLOTS];
 static int ids_cached;
 
+// In front of it, by the two text pointers: walkers pass the same literals on every step. The texts are still
+// compared, because some callers reuse a buffer for another name.
+#define PTR_SLOTS 256
+static struct {
+    const char *group;
+    const char *image;
+    const char *key; // the text in id_cache
+    int id;
+} ptr_cache[PTR_SLOTS];
+
+static unsigned int ptr_slot(const char *group, const char *image)
+{
+    return (unsigned int) (((uintptr_t) image ^ ((uintptr_t) group >> 4)) % PTR_SLOTS);
+}
+
+static int key_is(const char *key, const char *group, const char *image)
+{
+    while (*group) {
+        if (*key++ != *group++) {
+            return 0;
+        }
+    }
+    return *key == '\n' && strcmp(key + 1, image) == 0;
+}
+
+static void remember_pointers(const char *group, const char *image, int slot)
+{
+    unsigned int i = ptr_slot(group, image);
+    ptr_cache[i].group = group;
+    ptr_cache[i].image = image;
+    ptr_cache[i].key = id_cache[slot].key;
+    ptr_cache[i].id = id_cache[slot].id;
+}
+
 static void forget_ids(void)
 {
+    memset(ptr_cache, 0, sizeof(ptr_cache));
     memset(id_cache, 0, sizeof(id_cache));
     ids_cached = 0;
 }
@@ -286,9 +322,15 @@ int assets_get_image_id(const char *assetlist_name, const char *image_name)
     if (!image_name || !*image_name) {
         return data.roadblock_image_id;
     }
+    unsigned int i = ptr_slot(assetlist_name, image_name);
+    if (ptr_cache[i].image == image_name && ptr_cache[i].group == assetlist_name &&
+        key_is(ptr_cache[i].key, assetlist_name, image_name)) {
+        return ptr_cache[i].id;
+    }
     char key[ID_KEY];
     int slot = id_slot(assetlist_name, image_name, key);
     if (slot >= 0 && id_cache[slot].key[0]) {
+        remember_pointers(assetlist_name, image_name, slot);
         return id_cache[slot].id;
     }
     image_groups *group = group_get_from_name(assetlist_name);
@@ -303,6 +345,7 @@ int assets_get_image_id(const char *assetlist_name, const char *image_name)
                 memcpy(id_cache[slot].key, key, strlen(key) + 1);
                 id_cache[slot].id = img->index + IMAGE_MAIN_ENTRIES;
                 ids_cached++;
+                remember_pointers(assetlist_name, image_name, slot);
             }
             return img->index + IMAGE_MAIN_ENTRIES;
         }

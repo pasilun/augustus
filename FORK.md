@@ -2964,6 +2964,9 @@ Noise = 14.1 (`bench.NOISE`). The autopilot beats leaving it alone on quality by
 - Keyed by the text of both names, found ids only, emptied when images load; test in `test/fork/test_assets.c`.
 - Mediolanum 2 years 20.8 to 17.5 s; history, decisions and actions byte-identical on Mediolanum and Syracusae.
 
+S24: a first table of 256 entries looked up by the two text pointers; it counts only if the stored text still equals
+both given ones (callers reuse buffers). Emptied with the S14 table. 1.8% fewer instructions (SPEED.md).
+
 ## 10.2: `--no-districts`
 
 `autopilot.py --no-districts` starts no new district (`state["closed"]` in `hands._district_stage`); a started one, rebuilds, services, farms and
