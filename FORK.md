@@ -2680,3 +2680,5 @@ About 80% of an autopilot run was waiting: each game call started a Python progr
 start slept 8 seconds. `ap/loop.py` now calls the game from its own process and `agent.c` polls every 0.5 ms while calls keep coming. Valentia alone:
 2 years took 53.7 s before, 3 years take 13.1 s now, with identical history, actions and decisions over 3 years. What is left is the game itself
 (a month about 0.15 s, a dry run about 0.07 s, which saves and reloads the city) and the land survey. `tools/agent/c3` and `driver.py` are unchanged.
+The first version of this lost requests: the game deleted `request.json` after answering, by which time the next request could be there (five of six
+bench runs hung; that s12 is void). It now deletes it before answering; checked with 120,000 calls from six games at once.

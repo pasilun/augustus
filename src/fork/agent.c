@@ -947,8 +947,8 @@ reply:
                 game_time_year());
             append_line("calls.log", line);
         }
+        remove(request); // before the answer: the caller may write its next request the moment it sees one
         respond(out);
-        remove(request);
         free(text);
     }
     return 0;

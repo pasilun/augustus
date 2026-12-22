@@ -2,3 +2,4 @@
 2026-12-21 s10 "--directive /tmp/nm/dir-fc.json" 10 reason: 7.2 fire_collapse on
 2026-12-22 s11 "" 10 reason: step 7
 2026-12-22 r11 "" 10 reason: 8.8: rerun of s11 for its logs, same code
+2026-12-22 s12 "" 10 reason: 8.7 as s12, Patrik's go 22 December
