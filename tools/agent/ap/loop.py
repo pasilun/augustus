@@ -196,7 +196,7 @@ def run(a):
         elif c.key is not None and c.key[0] == "district":
             built += replies.OK in [replies.verdict(x) for x in each]
             hands.district_done(district, each)
-        elif c.key is not None and c.key[0] == "rebuild":
+        elif c.key is not None and c.key[0] in ("rebuild", "posts"):
             built += replies.OK in [replies.verdict(x) for x in each]
         elif c.key is not None and c.key[0] == "statues":
             hands.statues_done(district, c.key[1], each)

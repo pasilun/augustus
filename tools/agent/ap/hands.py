@@ -253,24 +253,36 @@ def district(look, scan, state, mood, directive=None, need=None, check=None, q=0
 
 
 def rebuild(scan, state, q):
-    """Burnt and empty lots of a finished district are cleared and housed again, a few a quarter, and a lost safety post
-    rebuilt; a district still owed its statues waits for them. One district a quarter, taking turns."""
-    done = [p for i, p in state.get("done", {}).items() if i not in state.get("owed", {})]
+    """What a finished district has lost. A lost safety post is rebuilt first (safety: a loss year does not stop it), also
+    while the district is owed statues. Burnt and empty lots are cleared and housed again, a few a quarter (growth), once no
+    statues are owed. For each of the two, one district a quarter, taking turns."""
+    done = list(state.get("done", {}).values())
     if not done:
         return []
     grid = scan()
-    for plan in done[q % len(done):] + done[:q % len(done)]:
-        gone = lambda p: grid.get(p) in ("x", ".", ",")
-        posts = [(n, plan["services"][n][0]) for n in ("prefecture", "engineers_post") if gone(plan["services"][n][0])]
-        lots = sorted((p for p in plan["lots"] if gone(p)), key=lambda p: (grid[p] != "x", p[1], p[0]))[:REBUILD_A_QUARTER]
-        if not lots and not posts:
+    gone = lambda p: grid.get(p) in ("x", ".", ",")
+    clear = lambda ps: [planner._drag("clear", r) for r in planner.rectangles([p for p in ps if grid[p] == "x"])]
+    done = done[q % len(done):] + done[:q % len(done)]
+    out = []
+    for plan in done:
+        posts = [(n, plan["services"][n][0]) for n in ("prefecture", "engineers_post")
+                 if n in plan.get("services", {}) and gone(plan["services"][n][0])]
+        if posts:
+            orders = clear([c for _, c in posts]) + [planner._build(n, c) for n, c in posts]
+            out.append(Cand("district %s: %d safety posts lost" % (plan["id"], len(posts)), "safety", 0, 0, 10.0, orders,
+                            key=("posts", plan["id"]), supplies="services"))
+            break
+    for plan in done:
+        if plan["id"] in state.get("owed", {}):
             continue
-        ruins = [p for p in lots + [c for _, c in posts] if grid[p] == "x"]
-        orders = [planner._drag("clear", r) for r in planner.rectangles(ruins)]
-        orders += [planner._build(n, c) for n, c in posts] + [planner._drag("housing", r) for r in planner.rectangles(lots)]
-        return [Cand("district %s: rebuild %d lots" % (plan["id"], len(lots)), "growth", 0, 0, 10.0, orders,
-                     key=("rebuild", plan["id"]), earns=plan.get("lot_earns", 0) * len(lots), supplies="housing")]
-    return []
+        lots = sorted((p for p in plan["lots"] if gone(p)), key=lambda p: (grid[p] != "x", p[1], p[0]))[:REBUILD_A_QUARTER]
+        if not lots:
+            continue
+        orders = clear(lots) + [planner._drag("housing", r) for r in planner.rectangles(lots)]
+        out.append(Cand("district %s: rebuild %d lots" % (plan["id"], len(lots)), "growth", 0, 0, 10.0, orders,
+                        key=("rebuild", plan["id"]), earns=plan.get("lot_earns", 0) * len(lots), supplies="housing"))
+        break
+    return out
 
 
 def statues_done(state, i, each):
@@ -317,7 +329,10 @@ def _district_stage(look, scan, state, mood, directive, need, check, q):
         why = "stage %s not done in %d quarters" % (name, STUCK)
         if name == "statues":
             state.setdefault("owed", {})[plan["id"]] = (state.get("todo") or plan["stages"][-1]["orders"], state.get("earns", 0))
-        if name in EXTRAS:                    # the district stands; only its posts or statues are missing
+        # houses that stand and lack only their safety posts make a district too: rebuild() looks after it from now on
+        posts_only = name == "houses" and state.get("paid") and state.get("todo") and not essential_failed(
+            plan["stages"][state["stage"]], state["todo"], [replies.MONEY] * len(state["todo"]))
+        if name in EXTRAS or posts_only:      # the district stands; only its posts or statues are missing
             finish(state, plan, why)
         else:
             give_up(state, plan, why)

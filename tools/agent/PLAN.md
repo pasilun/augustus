@@ -236,12 +236,13 @@ item uses. An item whose code is reverted is still one commit: the finding in FO
   without is survival. Measure with `full --cities Mediolanum,Tarsus` (Tarsus had no farm orders, so it should not change). Keep it if
   Mediolanum's treasury rises and people fall by no more than 1% in either city; else revert the code and report.
   Tried and reverted: Mediolanum -145 people (-1.9%), treasury -4,195 to -1,176; Tarsus unchanged (FORK.md "8.21").
-- [ ] 8.22 A finished district's safety posts are always replaced (*seen in code*, three holes in 8.18). (a) `rebuild` skips a district that is owed
+- [x] 8.22 A finished district's safety posts are always replaced (*seen in code*, three holes in 8.18). (a) `rebuild` skips a district that is owed
   statues, also when its prefecture is gone. (b) A lost post alone is class growth with `earns` 0, so a loss year or a break-even city refuses it.
   (c) A houses stage that only lacks its posts for `STUCK` quarters goes to `give_up`: the standing houses are never looked after again.
   Do: lost posts become their own candidate, class safety, offered also while statues are owed; burnt lots stay growth and still wait for
   the statues; in case (c) the district is finished, not given up. Correct the docstrings that still speak of a safety stage. One test for each of
   a, b (through `arbiter.choose` with a loss year) and c. Then `quick`: neither city more than 1% under its baseline in people.
+  Done: `quick` Tarsus 4,943, Valentia 6,879, the same as before the change.
 - [ ] 8.23 A post outside the ring never lands on the district's own new reservoir (*seen in code*: 20 of 389 random maps; the game would refuse the
   post and nothing retries it). `planner._posts_outside` gets the reservoir's 3x3 as used land. Test: over a few hundred seeded random maps with
   water at an edge, no order of a plan shares a tile with another building's. `unit` is enough.

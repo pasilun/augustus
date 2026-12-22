@@ -2822,3 +2822,8 @@ Mediolanum 09-12 +5%.
   `full --cities Mediolanum,Tarsus`: Tarsus unchanged; Mediolanum 7,435 people (-145, -1.9%), treasury -1,176 (-4,195), lowest -2,950, one
   district finished instead of two. Both keep conditions failed, so the code is reverted.
 - Why it got worse (read from the decisions, not tested): the money no longer spent on farms went to markets and libraries early on.
+
+## 8.22: lost safety posts are always replaced
+
+- `rebuild` now offers lost posts on their own (class safety, also while statues are owed or in a loss year); burnt and empty lots stay growth and
+  still wait for owed statues. Houses that only lack their posts after `STUCK` quarters finish the district (its statues are then never built).

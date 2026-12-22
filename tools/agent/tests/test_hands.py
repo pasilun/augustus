@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import os, sys, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from ap import planner, hands
+from ap import planner, hands, arbiter, directive
 class T(unittest.TestCase):
     def test_labour(self):
         t = "- Food Production: no priority, need 122, have 90\n- Industry and Commerce: no priority, need 80, have 10\n- Prefectures: priority, need 36, have 20\n- Water Services: no priority, need 20, have 20"
@@ -114,18 +114,39 @@ class T(unittest.TestCase):
         state = {"done": {"d1": plan}}
         self.assertEqual(hands.rebuild(lambda: grid, state, 0), [])
         grid.update({(x, 1): "x" for x in range(4)}); grid.update({(x, 1): "," for x in range(5, 9)}); grid[(0, 2)] = "x"
-        c = hands.rebuild(lambda: grid, state, 0)[0]
-        area = lambda what: sum(o["x2"] - o["x1"] + 1 for o in c.orders if o.get("what") == what)
-        self.assertEqual((area("housing"), area("clear")), (hands.REBUILD_A_QUARTER, 5))       # 4 lots and the post's ruin
-        self.assertIn("prefecture", [o.get("type") for o in c.orders])
-        state["owed"] = {"d1": ([], 0)}
-        self.assertEqual(hands.rebuild(lambda: grid, state, 0), [])
+        posts, lots_ = hands.rebuild(lambda: grid, state, 0)
+        area = lambda c, what: sum(o["x2"] - o["x1"] + 1 for o in c.orders if o.get("what") == what)
+        self.assertEqual((area(lots_, "housing"), area(lots_, "clear"), area(posts, "clear")), (hands.REBUILD_A_QUARTER, 4, 1))
+        self.assertEqual((posts.cls, lots_.cls), ("safety", "growth"))
+        self.assertIn("prefecture", [o.get("type") for o in posts.orders])
+        state["owed"] = {"d1": ([], 0)}                       # owed statues: the lots wait, a lost post does not
+        c = hands.rebuild(lambda: grid, state, 0)
+        self.assertEqual([x.key for x in c], [("posts", "d1")])
+        self.assertEqual(c[0].orders[-1]["type"], "prefecture")
+    def test_a_lost_post_is_replaced_in_a_loss_year(self):
+        plan = {"id": "d1", "lots": [(0, 1)], "services": {"prefecture": [(0, 2)], "engineers_post": [(1, 2)]}}
+        grid = {(0, 1): "h", (0, 2): ".", (1, 2): "h"}
+        c = hands.rebuild(lambda: grid, {"done": {"d1": plan}}, 0)
+        got = arbiter.choose(c, {"treasury": 0, "unemployed": 0, "last_net": -100, "surplus": -100}, directive.DEFAULT)
+        self.assertEqual([x.key for x in got["picks"]], [("posts", "d1")])
+    def test_houses_that_only_lack_their_posts_are_not_given_up(self):
+        drag = {"do": "drag", "what": "housing", "x1": 0, "y1": 0, "x2": 3, "y2": 3}
+        post = {"do": "build", "type": "prefecture", "x": 5, "y": 5}
+        state = {"plan": {"id": "d1", "lots": [(1, 2)], "road": [], "stages": [{"name": "houses", "orders": [drag, post]}]},
+                 "stage": 0, "taken": set(), "since": 0, "todo": [post], "paid": True}
+        self.assertEqual(hands.district(lambda *x: "", dict, state, 70, q=hands.STUCK), [])
+        self.assertEqual((list(state["done"]), state["plan"], state["taken"] >= {(1, 2)}), (["d1"], None, True))
+        self.assertNotIn("wait_until", state)
+        state = {"plan": {"id": "d2", "lots": [(1, 2)], "road": [], "stages": [{"name": "houses", "orders": [drag, post]}]},
+                 "stage": 0, "taken": set(), "since": 0, "todo": [drag, post], "paid": True}          # no houses: given up
+        hands.district(lambda *x: "", dict, state, 70, q=hands.STUCK)
+        self.assertNotIn("done", state)
     def test_statues_that_could_not_be_paid_stay_owed(self):
         orders = [{"do": "build", "type": "medium_statue", "x": x, "y": 1} for x in (1, 3)]
         state = {"plan": {"id": "d1", "lots": [(1, 2)], "road": [], "stages": [{"name": "statues", "orders": orders}]},
                  "stage": 0, "taken": set(), "since": 0, "earns": 50}
         look = lambda *x: ""
-        self.assertEqual(hands.district(look, None, state, 70, q=hands.STUCK)[0].orders, orders)     # dropped, then owed
+        self.assertEqual(hands.district(look, dict, state, 70, q=hands.STUCK)[0].orders, orders)     # dropped, then owed
         self.assertIsNone(state["plan"])
         hands.statues_done(state, "d1", ["- built medium_statue at (1,1) for 60 Dn.", "- medium_statue: not built (not enough money)."])
         self.assertEqual(state["owed"]["d1"][0], orders[1:])
