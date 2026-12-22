@@ -68,9 +68,9 @@ The same results, byte for byte: `history.jsonl`, `decisions.jsonl` and `actions
 
 ## Second round: one game as fast as it can go (Patrik, 22 December: "iterate until ms")
 
-**Question: how fast can one 10-year game of Mediolanum be, with the same results?** Now 142 s with forked dry runs. The game engine alone is estimated at
-about 18 s (0.15 s a month, measured on another machine), so most of the time is around the engine, not in it. A game is 96,000 steps of the whole city
-(120 months x 800); under one second would mean about 10 microseconds a step, against roughly 190 today. That is not in reach with the real engine.
+**Question: how fast can one 10-year game of Mediolanum be, with the same results?** Now 142 s with forked dry runs. S8 showed that the engine
+is about 75% of it (0.64 s a month in Mediolanum; the earlier estimate of 0.15 s was wrong) and our Python most of the rest. A game is 96,000 steps of the whole city
+(120 months x 800); under one second would mean about 10 microseconds a step, against roughly 800 today. That is not in reach with the real engine.
 
 Goals, in order: **30 s**, then **the engine alone** (S9), then what tuning the engine gives. One task a session, at most 5 minutes (PLAN.md, working rule 5).
 Do S7 first (fork as the default), since it changes the results. After S7 every change has to give byte-identical `history.jsonl`, `decisions.jsonl` and `actions.jsonl`.
@@ -78,12 +78,26 @@ Do S7 first (fork as the default), since it changes the results. After S7 every 
 - [x] S7 *Code.* Fork is the default for dry runs; `FORK_DRY_RUN=reload` gives the old way.
 - [x] S8 *Measure.* `C3_PROFILE=1`: `loop.c3` adds up seconds and calls by tool and screen, and the rest is Python's own time, split with `cProfile`. Mediolanum, 2 years,
   alone on the machine. Table below, largest first. Fix nothing.
-- [ ] S9 *Measure.* The floor: Mediolanum, 2 years, with no autopilot and no calls but `advance`. Seconds a month, and `perf` for the ten most expensive functions, if it is
-  installed. Table below. Fix nothing.
-- [ ] S10 and on *Code.* The largest line of S8, one a task: reuse instead of asking again (map scan, site search), one answer for the whole map instead of 16 pieces, faster
-  Python where it searches. Measure on Mediolanum, 2 years; write seconds before and after below. Then the next largest line.
-- [ ] Last *Code.* The engine: compiler settings only (`-O3 -march=native`, LTO, PGO), one at a time. Only when S9 is more than half of what is left. No change to the engine's
-  code without Patrik.
+- [ ] S9 *Measure.* Where the engine's 0.64 s a month go: Mediolanum, 2 years, `advance` only, `perf record -g` (build with `-O3 -g`; without perf: gprof in a build folder of its own).
+  Table below: the ten most expensive functions with their share, and the share of `route_queue_from_to` with everything it calls. Fix nothing. **Under 30% for that one:
+  the reading below is wrong; skip S11 and S12, and report what is on top instead.**
+- [ ] S10 *Build.* Link-time optimization (`CMAKE_INTERPROCEDURAL_OPTIMIZATION`), then `-march=native`, one at a time, in `setup.sh`'s cmake line only. No code change.
+- [ ] S11 *Engine, results unchanged.* `src/map/routing.c`: (a) `ordered_enqueue` looks through the whole queue for a tile it already holds; keep each tile's place in the queue in a
+  grid instead, updated in the swaps, the pop and the insert. Same place found, same order. (b) `valid_offset`: test `determined` before calling `map_grid_is_valid_offset`.
+- [ ] S12 *Engine, results unchanged.* Only if path finding is still over 30%: remember finished searches. Same start, goal, directions and kind of walker, and no change in
+  `terrain_land_citizen` since: the same path. Not for enemies, animals or when a fight is on. The counters in `stats` go up as before (they are saved).
+- [ ] S13 *Python.* `land._distances` (a search over the whole map, tile by tile, through a generator) and `planner._find`: about 5 s of the 20. Same answers, faster: flat arrays instead
+  of dictionaries of tuples, or numpy.
+
+**Reading the engine (22 December, no run).** What was ruled in and out for Mediolanum:
+
+- Path finding is asked for seldom but costs much. The saves count the searches: 234,790 at the start and 338,815 after 10 years, so about 870 a month (Valentia 700, Tarsus 610;
+  boats not counted). One search clears the whole map's grids and spreads out in up to 8 directions; the goal pulls it only weakly, so it visits a large part of the map. Every
+  neighbour costs calls into other files (`map_grid_is_valid_offset`, `map_terrain_is`) that the compiler can't inline without LTO. At 0.3 to 0.6 ms each (a guess) they are 40 to
+  80% of a month.
+- Not the number of walkers: the save has room for 532. Not prefects or soldiers looking for enemies: that needs enemies.
+- Not saving: `advance` writes no save. It works out the housing screen three times (two in `tool_advance`, one in `write_history`); one pass over the houses each, so probably small.
+- Once a day, 16 times a month: road networks, desirability, water, access to Rome. Whole-map passes, probably a few ms each; S9 will show it.
 
 **Stop and report when** a goal is reached, when two code tasks in a row give under 10%, or after six code tasks. Then back to step 10 in PLAN.md.
 
