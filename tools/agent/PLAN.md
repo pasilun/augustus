@@ -198,9 +198,12 @@ run again only after 8.13 and Patrik's go. 8.12 is parked under "Ideas, not now"
 
 Approved by Patrik (22 December): fix the tents, then bench again.
 
-- [ ] 8.17 A district gets the desirability its houses need: medium statues (60 Dn, +10 over 4 tiles, no workers) in the layout or just outside
+- [x] 8.17 A district gets the desirability its houses need: medium statues (60 Dn, +10 over 4 tiles, no workers) in the layout or just outside
   it, services that lower desirability kept away from lots where the layout allows, paid as part of the district. Existing tent districts get
   them too. Measured on Valentia and Tarsus: district people and level per lot against s12 at month 36.
+  Built: a fifth stage, "statues" (medium, outside the ring, one to 5 lots at most); prefecture and engineers' post across the ring road
+  when free; statues a district could not pay for stay owed. Month 36, district lots, before to after: Valentia 4.65 to 7.18 people a lot,
+  desirability -12.8 to -4.2; Tarsus 2.04 to 2.36, -13.8 to -11.8 (mostly small tents still). Not covered: districts already in a loaded save.
 - [ ] 8.18 Burnt and empty lots in a finished district are cleared and housing is laid again, a few a quarter, after its desirability is in.
   First find why they burn.
 - [ ] 8.19 Why Mediolanum ends at -1,873 Dn in s12 (4,881 in r11, before 8.15). Find the cause and report it; no fix without Patrik.

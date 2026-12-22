@@ -84,8 +84,8 @@ class T(unittest.TestCase):
         c = hands.district(looks(20), lambda: dict(grid), state, 70)
         self.assertEqual((len(c), c[0].cls, c[0].key[2]), (1, "growth", 0))
         self.assertEqual(c[0].orders, state["plan"]["stages"][0]["orders"])
-        # 1.5 Dn a resident a year, 10 residents a lot, spread over the four stages
-        self.assertAlmostEqual(c[0].earns, 1.5 * 10 * len(state["plan"]["lots"]) / 4)
+        # 1.5 Dn a resident a year, 10 residents a lot, spread over the stages
+        self.assertAlmostEqual(c[0].earns, 1.5 * 10 * len(state["plan"]["lots"]) / len(state["plan"]["stages"]))
         # an unfinished district carries on even when room is plentiful
         hands.district_done(state, ["- road: done for 24 Dn."])
         self.assertEqual(hands.district(looks(500), lambda: dict(grid), state, 70)[0].key[2], 1)
@@ -94,7 +94,7 @@ class T(unittest.TestCase):
         state["stage"] = 3
         self.assertEqual(hands.district(looks(500), lambda: dict(grid), state, 70)[0].cls, "safety")
         state["stage"] = 1
-        for _ in range(3):
+        for _ in range(len(state["plan"]["stages"]) - 1):
             hands.district_done(state, ["- built"])
         self.assertIsNone(state["plan"]); self.assertTrue(state["taken"])
         # the next district keeps off the first one's land
@@ -107,6 +107,17 @@ class T(unittest.TestCase):
         hands.district(looks(20), lambda: dict(grid), v, 70, {"allow_villas": True}, need)
         self.assertEqual((v["plan"]["kind"], v["villa_box"]), ("villa", v["plan"]["box"]))
         self.assertFalse(set(state["plan"]["lots"]) & state["taken"]); self.assertTrue(d2)
+    def test_statues_that_could_not_be_paid_stay_owed(self):
+        orders = [{"do": "build", "type": "medium_statue", "x": x, "y": 1} for x in (1, 3)]
+        state = {"plan": {"id": "d1", "lots": [(1, 2)], "road": [], "stages": [{"name": "statues", "orders": orders}]},
+                 "stage": 0, "taken": set(), "since": 0, "earns": 50}
+        look = lambda *x: ""
+        self.assertEqual(hands.district(look, None, state, 70, q=hands.STUCK)[0].orders, orders)     # dropped, then owed
+        self.assertIsNone(state["plan"])
+        hands.statues_done(state, "d1", ["- built medium_statue at (1,1) for 60 Dn.", "- medium_statue: not built (not enough money)."])
+        self.assertEqual(state["owed"]["d1"][0], orders[1:])
+        hands.statues_done(state, "d1", ["- built medium_statue at (3,1) for 60 Dn."])
+        self.assertEqual(state["owed"], {})
     def test_district_dry_runs_every_stage_before_paying(self):
         pipe = {"do": "aqueduct", "from": "reservoir", "to": "reservoir", "x": 3, "y": 4}
         rect = lambda x: {"do": "drag", "what": "housing", "x1": x, "y1": 1, "x2": x + 9, "y2": 1}

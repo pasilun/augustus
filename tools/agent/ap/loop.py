@@ -196,6 +196,8 @@ def run(a):
         elif c.key is not None and c.key[0] == "district":
             built += replies.OK in [replies.verdict(x) for x in each]
             hands.district_done(district, each)
+        elif c.key is not None and c.key[0] == "statues":
+            hands.statues_done(district, c.key[1], each)
         elif c.key is not None:                                   # a chain step: built, or refused for a lasting reason
             got = [replies.verdict(x) for x in each]
             if replies.OK in got or replies.REFUSED in got and replies.MONEY not in got:

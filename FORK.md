@@ -2756,3 +2756,17 @@ it, so those before/after tables are not like for like. The same code without th
 
 `start.sh` and `setup.sh` now always make the link, as in the real game, so the number to beat is s12r: +8.8%, 21 of 30, two in debt. This probably also explains why
 s11 and r11 differed (not checked).
+
+### 8.17: statues for districts (22 December)
+
+Each district plan ends with medium statues around it (`planner.statues`), and the two safety posts move outside the ring when there is
+room. `bench.py quick`, 3 years, same machine as its baseline (which matched s12 at year 3):
+
+| District lots at month 36 | Before | After |
+|---|---|---|
+| Valentia, people a lot / desirability | 4.65 / -12.8 | 7.18 / -4.2 |
+| Tarsus, people a lot / desirability | 2.04 / -13.8 | 2.36 / -11.8 |
+| City people, Tarsus / Valentia | 4,604 / 5,925 | 4,731 / 6,198 |
+
+Treasury is lower by the price (Tarsus -1,332, Valentia -2,558). Districts differ between the two runs (a plan moves when the posts and
+statues change), and Valentia finished 2 against 3. Most district houses in Tarsus are still small tents.

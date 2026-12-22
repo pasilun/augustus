@@ -4,7 +4,7 @@ each stage with the game's dry run before building it.
 What houses ask for by level (c3_model.txt ALL HOUSES and building/properties.h model_house): tents need nothing, shacks
 water (a well is enough), from the casae and every insula a fountain, a temple's god, then school, barber, bathhouse,
 doctor, more foods and goods, and desirability throughout. So a district brings road, fountain water, lots, a market with
-a granary beside it, a temple, a prefecture and an engineers' post; the rest follows from what the houses then ask for
+a granary beside it, a temple, a prefecture and an engineers' post, then statues around it; the rest follows from what the houses then ask for
 (hands.services). Insulae hold about 21 people a tile, villas 10-12.
 
 Layout: a road ring 6 rows high, 4 rows of lots inside (every lot within 2 tiles of a road), fountains (range 4) on the
@@ -246,6 +246,52 @@ def _reservoir(spots, d):
     return [{"do": "aqueduct", "from": "reservoir", "to": "reservoir", "x": p[0], "y": p[1]}]      # builds it and pipes it
 
 
+# c3_model.txt: a medium statue (2x2, no workers) is +10, 2 less a tile, over 4 tiles. Tents here sit at -8 to -23
+STATUE = {1: 10, 2: 8, 3: 6, 4: 4}
+WANT = 16             # added desirability each lot is to get from statues (a judgement)
+LOTS_A_STATUE = 5     # at most one statue to this many lots
+
+
+def statues(grid, lots, used=()):
+    """Corners for medium statues around `lots`, on free land off `used`, each the one that adds most to what the lots
+    still lack; until none lacks, none adds, or there is one for every LOTS_A_STATUE lots."""
+    used = set(used) | set(lots)
+    lack = {p: WANT for p in lots}
+    near = {(x + i, y + j) for x, y in lots for i in range(-5, 5) for j in range(-5, 5)}
+    spots = {}
+    for c in sorted(near):
+        cells = _square(c[0], c[1], 2)
+        if all(grid.get(q, " ") in FREE and q not in used for q in cells):
+            spots[c] = cells
+    out = []
+    while spots and len(out) < len(lots) // LOTS_A_STATUE:
+        def gain(c):
+            return sum(min(lack[p], STATUE.get(min(_cheb(p, q) for q in spots[c]), 0)) for p in lots)
+        best = max(sorted(spots), key=gain)
+        if not gain(best):
+            break
+        cells = spots[best]
+        for p in lots:
+            lack[p] = max(0, lack[p] - STATUE.get(min(_cheb(p, q) for q in cells), 0))
+        out.append(best)
+        spots = {c: v for c, v in spots.items() if not set(v) & set(cells)}
+    return out
+
+
+def _posts_outside(grid, d, taken):
+    """The prefecture and engineers' post lower desirability: across the ring road from their corner when a tile there is
+    free, which leaves the corner for a house."""
+    used = set(d["road"] + d["connect"] + d["granary"]) | set(taken or ())
+    for name, side in (("prefecture", -1), ("engineers_post", 1)):
+        x, y = corner = d["services"][name][0]
+        out = [(x + 2, y), (x, y + 2 * side)] if d["turned"] else [(x, y + 2), (x + 2 * side, y)]
+        cell = next((c for c in out if grid.get(c, " ") in FREE and c not in used), None)
+        if cell:
+            d["services"][name] = [cell]
+            d["lots"] = d["lots"] + [corner]
+            used.add(cell)
+
+
 def district(grid, area=None, kind="insula", god="ceres", max_connect=25, taken=None, pipes_ok=True, cut=()):
     """A district plan in `area` (a land.survey area; None: anywhere), or None when nothing fits. `taken` is a set of tiles
     already planned. The largest size that can be watered wins: fountains on land already in a reservoir's range, else a
@@ -270,6 +316,7 @@ def district(grid, area=None, kind="insula", god="ceres", max_connect=25, taken=
         water = "well"
     elif not all(grid.get(p) == "," for p in d["fountains"]):
         pipes = _reservoir(spots, d)
+    _posts_outside(grid, d, taken)
     ring = [s for side in _ring_sides(d["road"]) for s in _segments(side)]
     road = ring + _segments(d["connect"])
     granary = d["granary"] if all(grid.get(p, " ") in FREE for p in d["granary"]) else None
@@ -283,6 +330,13 @@ def district(grid, area=None, kind="insula", god="ceres", max_connect=25, taken=
         {"name": "safety", "orders": [_build("prefecture", d["services"]["prefecture"][0]),
                                       _build("engineers_post", d["services"]["engineers_post"][0])]},
     ]
+    used = set(d["road"] + d["connect"] + d["fountains"] + (granary or [])) | {p for c in d["services"].values() for p in c}
+    used |= set(taken or ())
+    for o in pipes:
+        used |= set(_square(o["x"], o["y"], 3))
+    art = statues(grid, d["lots"], used)
+    if art:                    # last, so that neither water nor safety waits for them
+        stages.append({"name": "statues", "orders": [_build("medium_statue", c) for c in art]})
     xs, ys = [p[0] for p in d["road"]], [p[1] for p in d["road"]]
     return {"id": "d%d-%d" % d["origin"], "kind": kind, "box": (min(xs), min(ys), max(xs), max(ys)), "water": water,
             "lots": d["lots"], "fountains": d["fountains"], "road": d["road"], "connect": d["connect"],

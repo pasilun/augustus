@@ -37,16 +37,34 @@ class T(Base):
     def test_open_field_gets_the_full_district(self):
         g = field()
         d = planner.district(g)
-        self.assertEqual((len(d["lots"]), d["water"], len(d["fountains"])), (44, "fountain", 2))
+        self.assertEqual((len(d["lots"]), d["water"], len(d["fountains"])), (45, "fountain", 2))
         self.check(g, d)
     def test_stages_are_road_water_houses_market_safety(self):
         d = planner.district(field())
-        self.assertEqual([s["name"] for s in d["stages"]], ["road and water", "houses", "market and temple", "safety"])
+        self.assertEqual([s["name"] for s in d["stages"]], ["road and water", "houses", "market and temple", "safety", "statues"])
         kinds = [[o.get("type") or o.get("what") for o in s["orders"]] for s in d["stages"]]
         self.assertEqual(kinds[0].count("fountain"), 2)
         self.assertEqual(set(kinds[1]), {"housing"})
         self.assertEqual(kinds[2], ["market", "granary", "temple_ceres"])
         self.assertEqual(kinds[3], ["prefecture", "engineers_post"])
+    def test_statues_stand_on_free_land_and_reach_every_lot(self):
+        g = field()
+        d = planner.district(g)
+        spots = [(o["x"], o["y"]) for o in d["stages"][4]["orders"]]
+        cells = [c for p in spots for c in planner._square(p[0], p[1], 2)]
+        busy = set(d["lots"] + d["road"] + d["connect"] + d["granary"]) | {p for c in d["services"].values() for p in c}
+        self.assertTrue(0 < len(spots) <= len(d["lots"]) // planner.LOTS_A_STATUE)
+        self.assertEqual(len(cells), len(set(cells)))
+        self.assertFalse(set(cells) & busy)
+        reached = [lot for lot in d["lots"] if any(cheb(lot, c) <= 4 for c in cells)]
+        self.assertGreater(len(reached), 0.7 * len(d["lots"]))          # the road below leaves no room on that side
+    def test_posts_stay_inside_when_the_outside_is_taken(self):
+        g = field()
+        a = planner.district(g)
+        x, y = a["services"]["prefecture"][0]
+        self.assertNotIn((x, y), a["lots"])
+        self.assertNotIn((x, y), a["road"])
+        self.assertEqual(planner.district(field(16, 7))["services"]["prefecture"][0][1], 4)
     def test_housing_drags_cover_exactly_the_lots(self):
         d = planner.district(field())
         cells = []

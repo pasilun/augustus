@@ -191,6 +191,7 @@ def site_verdict(check, plan):
     return "ok"
 
 
+EXTRAS = ("safety", "statues")   # the last stages: never a reason to drop a district
 STUCK = 4             # quarters a stage may wait to be paid for before the district is dropped
 RETRIES = 2           # of a stage's missing essentials
 
@@ -241,6 +242,23 @@ def _new_district(grid, state, kind, check):
 
 
 def district(look, scan, state, mood, directive=None, need=None, check=None, q=0):
+    """The district's next stage, and the statues a finished district could not pay for (state["owed"], offered until in)."""
+    out = _district_stage(look, scan, state, mood, directive, need, check, q)
+    for i, (orders, earns) in list(state.get("owed", {}).items())[:1]:
+        out.append(Cand("district %s: statues owed" % i, "growth", 0, 0, 10.0, orders, key=("statues", i), earns=earns,
+                        supplies="housing"))
+    return out
+
+
+def statues_done(state, i, each):
+    """What was refused for money is owed still; the rest, in or refused for good, is not."""
+    orders, earns = state["owed"].pop(i)
+    left = [o for o, r in zip(orders, each) if replies.verdict(r) in (replies.MONEY, replies.NONE)]
+    if left:
+        state["owed"][i] = (left, earns)
+
+
+def _district_stage(look, scan, state, mood, directive, need, check, q):
     """A housing district, one stage a quarter (growth). A new one is planned when the city has little room left (under 150
     or 10% of its people), unemployment is under 10% and mood 50 or more; an unfinished one carries on. `state` is kept by
     the loop: {"plan", "stage", "taken"}. Cost and workers come from the game's dry run. A district is for insulae; with
@@ -273,7 +291,9 @@ def district(look, scan, state, mood, directive=None, need=None, check=None, q=0
     elif q - state.get("since", q) >= STUCK:
         name = plan["stages"][state["stage"]]["name"]
         why = "stage %s not done in %d quarters" % (name, STUCK)
-        if name == "safety":                  # the district stands; only its posts are missing
+        if name == "statues":
+            state.setdefault("owed", {})[plan["id"]] = (state.get("todo") or plan["stages"][-1]["orders"], state.get("earns", 0))
+        if name in EXTRAS:                    # the district stands; only its posts or statues are missing
             finish(state, plan, why)
         else:
             give_up(state, plan, why)
@@ -300,7 +320,7 @@ def district_done(state, each):
     if all(v == replies.NONE for v in got):
         return
     left = essential_failed(stage, orders, got)
-    if replies.MONEY in got and (left or stage["name"] == "safety"):
+    if replies.MONEY in got and (left or stage["name"] in EXTRAS):
         state["todo"] = [o for o, v in zip(orders, got) if v != replies.OK]
         return
     if left:
