@@ -36,7 +36,7 @@ The same results, byte for byte: `history.jsonl`, `decisions.jsonl` and `actions
   game, for the round, and *busy*: the games' seconds together / (jobs x round). If 10.1 already did this, only add what is missing. Check that games side by side
   give the same results as one alone. Keep in mind what they share: the game folder (dry-run copies `fork_dry_run_<pid>.svx`), `$C3_RUNS`, and
   `/tmp/c3-agent-dir`, which every start overwrites.
-- [ ] S2 How many at once. First `lscpu` (real cores or threads), `free -h`, and whether `/tmp` and `~/c3game` are on disk (`df -T`). Then one round each with `--jobs` 4, 6, 8,
+- [x] S2 How many at once. First `lscpu` (real cores or threads), `free -h`, and whether `/tmp` and `~/c3game` are on disk (`df -T`). Then one round each with `--jobs` 4, 6, 8,
   10 and 12, nothing else running. Table: round seconds, average seconds per game, busy, peak memory. The best becomes the default for `--jobs`. Then once more
   with `C3_OUT` and `C3_RUNS` in `/dev/shm`, if memory allows: does the disk matter? Under 5% gain: leave it as it is.
   **If a round takes 3 minutes or less now, skip to S5.**
@@ -50,6 +50,18 @@ The same results, byte for byte: `history.jsonl`, `decisions.jsonl` and `actions
 - [ ] S5 No round played twice. An item judged BETTER becomes the baseline from the run that judged it, so the next item needs no baseline round. A round that is the same
   commit, flags and starts as a stored one is not played again (never for a working copy with changes). Then update the times in PLAN.md and CLAUDE.md
   ("about 12 minutes"), write the result in FORK.md (at most 15 lines: before, after, what gave how much, what sets the limit now), and go on with 10.1.
+
+**S2 result (i7-6700K, 4 cores, 8 threads, 46 GB; 12 games):** S3 and S4 skipped, the target is reached.
+
+| --jobs | Round s | s a game | Busy | Peak used GB (idle) |
+|---|---|---|---|---|
+| 4 | 231 | 72 | 93% | 4.9 (4.1) |
+| 6 | 202 | 93 | 92% | 4.8 (4.2) |
+| 8 | 187 | 107 | 85% | 5.1 (4.1) |
+| 10 | 178 | 134 | 90% | 5.1 (4.5) |
+| 12 | 180 | 141 | 79% | 5.0 (4.4) |
+
+10 is the default. With `C3_OUT` and `C3_RUNS` in `/dev/shm`: 192 s, no gain, left as it is.
 
 ## Not now
 

@@ -185,7 +185,7 @@ def main():
     ap.add_argument("--item", default="", help="plan item, e.g. 10.2: log the verdict in scores.jsonl (all five saves)")
     ap.add_argument("--cities", default="", help="comma-separated names to play instead of the kind's saves")
     ap.add_argument("--years", type=int)
-    ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
+    ap.add_argument("--jobs", type=int, default=(os.cpu_count() or 2) + 2)   # 10 on 8 threads was fastest (SPEED.md S2)
     ap.add_argument("--runs", type=int, default=1, help="games per save, each starting a month later")
     ap.add_argument("--first", type=int, default=0, help="months in that the first run starts")
     ap.add_argument("--flags", default="", help="more autopilot.py flags")
