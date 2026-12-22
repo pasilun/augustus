@@ -285,7 +285,8 @@ def run(a):
                 lots = district["plan"]["lots"] if district["plan"] else ()
                 cands = hands.farms(look, zones, q, district["plan"]) + hands.industry(look, zones, q, lots) + cands
                 if a.population:          # first, so the dry run prices it
-                    cands = hands.district(look, lambda: scan_map(env, 0, 162, 40), district, hs.get("mood", 0), DIRECTIVE, led_h.get("needs")) + cands
+                    cands = hands.district(look, lambda: scan_map(env, 0, 162, 40), district, hs.get("mood", 0), DIRECTIVE, led_h.get("needs"),
+                                           check=lambda o: c3(env, "act", json.dumps({"orders": [{"do": "check", "plan": o}]}))) + cands
                 if m % 12 == 9 and a.finance:
                     fin_t = look("finance")
                     cands += hands.tax(fin_t, hs.get("mood", 0), DIRECTIVE["tax_max"], DIRECTIVE["tax_mood_min"], a.old_tax)

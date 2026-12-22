@@ -107,6 +107,16 @@ class T(unittest.TestCase):
         hands.district(looks(20), lambda: dict(grid), v, 70, {"allow_villas": True}, need)
         self.assertEqual((v["plan"]["kind"], v["villa_box"]), ("villa", v["plan"]["box"]))
         self.assertFalse(set(state["plan"]["lots"]) & state["taken"]); self.assertTrue(d2)
+    def test_district_prices_its_water_in_a_dry_run(self):
+        pipe = {"do": "aqueduct", "from": "reservoir", "to": "reservoir", "x": 3, "y": 4}
+        plan = {"lots": [(i, 1) for i in range(30)], "road": [(1, 0)], "stages": [{"orders": [pipe]}]}
+        says = lambda t: lambda orders: "1. aqueduct to the reservoir at (3,4)%s\n" % t
+        self.assertEqual(hands.water_verdict(says(" from the one at (9,9): joined, it has water, 800 Dn."), plan), "ok")
+        self.assertEqual(hands.water_verdict(says(" from the one at (9,9): joined, it has water, 1201 Dn."), plan), "pass")   # 30 lots: 1200
+        self.assertEqual(hands.water_verdict(says(": refused: not enough money (800 Dn, 100 in the treasury)."), plan), "wait")
+        self.assertEqual(hands.water_verdict(says(": refused: the game finds no way from any of the 2 reservoirs with water."), plan), "pass")
+        self.assertEqual(hands.water_verdict(None, plan), "ok")
+
     def test_district_refused_aqueduct_is_not_a_money_problem(self):
         state = {"plan": {"lots": [(1, 1)], "road": [(1, 0)], "stages": [{}, {}]}, "stage": 0, "taken": set()}
         hands.district_done(state, "- aqueduct from the reservoir at (1,2) to (3,4): refused: the game laid nothing (water, rock, buildings or houses in the way, or not enough money).")

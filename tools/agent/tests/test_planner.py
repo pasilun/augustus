@@ -68,6 +68,15 @@ class T(Base):
         d = planner.district(g)
         self.assertEqual(d["water"], "fountain")
         self.assertEqual([o["type"] for o in d["stages"][0]["orders"] if o.get("type") == "reservoir"], ["reservoir"])
+    def test_dry_land_far_from_water_is_piped_with_one_order(self):
+        g = field(ch=".")
+        for c in planner._square(36, 0, 3):
+            g[c] = "R"
+        d = planner.district(g)
+        water = [o for o in d["stages"][0]["orders"] if o["do"] == "aqueduct" or o.get("type") == "reservoir"]
+        self.assertEqual([(o["do"], o["to"]) for o in water], [("aqueduct", "reservoir")])
+        self.assertEqual(d["stages"][0]["orders"][-1], water[0])              # fountains first, the aqueduct routes around them
+        self.assertEqual(planner.district(g, pipes_ok=False)["water"], "well")
     def test_a_connector_reaches_the_road(self):
         g = field(30, 30, road=False)
         for x in range(30):

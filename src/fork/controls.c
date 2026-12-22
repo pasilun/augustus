@@ -309,6 +309,8 @@ const char *controls_menu(void)
         "target and reports what it removed and what it refused.\n"
         "- {\"do\":\"aqueduct\",\"from\":\"reservoir\",\"to\":\"target\",\"x\":..,\"y\":..}: lays an aqueduct from the nearest reservoir "
         "to the target and says whether it joined.\n"
+        "- {\"do\":\"aqueduct\",\"from\":\"reservoir\",\"to\":\"reservoir\",\"x\":..,\"y\":..}: the reservoir whose corner is x,y, "
+        "built if missing, and its aqueduct from the cheapest reservoir with water, in one go.\n"
         "- {\"do\":\"send_request\"}: sends every open request of Caesar's that the warehouses can fill now.\n"
         "- {\"do\":\"labour\",\"sector\":SECTOR,\"priority\":1-9 or 0 to remove}\n"
         "- {\"do\":\"festival\",\"god\":GOD,\"size\":\"small|large|grand\"}\n"

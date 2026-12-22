@@ -155,11 +155,15 @@ built", since that text contains "built". Items 8.8-8.13 come before 8.7 is run 
 Order approved by Patrik (22 December), after 8.8 (FORK.md "8.8: why s11 failed"). Work top to bottom, whatever the numbers; 8.7 is
 run again only after 8.13 and Patrik's go. 8.12 is parked under "Ideas, not now" (never seen in the bench).
 
-- [ ] 8.14 Aqueducts through the game's own tool: `aqueduct_line` (src/fork/plays.c) uses `BUILDING_DRAGGABLE_RESERVOIR` from every
+- [x] 8.14 Aqueducts through the game's own tool: `aqueduct_line` (src/fork/plays.c) uses `BUILDING_DRAGGABLE_RESERVOIR` from every
   reservoir in use, cheapest first, and lays the new reservoir and its aqueduct in one order; the planner sends that one order instead
   of reservoir plus aqueduct. The reply says joined or refused, and what it costs. The cost counts: a cheaper dry site wins, and a site
   whose water costs more than the district is worth is passed over. Test in the game: the new reservoir fills and the fountains give
   water within a year (not verified by the prototype). `fork_tests` still pass.
+  Built: `{"do":"aqueduct","from":"reservoir","to":"reservoir","x","y"}` (x,y the new reservoir's corner; the old "to":"target"
+  form is unchanged). The hand takes a site already in fountain range first, else prices the pipe in a dry run and passes over a
+  site over 40 Dn a lot (a judgement). In the game, Tarsus (312 Dn) and Valentia (720 Dn): reservoir filled, 44 and 25 houses with
+  fountain water after 12 months.
 - [ ] 8.15 A city that meets its targets is still managed: `hold` no longer stops chains, services, farms, industry, tax or forum.
   New districts too, by the same rules as any city (the targets are a scorecard, not the aim). Loop test with a fake game.
 - [ ] 8.9 One function reads the game's reply per order: ok, refused or no money. Refused includes "not built", "nothing was placed",

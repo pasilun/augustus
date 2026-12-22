@@ -2618,3 +2618,11 @@ so compare benches only on one machine and build.
 - **Markets refused on three Mediolanum0912 districts counted as built.** An unaffordable open district also blocks every later one
   (Lugdunum 35 quarters).
 - Of the review's faults, (a) is confirmed for markets only; (b), (c) and (d) are real in the code but did not occur in this bench.
+
+### 8.14: aqueducts through the game's draggable reservoir (22 December)
+
+One order builds the reservoir and its aqueduct from the cheapest reservoir with water. In the game after 12 months (stages 1-2
+only): Tarsus reservoir (94,37), 312 Dn, filled, 44 of 44 lots `W`; Valentia (108,58), 720 Dn, filled, 25 lots `W`, 19 ruins (no
+safety stage was built; cause not checked). Still open: on Tarsus 99 of 150 sampled spots connect but none of the western ones, and
+the planner prefers those (8 refusals in a row before a site that joins); a refused site is only taken off the list, one a quarter
+(8.10). The aqueduct may cross planned lots.

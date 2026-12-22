@@ -29,6 +29,7 @@
 #include "map/building.h"
 #include "scenario/request.h"
 #include "map/water.h"
+#include "map/water_supply.h"
 #include "building/dock.h"
 #include "building/construction_building.h"
 #include "city/labor.h"
@@ -549,6 +550,85 @@ static void aqueduct_line(int tx, int ty, char *report, size_t size)
     append(report, size, "- aqueduct from the reservoir at (%d,%d) to (%d,%d): %s, %d Dn; %s.\n", res->x, res->y, tx, ty,
         start && end ? "joined, laid end to end" : start ? "laid from the reservoir but stops short of the target" :
         "laid, but does not touch the reservoir", cost, end ? "the target tile has water" : "the target tile has no aqueduct");
+}
+
+// Drags the draggable reservoir tool from one tile to another and returns its price, leaving the city as it was
+static int reservoir_drag_cost(int sx, int sy, int ex, int ey)
+{
+    int cost = 0;
+    building_construction_set_type(BUILDING_DRAGGABLE_RESERVOIR, 0);
+    building_construction_start(sx, sy, map_grid_offset(sx, sy));
+    if (building_construction_in_progress()) {
+        building_construction_update(ex, ey, map_grid_offset(ex, ey));
+        cost = building_construction_cost();
+        building_construction_cancel();
+    }
+    building_construction_clear_type();
+    return cost;
+}
+
+#define MAX_SOURCES 64
+
+// Water for the 3x3 reservoir whose corner is (x,y), built if it is not there: the game's own draggable reservoir tool
+// lays it and its aqueduct in one go, from the reservoir with water that makes it cheapest (dearer ones if that fails)
+static void reservoir_line(int x, int y, char *report, size_t size)
+{
+    if (!map_grid_is_inside(x, y, 3)) {
+        append(report, size, "- aqueduct to the reservoir at (%d,%d): refused: off the map.\n", x, y);
+        return;
+    }
+    map_water_supply_update_reservoir_fountain();
+    int standing = map_building_is_reservoir(x, y);
+    if (standing && building_get(map_building_at(map_grid_offset(x, y)))->has_water_access) {
+        append(report, size, "- aqueduct to the reservoir at (%d,%d): it has water already, 0 Dn.\n", x, y);
+        return;
+    }
+    building *source[MAX_SOURCES];
+    int cost[MAX_SOURCES], n = 0, wet = 0;
+    for (building *b = building_first_of_type(BUILDING_RESERVOIR); b && n < MAX_SOURCES; b = b->next_of_type) {
+        if (b->state != BUILDING_STATE_IN_USE || !b->has_water_access) {
+            continue;
+        }
+        wet++;
+        int c = reservoir_drag_cost(b->x + 1, b->y + 1, x + 1, y + 1); // the tool works in reservoir centres
+        if (c <= 0) {
+            continue;
+        }
+        int i = n++;
+        for (; i > 0 && cost[i - 1] > c; i--) {
+            cost[i] = cost[i - 1];
+            source[i] = source[i - 1];
+        }
+        cost[i] = c;
+        source[i] = b;
+    }
+    for (int i = 0; i < n; i++) {
+        int before = city_finance_treasury();
+        if (cost[i] > before) {
+            append(report, size, "- aqueduct to the reservoir at (%d,%d): refused: not enough money (%d Dn, %d in the "
+                "treasury).\n", x, y, cost[i], before);
+            return;
+        }
+        int sx = source[i]->x, sy = source[i]->y;
+        building_construction_set_type(BUILDING_DRAGGABLE_RESERVOIR, 0);
+        building_construction_start(sx + 1, sy + 1, map_grid_offset(sx + 1, sy + 1));
+        building_construction_update(x + 1, y + 1, map_grid_offset(x + 1, y + 1));
+        building_construction_place();
+        building_construction_clear_type();
+        int spent = before - city_finance_treasury();
+        if (!spent) {
+            continue; // the game laid nothing from here
+        }
+        map_water_supply_update_reservoir_fountain();
+        int joined = map_building_is_reservoir(x, y) &&
+            building_get(map_building_at(map_grid_offset(x, y)))->has_water_access;
+        append(report, size, "- aqueduct to the reservoir at (%d,%d) from the one at (%d,%d): %s, %d Dn.\n", x, y, sx, sy,
+            joined ? "joined, it has water" : "laid, but it did not join", spent);
+        return;
+    }
+    append(report, size, wet ? "- aqueduct to the reservoir at (%d,%d): refused: the game finds no way from any of the "
+        "%d reservoirs with water.\n" : "- aqueduct to the reservoir at (%d,%d): refused: the city has no reservoir with "
+        "water to start from.\n", x, y, wet);
 }
 
 static int place(building_type t, int cx, int cy, int radius, int main_net, char *report, size_t size)
@@ -1541,7 +1621,11 @@ static void recipe_step(const cJSON *step, int tx, int ty, char *report, size_t 
                 jint(step, "max_houses", 6), main_network(), report, size);
         }
     } else if (strcmp(what, "aqueduct") == 0) {
-        aqueduct_line(x, y, report, size);
+        if (strcmp(jstr(step, "to"), "reservoir") == 0) {
+            reservoir_line(x, y, report, size);
+        } else {
+            aqueduct_line(x, y, report, size);
+        }
     } else if (strcmp(what, "storage") == 0) {
         resource_type r = RESOURCE_NONE;
         for (resource_type k = RESOURCE_MIN; k < RESOURCE_MAX; k++) {

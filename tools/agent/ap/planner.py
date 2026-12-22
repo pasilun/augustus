@@ -231,15 +231,16 @@ def _reservoir(spots, d):
     if best is None:
         return None
     dry, _, p = best
-    build = [_build("reservoir", p)]
-    return build + [{"do": "aqueduct", "from": "reservoir", "to": "target", "x": p[0], "y": p[1]}] if dry else build
+    if not dry:
+        return [_build("reservoir", p)]
+    return [{"do": "aqueduct", "from": "reservoir", "to": "reservoir", "x": p[0], "y": p[1]}]      # builds it and pipes it
 
 
-def district(grid, area=None, kind="insula", god="ceres", max_connect=25, taken=None):
+def district(grid, area=None, kind="insula", god="ceres", max_connect=25, taken=None, pipes_ok=True):
     """A district plan in `area` (a land.survey area; None: anywhere), or None when nothing fits. `taken` is a set of tiles
     already planned. The largest size that can be watered wins: fountains on land already in a reservoir's range, else a
     reservoir first (beside water, or joined by aqueduct); wells only when no size can have a fountain."""
-    spots = _reservoir_spots(grid)
+    spots = _reservoir_spots(grid) if pipes_ok else {}       # pipes_ok False: only land already in a reservoir's range
 
     def watered(d):
         return all(grid.get(p) == "," for p in d["fountains"]) or _reservoir(spots, d) is not None
@@ -266,7 +267,7 @@ def district(grid, area=None, kind="insula", god="ceres", max_connect=25, taken=
     if granary:
         market.append(_build("granary", granary[0]))
     stages = [
-        {"name": "road and water", "orders": [_drag("road", s) for s in road] + pipes + [_build(water, f) for f in d["fountains"]]},
+        {"name": "road and water", "orders": [_drag("road", s) for s in road] + [_build(water, f) for f in d["fountains"]] + pipes},
         {"name": "houses", "orders": [_drag("housing", r) for r in rectangles(d["lots"])]},
         {"name": "market and temple", "orders": market + [_build("temple_%s" % god, d["services"]["temple"][0])]},
         {"name": "safety", "orders": [_build("prefecture", d["services"]["prefecture"][0]),
