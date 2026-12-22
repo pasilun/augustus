@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""bench.py quick|full|unit [--baseline] [--cities A,B] [--years N] [--jobs N] [--flags "..."]: the one test command; it waits and prints a few lines.
+"""bench.py quick|full|unit [--runs N] [--baseline] [--cities A,B] [--years N] [--jobs N] [--flags "..."]: the one test command; it waits and prints a few lines.
   unit   the Python tests (seconds)
   quick  Tarsus and Valentia, 3 years: after every change
   full   the five bench saves, 10 years: once, when a batch of changes is in (logged in bench-log.txt)
 --cities plays those saves instead (any of SAVES, Lugdunum too): own baseline, no GROWTH/TOTAL line, nothing in bench-log.txt.
 A full run prints the scoreboard: per city and in total people, city quality (people x level / 1000; both averaged over the last
 12 months, "a>b" from the first month), books (net of the last three years the ledger saw), unemployment, lowest treasury.
+--runs 3 plays each save three times, governing from 0, 1 and 2 months in (--first 3: from 3, 4 and 5), all games in one
+queue, longest city first; the scoreboard shows the averages. "busy" is the games' seconds / (jobs x the round's seconds).
 --item 10.1 also adds a line to scores.jsonl with the verdict against the baseline (PLAN.md guards 3 and 4).
 --baseline stores the result; later runs print the difference to it. A baseline holds only for one machine and one build of
 the C code. Every run gets a new directory, and only games started here are ever stopped. Details: benchsum.py DIR."""
@@ -17,6 +19,7 @@ SAVES = {"Tarsus": "Tarsus 18-12-26 20-36.svx", "Valentia": "Valentia 20-12-26 1
          "Mediolanum": "Mediolanum 11-12-26 11-23.svx", "Syracusae": "Syracusae 03-12-26 21-40.svx",
          "Mediolanum0912": "Mediolanum 09-12-26 18-22.svx"}
 BENCH = {"quick": ["Tarsus", "Valentia"], "full": ["Tarsus", "Valentia", "Mediolanum", "Syracusae", "Mediolanum0912"]}
+ORDER = ["Lugdunum", "Mediolanum", "Valentia", "Mediolanum0912", "Tarsus", "Syracusae"]   # longest game first (SPEED.md)
 STALL = 120            # seconds without a new game month: the run hangs
 NOISE = 14.1           # total city quality: the largest difference between runs that should not differ (FORK.md "9.2")
 DEBT = -300            # a lowest treasury under this is debt, as in apscore.py
@@ -51,35 +54,44 @@ def stop(d, p):
         pass
 
 
-def play(cities, years, jobs, flags, top, data):
-    todo, live, failed = list(cities), {}, []
+def queue(cities, starts):
+    """The round's games, longest city first: (name of the run's directory, city, months before the autopilot starts)."""
+    return [(c if not s else "%s+%d" % (c, s), c, s) for c in sorted(cities, key=ORDER.index) for s in starts]
+
+
+def play(games, years, jobs, flags, top, data):
+    """Play them, jobs at a time; returns the games that failed and each game's seconds."""
+    todo, live, failed, secs = list(games), {}, [], {}
+    for c in {g[1] for g in games}:
+        if not os.path.exists(os.path.join(data, SAVES[c])):
+            shutil.copy(os.path.join(ROOT, "test", "fork-saves", SAVES[c]), data)
     try:
         while todo or live:
             while todo and len(live) < jobs:
-                c = todo.pop(0)
-                d = os.path.join(top, c)
+                n, c, start = todo.pop(0)
+                d = os.path.join(top, n)
                 os.makedirs(d)
-                if not os.path.exists(os.path.join(data, SAVES[c])):
-                    shutil.copy(os.path.join(ROOT, "test", "fork-saves", SAVES[c]), data)
-                p = subprocess.Popen([sys.executable, os.path.join(HERE, "autopilot.py"), "--save", SAVES[c], "--dir", d, "--years", str(years), *flags],
+                p = subprocess.Popen([sys.executable, os.path.join(HERE, "autopilot.py"), "--save", SAVES[c], "--dir", d, "--years", str(years),
+                                      "--delay", str(start), *flags],
                                      stdout=open(d + ".out", "w"), stderr=subprocess.STDOUT, start_new_session=True, cwd=ROOT)
-                live[c] = (p, d, time.time())
+                live[n] = (p, d, time.time())
             time.sleep(0.3)
-            for c, (p, d, t0) in list(live.items()):
+            for n, (p, d, t0) in list(live.items()):
                 h = os.path.join(d, "history.jsonl")
                 last = max(t0, os.path.getmtime(h) if os.path.exists(h) else 0)
                 if p.poll() is None and time.time() - last < STALL:
                     continue
                 if not os.path.exists(os.path.join(d, "DONE")):
-                    failed.append(c)
+                    failed.append(n)
                     tail = [l for l in open(d + ".out").read().splitlines() if l.strip()][-1:]
-                    print("%s %s: %s" % (c, "HUNG" if p.poll() is None else "CRASHED", tail))
+                    print("%s %s: %s" % (n, "HUNG" if p.poll() is None else "CRASHED", tail))
                 stop(d, p)
-                del live[c]
+                secs[n] = time.time() - t0
+                del live[n]
     finally:
         for p, d, _ in live.values():
             stop(d, p)
-    return failed
+    return failed, secs
 
 
 def pick(kind, names):
@@ -103,6 +115,16 @@ def score(history, ledger):
     return {"people0": history[0]["people"], "people": round(mean(lambda r: r["people"])), "quality0": round(quality(history[0]), 2),
             "quality": round(mean(quality), 2), "books": sum(books[-3:]), "unemp0": history[0]["unemployment"],
             "unemp": round(mean(lambda r: r["unemployment"]), 1), "low": min(r["treasury"] for r in history)}
+
+
+def average(runs):
+    """A city's line over its runs: the mean of each number; lows keeps every run's lowest treasury (guard 3 counts them)."""
+    mean = lambda k: sum(r[k] for r in runs) / len(runs)
+    out = {k: round(mean(k), 2) for k in runs[0]}
+    out.update({k: round(mean(k)) for k in ("people0", "people", "books")})
+    out["low"] = min(r["low"] for r in runs)
+    out["lows"] = [r["low"] for r in runs]
+    return out
 
 
 def total(scores):
@@ -163,6 +185,8 @@ def main():
     ap.add_argument("--cities", default="", help="comma-separated names to play instead of the kind's saves")
     ap.add_argument("--years", type=int)
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
+    ap.add_argument("--runs", type=int, default=1, help="games per save, each starting a month later")
+    ap.add_argument("--first", type=int, default=0, help="months in that the first run starts")
     ap.add_argument("--flags", default="", help="more autopilot.py flags")
     a = ap.parse_args()
     cities, subset, name = pick(a.kind, a.cities) if a.kind != "unit" else ([], False, "")
@@ -179,16 +203,22 @@ def main():
     years = a.years or (3 if a.kind == "quick" else 10)
     top = os.path.join(OUT, "%s-%s" % (a.kind, time.strftime("%m%d-%H%M%S")))
     t = time.time()
-    failed = play(cities, years, a.jobs, a.flags.split(), top, data)
+    games = queue(cities, range(a.first, a.first + a.runs))
+    failed, secs = play(games, years, a.jobs, a.flags.split(), top, data)
     for f in glob.glob(os.path.join(data, "fork_dry_run_*.svx")):          # a stopped game leaves its dry-run copy
         pid = int(re.search(r"(\d+)\.svx$", f)[1])
         if not os.path.exists("/proc/%d" % pid):
             os.remove(f)
     commit = sh("git rev-parse --short HEAD") + ("+changes" if sh("git status --porcelain -uno") else "")
-    print("%s %d years, %s, %.0f s, %s" % (a.kind, years, commit, time.time() - t, top))
+    took = time.time() - t
+    print("%s %d years, %s, %.0f s, %s" % (a.kind, years, commit, took, top))
+    print("seconds: " + ", ".join("%s %.0f" % (g[0], secs[g[0]]) for g in games if g[0] in secs))
+    print("%d games, %d at once, %.0f s a game on average, busy %.0f%%" % (len(games), a.jobs, sum(secs.values()) / max(1, len(secs)),
+                                                                      100 * sum(secs.values()) / (a.jobs * took)))
     if failed:
         sys.exit("NO RESULT: %s did not finish" % ", ".join(failed))
-    res = {c: numbers(os.path.join(top, c)) for c in cities}
+    runs = {c: [numbers(os.path.join(top, n)) for n, city, _ in games if city == c] for c in cities}
+    res = {c: dict(r[0], score=average([x["score"] for x in r])) for c, r in runs.items()}      # the table below: the first run
     bp = os.path.join(OUT, "baseline-%s-%d.json" % (name, years))
     base = json.load(open(bp)) if os.path.exists(bp) else None
     if base and set(base["res"]) != set(cities):          # an old six-save baseline is no measure for five
@@ -213,10 +243,10 @@ def main():
             if two_in_a_row([json.loads(l) for l in open(SCORES)]):
                 print("STOP: two items in a row without BETTER")
     if a.kind == "full" and not subset:
-        s = subprocess.run([sys.executable, os.path.join(HERE, "apscore.py")] + [os.path.join(top, c) for c in cities], capture_output=True, text=True).stdout
+        s = subprocess.run([sys.executable, os.path.join(HERE, "apscore.py")] + [os.path.join(top, c) for n, c, s in games if s == a.first], capture_output=True, text=True).stdout
         print("\n".join(l for l in s.splitlines() if l.startswith(("GROWTH", "TOTAL", "NO TOTAL"))))
         with open(os.path.join(HERE, "bench-log.txt"), "a") as f:
-            f.write("%s full %s \"%s\" %d\n" % (time.strftime("%F"), commit, a.flags, years))
+            f.write("%s full %s \"%s\" %d%s\n" % (time.strftime("%F"), commit, a.flags, years, " runs %d from %d" % (a.runs, a.first) if (a.runs, a.first) != (1, 0) else ""))
     if a.baseline:
         json.dump({"commit": commit, "res": res}, open(bp, "w"))
         print("stored as the baseline")

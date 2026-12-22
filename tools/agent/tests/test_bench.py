@@ -39,4 +39,11 @@ assert not bench.two_in_a_row([e("10.2", "SAME"), e("10.3", "BETTER")])
 assert not bench.two_in_a_row([e("10.2", "SAME"), e("10.2", "WORSE")])             # one item run twice
 assert bench.two_in_a_row([e("10.2", "SAME"), e("10.1", None), e("10.3", "SAME")])  # a baseline run is no item
 assert not bench.two_in_a_row([e("10.4", "SAME"), e("11.1", "SAME")])              # a new step starts afresh
+# one queue, longest city first, each run a month later
+g = bench.queue(["Tarsus", "Mediolanum"], range(0, 2))
+assert g == [("Mediolanum", "Mediolanum", 0), ("Mediolanum+1", "Mediolanum", 1), ("Tarsus", "Tarsus", 0), ("Tarsus+1", "Tarsus", 1)], g
+# the average over runs keeps every run's lowest treasury
+row = lambda q, low: {"people0": 10, "people": 10, "quality0": 1.0, "quality": q, "books": 3, "unemp0": 0, "unemp": 5, "low": low}
+a = bench.average([row(10, -500), row(14, 20), row(12, 5)])
+assert a["quality"] == 12 and a["low"] == -500 and a["lows"] == [-500, 20, 5], a
 print("OK")

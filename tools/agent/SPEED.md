@@ -29,7 +29,7 @@ The same results, byte for byte: `history.jsonl`, `decisions.jsonl` and `actions
 
 ## The work
 
-- [ ] S1 One queue. `bench.py full --runs 3` puts all 15 games in one queue for `--jobs` workers, longest city first (order from the table). It prints the seconds for each
+- [x] S1 One queue. `bench.py full --runs 3` puts all 15 games in one queue for `--jobs` workers, longest city first (order from the table). It prints the seconds for each
   game, for the round, and *busy*: the games' seconds together / (jobs x round). If 10.1 already did this, only add what is missing. Check that games side by side
   give the same results as one alone. Keep in mind what they share: the game folder (dry-run copies `fork_dry_run_<pid>.svx`), `$C3_RUNS`, and
   `/tmp/c3-agent-dir`, which every start overwrites.

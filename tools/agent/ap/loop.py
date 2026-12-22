@@ -209,6 +209,8 @@ def run(a):
         district_log()
         return r
     cult0 = [None]
+    for _ in range(a.delay):
+        c3(env, "advance", "1", "quiet")
     for m in range(a.years * 12):
         if m and m % 12 == 0 and a.directive:        # yearly: the directive file may have been rewritten
             DIRECTIVE, dbad = load_directive(a.directive)
