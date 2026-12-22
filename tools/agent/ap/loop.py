@@ -292,7 +292,7 @@ def run(a):
                 decl.write(json.dumps({**arbiter.log_line(q, led_h, dec), "month": m}) + "\n"); decl.flush()
         else:
             # quarterly: the ledger row, then one arbiter call over every hand
-            last_row = ledger.row(m, look("ratings"), look("finance"), look("housing"), msgs, pend_new, lab_t, look("religion"), look("risk"), look("scenario"), scan_map(env, 0, 162, 40), look("population")); ledger.append(led, last_row); pend_new = []
+            last_row = ledger.row(m, look("ratings"), look("finance"), look("housing"), msgs, pend_new, lab_t, look("religion"), look("risk"), look("scenario"), look("population")); ledger.append(led, last_row); pend_new = []
             if a.diag and m % 12 == 0:
                 with open(os.path.join(a.dir, "diag-year%d.txt" % (m // 12)), "w") as df:
                     for sc in ("housing", "supply", "stores", "labour", "risk", "finance", "trade", "population"):

@@ -1,7 +1,7 @@
 """ledger.py: one row per quarter in ledger.jsonl: what the city looks like (ratings, money, housing, food) and the
 named incidents of the quarter. The arbiter (step 5) and an LLM directive writer read these rows, not raw screens."""
 import json, re
-from . import screens, incidents, land, balance
+from . import screens, incidents, balance
 GODS = ("ceres", "neptune", "mercury", "mars", "venus")
 # which housing groups a service answers (matched against the group's need text, lower case)
 SERVICE_WORDS = {"water": ("water",), "market": ("market", "food"), "health": ("health", "doctor", "clinic", "hospital", "barber", "bath"),
@@ -53,11 +53,11 @@ def future(scen_t):
     inv = [{"year": int(y), "month": int(mo), "soldiers": [int(lo), int(hi)]}
            for y, mo, lo, hi in re.findall(r"Scenario invasion: year (-?\d+) month (\d+), (\d+)-(\d+) soldiers", scen_t)]
     return {"invasions": len(inv), "next_invasion": inv[0] if inv else None, "requests": len(re.findall(r"^Scenario request:", scen_t, re.M))}
-def row(m, rat_t, fin_t, hou_t, msgs, new, lab_t="", rel_t="", risk_t="", scen_t="", grid=None, pop_t=""):
+def row(m, rat_t, fin_t, hou_t, msgs, new, lab_t="", rel_t="", risk_t="", scen_t="", pop_t=""):
     r, f, h = screens.ratings(rat_t), screens.finance(fin_t), screens.housing(hou_t)
     g, rk = gods(rel_t), risk(risk_t)
     room, mig = re.search(r"room for (\d+) more", pop_t), re.search(r"Migration (-?\d+)%", pop_t)
-    return {"land": land.summary(land.survey(grid)) if grid else None, "workers": workers(lab_t), "coverage": coverage(h, g, rk), "gods": g, "risk": rk, "future": future(scen_t), "room": int(room[1]) if room else None, "migration": int(mig[1]) if mig else None,
+    return {"workers": workers(lab_t), "coverage": coverage(h, g, rk), "gods": g, "risk": rk, "future": future(scen_t), "room": int(room[1]) if room else None, "migration": int(mig[1]) if mig else None,
             "culture_of": r.get("culture"), "prosperity_of": r.get("prosperity"), "m": m, "people": (r["population"] or (None, None))[0], "target_people": (r["population"] or (None, None))[1],
             "culture": r["culture"][0] if r.get("culture") else None, "prosperity": r["prosperity"][0] if r.get("prosperity") else None,
             "peace": r["peace"][0] if r.get("peace") else None, "favour": r["favour"][0] if r.get("favour") else None,

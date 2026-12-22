@@ -114,10 +114,3 @@ def best_housing(found):
         return max(0, a["near_road"] - a["meadow"]), a["reservoir"], a["tiles"] - a["meadow"]
     good = [a for a in found if room(a)[0] > 0]
     return max(good, key=room) if good else None
-
-
-def summary(s):
-    """The ledger's land row: the totals and the best housing area."""
-    if s is None:
-        return None
-    return {k: s[k] for k in ("free", "reservoir", "meadow", "near_road", "trees", "housing")}

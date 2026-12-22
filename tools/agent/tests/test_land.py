@@ -3,7 +3,7 @@
 import json, os, sys, unittest
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
 sys.path.insert(0, os.path.join(ROOT, "tools", "agent"))
-from ap import land, ledger
+from ap import land
 FX = os.path.join(ROOT, "test", "fork-saves", "fixtures")
 CITIES = ["Lugdunum", "Mediolanum", "Tarsus", "Valentia", "Syracusae", "Mediolanum0912"]
 def grid(*rows):
@@ -44,9 +44,7 @@ class T(unittest.TestCase):
         s = land.survey(fx("Tarsus"))
         self.assertEqual((s["free"], s["reservoir"], s["near_road"], s["meadow"], s["trees"]), (6726, 579, 604, 0, 2677))
         self.assertEqual(s["housing"]["box"], (0, 79, 66, 119))
-    def test_ledger_row_gains_land(self):
-        r = ledger.row(0, "", "", "", [], [], grid=fx("Tarsus"))
-        self.assertEqual((r["land"]["free"], r["land"]["reservoir"]), (6726, 579))
-        self.assertIsNone(ledger.row(0, "", "", "", [], [])["land"])
+
+
 if __name__ == "__main__":
     unittest.main()

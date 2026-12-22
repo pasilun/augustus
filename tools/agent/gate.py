@@ -69,7 +69,6 @@ def step8():
     out.append(("housing strips and hands.jobs removed", "def housing_strip(" not in h and "def jobs(" not in h, ""))
     dead = [k for k in directive.DEFAULT if k != "note" and ('"%s"' % k) not in code]
     out.append(("every directive key is read", not dead, "unread: " + ", ".join(dead) if dead else ""))
-    out.append(("land row in the ledger", '"land"' in rd("ap/ledger.py"), ""))
     plan = rd("PLAN-v5.md")
     sec = re.search(r"^## Step 8:.*?(?=^## )", plan, re.S | re.M)
     sec = sec.group(0) if sec else ""

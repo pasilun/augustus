@@ -100,7 +100,7 @@ Do S7 first (fork as the default), since it changes the results. After S7 every 
   15.31 and 14.82 after (16% faster). `history`, `decisions`, `actions` byte-identical, Mediolanum and Syracusae, 2 years (10 years not run).
   Wall time before the change: `survey` 2.5 s, `_find` 1.5 s.
 
-**The speed round is closed again** (22 December, after S15 to S19, which Patrik asked for): nothing large is left that one task can fix; `advance` is half of a game and flat (S17).
+**Reopened by Patrik for S20 to S24.** Before that, the speed round was closed (22 December, after S15 to S19, which Patrik asked for): nothing large is left that one task can fix; `advance` is half of a game and flat (S17).
 The seconds of a full round are not measured since S2. Next is 10.3 in PLAN.md, on Patrik's go.
 
 **Reading the engine (22 December, no run)** pointed at path finding (870 searches a month, counted in the saves). S9 measured it: not a single sample. Measure before the next guess.
@@ -118,6 +118,7 @@ The seconds of a full round are not measured since S2. Next is 10.3 in PLAN.md, 
 | S17 (measure: where a game's time goes) | no change | not measured | Mediolanum 09-12 3.5 s, Valentia 5.1; `advance` 45-47%; table under S16 |
 | S18 (unit tests: 300 maps over processes, a pass remembered) | `unit` 36 (S15) to 19-20 forced, 0.1 unchanged; `quick` Tarsus 2 years 3.1 | not measured | goal under 12 missed: one test_hands test takes 12.5 s in `ap/`; `--force` runs the tests |
 | S19 (planner: tiles near industry and water worked out once per search) | 2 years: Valentia 4.8/5.1 to 5.1/5.1, Mediolanum0912 3.9/3.9 to 3.6/3.6; 10 years: 29.4 to 28.8, 42.9 to 27.9 (one run each, not alone) | `unit` 19.0 to 8.4 forced | `planner.py` kept, results byte-identical; a `land.survey` change (dilation, set counts) gave nothing on real grids, put back |
+| S20 (the quarterly ledger row no longer scans and surveys the map for a "land" entry nothing read) | 2 years, alone, twice: Valentia 4.8/5.1 to 4.5/4.2, Mediolanum0912 3.9/3.6 to 2.7/2.7; 10 years, four side by side (one run): 34.2 to 29.7 all | not measured | `loop.py`, `ledger.py`, `land.summary` gone; `history`, `decisions`, `actions` byte-identical on four cities |
 
 S8, the 27.7 s profiled run, largest first. S7 (fork as the default) was not done; `FORK_DRY_RUN=fork` was set by hand.
 
