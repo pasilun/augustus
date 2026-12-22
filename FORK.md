@@ -2909,3 +2909,19 @@ City quality at the end (average of the last 12 months). Noise runs: the same co
 
 Noise = 14.1 (`bench.NOISE`). The autopilot beats leaving it alone on quality by 29 to 43, with worse books. Single cities swing more than guard 3's
 5% on noise alone (Mediolanum 51.2 to 64.7), and debt (under -300) appears in one noise run and not in the other two.
+
+## 9.3: what holds the houses down (three autopilot runs of 9.2, five cities, months 1-120; the game lists only the 8 largest groups a month)
+
+| Cause | Houses held (avg month) | Declining | Seen in | A hand today, and why not enough |
+|---|---|---|---|---|
+| Desirability | 322 | 0.2 | all five (Valentia 127, Mediolanum 80) | None for standing houses: only statues around new districts |
+| Pottery | 127 | 0.7 | 09-12 93, Mediolanum 21, Syracusae 12 | Jobs/chain/export-floor hands, not one for houses; 5 picks, 27 rejections for loss year, 17 running costs. 09-12: 8 staffed workshops, 0 loads stored, 1 of 25 markets has it |
+| Education | 51 | 0 | all five | Services: picked 110 times; 289 rejections "class full" (one gating buy a quarter), 79 no payback |
+| Furniture | 41 | 0.2 | mostly Mediolanum (38) | |
+| Entertainment | 32 | 0.6 | all five | Services; same "class full" (150) |
+| Health | 30 | 0 | all five | Services |
+| Food not reaching from the market | 21 | 1.2 (most) | Tarsus, Valentia | Market wants and farms; 39 rejections for loss year |
+
+- Confirmed: no hand reads the "WILL DECLINE" lines. Confirmed: pottery does not reach the houses in 09-12.
+- Partly: unemployment rises (Tarsus 0% to 6-16%, Mediolanum 7% to 8-15%), but not shown to come from districts: left alone, Tarsus also reaches 13%.
+- Declines listed are few (about 3 houses a month over all five cities), so these counts mostly show what stops growth, not what lowers quality.

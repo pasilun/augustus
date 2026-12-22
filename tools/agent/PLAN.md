@@ -63,7 +63,7 @@ quality is counted this way.)
   builds nothing but still does the upkeep (festivals, gifts, tax, exports). (b) *Noise*: three runs of the same code that differ
   only in something that should not matter (choose it, and say what). The noise is the largest difference in total quality between them; put it in
   `bench.py` as a constant. Table in FORK.md "9.2": today's autopilot against (a), city by city.
-- [ ] 9.3 What drags the houses down. `history.jsonl` has each month's housing needs with house counts and how many are `declining`. From the 9.2 runs, sum
+- [x] 9.3 What drags the houses down. `history.jsonl` has each month's housing needs with house counts and how many are `declining`. From the 9.2 runs, sum
   up for all five cities: which needs hold most houses, which make most houses decline, and when. One table, causes ranked by houses over all
   cities, each with the cities it is seen in. For the top three: does any hand answer it today, and why was it not enough (from
   `decisions.jsonl`)? Known so far, to confirm or drop: no hand reads the "WILL DECLINE" lines; goods that don't reach the houses (120 houses wait for
