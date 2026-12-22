@@ -81,6 +81,12 @@ Do S7 first (fork as the default), since it changes the results. After S7 every 
 - [x] S9 *Measure.* Where the engine's 0.64 s a month go: Mediolanum, 2 years, `advance` only, `perf record -g` (build with `-O3 -g`; without perf: gprof in a build folder of its own).
   Table below: the ten most expensive functions with their share, and the share of `route_queue_from_to` with everything it calls. Fix nothing. **Under 30% for that one:
   the reading below is wrong; skip S11 and S12, and report what is on top instead.**
+- [ ] S14 *Engine, results unchanged. Next, before S10 (Patrik, 22 December).* `assets_get_image_id` (`src/assets/assets.c`) goes through a group's images one by one, comparing names, on
+  every call; the walkers' actions call it on every step (S9: about 60%). Remember the answers: a fixed hash table in `assets.c`, keyed by the *text* of both names (keep copies;
+  callers such as `rich_text.c` pass buffers, so never key by pointer), holding the id. Only answers that were found, and never for the group `ASSET_EXTERNAL_FILE_LIST`. When the
+  table is full, look it up the old way. Empty it whenever images are loaded: in `assets_init` after the early return and again after `asset_image_load_all`, and in
+  `assets_load_single_group`. A test in `fork_tests`: the same id with and without the table, for a first, a middle and a last name of a group, and for an unknown name.
+  Then Mediolanum, 2 years, before and after; and S9's gdb sampling again if there is time, for what is on top now.
 - [ ] S10 *Build.* Link-time optimization (`CMAKE_INTERPROCEDURAL_OPTIMIZATION`), then `-march=native`, one at a time, in `setup.sh`'s cmake line only. No code change.
 - [-] S11 (skipped: S9) *Engine, results unchanged.* `src/map/routing.c`: (a) `ordered_enqueue` looks through the whole queue for a tile it already holds; keep each tile's place in the queue in a
   grid instead, updated in the swaps, the pop and the insert. Same place found, same order. (b) `valid_offset`: test `determined` before calling `map_grid_is_valid_offset`.
@@ -89,15 +95,7 @@ Do S7 first (fork as the default), since it changes the results. After S7 every 
 - [ ] S13 *Python.* `land._distances` (a search over the whole map, tile by tile, through a generator) and `planner._find`: about 5 s of the 20. Same answers, faster: flat arrays instead
   of dictionaries of tuples, or numpy.
 
-**Reading the engine (22 December, no run).** What was ruled in and out for Mediolanum:
-
-- Path finding is asked for seldom but costs much. The saves count the searches: 234,790 at the start and 338,815 after 10 years, so about 870 a month (Valentia 700, Tarsus 610;
-  boats not counted). One search clears the whole map's grids and spreads out in up to 8 directions; the goal pulls it only weakly, so it visits a large part of the map. Every
-  neighbour costs calls into other files (`map_grid_is_valid_offset`, `map_terrain_is`) that the compiler can't inline without LTO. At 0.3 to 0.6 ms each (a guess) they are 40 to
-  80% of a month.
-- Not the number of walkers: the save has room for 532. Not prefects or soldiers looking for enemies: that needs enemies.
-- Not saving: `advance` writes no save. It works out the housing screen three times (two in `tool_advance`, one in `write_history`); one pass over the houses each, so probably small.
-- Once a day, 16 times a month: road networks, desirability, water, access to Rome. Whole-map passes, probably a few ms each; S9 will show it.
+**Reading the engine (22 December, no run)** pointed at path finding (870 searches a month, counted in the saves). S9 measured it: not a single sample. Measure before the next guess.
 
 **Stop and report when** a goal is reached, when two code tasks in a row give under 10%, or after six code tasks. Then back to step 10 in PLAN.md.
 
@@ -128,7 +126,7 @@ stack read with gdb every 0.2 s, **27 samples**, so shares are rough.
 | `assets_get_image_id.part` | 3% | `route_queue_from_to` | 0 samples |
 
 Six more at 3% own: `figure_prefect_action`, `walk_ticks`, `figure_action_handle`, `map_image_set`, `mdct_butterfly_first`. **The reading above was wrong:**
-path finding is not the cost; walkers looking up their pictures by name is. Not in the task list yet: keep each looked-up id (Patrik decides).
+path finding is not the cost; walkers looking up their pictures by name is. That is S14.
 
 ## Not now
 
