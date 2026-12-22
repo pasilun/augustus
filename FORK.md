@@ -2778,3 +2778,23 @@ stage two quarters later: e.g. Valentia d61-64 lost 10 lots before its prefectur
 The posts are now part of the houses stage, and `hands.rebuild` clears and re-houses 6 lots a quarter. Not solved: one Valentia district
 (d114-56) still had 28 lots ruined at some point, mostly after its prefecture (month 37 on); the rebuild had brought most back by year 7.
 `quick` at year 3: Tarsus 4,943 (baseline 4,604), Valentia 6,879 (5,925).
+
+### 8.19: why Mediolanum ends in debt in s12 (22 December)
+
+Rerun on this machine: the s12 code gives s12's figures exactly (-1,873 Dn), and the code before 8.14 gives r11's (4,881).
+
+| Mediolanum, 10 years | s12 code | s12 code, `--no-build` | before 8.14 (r11) |
+|---|---|---|---|
+| End treasury | -1,873 | 9,297 | 4,881 |
+| People at the end | 7,246 | 6,537 | 6,634 |
+| Exports, 10 years | 47,960 | 50,835 | 49,250 |
+| Taxes, 10 years | 125,720 | 126,726 | 127,109 |
+
+- The city starts at break-even (last year: 19,525 in, 19,503 out), so small changes decide the sign.
+- Spending is about 7,300 higher than with `--no-build` (income minus the change in treasury). Wages go from 8,712 to 9,072 a year
+  (about 2,900 over the run), construction is about 1,400 more (from the years seen); the rest is likely imports (not summed).
+- The farm hand ordered 14 wheat farms ("food 0 months", again and again) with food still at 1-3 months. Also 2 libraries, 2 markets,
+  one district.
+- Income also ends lower (exports -2,900, taxes -1,000). Exports swing a lot in every run, so that part may be noise.
+- Tax stays at 10% (the directive's `tax_max`), and the house level falls from 8.5 to 7-8 as pottery runs out, in all three runs.
+- Not known: which single order costs most; no run isolates the farms.

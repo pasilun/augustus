@@ -208,7 +208,9 @@ Approved by Patrik (22 December): fix the tents, then bench again.
   First find why they burn.
   Cause: the lots burn between the houses and the prefecture, two quarters later. Built: both posts go up with the houses; a finished
   district's ruined and empty lots are cleared and housed again, 6 a quarter, and a lost post rebuilt (`hands.rebuild`).
-- [ ] 8.19 Why Mediolanum ends at -1,873 Dn in s12 (4,881 in r11, before 8.15). Find the cause and report it; no fix without Patrik.
+- [x] 8.19 Why Mediolanum ends at -1,873 Dn in s12 (4,881 in r11, before 8.15). Find the cause and report it; no fix without Patrik.
+  Looked (FORK.md "8.19"): the city only breaks even at the start; the s12 autopilot spends about 7,300 Dn more in 10 years than building
+  nothing, and earns about 3,900 less. Tax stays at 10%. No fix made: Patrik decides.
 
 ## Step 9: regret [ ]
 
