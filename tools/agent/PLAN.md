@@ -128,10 +128,12 @@ the loop calls the game. Every build plan is checked with the game's dry run (`c
   and `criterion_weights` (the scorecard weights, not a win target). Tests `tests/test_balance.py` on the six fixtures, written by
   hand: Syracusae jobs first; Tarsus and Valentia housing first; Lugdunum housing and prosperity.
   Built: inside a class the need decides before gain per cost (a plain multiplier is swamped by cost).
-- [ ] 8.6 House level per district: each district has a role, `insula` or `villa`. `hands.services` does not build what lifts an
+- [x] 8.6 House level per district: each district has a role, `insula` or `villa`. `hands.services` does not build what lifts an
   insula district's houses past grand insula; one villa district is allowed when prosperity is the larger gap and
   `allow_villas` is true. Wire `festival_months` (gods hand) and `standing_orders` (orders run every month) or remove them; after
   this item every key of `directive.DEFAULT` is read by the code. Tests.
+  Built: villa-only needs are wine and "other gods" (the game's texts); `hands.services` serves them only inside the villa
+  district. No district role changes the layout yet.
 - [ ] 8.7 Scorecard bench (the only bench in step 8; items 8.1-8.6 use smoke runs of 1-2 years): `apscore.py` prints
   `GROWTH people <start sum> to <year-10 sum> over <n> runs; smallest change <+x>%` (the gate reads this exact form). Bench s11 on the five grown saves plus Mediolanum 09-12, 10 years, default flags.
   Pass: people summed rise 15% or more, every save rises at least 5%, TOTAL criteria met 22 or more over 6 runs, no debt, no
@@ -168,3 +170,4 @@ the loop calls the game. Every build plan is checked with the game's dry run (`c
 - Lugdunum: rock leaves room only for the small district (13 lots) near the main road; its other free areas are cut off or too broken.
 - Tarsus loss year after the first district: checked in 8.4, a one-off (next year +1,350; wheat import already set).
 - A district whose aqueduct is refused is abandoned after its reservoir and roads are paid, and another starts next quarter (four in a row on the Tarsus 3-year smoke). Dry-run the water first and pause after a failure.
+- `hands.groups` does not read the "WILL DECLINE" lines, so no hand serves houses that are about to fall (found in 8.6).

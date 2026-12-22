@@ -117,10 +117,11 @@ def resident_earns(finance, labour, people):
         return 0.0
     return (int(tax[1]) - (int(imp[1]) if imp else 0)) / people
 NEW_PER_LOT = 10      # residents a new lot is counted on for: an insula holds about 20, a new house starts smaller
-def district(look, scan, state, mood):
+def district(look, scan, state, mood, directive=None, need=None):
     """A housing district, one stage a quarter (growth). A new one is planned when the city has little room left (under 150
     or 10% of its people), unemployment is under 10% and mood 50 or more; an unfinished one carries on. `state` is kept by
-    the loop: {"plan", "stage", "taken"}. Cost and workers come from the game's dry run."""
+    the loop: {"plan", "stage", "taken"}. Cost and workers come from the game's dry run. A district is for insulae; with
+    allow_villas, one is for villas when the city lacks prosperity more than housing (`need`, balance.needs)."""
     plan = state["plan"]
     if plan is None:
         pop, lab = look("population"), look("labour")
@@ -131,13 +132,18 @@ def district(look, scan, state, mood):
         if not (room and int(room[1]) < max(150, 0.1 * people) and (not un or int(un[2]) < 10) and mood >= 50):
             return []
         grid = scan()
+        villa = bool(directive and directive.get("allow_villas") and not state.get("villa_box")
+                     and need and need.get("prosperity", 0) > need.get("housing", 0))
+        kind = "villa" if villa else "insula"
         area = land.survey(grid)["housing"]
-        plan = planner.district(grid, area, taken=state["taken"]) if area else None
+        plan = planner.district(grid, area, kind, taken=state["taken"]) if area else None
         if plan is None or len(plan["lots"]) < 25 or any(o.get("do") == "aqueduct" for o in plan["stages"][0]["orders"]):
-            plan = planner.district(grid, taken=state["taken"]) or plan      # an aqueduct may be refused: prefer land without
+            plan = planner.district(grid, kind=kind, taken=state["taken"]) or plan      # an aqueduct may be refused: prefer land without
         if plan is None:
             return []
         state["plan"], state["stage"] = plan, 0
+        if plan["kind"] == "villa":
+            state["villa_box"] = plan["box"]
         state["earns"] = resident_earns(look("finance"), lab, people) * NEW_PER_LOT * len(plan["lots"]) / len(plan["stages"])
     stage = plan["stages"][state["stage"]]
     cls = "safety" if stage["name"] == "safety" else "growth"      # a built block is not left unguarded after a loss year
@@ -153,6 +159,8 @@ def district_done(state, reply):
     if state["stage"] == 0 and ("0 of " in low or "refused" in low or "did not join" in low):
         state["taken"] |= set(plan["lots"] + plan["road"])
         state["plan"], state["stage"] = None, 0
+        if plan.get("kind") == "villa":
+            state.pop("villa_box", None)
         return
     state["stage"] += 1
     if state["stage"] >= len(plan["stages"]):
@@ -251,6 +259,7 @@ def industry(look, state, q, lots=()):
     return []
 NEEDS = [  # (text in the group's description, buildings to try in order)
     ("religious", ["temple_ceres", "temple_venus", "temple_mercury", "temple_mars", "temple_neptune"]),
+    ("other gods", ["temple_ceres", "temple_venus", "temple_mercury", "temple_mars", "temple_neptune"]),
     ("bath", ["baths"]), ("school", ["school"]), ("library", ["library"]), ("academy", ["academy"]),
     ("barber", ["barber"]), ("doctor", ["doctor"]), ("clinic", ["doctor"]), ("hospital", ["hospital"]),
     ("amphitheater", ["amphitheater"]), ("theater", ["theater"]), ("market", ["market"]), ("water", ["well"]),
@@ -287,7 +296,10 @@ def _want(people, key, opts, xys, kind, tried, banned, q, m):
     cls = "growth" if kind == "culture" else "gating"
     return Cand("%s %s@%d,%d" % (kind, opts[0], live[0][0], live[0][1]), cls, 60, 0, float(people),
                 [{"do": "want", "key": key, "kind": kind, "opts": list(opts), "xys": live, "people": people}], supplies="services")
-def services(housing_text, tried, banned, q, m, ent=True):
+# what only villas ask for (the game's info-panel texts): wine, or temples to more than one god. An insula district's houses
+# stay grand insulae.
+VILLA_ONLY = re.compile(r"wine|other gods")
+def services(housing_text, tried, banned, q, m, ent=True, villa_box=None):
     """What the largest stuck housing groups wait for (gating): temple, baths, school, library, academy, barber, doctor,
     hospital, amphitheater, theater, market, well, fountain from NEEDS; groups that want entertainment get the bundle
     (amphitheater, actor colony, gladiator school, theater). One candidate per group, anchored at its houses. The loop's
@@ -297,6 +309,8 @@ def services(housing_text, tried, banned, q, m, ent=True):
         need = g["need"].lower()
         if WATER_NONE in need:
             continue                       # houses with no water at all are the water hand's (survival)
+        if VILLA_ONLY.search(need) and not (villa_box and any(villa_box[0] <= x <= villa_box[2] and villa_box[1] <= y <= villa_box[3] for x, y in g["xy"])):
+            continue
         if "entertainment" in need and ent:
             c = _want(g["people"], "entertainment", ["amphitheater", "actor_colony", "gladiator_school", "theater"], g["xy"], "entertainment", tried, banned, q, m)
         else:

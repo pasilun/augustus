@@ -99,6 +99,13 @@ class T(unittest.TestCase):
         self.assertIsNone(state["plan"]); self.assertTrue(state["taken"])
         # the next district keeps off the first one's land
         d2 = hands.district(looks(20), lambda: dict(grid), state, 70)
+        v = {"plan": None, "stage": 0, "taken": set()}                                        # prosperity the larger gap
+        need = {"prosperity": 0.6, "housing": 0.2}
+        hands.district(looks(20), lambda: dict(grid), v, 70, {"allow_villas": False}, need)
+        self.assertEqual((v["plan"]["kind"], v.get("villa_box")), ("insula", None))
+        v["plan"] = None
+        hands.district(looks(20), lambda: dict(grid), v, 70, {"allow_villas": True}, need)
+        self.assertEqual((v["plan"]["kind"], v["villa_box"]), ("villa", v["plan"]["box"]))
         self.assertFalse(set(state["plan"]["lots"]) & state["taken"]); self.assertTrue(d2)
     def test_district_refused_aqueduct_is_not_a_money_problem(self):
         state = {"plan": {"lots": [(1, 1)], "road": [(1, 0)], "stages": [{}, {}]}, "stage": 0, "taken": set()}
@@ -291,5 +298,19 @@ class T(unittest.TestCase):
         fx = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "test", "fork-saves", "fixtures")
         for c in ("Lugdunum", "Tarsus"):
             hands.food(lambda *a: open(os.path.join(fx, c + ".housing.txt")).read() if a[0] == "housing" else "", 9000)
+class TRoles(unittest.TestCase):
+    H = "- 4 houses, 300 people: This house cannot evolve, as it has access to the temples of a single god only. They wish to worship other gods.\n  Fix: a temple. Houses at (5,5) (6,6)."
+    def test_insulae_get_nothing_only_villas_ask_for(self):
+        self.assertEqual(hands.services(self.H, set(), {}, 0, 0), [])
+        self.assertEqual(len(hands.services(self.H, set(), {}, 0, 0, True, (0, 0, 10, 10))), 1)     # inside the villa district
+        self.assertEqual(hands.services(self.H, set(), {}, 0, 0, True, (20, 20, 30, 30)), [])
+    def test_villa_text(self):
+        for need in ("needs supplies of wine provided to it", "needs a second type of wine", "wish to spend more time worshipping other gods"):
+            self.assertTrue(hands.VILLA_ONLY.search(need), need)
+        self.assertFalse(hands.VILLA_ONLY.search("cannot evolve, as it has no access to any local religious facilities"))
+    def test_festival_months(self):
+        text = "- Ceres: mood 50/100, coverage 100%, wrath bolts 0, 8 months since a festival"
+        self.assertEqual(hands.gods(text), [])
+        self.assertEqual(len(hands.gods(text, months_since_limit=6)), 1)
 if __name__ == "__main__":
     unittest.main()

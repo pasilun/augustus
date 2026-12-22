@@ -190,6 +190,8 @@ def run(a):
         if a.drill and m == 1:   # test crisis (needs FORK_DRILLS=1 for the game)
             print("DRILL", act(env, json.loads(a.drill)["orders"]).strip()[:200], flush=True)
         act(env, [{"do": "send_request"}])
+        for i in range(0, len(DIRECTIVE["standing_orders"]), 10):     # the directive's own orders, every month
+            act(env, DIRECTIVE["standing_orders"][i:i + 10])
         # incident recorder: every new named message goes to incidents.jsonl; a serious one or a 10% fall in people
         # in a quarter also saves the screens as incident-<month>.txt
         msgs = screens.messages(look("messages"))
@@ -219,7 +221,7 @@ def run(a):
         fav_now = rt["favour"][0] if rt.get("favour") else None
         cands = hands.favour(fav_now, tg.get("Favour", 0), m, last_gift, a.gifts) + hands.labour(lab_t)
         if a.festivals:
-            cands += hands.gods(look("religion"), yearly=(m % 12 == 3), treasury=tre)
+            cands += hands.gods(look("religion"), yearly=(m % 12 == 3), treasury=tre, months_since_limit=DIRECTIVE["festival_months"])
         cands += hands.curse(new, tre, look)
         if m % 3 == 0 or any(x["kind"] == "invasion" for x in new):
             cands += hands.defence(look("scenario"), new, hs.get("year", 0), hs.get("month", 0), lab_t, look("housing"), look("military"))
@@ -283,14 +285,14 @@ def run(a):
                 lots = district["plan"]["lots"] if district["plan"] else ()
                 cands = hands.farms(look, zones, q, district["plan"]) + hands.industry(look, zones, q, lots) + cands
                 if a.population:          # first, so the dry run prices it
-                    cands = hands.district(look, lambda: scan_map(env, 0, 162, 40), district, hs.get("mood", 0)) + cands
+                    cands = hands.district(look, lambda: scan_map(env, 0, 162, 40), district, hs.get("mood", 0), DIRECTIVE, led_h.get("needs")) + cands
                 if m % 12 == 9 and a.finance:
                     fin_t = look("finance")
                     cands += hands.tax(fin_t, hs.get("mood", 0), DIRECTIVE["tax_max"], DIRECTIVE["tax_mood_min"], a.old_tax)
                     if not a.no_forum:
                         cands += hands.forum(fin_t, look, lambda: scan_map(env, overlay="tax"))
                 if can:
-                    cands += hands.services(h, tried, banned, q, m, a.ent)
+                    cands += hands.services(h, tried, banned, q, m, a.ent, district.get("villa_box"))
                     if a.culture:
                         cands += hands.culture(look("ratings"), h, tried, banned, q, m)
             Dq = dict(DIRECTIVE, reserve_dn=keep, max_picks={**DIRECTIVE["max_picks"], "gating": max(budget, 1) if can else DIRECTIVE["max_picks"]["gating"], "growth": max(budget, 1) if can else DIRECTIVE["max_picks"]["growth"]})

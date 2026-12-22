@@ -23,6 +23,12 @@ def validate(d):
         elif k == "reserve_dn":
             if not isinstance(v, (int, float)) or not 0 <= v <= 20000:
                 bad.append("reserve_dn out of range 0..20000"); continue
+        elif k == "festival_months":
+            if not isinstance(v, int) or not 1 <= v <= 48:
+                bad.append("festival_months out of range 1..48"); continue
+        elif k == "allow_villas":
+            if not isinstance(v, bool):
+                bad.append("allow_villas must be true or false"); continue
         elif k == "tax_max":
             if not isinstance(v, int) or not 0 <= v <= 25:
                 bad.append("tax_max out of range"); continue
