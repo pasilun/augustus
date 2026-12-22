@@ -88,6 +88,18 @@ Do S7 first (fork as the default), since it changes the results. After S7 every 
 
 | Task | Mediolanum, 2 years, s | 10 years, s | What gave it |
 |---|---|---|---|
+| S8 (measure, forked dry runs) | 20.4 plain, 27.7 under cProfile | 142 (S6) | nothing changed |
+
+S8, the 27.7 s profiled run, largest first. S7 (fork as the default) was not done; `FORK_DRY_RUN=fork` was set by hand.
+
+| Part | s | Calls |
+|---|---|---|
+| `advance` (the engine plays a month: 0.64 s each, the estimate was 0.15) | 15.4 | 24 |
+| Python: `land.survey` (`_distances`, `_around`), cumulative, inflated by cProfile | 5.4 | 10 |
+| Python: `planner._find` (`_place`, `_fits`), cumulative, inflated by cProfile | 5.1 | 15 |
+| `look map` | 0.2 | 250 |
+| dry runs (`act check`) | 0.2 | 17 |
+| all other calls | 0.4 | 320 |
 
 ## Not now
 
