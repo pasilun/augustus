@@ -164,8 +164,10 @@ run again only after 8.13 and Patrik's go. 8.12 is parked under "Ideas, not now"
   form is unchanged). The hand takes a site already in fountain range first, else prices the pipe in a dry run and passes over a
   site over 40 Dn a lot (a judgement). In the game, Tarsus (312 Dn) and Valentia (720 Dn): reservoir filled, 44 and 25 houses with
   fountain water after 12 months.
-- [ ] 8.15 A city that meets its targets is still managed: `hold` no longer stops chains, services, farms, industry, tax or forum.
+- [x] 8.15 A city that meets its targets is still managed: `hold` no longer stops chains, services, farms, industry, tax or forum.
   New districts too, by the same rules as any city (the targets are a scorecard, not the aim). Loop test with a fake game.
+  Built: `hold` and `won` are gone. Smoke run, Mediolanum 11-12, 3 years: people 7,098 to 7,187, level 8.85 to 8.51, treasury
+  5,697 to 2,701, houses waiting for pottery 16 to 11 (mixed).
 - [ ] 8.9 One function reads the game's reply per order: ok, refused or no money. Refused includes "not built", "nothing was placed",
   "stops short", "does not touch the reservoir", "did not join", "off the map" and "0 of N" (not "10 of 10"). Used by `district_done`,
   `execute` (chains, farms, industry) and `first_of`. Tests with exact strings from `src/fork/*.c`.

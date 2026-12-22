@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """ap/loop.py helpers and the entry point. python3 tools/agent/tests/test_loop.py"""
-import json, os, sys, tempfile, unittest
+import json, os, re, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import autopilot
 from ap import loop, directive
@@ -36,12 +36,12 @@ def fake_game(city, d):
                     return f.read()
         return ""
     return c3
-def play(city, d, directive_file, years=1, reserve=3000):
+def play(city, d, directive_file, years=1, reserve=3000, game=fake_game):
     open(os.path.join(d, "history.jsonl"), "w").write(json.dumps({"year": 1, "month": 1, "treasury": 21123, "mood": 60}) + "\n")
     args = autopilot.build_parser().parse_args(["--save", "x", "--dir", d, "--years", str(years), "--reserve", str(reserve), "--directive", directive_file])
     args.festivals = False      # no festivals: only the build wants compete for the money
     saved = (loop.c3, loop.subprocess.run, loop.time.sleep)
-    loop.c3, loop.subprocess.run, loop.time.sleep = fake_game(city, d), (lambda *a, **k: None), (lambda s: None)
+    loop.c3, loop.subprocess.run, loop.time.sleep = game(city, d), (lambda *a, **k: None), (lambda s: None)
     try:
         loop.run(args)
     finally:
@@ -59,6 +59,21 @@ class TLoop(unittest.TestCase):
         self.assertEqual(len(got["gating"]), 1); self.assertEqual(len(got["growth"]), 1)
         self.assertTrue(got["gating"][0].startswith(("service", "entertainment")))
         self.assertTrue(got["growth"][0].startswith("culture"))
+    def test_a_city_that_meets_every_target_is_still_managed(self):
+        def met(city, d):
+            real = fake_game(city, d)
+            def c3(env, *a):
+                text = real(env, *a)
+                if a[:2] == ("look", "ratings"):       # every rating and the population at their targets
+                    text = re.sub(r"(Culture|Prosperity|Peace|Favour|Population) \d+/(\d+)", r"\1 \2/\2", text)
+                return text
+            return c3
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "dir.json"); json.dump({}, open(f, "w"))
+            dec = play("Valentia", d, f, game=met)
+        picks = [n for x in dec if x["q"] == 0 for n in x["picks"]]
+        self.assertTrue(any(n.startswith(("service", "entertainment")) for n in picks), picks)
+
     def test_the_directive_is_reloaded_every_year(self):
         with tempfile.TemporaryDirectory() as d:
             f = os.path.join(d, "dir.json"); json.dump({}, open(f, "w"))

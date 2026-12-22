@@ -2626,3 +2626,10 @@ only): Tarsus reservoir (94,37), 312 Dn, filled, 44 of 44 lots `W`; Valentia (10
 safety stage was built; cause not checked). Still open: on Tarsus 99 of 150 sampled spots connect but none of the western ones, and
 the planner prefers those (8 refusals in a row before a site that joins); a refused site is only taken off the list, one a quarter
 (8.10). The aqueduct may cross planned lots.
+
+### 8.15: a city that meets its targets is still managed (22 December)
+
+The `hold` skip is removed; no hand under it read it. Smoke run, Mediolanum 11-12, 3 years, against the 8.14 code (same as r11):
+people 7,098 to 7,187, level 8.85 to 8.51, treasury 5,697 to 2,701, unemployment 9% to 4%, prosperity 59 to 55, houses waiting
+for pottery 16 to 11. One district went through all four stages, a second began; farms were ordered twice more at 0 food months.
+Why level fell is not established. No 10-year run, so the -6% of s11 is not rechecked.

@@ -15,14 +15,6 @@ def act(env, orders):
     if ACTLOG[0] and not (len(orders) == 1 and orders[0].get("do") == "send_request"):
         ACTLOG[0].write(json.dumps({"orders": orders, "reply": r.strip()[:160]}) + "\n"); ACTLOG[0].flush()
     return r
-def won(env, tg):
-    """Every win criterion met right now (ratings screen)."""
-    rat = c3(env, "look", "ratings")
-    cur = {k: int(v) for k, v in re.findall(r"- (Culture|Prosperity|Peace|Favour) (\d+)/", rat)}
-    pm = re.search(r"Population (\d+)/", rat)
-    if pm:
-        cur["Population"] = int(pm[1])
-    return bool(tg) and all(cur.get(k, 0) >= v for k, v in tg.items())
 groups = hands.groups
 def site(env, name):
     for ln in c3(env, "look", "sites", name).splitlines():
@@ -137,7 +129,7 @@ def run(a):
     district = {"plan": None, "stage": 0, "taken": set()}
     zones = {}          # when farms and an industry block were last built
     pending, stats, banned = [], {}, {}
-    hold, pend_new, last_gift, crime_q, sick_q, bk, last_row = False, [], -99, 0, 0, None, None
+    pend_new, last_gift, crime_q, sick_q, bk, last_row = [], -99, 0, 0, None, None
     seen_msgs, last_people = set(), None
     look = lambda *x: c3(env, "look", *x)
     act(env, [{"do": "salary", "rank": 0}])
@@ -241,7 +233,6 @@ def run(a):
         else:
             # quarterly: the ledger row, then one arbiter call over every hand
             last_row = ledger.row(m, look("ratings"), look("finance"), look("housing"), msgs, pend_new, lab_t, look("religion"), look("risk"), look("scenario"), scan_map(env, 0, 162, 40), look("population")); ledger.append(led, last_row); pend_new = []
-            hold = won(env, tg)
             if a.diag and m % 12 == 0:
                 with open(os.path.join(a.dir, "diag-year%d.txt" % (m // 12)), "w") as df:
                     for sc in ("housing", "supply", "stores", "labour", "risk", "finance", "trade", "population"):
@@ -280,7 +271,7 @@ def run(a):
                 cands += hands.water(h, tried, banned, q, m)
                 if "fire_collapse" not in DIRECTIVE["hands_off"]:
                     cands += hands.fire_collapse(look, tried_safety, q, tre)
-            if not a.no_build and not hold:
+            if not a.no_build:
                 cands += hands.chains(look, tried_chain)
                 lots = district["plan"]["lots"] if district["plan"] else ()
                 cands = hands.farms(look, zones, q, district["plan"]) + hands.industry(look, zones, q, lots) + cands
