@@ -78,13 +78,13 @@ Do S7 first (fork as the default), since it changes the results. After S7 every 
 - [x] S7 *Code.* Fork is the default for dry runs; `FORK_DRY_RUN=reload` gives the old way.
 - [x] S8 *Measure.* `C3_PROFILE=1`: `loop.c3` adds up seconds and calls by tool and screen, and the rest is Python's own time, split with `cProfile`. Mediolanum, 2 years,
   alone on the machine. Table below, largest first. Fix nothing.
-- [ ] S9 *Measure.* Where the engine's 0.64 s a month go: Mediolanum, 2 years, `advance` only, `perf record -g` (build with `-O3 -g`; without perf: gprof in a build folder of its own).
+- [x] S9 *Measure.* Where the engine's 0.64 s a month go: Mediolanum, 2 years, `advance` only, `perf record -g` (build with `-O3 -g`; without perf: gprof in a build folder of its own).
   Table below: the ten most expensive functions with their share, and the share of `route_queue_from_to` with everything it calls. Fix nothing. **Under 30% for that one:
   the reading below is wrong; skip S11 and S12, and report what is on top instead.**
 - [ ] S10 *Build.* Link-time optimization (`CMAKE_INTERPROCEDURAL_OPTIMIZATION`), then `-march=native`, one at a time, in `setup.sh`'s cmake line only. No code change.
-- [ ] S11 *Engine, results unchanged.* `src/map/routing.c`: (a) `ordered_enqueue` looks through the whole queue for a tile it already holds; keep each tile's place in the queue in a
+- [-] S11 (skipped: S9) *Engine, results unchanged.* `src/map/routing.c`: (a) `ordered_enqueue` looks through the whole queue for a tile it already holds; keep each tile's place in the queue in a
   grid instead, updated in the swaps, the pop and the insert. Same place found, same order. (b) `valid_offset`: test `determined` before calling `map_grid_is_valid_offset`.
-- [ ] S12 *Engine, results unchanged.* Only if path finding is still over 30%: remember finished searches. Same start, goal, directions and kind of walker, and no change in
+- [-] S12 (skipped: S9) *Engine, results unchanged.* Only if path finding is still over 30%: remember finished searches. Same start, goal, directions and kind of walker, and no change in
   `terrain_land_citizen` since: the same path. Not for enemies, animals or when a fight is on. The counters in `stats` go up as before (they are saved).
 - [ ] S13 *Python.* `land._distances` (a search over the whole map, tile by tile, through a generator) and `planner._find`: about 5 s of the 20. Same answers, faster: flat arrays instead
   of dictionaries of tuples, or numpy.
@@ -115,6 +115,20 @@ S8, the 27.7 s profiled run, largest first. S7 (fork as the default) was not don
 | `look map` | 0.2 | 250 |
 | dry runs (`act check`) | 0.2 | 17 |
 | all other calls | 0.4 | 320 |
+
+S9, Mediolanum, `advance` only, normal build, 24 months 16.6 s. `perf` is blocked here and gprof misses libraries (2.85 s of samples for 25 s), so: the
+stack read with gdb every 0.2 s, **27 samples**, so shares are rough.
+
+| Function (own time) | Share | Function (with what it calls) | Share |
+|---|---|---|---|
+| `__strcmp_avx2` | 40% | `figure_action_handle` (all walkers) | 81% |
+| `asset_image_get_from_id` | 18% | `assets_get_image_id` (image looked up by name) | 62% |
+| `map_terrain_is` | 7% | `figure_supplier_action` | 25% |
+| `map_building_at` | 7% | `figure_dog_action` | 18% |
+| `assets_get_image_id.part` | 3% | `route_queue_from_to` | 0 samples |
+
+Six more at 3% own: `figure_prefect_action`, `walk_ticks`, `figure_action_handle`, `map_image_set`, `mdct_butterfly_first`. **The reading above was wrong:**
+path finding is not the cost; walkers looking up their pictures by name is. Not in the task list yet: keep each looked-up id (Patrik decides).
 
 ## Not now
 
