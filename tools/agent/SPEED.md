@@ -116,6 +116,7 @@ Do S7 first (fork as the default), since it changes the results. After S7 every 
 | S16 (no video or speech lookup under `FORK_SIMULATE`) | 15.6 to 5.4 | 38.6 after; before over 100 (stopped) | `video.c`, `speech.c`; results byte-identical |
 | S17 (measure: where a game's time goes) | no change | not measured | Mediolanum 09-12 3.5 s, Valentia 5.1; `advance` 45-47%; table under S16 |
 | S18 (unit tests: 300 maps over processes, a pass remembered) | `unit` 36 (S15) to 19-20 forced, 0.1 unchanged; `quick` Tarsus 2 years 3.1 | not measured | goal under 12 missed: one test_hands test takes 12.5 s in `ap/`; `--force` runs the tests |
+| S19 (planner: tiles near industry and water worked out once per search) | 2 years: Valentia 4.8/5.1 to 5.1/5.1, Mediolanum0912 3.9/3.9 to 3.6/3.6; 10 years: 29.4 to 28.8, 42.9 to 27.9 (one run each, not alone) | `unit` 19.0 to 8.4 forced | `planner.py` kept, results byte-identical; a `land.survey` change (dilation, set counts) gave nothing on real grids, put back |
 
 S8, the 27.7 s profiled run, largest first. S7 (fork as the default) was not done; `FORK_DRY_RUN=fork` was set by hand.
 

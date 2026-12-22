@@ -26,8 +26,9 @@ def _cheb(a, b):
     return max(abs(a[0] - b[0]), abs(a[1] - b[1]))
 
 
-def _near(grid, p, letters, r):
-    return any(grid.get((p[0] + dx, p[1] + dy), " ") in letters for dx in range(-r, r + 1) for dy in range(-r, r + 1))
+def _within(grid, letters, r):
+    """Every tile within r steps (diagonals count as one) of a tile with one of `letters`, the map's edges included."""
+    return {(x + dx, y + dy) for (x, y), ch in grid.items() if ch in letters for dx in range(-r, r + 1) for dy in range(-r, r + 1)}
 
 
 def _square(x, y, n):
@@ -97,7 +98,8 @@ def _place(tpl, x0, y0, turned):
             "services": {n: [at(p) for p in c] for n, c in tpl["services"].items()}, "granary": [at(p) for p in tpl["granary"]]}
 
 
-def _fits(grid, d, need_range):
+def _fits(grid, d, need_range, dirty):
+    """`dirty`: the tiles too close to industry for a lot."""
     for p in d["road"]:
         if grid.get(p, " ") not in FREE and grid.get(p, " ") not in ROADS:
             return False
@@ -109,7 +111,7 @@ def _fits(grid, d, need_range):
             return False
     if any(grid.get(p, " ") not in (("," if need_range else FREE)) for p in d["fountains"]):
         return False
-    return not any(_near(grid, p, INDUSTRY, AWAY - 1) for p in d["lots"])
+    return dirty.isdisjoint(d["lots"])
 
 
 def _need(tpl, turned, need_range):
@@ -132,6 +134,7 @@ def _find(grid, inner, area, need_range, max_connect, taken, ok=None):
     else:
         origins = sorted(grid, key=lambda p: (p[1], p[0]))
     tpl, best = template(inner), None
+    dirty = _within(grid, INDUSTRY, AWAY - 1)
     for turned in (False, True):
         need = _need(tpl, turned, need_range)
         for x0, y0 in origins:
@@ -145,7 +148,7 @@ def _find(grid, inner, area, need_range, max_connect, taken, ok=None):
             if fits is not None:
                 continue
             d = _place(tpl, x0, y0, turned)
-            if not _fits(grid, d, need_range) or (taken and any(p in taken for p in d["lots"] + d["road"])):
+            if not _fits(grid, d, need_range, dirty) or (taken and any(p in taken for p in d["lots"] + d["road"])):
                 continue
             far = _cheb(d["lots"][len(d["lots"]) // 2], (cx, cy)) if houses else 0
             if best and best[0][0] == 0 and far >= best[0][1]:
@@ -227,11 +230,11 @@ def _reservoir_spots(grid, cut=()):
     reservoir the city already has, outside `cut` (land the game found no way to). {corner: beside water}."""
     ours = [p for p, ch in grid.items() if ch == "R"]
     piped = _flood(grid, ours, PASS + "a")[0] if ours else {}
-    spots = {}
+    spots, shore = {}, _within(grid, "~", 1)
     for p, ch in grid.items():
         cells = _square(p[0], p[1], 3)
         if ch in FREE and all(grid.get(c, " ") in FREE for c in cells):
-            wet = any(_near(grid, c, "~", 1) for c in cells)
+            wet = not shore.isdisjoint(cells)
             if wet or p not in cut and any(piped.get(c, 0) > 0 for c in cells):
                 spots[p] = wet
     return spots
