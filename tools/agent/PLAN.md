@@ -139,6 +139,9 @@ the loop calls the game. Every build plan is checked with the game's dry run (`c
   Pass: people summed rise 15% or more, every save rises at least 5%, TOTAL criteria met 22 or more over 6 runs, no debt, no
   collapse. Record the TOTAL and GROWTH lines here. If it falls short, stop and report (the next lever is the game's tryout:
   play two district plans forward 4 quarters on a copy and keep the better one; Patrik decides).
+  Result s11 (FAILED, 8.7 stays open): `GROWTH people 29187 to 31088 over 6 runs; smallest change -6%` and
+  `TOTAL criteria met 20 over 6 runs; runs that went into debt: 1; collapsed (people under half the start, scored 0): 0`
+  (s9: 22 over 6, no debt). 26 of 37 planned districts were abandoned at their first stage (Tarsus 10 of 11, Valentia 13 of 20).
 
 ## Step 9: regret [ ]
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# apbench.sh ARM "FLAGS" YEARS : the autopilot on the five bench saves in parallel, into /tmp/nm/<arm>-<city>
+# apbench.sh ARM "FLAGS" YEARS : the autopilot on the six bench saves in parallel, into /tmp/nm/<arm>-<city>
 # then: python3 tools/agent/apscore.py /tmp/nm/<arm>-*
 cd "$(dirname "$0")/../.."
 ARM=${1:?arm}; FLAGS=$2; YEARS=${3:-10}
@@ -8,9 +8,9 @@ if ! grep -q '^## Step 7.*\[open\]\|^## Step 7.*\[done\]' tools/agent/PLAN.md; t
   [ -n "$BENCH_REASON" ] || { echo "REFUSED: PLAN.md step 7 is not open. Finish the current step (tools/agent/gate.py), or set BENCH_REASON=\"why\" (it is logged in tools/agent/bench-log.txt)."; exit 1; }
 fi
 echo "$(date -u +%F) $ARM \"$FLAGS\" $YEARS reason: ${BENCH_REASON:-step 7}" >> tools/agent/bench-log.txt
-for f in "Lugdunum 16-12-26 21-28.svx" "Mediolanum 11-12-26 11-23.svx" "Tarsus 18-12-26 20-36.svx" "Valentia 20-12-26 13-34.svx" "Syracusae 03-12-26 21-40.svx"; do
+for f in "Lugdunum 16-12-26 21-28.svx" "Mediolanum 11-12-26 11-23.svx" "Tarsus 18-12-26 20-36.svx" "Valentia 20-12-26 13-34.svx" "Syracusae 03-12-26 21-40.svx" "Mediolanum 09-12-26 18-22.svx"; do
   [ -f "/home/claude/c3game/$f" ] || cp "test/fork-saves/$f" /home/claude/c3game/ 2>/dev/null
-  city=${f%% *}; D=/tmp/nm/$ARM-$city; rm -rf "$D"; mkdir -p "$D"
+  city=${f%% *}; case "$f" in "Mediolanum 09-12"*) city=Mediolanum0912;; esac; D=/tmp/nm/$ARM-$city; rm -rf "$D"; mkdir -p "$D"
   setsid python3 tools/agent/autopilot.py --save "$f" --dir "$D" --years "$YEARS" $FLAGS >"$D.out" 2>&1 &
   sleep 2
 done

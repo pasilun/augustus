@@ -2588,3 +2588,11 @@ Result 12 of 15 pass: all five gods (festival, no wipe), favour, food, water (we
 ## Step 7 done (21 December)
 
 Bench s9 (default flags, 10 years): five saves TOTAL 18 over 5 runs (s8 16), six saves with Mediolanum 09-12 18-22 TOTAL 22 over 6, no debt, no collapse, no population fall. Points gained: prosperity on Syracusae (0 to 25) and Valentia (50 to 65); Lugdunum fell to -222 treasury and house level 7.25 (s8 7.72), not scored. A first sixth-save run was invalid (a leftover game wrote into its folder); `apscore.py` now refuses such a run. 7.2: fire/collapse hand on scored 15 (s10), so no default changed.
+
+### Autopilot step 8, first bench (s11, 22 December): failed
+
+Items 8.1-8.6 are built and unit-tested (land survey, district planner and hand, payback rule, farm and industry zones,
+`ap/balance.py`, district roles). s11 (six saves, 10 years, default flags): people 29,187 to 31,088 (+6.5%, needs +15%),
+Mediolanum -6%, criteria 20 of 30 (s9 22), one run into debt, no collapse. Two faults seen: a district whose aqueduct is
+refused is abandoned after its reservoir and roads are paid (26 of 37 planned), and `hands.groups` skips the "WILL DECLINE"
+lines. Not verified: that fixing them reaches the pass mark. Farm hand and villa role were not exercised enough to judge.

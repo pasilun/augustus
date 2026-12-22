@@ -4,6 +4,7 @@ import re, json, os, sys
 def main():
     tot, debt, n = 0, 0, 0
     coll = [0]; unfinished = [0]
+    growth = []      # (people at the start, at year 10) of each scored run that reached it
     print("%-26s %5s %5s %5s | %6s %4s %4s %4s %4s | %6s %s" % ("run", "L5", "L10", "L20", "people", "cult", "pros", "peac", "favr", "treas", "met"))
     for d in sys.argv[1:]:
         hp = os.path.join(d, "history.jsonl")
@@ -25,6 +26,8 @@ def main():
             return m[-1] if len(m) and h[-1]["gm_month"] - base >= y * 12 - 1 else None
         L = [(at(y) or {}).get("level") for y in (5, 10, 20)]
         e = h[-1]
+        if at(10):
+            growth.append((h[0]["people"], at(10)["people"]))
         t = json.load(open(os.path.join(d, "targets.json"))) if os.path.exists(os.path.join(d, "targets.json")) else {}
         met = sum([e["people"] >= t.get("Population", 1e9), e["culture"] >= t.get("Culture", 1e9), e["prosperity"] >= t.get("Prosperity", 1e9),
                    e["peace"] >= t.get("Peace", 1e9), e["favour"] >= t.get("Favour", 1e9)])
@@ -48,5 +51,8 @@ def main():
         print("  incidents %-18s serious: %s; population falls: %d%s" % (os.path.basename(d.rstrip("/")), ", ".join("%s x%d" % kv for kv in sorted(kinds.items())) or "none", len(falls), (" (" + falls[0] + ")") if falls else ""))
     if unfinished[0]:
         print("NO TOTAL: %d run(s) unfinished or invalid. Wait until every run has a DONE file (pgrep -f autopilot.py is empty)." % unfinished[0]); return
+    if growth and len(growth) == n:
+        print("GROWTH people %d to %d over %d runs; smallest change %+d%%" % (sum(a for a, b in growth), sum(b for a, b in growth), n,
+              min((100 * (b - a)) // a for a, b in growth)))
     print("TOTAL criteria met %d over %d runs; runs that went into debt: %d; collapsed (people under half the start, scored 0): %d" % (tot, n, debt, coll[0]))
 main()
