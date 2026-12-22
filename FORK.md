@@ -2798,3 +2798,17 @@ Rerun on this machine: the s12 code gives s12's figures exactly (-1,873 Dn), and
 - Income also ends lower (exports -2,900, taxes -1,000). Exports swing a lot in every run, so that part may be noise.
 - Tax stays at 10% (the directive's `tax_max`), and the house level falls from 8.5 to 7-8 as pottery runs out, in all three runs.
 - Not known: which single order costs most; no run isolates the farms.
+
+### s13, the bench with 8.17 and 8.18 (22 December): still failed
+
+On Patrik's Linux machine, 8 cores, game files from `pasilun/c3-data`. `quick` there reproduces s12's year-3 figures exactly.
+
+| | s12 | s13 | To pass |
+|---|---|---|---|
+| People | 29,187 to 31,752 (+8.8%) | 29,187 to 33,303 (+14.1%) | +15% |
+| Weakest save | +2% | +2% (Lugdunum) | +5% |
+| Criteria met | 21 of 30 | 20 of 30 | 22 |
+| Runs in debt (under -300 Dn) | 2 | 1 (Lugdunum, -820) | 0 |
+
+By save: Tarsus +19%, Valentia +27%, Lugdunum +2% (no district finished), Mediolanum +8% (ends 3,019 Dn), Syracusae +52%,
+Mediolanum 09-12 +5%.

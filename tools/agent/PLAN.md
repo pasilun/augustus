@@ -212,6 +212,9 @@ Approved by Patrik (22 December): fix the tents, then bench again.
   Looked (FORK.md "8.19"): the city only breaks even at the start; the s12 autopilot spends about 7,300 Dn more in 10 years than building
   nothing, and earns about 3,900 less. Tax stays at 10%. No fix made: Patrik decides.
 
+  s13 (8.17 and 8.18 in, FAILED, 8.7 stays open): `GROWTH people 29187 to 33303 over 6 runs; smallest change +2%` and
+  `TOTAL criteria met 20 over 6 runs; runs that went into debt: 1; collapsed (people under half the start, scored 0): 0`.
+
 ## Step 9: regret [ ]
 
 - [ ] 9.1 `tools/agent/regret.py`: 20 sampled decisions from `decisions.jsonl`; for each, try the best rejected candidate instead (game `try` on a copy, 4 quarters) and report how often the rejected one did better.

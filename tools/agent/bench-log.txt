@@ -5,3 +5,4 @@
 2026-12-22 s12 "" 10 reason: 8.7 as s12, Patrik's go 22 December
 2026-12-22 s12 "" 10 reason: 8.7 as s12, rerun: the first s12 hung on lost requests
 2026-12-22 s12r "" 10 reason: 8.7 as s12, third start: leftover games wrote into the second's directories
+2026-12-22 full 3622a8cf4 "" 10
