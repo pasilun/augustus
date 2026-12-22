@@ -112,6 +112,7 @@ Do S7 first (fork as the default), since it changes the results. After S7 every 
 | S14 (image ids remembered) | 20.8 to 17.5 (`advance` alone 16.6 to 12.2) | not measured | `assets.c`; Syracusae 3.1 to 2.2; results byte-identical |
 | S10 (LTO, `-march=native`) | 17.5 to 17.1 (LTO), 16.9 (both) | not measured | nothing kept: under 5% |
 | S13 (Python: `survey`, `_find`) | 17.9 to 15.1 | not measured | `land.py`, `planner.py`; results byte-identical |
+| S15 (profile) | no change | not measured | `perf`: 78% of samples look up the victory video and sound files; unit tests: one test takes 29 s |
 
 S8, the 27.7 s profiled run, largest first. S7 (fork as the default) was not done; `FORK_DRY_RUN=fork` was set by hand.
 
@@ -140,6 +141,32 @@ path finding is not the cost; walkers looking up their pictures by name is. That
 
 After S14: a second gdb sampling got only 7 samples, too few for shares. `assets_get_image_id` is not in them; walkers (`figure_action_handle`) are
 in 5 of 7, with no single function on top.
+
+S15, profile with `perf` (measured, nothing changed). Throwaway `-O3 -g -fno-omit-frame-pointer` build, Mediolanum, 2 years, alone, one game,
+`-F 499 --call-graph fp`, 15.3 s wall with startup, **6,584 samples**. On-CPU samples only, so sleeping is not seen. 79.1% of samples end in the kernel
+(no kernel symbols); own time below charges them to the calling function.
+
+| Own time | Share | With what it calls | Share |
+|---|---|---|---|
+| `fstatat64` | 60.8% | `fork_simulate_run` | 98.2% |
+| `getdents64` | 11.7% | `fork_agent_run` | 97.2% |
+| `close` | 2.5% | `plays_run_month` | 93.7% |
+| `open` (libc) | 1.7% | `get_case_corrected_file` | 78.4% |
+| `fight_plague` | 1.3% | `city_victory_check` | 78.1% |
+| `readdir64` | 1.1% | `fstatat64` | 60.8% |
+| `map_terrain_is` | 1.0% | `video_start` | 58.7% |
+| `open64` | 0.6% | `window_video_show` | 58.7% |
+| `map_routing_calculate_distances` | 0.6% | `load_av1` | 19.8% |
+| `map_grid_is_valid_offset` | 0.5% | `load_mpg` | 19.4% |
+
+(`main` and the start frames, about 99%, left out.) **The top:** `city_victory_check` opens the victory video and its sound, and nearly all of that is
+`get_case_corrected_file` searching the disk for them: under `video_start` 19.4%, `load_av1` 19.4%, `load_mpg` 19.2%, and the intermezzo's sound 19.2%.
+Guess, not checked: the run's city has already won, so this repeats and a run without a player needs none of it.
+Shares of all samples: sound decoding (vorbis, ogg, mdct, SDL mixer, audio thread) 0.55%; drawing 0.47%; `assets_get_image_id` 0.53%; path finding
+(`map_routing*`, `route_queue*`) 3.2%, `route_queue_from_to` 0 samples; file lookup 78%, waiting not measurable this way.
+
+`bench.py unit`, each file alone (50 s in sum): `test_planner` 35.1 s, `test_hands` 13.1, `test_land` 0.5, `test_loop` 0.3, `test_arbiter` 0.2. Slowest
+single tests of `test_planner`: `test_no_order_lands_on_another_building` 29.1 s, `test_six_cities` 3.8, `test_taken_tiles_are_not_reused` 0.6.
 
 ## Not now
 
