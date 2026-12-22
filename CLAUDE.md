@@ -109,9 +109,8 @@ and the whole conversation so far. So cost grows with the number of steps and th
 The work: an autopilot without a model (`tools/agent/autopilot.py`) that grows and runs a city like a player. The win criteria are only a
 scorecard. No other game development until this works (Patrik). Older notes: `tools/agent/HISTORY.md` (don't read it by default).
 
-**Now (22 December):** step 8 of `tools/agent/PLAN.md`. Bench s12: people +8.8% (needs +15%), 21 of 30 criteria (22), two runs in debt (0).
-Next: 8.17 (statues, so district houses get out of tents), 8.18 (rebuild burnt lots), then one full bench: approved by Patrik. 8.19 (why
-Mediolanum now runs into debt) is a look for the cause only. Stop and report after the bench.
+**Now (22 December):** step 8 of `tools/agent/PLAN.md`. Bench s13 (8.17, 8.18 in): people +14.1% (needs +15%), weakest save +2% (+5%),
+20 of 30 criteria (22), one run in debt (0). 8.19 is a finding only (FORK.md "8.19"). Next: Patrik decides.
 
 **How to work here, to keep it fast and cheap (Patrik, 22 December):**
 
