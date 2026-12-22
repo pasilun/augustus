@@ -109,8 +109,8 @@ and the whole conversation so far. So cost grows with the number of steps and th
 The work: an autopilot without a model (`tools/agent/autopilot.py`) that grows and runs a city like a player. The win criteria are only a
 scorecard. No other game development until this works (Patrik). Older notes: `tools/agent/HISTORY.md` (don't read it by default).
 
-**Now (22 December):** new plan, `tools/agent/PLAN.md` (v6): run the city well first, then grow it. Reason: in s14 the five cities gained 16% people,
-but city quality (people x house level) stood still (+1%). Next: step 9 (9.1 to 9.4), no change to how it plays, then stop and report.
+**Now (22 December):** `tools/agent/PLAN.md` (v6), step 9 done: scoreboard in `bench.py full`, noise 14.1, the autopilot beats leaving a city alone on
+quality (227 against 185) but not on money. Next: Patrik sets step 10's marks and how to judge items (FORK.md "9.4").
 
 **Before each item, read "Guards against digging too deep" in PLAN.md.** In short: no item without a scoreboard number behind it, count the size before
 fixing, all five cities decide, two items in a row that don't help means stop, report the whole before the details.

@@ -50,7 +50,7 @@ quality is counted this way.)
 4. Quote only numbers a finished run printed. Say what was measured and what is a guess.
 5. A hand reads the game through `look(...)` and returns `Cand`s; only the loop acts. Every hand has a unit test.
 
-## Step 9: see clearly [open]
+## Step 9: see clearly [done]
 
 **Question: does the autopilot run a city better than leaving it alone, and what drags the houses down?** No change to how it plays.
 
@@ -69,7 +69,7 @@ quality is counted this way.)
   `decisions.jsonl`)? Known so far, to confirm or drop: no hand reads the "WILL DECLINE" lines; goods that don't reach the houses (120 houses wait for
   pottery in Mediolanum 09-12, with 8 staffed workshops and none in the warehouses); unemployment doubling in Mediolanum and going from 0 to 14%
   in Tarsus as districts bring people without jobs.
-- [ ] 9.4 Report (guard 7) and propose the pass marks of step 10 in numbers, from 9.2. **Stop.**
+- [x] 9.4 Report (guard 7) and propose the pass marks of step 10 in numbers, from 9.2. **Stop.**
 
 ## Step 10: keep what you have [ ]
 

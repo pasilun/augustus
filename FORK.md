@@ -2925,3 +2925,12 @@ Noise = 14.1 (`bench.NOISE`). The autopilot beats leaving it alone on quality by
 - Confirmed: no hand reads the "WILL DECLINE" lines. Confirmed: pottery does not reach the houses in 09-12.
 - Partly: unemployment rises (Tarsus 0% to 6-16%, Mediolanum 7% to 8-15%), but not shown to come from districts: left alone, Tarsus also reaches 13%.
 - Declines listed are few (about 3 houses a month over all five cities), so these counts mostly show what stops growth, not what lowers quality.
+
+## 9.4: end of step 9
+
+- Pictures (Mediolanum 09-12, start and after 10 years, not committed): the old central blocks fall back from large houses to small ones while new
+  quarters go up along the far road; a player would get the old blocks supplied (pottery) before building further out.
+- Proposed marks for step 10 (Patrik sets them): total quality 227 or more (212 at the start + 14 noise); no city under 90% of its starting quality;
+  books of years 7-9 not negative in 3 of 5 and in total; no city under -300 Dn.
+- Open before step 10: one run is too noisy for guard 3's "no city down more than 5%" (9.2). Judging on the average of three runs would take about
+  12 minutes an item; how much that narrows the noise is not measured.
