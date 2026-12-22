@@ -1,6 +1,7 @@
 #include "speech.h"
 
 #include "core/dir.h"
+#include "fork/simulate.h"
 #include "game/settings.h"
 #include "sound/device.h"
 
@@ -11,7 +12,7 @@ void sound_speech_set_volume(int percentage)
 
 void sound_speech_play_file(const char *filename)
 {
-    if (!setting_sound(SOUND_TYPE_SPEECH)->enabled) {
+    if (!setting_sound(SOUND_TYPE_SPEECH)->enabled || fork_simulate_requested()) { // fork: nobody listens
         return;
     }
     sound_device_stop_type(SOUND_TYPE_SPEECH);

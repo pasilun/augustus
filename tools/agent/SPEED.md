@@ -113,6 +113,7 @@ Do S7 first (fork as the default), since it changes the results. After S7 every 
 | S10 (LTO, `-march=native`) | 17.5 to 17.1 (LTO), 16.9 (both) | not measured | nothing kept: under 5% |
 | S13 (Python: `survey`, `_find`) | 17.9 to 15.1 | not measured | `land.py`, `planner.py`; results byte-identical |
 | S15 (profile) | no change | not measured | `perf`: 78% of samples look up the victory video and sound files; unit tests: one test takes 29 s |
+| S16 (no video or speech lookup under `FORK_SIMULATE`) | 15.6 to 5.4 | 38.6 after; before over 100 (stopped) | `video.c`, `speech.c`; results byte-identical |
 
 S8, the 27.7 s profiled run, largest first. S7 (fork as the default) was not done; `FORK_DRY_RUN=fork` was set by hand.
 
@@ -145,6 +146,7 @@ in 5 of 7, with no single function on top.
 S15, profile with `perf` (measured, nothing changed). Throwaway `-O3 -g -fno-omit-frame-pointer` build, Mediolanum, 2 years, alone, one game,
 `-F 499 --call-graph fp`, 15.3 s wall with startup, **6,584 samples**. On-CPU samples only, so sleeping is not seen. 79.1% of samples end in the kernel
 (no kernel symbols); own time below charges them to the calling function.
+S16: fixed what S15 found. 2 years, before/after: Mediolanum 15.6/5.4 s, Syracusae 2.2/2.2, Tarsus 4.0/4.0, Valentia 5.8/5.8.
 
 | Own time | Share | With what it calls | Share |
 |---|---|---|---|

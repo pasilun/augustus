@@ -1,5 +1,6 @@
 #include "video.h"
 
+#include "fork/simulate.h"
 #include "game/settings.h"
 #include "game/system.h"
 #include "graphics/graphics.h"
@@ -47,7 +48,7 @@ static void handle_input(const mouse *m, const hotkeys *h)
 
 void window_video_show(const char *filename, void (*callback)(void))
 {
-    if (init(filename, callback)) {
+    if (!fork_simulate_requested() && init(filename, callback)) { // fork: nobody watches, and looking for the file is slow
         window_type window = {
             WINDOW_VIDEO,
             draw_background,
