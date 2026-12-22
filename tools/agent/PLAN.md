@@ -243,9 +243,10 @@ item uses. An item whose code is reverted is still one commit: the finding in FO
   the statues; in case (c) the district is finished, not given up. Correct the docstrings that still speak of a safety stage. One test for each of
   a, b (through `arbiter.choose` with a loss year) and c. Then `quick`: neither city more than 1% under its baseline in people.
   Done: `quick` Tarsus 4,943, Valentia 6,879, the same as before the change.
-- [ ] 8.23 A post outside the ring never lands on the district's own new reservoir (*seen in code*: 20 of 389 random maps; the game would refuse the
+- [x] 8.23 A post outside the ring never lands on the district's own new reservoir (*seen in code*: 20 of 389 random maps; the game would refuse the
   post and nothing retries it). `planner._posts_outside` gets the reservoir's 3x3 as used land. Test: over a few hundred seeded random maps with
   water at an edge, no order of a plan shares a tile with another building's. `unit` is enough.
+  Done: the test covers buildings (300 maps); road drags are left out, see "Ideas, not now".
 - [ ] 8.24 A district dropped only for lack of money keeps its land open. `give_up` adds every dropped plan to `taken`, for good. Mediolanum lost
   two sites of 46 lots that way, unpaid after 4 quarters, and Tarsus two sites.
   Do: when nothing was paid and the reason is the `STUCK` wait, the land is not added to `taken`, but the same site waits `PAUSE` quarters. Refused
@@ -280,6 +281,7 @@ item uses. An item whose code is reverted is still one commit: the finding in FO
 
 - Drills collapse, health and defence fail (Known gaps); fire, money, food, crime and labour pass without testing much (21 December review).
 - The scenarios' time limits are not on any screen yet.
+- A district's connector road can run across its own granary site (seen in the 8.23 test: 51 tiles on 400 random maps), so the granary would be refused.
 
 - Valentia: 16-25 collapses and 23-35 fires per 10 years even with prefects and engineers fully staffed; find why (after step 7).
 - Lugdunum wipe (4,726 people to 0 in one month, s1, unnamed; did not repeat).

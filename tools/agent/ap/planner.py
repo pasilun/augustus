@@ -278,10 +278,12 @@ def statues(grid, lots, used=()):
     return out
 
 
-def _posts_outside(grid, d, taken):
+def _posts_outside(grid, d, taken, pipes=()):
     """The prefecture and engineers' post lower desirability: across the ring road from their corner when a tile there is
-    free, which leaves the corner for a house."""
+    free, which leaves the corner for a house. Never on the plan's new reservoir (`pipes`)."""
     used = set(d["road"] + d["connect"] + d["granary"]) | set(taken or ())
+    for o in pipes:
+        used |= set(_square(o["x"], o["y"], 3))
     for name, side in (("prefecture", -1), ("engineers_post", 1)):
         x, y = corner = d["services"][name][0]
         out = [(x + 2, y), (x, y + 2 * side)] if d["turned"] else [(x, y + 2), (x + 2 * side, y)]
@@ -316,7 +318,7 @@ def district(grid, area=None, kind="insula", god="ceres", max_connect=25, taken=
         water = "well"
     elif not all(grid.get(p) == "," for p in d["fountains"]):
         pipes = _reservoir(spots, d)
-    _posts_outside(grid, d, taken)
+    _posts_outside(grid, d, taken, pipes)
     ring = [s for side in _ring_sides(d["road"]) for s in _segments(side)]
     road = ring + _segments(d["connect"])
     granary = d["granary"] if all(grid.get(p, " ") in FREE for p in d["granary"]) else None
