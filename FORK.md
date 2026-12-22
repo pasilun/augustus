@@ -2827,3 +2827,12 @@ Mediolanum 09-12 +5%.
 
 - `rebuild` now offers lost posts on their own (class safety, also while statues are owed or in a loss year); burnt and empty lots stay growth and
   still wait for owed statues. Houses that only lack their posts after `STUCK` quarters finish the district (its statues are then never built).
+
+## 8.24: keeping the land of unpaid districts open (tried, reverted)
+
+- Tried: a district dropped by the `STUCK` wait with nothing paid was not added to `taken`; the site waited `PAUSE` quarters.
+  `full --cities Mediolanum,Tarsus` against the run of 8.23: Tarsus unchanged (6 planned, 2 finished, before and after); Mediolanum 6,982
+  people (-598), treasury -841 (-3,860), lowest -2,338, level -1.85, districts finished 2 to 0. Both keep conditions failed: reverted.
+- In the Mediolanum log the first site was taken up again in quarter 8, partly paid and abandoned at "market and temple"; a second district
+  was paid and abandoned at "houses". So cheaper second chances let the city start districts it could not finish. Why it could not pay the
+  later stages was not looked into: the dry run prices only the first stage.

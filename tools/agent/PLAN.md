@@ -247,11 +247,12 @@ item uses. An item whose code is reverted is still one commit: the finding in FO
   post and nothing retries it). `planner._posts_outside` gets the reservoir's 3x3 as used land. Test: over a few hundred seeded random maps with
   water at an edge, no order of a plan shares a tile with another building's. `unit` is enough.
   Done: the test covers buildings (300 maps); road drags are left out, see "Ideas, not now".
-- [ ] 8.24 A district dropped only for lack of money keeps its land open. `give_up` adds every dropped plan to `taken`, for good. Mediolanum lost
+- [x] 8.24 A district dropped only for lack of money keeps its land open. `give_up` adds every dropped plan to `taken`, for good. Mediolanum lost
   two sites of 46 lots that way, unpaid after 4 quarters, and Tarsus two sites.
   Do: when nothing was paid and the reason is the `STUCK` wait, the land is not added to `taken`, but the same site waits `PAUSE` quarters. Refused
   sites ("dry run: ...") and paid ones stay barred. Tests for all three. Measure with `full --cities Mediolanum,Tarsus`
   (the same baseline as 8.21, stored again if 8.21 to 8.23 changed the code): report districts planned and finished. Keep it if no city loses more than 1% people or ends in debt when it did not before; else revert and report.
+  Tried and reverted: Mediolanum -598 people, ends -841, 0 districts finished instead of 2; Tarsus unchanged (FORK.md "8.24").
 - [ ] 8.25 The bench once, as s14 (`bench.py full`), after 8.20-8.24. Five saves, the pass marks above. Record it as s13 was: the GROWTH and TOTAL lines here, a table and the figures by save in FORK.md, with end treasuries
   (Valentia fell from 41,961 in s12 to 20,083 in s13, which the s13 note does not say). Compare with s13 on the same five saves only.
   Then 8.26, pass or fail.
