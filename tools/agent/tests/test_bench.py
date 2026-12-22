@@ -46,4 +46,8 @@ assert g == [("Mediolanum", "Mediolanum", 0), ("Mediolanum+1", "Mediolanum", 1),
 row = lambda q, low: {"people0": 10, "people": 10, "quality0": 1.0, "quality": q, "books": 3, "unemp0": 0, "unemp": 5, "low": low}
 a = bench.average([row(10, -500), row(14, 20), row(12, 5)])
 assert a["quality"] == 12 and a["low"] == -500 and a["lows"] == [-500, 20, 5], a
+# a round is stored by what decides its result, and never for a changed working copy
+r = lambda **k: bench.round_file(**dict(dict(commit="abc", built=1.0, flags="", years=10, games=[("a", "a", 0)]), **k))
+assert r() == r() and len({r(), r(commit="abd"), r(built=2.0), r(flags="--x"), r(years=3), r(games=[("a", "a", 3)])}) == 6
+assert r(commit="abc+changes") is None
 print("OK")

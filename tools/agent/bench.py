@@ -8,10 +8,12 @@ A full run prints the scoreboard: per city and in total people, city quality (pe
 12 months, "a>b" from the first month), books (net of the last three years the ledger saw), unemployment, lowest treasury.
 --runs 3 plays each save three times, governing from 0, 1 and 2 months in (--first 3: from 3, 4 and 5), all games in one
 queue, longest city first; the scoreboard shows the averages. "busy" is the games' seconds / (jobs x the round's seconds).
+A full round of the same commit, build, flags, starts and cities as a stored one is not played again (never with changes).
+An item judged BETTER becomes the baseline, from the run that judged it.
 --item 10.1 also adds a line to scores.jsonl with the verdict against the baseline (PLAN.md guards 3 and 4).
 --baseline stores the result; later runs print the difference to it. A baseline holds only for one machine and one build of
 the C code. Every run gets a new directory, and only games started here are ever stopped. Details: benchsum.py DIR."""
-import argparse, glob, json, os, re, shutil, signal, subprocess, sys, time
+import argparse, glob, hashlib, json, os, re, shutil, signal, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT = os.environ.get("C3_OUT", "/tmp/nm")
@@ -93,6 +95,20 @@ def play(games, years, jobs, flags, top, data):
         for p, d, _ in live.values():
             stop(d, p)
     return failed, secs
+
+
+def commit_name():
+    """The short commit, "+changes" when tracked files differ from it (the bench's own logs don't count)."""
+    changed = sh("git status --porcelain -uno -- . ':!tools/agent/bench-log.txt' ':!tools/agent/scores.jsonl'")
+    return sh("git rev-parse --short HEAD") + ("+changes" if changed else "")
+
+
+def round_file(commit, built, flags, years, games):
+    """Where a round is stored; None with uncommitted changes, which no name can stand for."""
+    if commit.endswith("+changes"):
+        return None
+    key = json.dumps([commit, built, flags, years, games])
+    return os.path.join(OUT, "rounds", hashlib.sha1(key.encode()).hexdigest()[:16] + ".json")
 
 
 def pick(kind, names):
@@ -203,23 +219,31 @@ def main():
         sys.exit("No game files in %s or no build: run tools/agent/setup.sh" % data)
     years = a.years or (3 if a.kind == "quick" else 10)
     top = os.path.join(OUT, "%s-%s" % (a.kind, time.strftime("%m%d-%H%M%S")))
-    t = time.time()
     games = queue(cities, range(a.first, a.first + a.runs))
-    failed, secs = play(games, years, a.jobs, a.flags.split(), top, data)
+    commit = commit_name()
+    stored = a.kind == "full" and round_file(commit, os.path.getmtime(os.path.join(ROOT, "build", "augustus")), a.flags, years, games)
+    old = json.load(open(stored)) if stored and os.path.exists(stored) else None
+    if old:
+        print("%s %d years, %s: played before (%s), not played again" % (a.kind, years, commit, old["top"]))
+        res = old["res"]
+    else:
+        res = None
+    t = time.time()
+    failed, secs = ([], {}) if old else play(games, years, a.jobs, a.flags.split(), top, data)
     for f in glob.glob(os.path.join(data, "fork_dry_run_*.svx")):          # a stopped game leaves its dry-run copy
         pid = int(re.search(r"(\d+)\.svx$", f)[1])
         if not os.path.exists("/proc/%d" % pid):
             os.remove(f)
-    commit = sh("git rev-parse --short HEAD") + ("+changes" if sh("git status --porcelain -uno") else "")
-    took = time.time() - t
-    print("%s %d years, %s, %.0f s, %s" % (a.kind, years, commit, took, top))
-    print("seconds: " + ", ".join("%s %.0f" % (g[0], secs[g[0]]) for g in games if g[0] in secs))
-    print("%d games, %d at once, %.0f s a game on average, busy %.0f%%" % (len(games), a.jobs, sum(secs.values()) / max(1, len(secs)),
-                                                                      100 * sum(secs.values()) / (a.jobs * took)))
-    if failed:
-        sys.exit("NO RESULT: %s did not finish" % ", ".join(failed))
-    runs = {c: [numbers(os.path.join(top, n)) for n, city, _ in games if city == c] for c in cities}
-    res = {c: dict(r[0], score=average([x["score"] for x in r])) for c, r in runs.items()}      # the table below: the first run
+    if not old:
+        took = time.time() - t
+        print("%s %d years, %s, %.0f s, %s" % (a.kind, years, commit, took, top))
+        print("seconds: " + ", ".join("%s %.0f" % (g[0], secs[g[0]]) for g in games if g[0] in secs))
+        print("%d games, %d at once, %.0f s a game on average, busy %.0f%%" % (len(games), a.jobs, sum(secs.values()) / max(1, len(secs)),
+                                                                          100 * sum(secs.values()) / (a.jobs * took)))
+        if failed:
+            sys.exit("NO RESULT: %s did not finish" % ", ".join(failed))
+        runs = {c: [numbers(os.path.join(top, n)) for n, city, _ in games if city == c] for c in cities}
+        res = {c: dict(r[0], score=average([x["score"] for x in r])) for c, r in runs.items()}  # the table below: the first run
     bp = os.path.join(OUT, "baseline-%s-%d.json" % (name, years))
     base = json.load(open(bp)) if os.path.exists(bp) else None
     if base and set(base["res"]) != set(cities):          # an old six-save baseline is no measure for five
@@ -230,11 +254,11 @@ def main():
                                                                          r["treasury"], r["low"], r["level"], r["built"], r["lost"])
         b = base and base["res"].get(c)
         print(line + ("   people %+d, money %+d, level %+.2f" % (r["people"] - b["people"], r["treasury"] - b["treasury"], r["level"] - b["level"]) if b else ""))
+    said = None
     if a.kind == "full":
         now = {c: r["score"] for c, r in res.items()}
         print(board(now))
         was = base and {c: r.get("score") for c, r in base["res"].items()}
-        said = None
         if was and all(was.values()):
             said = verdict(was, now, NOISE)
             print("against %s: total quality %+.1f (noise %.1f): %s" % (base["commit"], total(now)["quality"] - total(was)["quality"], NOISE, said))
@@ -243,12 +267,20 @@ def main():
                 f.write(json.dumps({"item": a.item, "commit": commit, "total": total(now), "verdict": None if a.baseline else said}) + "\n")
             if two_in_a_row([json.loads(l) for l in open(SCORES)]):
                 print("STOP: two items in a row without BETTER")
-    if a.kind == "full" and not subset:
-        s = subprocess.run([sys.executable, os.path.join(HERE, "apscore.py")] + [os.path.join(top, c) for n, c, s in games if s == a.first], capture_output=True, text=True).stdout
-        print("\n".join(l for l in s.splitlines() if l.startswith(("GROWTH", "TOTAL", "NO TOTAL"))))
+    marks = old["marks"] if old else ""
+    if a.kind == "full" and not subset and not old:
+        s = subprocess.run([sys.executable, os.path.join(HERE, "apscore.py")] + [os.path.join(top, n) for n, _, start in games if start == a.first],
+                           capture_output=True, text=True).stdout
+        marks = "\n".join(l for l in s.splitlines() if l.startswith(("GROWTH", "TOTAL", "NO TOTAL")))
+    if marks:
+        print(marks)
+    if stored and not old:
+        os.makedirs(os.path.dirname(stored), exist_ok=True)
+        json.dump({"top": top, "res": res, "marks": marks}, open(stored, "w"))
+    if a.kind == "full" and not subset and not old:
         with open(os.path.join(HERE, "bench-log.txt"), "a") as f:
             f.write("%s full %s \"%s\" %d%s\n" % (time.strftime("%F"), commit, a.flags, years, " runs %d from %d" % (a.runs, a.first) if (a.runs, a.first) != (1, 0) else ""))
-    if a.baseline:
+    if a.baseline or (a.item and said == "BETTER"):
         json.dump({"commit": commit, "res": res}, open(bp, "w"))
         print("stored as the baseline")
 
