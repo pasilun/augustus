@@ -4,7 +4,8 @@
 set -e
 cd "$(dirname "$0")/../.."; . tools/agent/env.sh
 miss=""; for t in git cmake cc c++ python3 unzip pkg-config; do command -v $t >/dev/null || miss="$miss $t"; done
-for l in sdl2 SDL2_mixer libcurl; do pkg-config --exists $l 2>/dev/null || miss="$miss $l"; done
+# --modversion, not --exists: --exists also wants every private dependency (.pc for fluidsynth's libsystemd) and then reports the library missing
+for l in sdl2 SDL2_mixer libcurl; do pkg-config --modversion $l >/dev/null 2>&1 || miss="$miss $l"; done
 if [ -n "$miss" ]; then
   echo "Missing:$miss"
   echo "Run: sudo apt-get install -y git build-essential cmake pkg-config python3 unzip libsdl2-dev libsdl2-mixer-dev libcurl4-openssl-dev"
