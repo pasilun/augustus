@@ -110,16 +110,18 @@ The work: an autopilot without a model (`tools/agent/autopilot.py`) that grows a
 scorecard. No other game development until this works (Patrik). Older notes: `tools/agent/HISTORY.md` (don't read it by default).
 
 **Now (22 December):** `tools/agent/PLAN.md` (v6), step 10 is open, its marks are set. Step 9 found: the autopilot beats leaving a city alone on quality
-(213 to 227 against 185) but loses money doing it, and one run is too noisy to judge by (14 points). 10.1 is done (FORK.md "10.1"; Mediolanum 11-12 left out for now). Next: 10.2; the quality mark needs restating for four cities.
+(213 to 227 against 185) but loses money doing it, and one run is too noisy to judge by (14 points). 10.1 is done (FORK.md "10.1"; Mediolanum 11-12 left out for now). Next: the first unticked task of step 10, one task a session.
+The quality mark still needs restating for four cities (Patrik).
 
 **Before each item, read "Guards against digging too deep" in PLAN.md.** In short: no item without a scoreboard number behind it, count the size before
 fixing, all five cities decide, two items in a row that don't help means stop, report the whole before the details.
 
 **How to work here, to keep it fast and cheap (Patrik, 22 December):**
 
+- **One task a session, at most 5 minutes in all, then stop and report** (PLAN.md, working rule 5). Code tasks use short trials; only a "Round" task plays a full round.
 - One Sonnet session does the work itself: no subagents, no team consults for this step.
 - Start with PLAN.md down to the open step (short). Read only the FORK.md section an item names. Never read FORK.md or PLAN-v5.md whole.
-- One test command, `tools/agent/bench.py`: `unit` after every edit, `quick` only to see that nothing is broken, `full --runs 3` (four saves, 12 games,
+- One test command, `tools/agent/bench.py`: `unit` after every edit, `quick --cities ONE --years 2` as a trial, `full --runs 3` (four saves, 12 games,
   3.5 to 4.5 minutes) to decide whether an item is kept. Don't read run logs whole; `benchsum.py DIR` sums a run up.
 - First time on a machine: `tools/agent/setup.sh`, then `bench.py quick --baseline`. After a change to C code, build with
   `cmake --build build -j --target augustus 2>&1 | grep -E 'error|Built'`.

@@ -51,7 +51,14 @@ quality is counted this way.)
 2. Push to `empire-step2`. **Stop at the end of each step and wait for Patrik's go.**
 3. If an item can't be done as written, stop and ask.
 4. Quote only numbers a finished run printed. Say what was measured and what is a guess.
-5. A hand reads the game through `look(...)` and returns `Cand`s; only the loop acts. Every hand has a unit test.
+5. **A task takes at most 5 minutes, all included** (Patrik, 22 December). Note the time at the start. A task either changes code or plays a full round, never both.
+   - One session does one task, commits, pushes, reports in at most 5 lines, and stops. The report names the next task and the minutes used.
+   - Code tasks are tested with `unit` and a *trial*: `bench.py quick --cities ONE --years 2`, one city that has the problem, well under a minute. A trial shows
+     whether the number the item is about moves. It never decides whether an item is kept.
+   - Only a verdict task plays `bench.py full --runs 3` (about 4 minutes), and it does nothing else: run, write the lines down, keep or revert, stop.
+   - At 5 minutes, stop where you are. Commit what works, or put the code back, and write in one line what is left. Too big means: split it in this
+     file, and stop. Don't wait for a run that will not finish in time, and never start a second full round in the same task.
+6. A hand reads the game through `look(...)` and returns `Cand`s; only the loop acts. Every hand has a unit test.
 
 ## Step 9: see clearly [done]
 
@@ -86,16 +93,22 @@ running costs.
   as in 9.2; the scoreboard shows averages and guard 3 judges as written above. The baseline and `scores.jsonl` hold the averages. Then the noise again: the same
   code with starts 3, 4 and 5 against 0, 1 and 2; the differences in total quality, total books and each city's quality become the constants (FORK.md "10.1").
   If the total quality noise is still over 10 points, stop and tell Patrik before 10.2.
-- [ ] 10.2 A switch that turns off new districts only (services, farms, industry and repairs stay), on for the whole step. Its three runs are the baseline of this step, so it
-  gets no verdict. From these runs, make the 9.3 table again: without new tents the ranking may change. If desirability and pottery are no longer the two
-  largest, stop and tell Patrik.
-- [ ] 10.3 Desirability around houses that already stand. Because: it holds 322 houses in an average month, in all five cities, and no hand answers it. The hand takes the
-  largest groups waiting for it and offers medium statues, or gardens and plazas where a statue doesn't fit, close to them (8.16: statues worked, gardens
-  hardly; `planner.statues` picks spots). A few a quarter, within the arbiter's money rules.
-- [ ] 10.4 Pottery that reaches the houses. Because: it holds 127 houses, 93 of them in Mediolanum 09-12, seen in three cities. First find where the chain stops there (8
-  staffed workshops, no loads in the warehouses, 1 of 25 markets has it): clay, output, export orders, or markets not fetching it. At most 15 lines
-  in FORK.md. Then a hand for that link only, written so that it also works for furniture (41 houses) and oil. Lines marked "WILL DECLINE" go first.
-- [ ] 10.5 Report (guard 7, with the pictures of guard 6) against the marks. **Stop**, pass or fail.
+Each task below is one session of at most 5 minutes (working rule 5).
+
+- [ ] 10.2 *Code.* A flag `--no-districts` that turns off new districts only (services, farms, industry and repairs stay). Unit test. Trial on Tarsus: no district is started.
+- [ ] 10.3 *Round.* `full --runs 3 --flags "--no-districts" --baseline`. The baseline of this step, no verdict. Scoreboard into FORK.md "10.3".
+- [ ] 10.4 *Reading.* From the runs of 10.3, the 9.3 table again (causes by houses held, first five lines). If desirability and pottery are no longer the two largest, stop
+  and tell Patrik.
+- [ ] 10.5 *Reading.* Where pottery stops in Mediolanum 09-12. Because: it held 127 houses in an average month, 93 of them there, with 8 staffed workshops, no loads
+  in the warehouses and 1 of 25 markets stocking it (9.3). One run's `incident-*.txt` and `actions.jsonl` are enough: clay, output, export orders, or markets
+  not fetching it? The answer in at most 5 lines, FORK.md "10.5", with the one link to fix.
+- [ ] 10.6 *Code.* A hand for that link only. Unit test. Trial on Mediolanum 09-12, before and after: houses waiting for pottery. No fewer: put the code back, and say so.
+- [ ] 10.7 *Round.* The verdict on 10.6 (guard 3). Keep or revert.
+- [ ] 10.8 *Code.* Desirability around houses that already stand. Because: it held 322 houses in an average month, in every city, and no hand answers it (9.3). Medium statues close
+  to the largest group waiting for it (`planner.statues` picks spots; 8.16: statues worked, gardens hardly), one or two a quarter, within the arbiter's
+  money rules. Unit test. Trial on Valentia: houses waiting for desirability.
+- [ ] 10.9 *Round.* The verdict on 10.8. Keep or revert.
+- [ ] 10.10 *Report* (guard 7, with the pictures of guard 6) against the marks. **Stop**, pass or fail.
 
 ## Step 11: live within a budget [ ]
 
