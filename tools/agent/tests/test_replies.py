@@ -63,5 +63,12 @@ class T(unittest.TestCase):
         self.assertEqual(max(x for x, y in grid), 99)
 
 
+class TAccessRoad(unittest.TestCase):
+    def test_a_road_laid_for_a_building_that_failed_is_not_success(self):
+        road = "- road from (1,2) to (4,2): done for 16 Dn.\n"
+        self.assertEqual(replies.verdict(road + "- market at (4,3), 2x2: not built: rock in the way.\n"), replies.REFUSED)
+        self.assertEqual(replies.verdict(road + "- market: 0 of 1 placed near (4,3).\n"), replies.REFUSED)
+        self.assertEqual(replies.verdict(road + "- market: 1 of 1 placed near (4,3).\n"), replies.OK)
+        self.assertEqual(replies.verdict(road), replies.OK)
 if __name__ == "__main__":
     unittest.main()

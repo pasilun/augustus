@@ -106,6 +106,9 @@ and the whole conversation so far. So cost grows with the number of steps and th
 
 ## Next session
 
+**Start here (22 December):** step 8 failed its first bench (s11). The causes and fixes are in FORK.md "8.8" to "8.13"; PLAN.md 8.14, 8.15, 8.9-8.11, 8.16
+and 8.13 are done. Waiting for Patrik's go on the bench (8.7 as s12) and on the fix for 8.16. Compare benches only on one machine and build.
+
 **Start here (21 December, evening):** steps 4-7 of `tools/agent/PLAN.md` are done (bench s9: 22 of 30 criteria on six saves, no debt). Next is step 8, "build out the city" (land survey, district planner, supporting zones, city balance, house level per district, a growth bench); Patrik's aim is an autopilot that grows and runs a city like a player, with the win criteria only as a balanced scorecard. Same rules as below.
 
 **Start here (21 December, handover to Sonnet):** the work is the checklist `tools/agent/PLAN.md` (autopilot plan v5, steps 4-10).

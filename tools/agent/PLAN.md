@@ -187,9 +187,11 @@ run again only after 8.13 and Patrik's go. 8.12 is parked under "Ideas, not now"
   district, people and level of its houses over 3 years, and what the rest of the city lost meanwhile. Report the cause before fixing.
   Result (FORK.md "8.16"): the districts stay tents on ground at -8 to -23; statues took them from 698 to 932 people in 2 years (660
   untouched), gardens hardly. Burnt lots are never cleared and rebuilt. The fix is not planned yet: Patrik decides after 8.13.
-- [ ] 8.13 Smoke run, Tarsus and Valentia, 3 years: districts planned, finished and abandoned, people before and after. Pass: no
+- [x] 8.13 Smoke run, Tarsus and Valentia, 3 years: districts planned, finished and abandoned, people before and after. Pass: no
   district abandoned after paying, at least one finished in each. Then stop and report; after his go, 8.7 again as s12 with the same saves and pass marks, and a
   per-run summary (yearly people, treasury, districts, top rejection reasons) committed for review.
+  Result: passed (FORK.md "8.13"). Waiting for Patrik: 8.7 again as s12, and whether to build the fix for 8.16 (desirability in the
+  district layout; clear and rebuild burnt lots).
 
 ## Step 9: regret [ ]
 

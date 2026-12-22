@@ -2660,3 +2660,16 @@ map scan copied the last column out to x=160 on maps narrower than that (Lugdunu
 the map. 3-year smoke, people at month 36 against r11: Tarsus 4,604 (4,584), Mediolanum 09-12 6,293 (6,265); noise-sized. No order
 was refused in either run, so the retry and give-up paths ran in unit tests only. On Tarsus the second district waited 4 quarters for
 money above the reserve and was dropped; its land is not tried again.
+
+### 8.13: short test after the fixes (22 December)
+
+Tarsus and Valentia, 3 years, with 8.14, 8.15, 8.9-8.11 (r11 = the code before them, same machine): people / treasury / level at month 36.
+
+| | Before (r11) | After | Districts |
+|---|---|---|---|
+| Tarsus | 4,584 / 3,117 / 9.1 | 4,604 / 3,944 / 9.4 | 1 finished, 1 dropped unpaid (no money for 4 quarters), 1 open |
+| Valentia | 5,321 / 28,061 / 8.2 | 5,925 / 28,080 / 9.1 | 3 finished, none abandoned |
+
+No district was abandoned after paying and each city finished at least one, so 8.13 passes. Rungs: Python tests (10 files), `fork_tests` 420 checks,
+self-test `--quick` on Tarsus (these two before the last Python-only fix). Not run: ASan, the 10-year bench. Mediolanum 11-12 after 8.15 (3 years):
+people 7,187 (7,098), but level 8.51 (8.85) and treasury 2,701 (5,697); cause not established.

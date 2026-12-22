@@ -51,12 +51,11 @@ def culture_now(rat):
 def try_build(env, fixes, pending, q, kind, key, b, x, y, people, cult):
     """Dry-run the build with `check`, then do it; remember it for the two-quarter outcome test."""
     chk = c3(env, "act", json.dumps({"orders": [{"do": "check", "plan": [{"do": "build", "type": b, "x": x, "y": y, "reach": True}]}]}))
-    low = chk.lower()
-    if any(w in low for w in ("refused", "cannot", "not enough", "nothing", "no room", "does not fit")) and "built" not in low:
+    if any(replies.verdict(x) in (replies.REFUSED, replies.MONEY) for x in replies.steps(chk)):
         fixes.write(json.dumps({"q": q, "kind": kind, "key": key, "b": b, "xy": [x, y], "outcome": "refused", "reason": chk.strip()[:160]}) + "\n"); fixes.flush()
         return False
     r = act(env, [{"do": "build", "type": b, "x": x, "y": y, "reach": True}])
-    if re.search(r"\bbuilt\b|\b[1-9]\d* of \d+ placed", r.lower()) and "nothing" not in r.lower():   # most buildings say "built", a drag or a reach build says "1 of 1 placed"
+    if replies.verdict(r) == replies.OK:
         pending.append({"q": q, "kind": kind, "key": key, "b": b, "xy": [x, y], "people": people, "cult": cult})
         return True
     fixes.write(json.dumps({"q": q, "kind": kind, "key": key, "b": b, "xy": [x, y], "outcome": "refused", "reason": r.strip()[:160]}) + "\n"); fixes.flush()
