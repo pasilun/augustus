@@ -30,7 +30,7 @@ quality is counted this way.)
 2. **Size before fix.** Before changing code, count what the problem costs. Under 3% of the people in a city, or under 500 Dn a year, or seen in only one
    city: one line in "Ideas, not now", and carry on. This holds for bugs too, unless the bug makes the run or the scoreboard wrong.
 3. **All five cities and three runs decide, never one.** The same code gives total quality up to 14 points apart when it starts a month or two later, and
-   Mediolanum alone ranged from 51 to 65 (FORK.md "9.2"). An item is kept only on the verdict of `bench.py full --runs 3` (about 12 minutes; 10.1): the
+   Mediolanum alone ranged from 51 to 65 (FORK.md "9.2"). An item is kept only on the verdict of `bench.py full --runs 3` (3.5 to 4.5 minutes; 10.1; Mediolanum 11-12 is left out for now): the
    average of three runs that start 0, 1 and 2 months in, against the same three starts of the code before it.
    - BETTER: total quality up by more than the noise, total books not down by more than their noise, no city's average down by more than its own noise, no
      city newly in debt (under -300 Dn) in two or more of its three runs. Kept.
@@ -82,7 +82,7 @@ books of the last three years not negative in total and in at least three of fiv
 cities make +13,581 Dn in those years and today's autopilot loses 2,000 to 16,000, so money counts as much as houses: what an item builds has to be worth its
 running costs.
 
-- [ ] 10.1 `bench.py full --runs 3` (measuring only). Because: one run can't tell an item of less than 14 points from chance. The runs start 0, 1 and 2 months in,
+- [x] 10.1 `bench.py full --runs 3` (measuring only). Because: one run can't tell an item of less than 14 points from chance. The runs start 0, 1 and 2 months in,
   as in 9.2; the scoreboard shows averages and guard 3 judges as written above. The baseline and `scores.jsonl` hold the averages. Then the noise again: the same
   code with starts 3, 4 and 5 against 0, 1 and 2; the differences in total quality, total books and each city's quality become the constants (FORK.md "10.1").
   If the total quality noise is still over 10 points, stop and tell Patrik before 10.2.

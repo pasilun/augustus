@@ -24,7 +24,10 @@ BENCH = {"quick": ["Tarsus", "Valentia"], "full": ["Tarsus", "Valentia", "Syracu
 # Mediolanum (11-12) is left out of full for now (Patrik, 22 December): its games were the longest of a round.
 ORDER = ["Lugdunum", "Mediolanum", "Valentia", "Mediolanum0912", "Tarsus", "Syracusae"]   # longest game first (SPEED.md)
 STALL = 120            # seconds without a new game month: the run hangs
-NOISE = 14.1           # total city quality: the largest difference between runs that should not differ (FORK.md "9.2")
+# Noise, all on averages over three runs: what differs between the same code started 0-2 and 3-5 months in (FORK.md "10.1")
+NOISE = 3.9            # total city quality
+BOOKS_NOISE = 5383     # total books, Dn
+CITY_NOISE = {"Tarsus": 0.1, "Valentia": 1.7, "Syracusae": 0.6, "Mediolanum0912": 1.6}    # each city's quality
 DEBT = -300            # a lowest treasury under this is debt, as in apscore.py
 SCORES = os.path.join(HERE, "scores.jsonl")
 
@@ -163,15 +166,23 @@ def board(scores):
     return "\n".join(out)
 
 
-def verdict(before, after, noise):
-    """Guard 3: BETTER (total quality up by more than the noise, no city down more than 5%, no new debt), SAME (within the
-    noise), else WORSE."""
-    gain = total(after)["quality"] - total(before)["quality"]
-    down = any(after[c]["quality"] < 0.95 * before[c]["quality"] for c in after)
-    debt = any(after[c]["low"] < DEBT <= before[c]["low"] for c in after)
-    if gain > noise and not down and not debt:
+def verdict(before, after, noise=NOISE, books_noise=BOOKS_NOISE, city_noise=CITY_NOISE):
+    """Guard 3, on the averages of the runs. WORSE: total books down by more than their noise, a city down by more than its
+    own, or a city newly in debt in two or more runs. Else BETTER (total quality up by more than the noise) or SAME (within
+    it). A city with no measured noise gets the largest of the others'."""
+    a, b = total(after), total(before)
+    gain = a["quality"] - b["quality"]
+    other = max(city_noise.values(), default=0)
+    down = any(before[c]["quality"] - after[c]["quality"] > city_noise.get(c, other) for c in after)
+    def in_debt(r):
+        lows = r.get("lows", [r["low"]])
+        return sum(l < DEBT for l in lows) >= min(2, len(lows))
+    debt = any(in_debt(after[c]) and not in_debt(before[c]) for c in after)
+    if b["books"] - a["books"] > books_noise or down or debt:
+        return "WORSE"
+    if gain > noise:
         return "BETTER"
-    return "SAME" if abs(gain) <= noise else "WORSE"
+    return "SAME" if gain >= -noise else "WORSE"
 
 
 def two_in_a_row(lines):
@@ -210,7 +221,9 @@ def main():
     a = ap.parse_args()
     cities, subset, name = pick(a.kind, a.cities) if a.kind != "unit" else ([], False, "")
     if a.item and (a.kind != "full" or subset or a.years):
-        sys.exit("--item needs bench.py full on all five saves and 10 years")
+        sys.exit("--item needs bench.py full on all its saves and 10 years")
+    if a.item and a.runs != 3:
+        sys.exit("--item needs --runs 3 (PLAN.md guard 3)")
     tested = concurrent.futures.ThreadPoolExecutor(1).submit(unit)    # while the games play, so it costs no extra time
     if a.kind != "full" and not tested.result():
         sys.exit(1)
@@ -263,8 +276,8 @@ def main():
         now = {c: r["score"] for c, r in res.items()}
         print(board(now))
         was = base and {c: r.get("score") for c, r in base["res"].items()}
-        if was and all(was.values()):
-            said = verdict(was, now, NOISE)
+        if was and all(was.values()) and base.get("runs", a.runs) == a.runs:
+            said = verdict(was, now)
             print("against %s: total quality %+.1f (noise %.1f): %s" % (base["commit"], total(now)["quality"] - total(was)["quality"], NOISE, said))
         if a.item:
             with open(SCORES, "a") as f:
@@ -288,7 +301,7 @@ def main():
         with open(os.path.join(HERE, "bench-log.txt"), "a") as f:
             f.write("%s full %s \"%s\" %d%s\n" % (time.strftime("%F"), commit, a.flags, years, " runs %d from %d" % (a.runs, a.first) if (a.runs, a.first) != (1, 0) else ""))
     if a.baseline or (a.item and said == "BETTER"):
-        json.dump({"commit": commit, "res": res}, open(bp, "w"))
+        json.dump({"commit": commit, "res": res, "runs": a.runs}, open(bp, "w"))
         print("stored as the baseline")
 
 

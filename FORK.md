@@ -2934,3 +2934,12 @@ Noise = 14.1 (`bench.NOISE`). The autopilot beats leaving it alone on quality by
   books of years 7-9 not negative in 3 of 5 and in total; no city under -300 Dn.
 - Open before step 10: one run is too noisy for guard 3's "no city down more than 5%" (9.2). Judging on the average of three runs would take about
   12 minutes an item; how much that narrows the noise is not measured.
+
+## 10.1: three runs, one queue (i7-6700K, 4 cores, 8 threads)
+
+- Before: three benches in a row, about 3 x 180 s with five cities, plus 75 s of unit tests. After: 214 and 251 s in all (rounds alone 178 to 251 s).
+- Gained by: one queue (15 games 438 s), dropping Mediolanum 11-12 (Patrik), 10 jobs (8: 187 s, 10: 178 s), unit tests side by side and during the games.
+- Limit now: 10 games on 4 real cores; the longest game (Valentia or Mediolanum 09-12, up to 251 s) is the round. Not under 3 minutes every time. S3/S4 not done.
+- Noise, starts 0-2 against 3-5: total quality 3.9, books 5,383 Dn; Tarsus 0.1, Valentia 1.7, Syracusae 0.6, Mediolanum 09-12 1.6. One pair only, so
+  these are rough, and 0.1 for Tarsus is tight.
+- Baseline, starts 0-2: quality 152.9 to 163.8, books -7,134, 17,760 to 21,363 people. Step 10's marks (227 on five cities) don't apply to four.

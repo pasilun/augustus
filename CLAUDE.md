@@ -119,8 +119,8 @@ fixing, all five cities decide, two items in a row that don't help means stop, r
 
 - One Sonnet session does the work itself: no subagents, no team consults for this step.
 - Start with PLAN.md down to the open step (short). Read only the FORK.md section an item names. Never read FORK.md or PLAN-v5.md whole.
-- One test command, `tools/agent/bench.py`: `unit` after every edit, `quick` only to see that nothing is broken, `full --runs 3` (five saves, about
-  12 minutes; 10.1 adds it) to decide whether an item is kept. Don't read run logs whole; `benchsum.py DIR` sums a run up.
+- One test command, `tools/agent/bench.py`: `unit` after every edit, `quick` only to see that nothing is broken, `full --runs 3` (four saves, 12 games,
+  3.5 to 4.5 minutes) to decide whether an item is kept. Don't read run logs whole; `benchsum.py DIR` sums a run up.
 - First time on a machine: `tools/agent/setup.sh`, then `bench.py quick --baseline`. After a change to C code, build with
   `cmake --build build -j --target augustus 2>&1 | grep -E 'error|Built'`.
 - One item, one commit, pushed to `empire-step2` only.
