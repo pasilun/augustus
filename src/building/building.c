@@ -149,14 +149,8 @@ building *building_next(building *b)
     return array_item(data.buildings, b->next_part_building_id);
 }
 
-int building_plague_possible = 1;
-
 static void fill_adjacent_types(building *b)
 {
-    // a type change or undo can put a plagued building back where the doctors look
-    if (b->has_plague) {
-        building_plague_possible = 1;
-    }
     building *first = data.first_of_type[b->type];
     building *last = data.last_of_type[b->type];
     if (!first || !last) {

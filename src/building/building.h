@@ -219,9 +219,6 @@ typedef struct building {
     unsigned char accepted_goods[RESOURCE_MAX];
 } building;
 
-// 0 only after a doctor's search found no plague; set wherever has_plague can become 1
-extern int building_plague_possible;
-
 building *building_get(unsigned int id);
 
 int building_dist(int x, int y, int w, int h, building *b);

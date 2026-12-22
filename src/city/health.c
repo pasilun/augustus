@@ -73,7 +73,6 @@ static void cause_disease_in_building(int building_id)
 
         // Set building to plague status and use fire process to manage plague on it
         b->has_plague = 1;
-        building_plague_possible = 1;
         b->sickness_duration = 0;
 
         if (is_plague_building(b->type)) {
@@ -151,7 +150,6 @@ static int cause_disease(void)
                         // Cause plague in the house
                         b->immigrant_figure_id = 0;
                         b->has_plague = 1;
-                        building_plague_possible = 1;
                         b->sickness_duration = 0;
                     }
                 }

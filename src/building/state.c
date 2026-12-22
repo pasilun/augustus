@@ -557,9 +557,6 @@ void building_state_load_from_buffer(buffer *buf, building *b, int building_buf_
     b->tax_income_or_storage = buffer_read_i32(buf);
     b->house_days_without_food = buffer_read_u8(buf);
     b->has_plague = buffer_read_u8(buf);
-    if (b->has_plague) {
-        building_plague_possible = 1;
-    }
     b->desirability = buffer_read_i8(buf);
     b->is_deleted = buffer_read_u8(buf);
     b->is_close_to_water = buffer_read_u8(buf);
