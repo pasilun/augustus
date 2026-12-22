@@ -76,7 +76,8 @@ class T(unittest.TestCase):
             grid[(x, 19)] = "="
         def looks(room, unemployed=0):
             return lambda s, *x: {"population": "1000 people in 50 houses: room for %d more." % room,
-                                  "labour": "- 500 employed, %d unemployed (%d%%); wages 30 Dn" % (unemployed, unemployed // 5)}[s]
+                                  "labour": "- 500 employed, %d unemployed (%d%%); wages 30 Dn" % (unemployed, unemployed // 5),
+                                  "finance": "- Last year: income taxes 2000, exports 0; spending imports 500, wages 100"}.get(s, "")
         state = {"plan": None, "stage": 0, "taken": set()}
         self.assertEqual(hands.district(looks(500), lambda: dict(grid), state, 70), [])       # plenty of room
         self.assertEqual(hands.district(looks(20, 100), lambda: dict(grid), state, 70), [])   # 20% unemployed
@@ -84,11 +85,16 @@ class T(unittest.TestCase):
         c = hands.district(looks(20), lambda: dict(grid), state, 70)
         self.assertEqual((len(c), c[0].cls, c[0].key[2]), (1, "growth", 0))
         self.assertEqual(c[0].orders, state["plan"]["stages"][0]["orders"])
+        # 1.5 Dn a resident a year, 10 residents a lot, spread over the four stages
+        self.assertAlmostEqual(c[0].earns, 1.5 * 10 * len(state["plan"]["lots"]) / 4)
         # an unfinished district carries on even when room is plentiful
         hands.district_done(state, "- road: done for 24 Dn.")
         self.assertEqual(hands.district(looks(500), lambda: dict(grid), state, 70)[0].key[2], 1)
         hands.district_done(state, "not enough money in the treasury")
         self.assertEqual(state["stage"], 1)
+        state["stage"] = 3
+        self.assertEqual(hands.district(looks(500), lambda: dict(grid), state, 70)[0].cls, "safety")
+        state["stage"] = 1
         for _ in range(3):
             hands.district_done(state, "- built")
         self.assertIsNone(state["plan"]); self.assertTrue(state["taken"])

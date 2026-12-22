@@ -107,10 +107,15 @@ the loop calls the game. Every build plan is checked with the game's dry run (`c
   houses' own needs through `hands.services`. Read the house requirements per level from Augustus' model code and
   `c3_model.txt` so water and services match what the lots must reach. Test: `tests/test_planner.py` on the grids (every planned
   tile is free, every lot reaches a road, the fountain range covers the lots, no lot beside industry).
-- [ ] 8.3 `hands.district`: each quarter the next unbuilt stage of the current district, or a new district in the best housing
+- [x] 8.3 `hands.district`: each quarter the next unbuilt stage of the current district, or a new district in the best housing
   area when `room` is under 10% of people; one candidate per stage, class growth, key ("district", id, stage), cost and workers
   from the dry run. Remove `hands.housing` and `housing_strip`. Test in `tests/test_hands.py` (`test_district`) with a fake look.
   Smoke run (not a bench): 2 years on Tarsus places at least one district and the housing screen shows more houses.
+  Added 22 December (Patrik: the arbiter weighs spending against earning it back): the loop no longer keeps half a year's
+  spending before building. Gating and growth keep `reserve_dn` for problems (survival may spend it) and must earn back:
+  cost within last year's surplus (exports included) plus what the spend brings in a year, less its running cost (wages of
+  the workers the dry run reports; for new residents their share of imports). Idle money above half a year's spending may
+  still be spent. Decision tests per rule.
 - [ ] 8.4 Supporting zones: `hands.farms` (food months falling or under 3 with farms staffed: farms on the nearest meadow area
   plus a granary within reach of the district) and `hands.industry` (unemployment over 10% or migration under 0: an industry
   block of raw producer, workshop and warehouse beside its resource, 6 or more tiles from house lots). `hands.jobs` is removed;
@@ -158,3 +163,4 @@ the loop calls the game. Every build plan is checked with the game's dry run (`c
 - `broke` drill is inert (Rome's rescue masks debt).
 - 9 __pycache__ .pyc files are still tracked in git although .gitignore lists them; untrack them.
 - Lugdunum: rock leaves room only for the small district (13 lots) near the main road; its other free areas are cut off or too broken.
+- After the first district Tarsus had a loss year (net -890 against +1,164 before): check in 8.4 whether it is the food imports of the new residents.

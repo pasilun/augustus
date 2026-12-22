@@ -242,11 +242,15 @@ def run(a):
             tre_hist.append(tre)
             bk = books(env)
             dyn = max(a.reserve, (bk[1] // 2) if bk else 0)
-            can = tre_hist[-1] > dyn and (len(tre_hist) < 5 or tre_hist[-1] >= tre_hist[-5] - 300) and (not bk or bk[2] >= -300)
+            keep = max(a.reserve, DIRECTIVE["reserve_dn"])          # for problems; the arbiter judges the rest by payback
+            can = tre_hist[-1] > keep and (len(tre_hist) < 5 or tre_hist[-1] >= tre_hist[-5] - 300) and (not bk or bk[2] >= -300)
             budget = 3 if (can and bk and bk[2] > 0 and tre_hist[-1] > dyn + 2000) else a.per_quarter
             led_h = ledger.for_arbiter(last_row, tre)
             if un:
                 led_h["unemployed"] = int(un[1])
+            led_h["cushion"] = dyn
+            wg = re.search(r"wages (\d+) Dn", lab_t)
+            led_h["wage"] = int(wg[1]) if wg else 0
             h = look("housing")
             cult0[0] = culture_now(look("ratings"))
             if not a.no_build:
@@ -284,7 +288,7 @@ def run(a):
                     cands += hands.services(h, tried, banned, q, m, a.ent)
                     if a.culture:
                         cands += hands.culture(look("ratings"), h, tried, banned, q, m)
-            Dq = dict(DIRECTIVE, reserve_dn=dyn, max_picks={**DIRECTIVE["max_picks"], "gating": max(budget, 1) if can else DIRECTIVE["max_picks"]["gating"], "growth": max(budget, 1) if can else DIRECTIVE["max_picks"]["growth"]})
+            Dq = dict(DIRECTIVE, reserve_dn=keep, max_picks={**DIRECTIVE["max_picks"], "gating": max(budget, 1) if can else DIRECTIVE["max_picks"]["gating"], "growth": max(budget, 1) if can else DIRECTIVE["max_picks"]["growth"]})
             arbiter.annotate(cands, lambda o: c3(env, "act", json.dumps({"orders": [{"do": "check", "plan": o}]})))
             remaining = budget
             for rnd in range(12):                  # a refused build want lets the next one try, up to the quarter's budget

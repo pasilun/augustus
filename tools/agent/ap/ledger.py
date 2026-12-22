@@ -67,6 +67,7 @@ def for_arbiter(rw, treasury=None):
     finance reading leaves last_net None (unknown)."""
     net = rw.get("net")
     return {"treasury": rw.get("treasury") if treasury is None else treasury, "unemployed": (rw.get("workers") or {}).get("unemployed") or 0,
-            "last_net": None if net is None else (net if net < -300 else 0)}
+            "last_net": None if net is None else (net if net < -300 else 0),
+            "surplus": net}
 def append(fh, rw):
     fh.write(json.dumps(rw) + "\n"); fh.flush()

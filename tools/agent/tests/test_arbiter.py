@@ -135,6 +135,43 @@ class TFixtures(unittest.TestCase):
             led, cs = fixture(city)
             dec = choose(cs, led, DEFAULT)
             self.assertEqual(len(dec["picks"]) + len(dec["rejected"]), len(cs), city)
+class TPayback(unittest.TestCase):
+    """Spending must keep the reserve and earn back."""
+    def led(self, treasury=3600, surplus=1000, cushion=9000, wage=30):
+        return {"treasury": treasury, "unemployed": 100, "last_net": 0, "surplus": surplus, "cushion": cushion, "wage": wage}
+    def g(self, name="g", cost=500, earns=0, hires=0, cls="growth"):
+        return Cand(name, cls, cost=cost, earns=earns, hires=hires, orders=[{"do": "x"}])
+    def why(self, c, led):
+        dec = choose([c], led, DEFAULT)
+        return "picked" if dec["picks"] else dec["rejected"][0][1]
+    def test_the_reserve_is_kept_for_problems(self):
+        self.assertEqual(self.why(self.g(cost=700), self.led()), "money")          # 600 over the reserve
+        self.assertEqual(self.why(self.g(cost=700, cls="survival"), self.led()), "picked")
+    def test_a_spend_the_surplus_earns_back_is_allowed_below_half_a_years_spending(self):
+        self.assertEqual(self.why(self.g(cost=500), self.led()), "picked")
+        self.assertEqual(self.why(self.g(cost=500), self.led(surplus=200)), "no payback")
+    def test_what_the_spend_brings_in_counts(self):
+        self.assertEqual(self.why(self.g(cost=500, earns=400), self.led(surplus=200)), "picked")
+    def test_a_cheap_building_that_costs_too_much_to_run_is_refused(self):
+        self.assertEqual(self.why(self.g(cost=50, hires=100), self.led(surplus=200)), "running costs")     # 300 Dn a year of wages
+        self.assertEqual(self.why(self.g(cost=50, hires=10), self.led(surplus=200)), "picked")
+    def test_idle_money_may_be_spent_without_payback(self):
+        self.assertEqual(self.why(self.g(cost=500), self.led(treasury=21000, surplus=0)), "picked")
+    def test_the_surplus_is_shared_between_picks(self):
+        d = copy.deepcopy(DEFAULT); d["max_picks"]["growth"] = 3
+        dec = choose([self.g("a", cost=300), self.g("b", cost=300), self.g("c", cost=300)], self.led(treasury=9000, surplus=600, cushion=20000), d)
+        self.assertEqual(len(dec["picks"]), 2); self.assertEqual([r for _, r in dec["rejected"]], ["no payback"])
+    def test_safety_needs_only_the_money(self):
+        self.assertEqual(self.why(self.g(cost=500, cls="safety"), self.led(surplus=0)), "picked")
+    def test_a_loss_year_still_blocks_growth(self):
+        led = dict(self.led(surplus=-900), last_net=-900)
+        self.assertEqual(self.why(self.g(cost=50, earns=999), led), "loss year")
+    def test_tarsus_district_stage_fits_the_surplus(self):
+        from ap import hands
+        led, _ = fixture("Tarsus", services=False); led.update(cushion=9180, wage=32)
+        earns = hands.resident_earns(_rd("Tarsus", "finance"), _rd("Tarsus", "labour"), 4352)
+        self.assertAlmostEqual(earns, (8786 - 7101) / 4352)
+        self.assertEqual(self.why(self.g("district", cost=240, earns=earns * 440 / 4), led), "picked")
 class TAnnotate(unittest.TestCase):
     def test_annotate_fills_workers_and_cost_from_the_dry_run(self):
         c = Cand("library", "growth", orders=[{"do": "build", "type": "library", "x": 1, "y": 2}])

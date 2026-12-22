@@ -12,6 +12,8 @@ class Cand:
     orders: list = field(default_factory=list)
     land_hurts: bool = False      # lowers desirability of a stuck housing group
     key: tuple = None             # what the loop remembers once this was tried (e.g. a chain step), None if nothing
+    earns: float = 0              # Dn a year it brings in (tax of new residents, less their imports)
+    hires: int = 0                # workers the dry run says it employs: their wages are its running cost
 def annotate(cands, check, limit=12):
     """Fill workers (and cost, when the candidate has none) from the game's dry run: `check(orders)` returns the game's text
     "The plan costs N Dn of T in the treasury and needs W workers". Only build, drag and aqueduct plans are checked, at most `limit` of them;
@@ -24,17 +26,24 @@ def annotate(cands, check, limit=12):
         n += 1
         m = re.search(r"costs (-?\d+) Dn of .*? and needs (\d+) workers", check(c.orders) or "")
         if m:
+            c.hires = int(m[2])
             if not (c.key and c.key[0] == "district"):      # a district's own houses bring its workers
                 c.workers = int(m[2])
             if not c.cost:
                 c.cost = max(0, int(m[1]))
     return cands
 def choose(cands, ledger, directive):
-    """ledger needs: treasury, unemployed, last_net (None unknown). Returns {'picks': [...], 'rejected': [(name, reason)]}."""
+    """ledger needs: treasury, unemployed, last_net (None unknown). Returns {'picks': [...], 'rejected': [(name, reason)]}.
+    Spending on gating and growth keeps reserve_dn for problems and has to earn back, when the ledger carries `surplus`
+    (last year's net, exports included): its running cost must be covered by surplus and earnings, and its price by a year
+    of them, unless the money is idle (still above `cushion`, half a year's spending, after paying). `wage` prices workers."""
     d = directive
     money = ledger.get("treasury", 0) - d["reserve_dn"]
     survival_money = ledger.get("treasury", 0)  # survival may spend the reserve
     workers = ledger.get("unemployed", 0)
+    surplus, cushion, wage = ledger.get("surplus"), ledger.get("cushion"), ledger.get("wage") or 0
+    left = None if surplus is None else max(0, surplus)      # the surplus not yet promised to a pick
+    spent = 0
     loss_year = ledger.get("last_net") is not None and ledger["last_net"] < 0
     picks, rej, used = [], [], {c: 0 for c in d["class_order"]}
     order = {c: i for i, c in enumerate(d["class_order"])}
@@ -52,9 +61,17 @@ def choose(cands, ledger, directive):
             rej.append((c.name, "money")); continue
         if c.workers > workers and c.cls not in ("survival", "safety"):
             rej.append((c.name, "workers")); continue
+        earns = c.earns - c.hires * wage / 10      # a year's wages are workers x wage / 10
+        if left is not None and c.cls in ("gating", "growth"):
+            if left + earns < 0:
+                rej.append((c.name, "running costs")); continue
+            idle = cushion is not None and ledger.get("treasury", 0) - spent - c.cost >= cushion
+            if c.cost > 0 and c.cost > left + earns and not idle:
+                rej.append((c.name, "no payback")); continue
+            left = max(0, left - max(0, c.cost - earns))
         picks.append(c); used[c.cls] += 1
-        money -= c.cost; survival_money -= c.cost; workers = max(0, workers - c.workers)
+        spent += c.cost; money -= c.cost; survival_money -= c.cost; workers = max(0, workers - c.workers)
     return {"picks": picks, "rejected": rej}
 def log_line(q, ledger, result):
     return {"q": q, "treasury": ledger.get("treasury"), "unemployed": ledger.get("unemployed"), "last_net": ledger.get("last_net"),
-            "picks": [c.name for c in result["picks"]], "rejected": result["rejected"]}
+            "surplus": ledger.get("surplus"), "picks": [c.name for c in result["picks"]], "rejected": result["rejected"]}

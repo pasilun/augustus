@@ -107,6 +107,14 @@ def imports(look, last_net, treasury, reserve=1500):
         return []
     return [Cand("import %s (%d workshops idle)" % (best[1], best[0]), "growth", 100, 0, float(best[0]),
                  [{"do": "trade", "good": best[1], "set": "import", "amount": 15}])]
+def resident_earns(finance, labour, people):
+    """What one more resident brings in a year, from last year's books: their tax less their share of the imports."""
+    tax = re.search(r"Last year: income taxes (\d+)", finance)
+    imp = re.search(r"spending imports (\d+)", finance)
+    if not tax or not people:
+        return 0.0
+    return (int(tax[1]) - (int(imp[1]) if imp else 0)) / people
+NEW_PER_LOT = 10      # residents a new lot is counted on for: an insula holds about 20, a new house starts smaller
 def district(look, scan, state, mood):
     """A housing district, one stage a quarter (growth). A new one is planned when the city has little room left (under 150
     or 10% of its people), unemployment is under 10% and mood 50 or more; an unfinished one carries on. `state` is kept by
@@ -128,9 +136,11 @@ def district(look, scan, state, mood):
         if plan is None:
             return []
         state["plan"], state["stage"] = plan, 0
+        state["earns"] = resident_earns(look("finance"), lab, people) * NEW_PER_LOT * len(plan["lots"]) / len(plan["stages"])
     stage = plan["stages"][state["stage"]]
-    return [Cand("district %s: %s" % (plan["id"], stage["name"]), "growth", 0, 0, 10.0, stage["orders"],
-                 key=("district", plan["id"], state["stage"]))]
+    cls = "safety" if stage["name"] == "safety" else "growth"      # a built block is not left unguarded after a loss year
+    return [Cand("district %s: %s" % (plan["id"], stage["name"]), cls, 0, 0, 10.0, stage["orders"],
+                 key=("district", plan["id"], state["stage"]), earns=state.get("earns", 0))]
 def district_done(state, reply):
     """After a stage was carried out: go on to the next. Short of money: try again next quarter. A first stage that laid no
     road or water gives the district up and keeps off its land."""
