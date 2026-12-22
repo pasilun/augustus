@@ -52,7 +52,7 @@ quality is counted this way.)
 3. If an item can't be done as written, stop and ask.
 4. Quote only numbers a finished run printed. Say what was measured and what is a guess.
 5. **A task takes at most 5 minutes, all included** (Patrik, 22 December). Note the time at the start. A task either changes code or plays a full round, never both.
-   - One session does one task, commits, pushes, reports in at most 5 lines, and stops. The report names the next task and the minutes used.
+   - One worker does one task, commits, pushes, reports to the planner (`PLANNER.md`) in at most 5 lines, and stops. The planner goes on with the next. The report names the next task and the minutes used.
    - Code tasks are tested with `unit` and a *trial*: `bench.py quick --cities ONE --years 2`, one city that has the problem, well under a minute. A trial shows
      whether the number the item is about moves. It never decides whether an item is kept.
    - Only a verdict task plays `bench.py full --runs 3` (about 4 minutes), and it does nothing else: run, write the lines down, keep or revert, stop.
@@ -92,7 +92,7 @@ debt in two or more of its runs. What an item builds has to be worth its running
   as in 9.2; the scoreboard shows averages and guard 3 judges as written above. The baseline and `scores.jsonl` hold the averages. Then the noise again: the same
   code with starts 3, 4 and 5 against 0, 1 and 2; the differences in total quality, total books and each city's quality become the constants (FORK.md "10.1").
   If the total quality noise is still over 10 points, stop and tell Patrik before 10.2.
-Each task below is one session of at most 5 minutes (working rule 5).
+Each task below is one worker of at most 5 minutes (working rule 5).
 
 - [ ] 10.2 *Code.* A flag `--no-districts` that turns off new districts only (services, farms, industry and repairs stay). Unit test. Trial on Tarsus: no district is started.
 - [ ] 10.3 *Round.* `full --runs 3 --flags "--no-districts" --baseline`. The baseline of this step, no verdict. Scoreboard into FORK.md "10.3".

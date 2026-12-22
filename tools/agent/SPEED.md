@@ -40,9 +40,9 @@ The same results, byte for byte: `history.jsonl`, `decisions.jsonl` and `actions
   10 and 12, nothing else running. Table: round seconds, average seconds per game, busy, peak memory. The best becomes the default for `--jobs`. Then once more
   with `C3_OUT` and `C3_RUNS` in `/dev/shm`, if memory allows: does the disk matter? Under 5% gain: leave it as it is.
   **If a round takes 3 minutes or less now, skip to S5.**
-- [ ] S3 Where one game's time goes. With `C3_PROFILE=1`, `loop.c3` adds up seconds and calls by tool and screen (look map, look housing, dry run, act, advance), and the rest is Python's
+- [-] S3 (done as S8 and S9) Where one game's time goes. With `C3_PROFILE=1`, `loop.c3` adds up seconds and calls by tool and screen (look map, look housing, dry run, act, advance), and the rest is Python's
   own time (split it with `cProfile`). Mediolanum and Syracusae alone, nothing else running. One table in FORK.md "10.1 speed", largest first. Off by default.
-- [ ] S4 The largest one or two items of S3, no more, and only what is over 15% of Mediolanum's time. Likely ones, the table decides:
+- [-] S4 (became S10 to S14) The largest one or two items of S3, no more, and only what is over 15% of Mediolanum's time. Likely ones, the table decides:
   - *Map scan:* scan once a quarter and reuse it until an order changes the city. In the game, one answer for the whole map instead of 16.
   - *Dry runs:* keep the saved copy in memory or on `/dev/shm`, save once for several checks in a row while nothing has changed, or don't ask the same check twice.
   - *District search:* reuse the result while neither the map nor the land already taken has changed.
