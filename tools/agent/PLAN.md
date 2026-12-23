@@ -81,7 +81,7 @@ quality is counted this way.)
   in Tarsus as districts bring people without jobs.
 - [x] 9.4 Report (guard 7) and propose the pass marks of step 10 in numbers, from 9.2. **Stop.**
 
-## Step 10: keep what you have [open]
+## Step 10: keep what you have [closed 23 December: 3 of 4 marks on three starts, total quality 157.3 of 164]
 
 **Question: with no new districts, does every city stay at least as good as it was, and pay its way?** Expansion is off for the whole step, so that nothing hides
 a decline. Marks for four cities (Patrik, 22 December), on the average of three runs: total quality 164 or more (153 at the
@@ -106,7 +106,7 @@ statues, planned here before, have to earn their place. Gaps after 10.3: Mediola
 - [x] 10.6 *Code and round, one worker.* The fix for that cause. Unit test. Trial on that city, before and after. Doesn't move the number: put the code back. It does: the
   verdict (guard 3), keep or revert. All marks met: go to 10.10.
 - [x] 10.8 *Code and round, one worker.* The same once more for the biggest gap that is left, measured first.
-- [ ] 10.10 *Report* (guard 7, with the pictures of guard 6) against the marks. **Stop**, pass or fail.
+- [x] 10.10 *Report* (guard 7, with the pictures of guard 6) against the marks. **Stop**, pass or fail.
 
 ## Step 11: live within a budget [ ]
 
