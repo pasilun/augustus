@@ -121,7 +121,7 @@ Valentia"), and the drills for collapse and health cost 19 and 26% of the people
 Proposed marks (the planner's; Patrik may change them), four cities, nine starts not used for building the fixes:
 no city loses more than a quarter of its people within twelve months; none ends under 75% of the people it started with; average quality of every city 90% of its start or more. Drills (Patrik,
 23 December): after the collapse drill the city is back to 95% of its people within two years; the health drill costs under 10% of them. **Defence is out of scope:** no work, no mark.
-Patrik, 23 December: go on until the stage is done (11.6); guard 4 still holds.
+Patrik, 23 December: go on until the stage is done (11.7); guard 4 still holds.
 
 - [x] 11.1 *Measuring.* How often and how: all six saves, many starts; every run in which a city loses more than a quarter of its people in twelve months, and what came before it.
 - [x] 11.2 *Measuring.* Why Valentia dies in start 9: the first link in the chain, tested by changing it, not read from the order of events.
@@ -142,14 +142,18 @@ Two questions, in this order; places and roads stay with the hands; clear limits
   value. At a big choice the autopilot tries its options in copies of the city that play on for about a year, takes the one that left the city best off, and remembers situation, choice
   and result; that memory grows into the playbook the model reads in stage 3. No new fixes for single problems; workers (11.4) and the way in (11.4b) stay as the safety net.
   - [x] a. *Small test.* No: one quarter's choice, judged after 12 or 24 months, does not beat the arbiter at year 10 (-0.35 and +0.12 quality, chance about 0.5; FORK.md "11.5a").
-    b to d wait for Patrik's decision on another form.
-  - [ ] b. Do choices made this way beat today's arbiter over ten years, on futures the copies haven't seen? Same bar as guard 3.
-  - [ ] c. The copies inside the game, fast enough to use.
-  - [ ] d. The memory, tested on cities it hasn't practised on; getting better only where it trained is not learning.
-  - A copy must not know the real future: it plays on with other dice than the real game.
+- [ ] 11.6 **Learning across whole games** (Patrik, 23 December: "go on until the learning setup is done"). The way of governing becomes one short list of settings (a policy); many full
+  games are played with different policies, what ends best is kept, and it is tested on cities it never practised on. Judged at year ten, so no guess from a year's picture; luck evens out.
+  Practice: Syracusae (small, room to grow) and Tarsus. Test: Valentia, Mediolanum 09-12, Lugdunum. The safety rules (workers, way in, what fell) are not up for learning.
+  - [ ] a. The policy file: today's behaviour is the default, byte-identical. Which settings move the end at all? (each one low and high, practice cities)
+  - [ ] b. The search: many policies, few starts, the best get more starts; the winner is measured on practice-city starts it was not picked on.
+  - [ ] c. The test on the three other cities, nine unused starts each. Learned = KEEP by guard 3 on the practice cities, and on the test cities together quality not lower, no more lost runs,
+    no more debt. Generalised = also at least 3% better there. Better only where it practised is said plainly, and is not learning the game.
+  - [ ] d. What it learned, in words, as the first page of the playbook, and one command that repeats the learning with a new city or setting.
+  - If b finds nothing better than chance: stop and report.
 - Watch in both: an arbiter that is too careful builds too little, and quality falls. Lugdunum's drop to 0 is explained: a building on open ground cut the way in (11.4b).
 
-- [ ] 11.6 *Report* against the marks, and ten minutes of watching for Patrik. **Stop.**
+- [ ] 11.7 *Report* against the marks, and ten minutes of watching for Patrik. **Stop.**
 
 ## Stage 2: it plays a whole game [ ]
 
