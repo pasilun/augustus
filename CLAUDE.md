@@ -111,8 +111,10 @@ scorecard. No other game development until this works (Patrik). Older notes: `to
 
 **Now (23 December):** step 10 of `tools/agent/PLAN.md` is closed (FORK.md "10.10"): two fixes kept (clay orders, tax rises), three of four marks met on three starts,
 total quality 157.3 against 164. On nine starts only the debt mark is met (total quality 150.0, Valentia at 89%, books negative in two cities). Valentia dies in one of
-the nine (FORK.md "10.8: Valentia"); without that run it holds 100%, but the other two marks are still missed. Patrik is rethinking the plan after step 10:
-start nothing new (steps 11 and 12 included) before he has settled it.
+the nine (FORK.md "10.8: Valentia"); without that run it holds 100%, but the other two marks are still missed.
+
+**The plan from here is three stages** (Patrik, 23 December): it doesn't lose a city, it plays a whole game from an empty map, it governs with a model. Stage 1 is open: PLAN.md "Stage 1",
+first unticked item.
 
 **A planner session runs this work** (Patrik, 22 December): read `tools/agent/PLANNER.md`. It hands out tasks to the `worker` agent (Sonnet, Haiku for simple parts), at most two at a time, and goes on by itself
 until the end of a step. If you are the worker, read `.claude/agents/worker.md` instead.

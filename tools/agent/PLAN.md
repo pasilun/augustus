@@ -108,25 +108,38 @@ statues, planned here before, have to earn their place. Gaps after 10.3: Mediola
 - [x] 10.8 *Code and round, one worker.* The same once more for the biggest gap that is left, measured first.
 - [x] 10.10 *Report* (guard 7, with the pictures of guard 6) against the marks. **Stop**, pass or fail.
 
-## Step 11: live within a budget [ ]
+# The three stages (Patrik, 23 December; they replace steps 11 and 12)
 
-**Question: does the city spend by a plan, or on whatever comes next?** Because: over the last three years
-today's autopilot loses 2,000 to 16,000 Dn in the five cities, which make +13,581 when left alone (FORK.md "9.2"). At most three items.
+Each stage ends with Patrik watching or playing, and what he thinks counts as much as the numbers. Budget, growth and houses are no steps of their own: they are worked on
+when they stand in the way of the stage that is open. Only the open stage is planned in detail. The guards and working rules above hold for all of them; "step" there means stage.
 
-- [ ] 11.1 A yearly budget: expected income, less running costs and what keeping the houses takes (step 10), less the reserve. Only what is left may go to
-  growth. The arbiter spends from these pots instead of judging one purchase at a time.
-- [ ] 11.2 A district starts only when all its stages are paid for within the growth pot and its wages and imports fit the yearly balance. Today the first
-  stage's price is enough (`hands.site_verdict`). Unit tests here, no verdict; it plays from step 12.
-- [ ] 11.3 Report. Proposed pass: quality no lower than after step 10, books not negative in all five, no debt. **Stop.**
+## Stage 1: it doesn't lose a city [open]
 
-## Step 12: grow [ ]
+**What Patrik sees:** he leaves a city alone for ten years and comes back to a living one. **Because:** Valentia died in one of nine starts (5,412 people to 127, FORK.md "10.8:
+Valentia"), and the drills for collapse, health and defence cost 19 to 31% of the people (Known gaps).
 
-**Question: does the city grow without the older houses paying for it?** Expansion on again. At most three items.
+Proposed marks (the planner's; Patrik may change them), four cities, nine starts not used for building the fixes:
+no city loses more than a quarter of its people within twelve months; none ends under 75% of the people it started with; average quality of every city 90% of its start or more; the three
+failing drills cost under 10% of the people each. At most three fixes, then the report.
 
-- [ ] 12.1 Districts on, with the budget of step 11. Measure first, before any change; this run is the baseline of the step.
-- [ ] 12.2 Growth brings its own jobs: no new district while unemployment is over the level 9.3 shows to be harmful; workplaces come first.
-- [ ] 12.3 Report. Proposed pass: people +20%, total quality +15%, no city below its starting quality, books not negative in at least four of five, no debt.
-  Then plan step 13 with Patrik: a young city from the start, or a model that writes the directive (v5 step 10). **Stop.**
+- [ ] 11.1 *Measuring.* How often and how: all six saves, many starts; every run in which a city loses more than a quarter of its people in twelve months, and what came before it.
+- [ ] 11.2 *Measuring.* Why Valentia dies in start 9: the first link in the chain, tested by changing it, not read from the order of events.
+- [ ] 11.3 to 11.5 *Fixes*, largest cause first, each judged by guard 3 (bar for this stage: fewer lost cities, quality not down by more than 3%).
+- [ ] 11.6 *Report* against the marks, and ten minutes of watching for Patrik. **Stop.**
+
+## Stage 2: it plays a whole game [ ]
+
+**What Patrik sees:** an empty map becomes a city that wins its mission, like a decent player's. First a trial to see how far it gets today; the plan follows from that.
+
+## Stage 3: it governs with a mind [ ]
+
+**What Patrik sees:** a model sets the direction, explains its choices and learns from one city to the next. Adopted only if it beats the fixed rules; under $5 per real-time hour.
+
+## Kept from the old steps 11 and 12, for when a stage needs it
+
+- A yearly budget: expected income less running costs, upkeep of the houses and the reserve; only the rest goes to growth.
+- A district starts only when all its stages are paid for and its wages and imports fit the yearly balance. Districts are off (`--no-districts`) until then.
+- Growth brings its own jobs: workplaces first while unemployment is high.
 
 ## Known gaps
 
