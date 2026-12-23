@@ -155,15 +155,15 @@ Two questions, in this order; places and roads stay with the hands; clear limits
 
 - [ ] 11.6r **The rule book** (Patrik, 23 December: study the mechanics from the code and the manual, then "Ok" to the rule book, its prediction test and gardens in Valentia). Know the
   game's balances instead of guessing them. No fixes come out of it until a and b are reported; defence is left out.
-  - [ ] a. `tools/agent/RULES.md`, at most 300 lines: workers, people moving in and out, food, money, mood, health, gods, what each housing level needs, surroundings. Every rule has its number
+  - [x] a. (done, 300 lines; not yet tested against games) `tools/agent/RULES.md`, at most 300 lines: workers, people moving in and out, food, money, mood, health, gods, what each housing level needs, surroundings. Every rule has its number
     and its source (file:line, or the manual's page); what depends on streets, walkers or chance is marked so. Where the manual and the code differ, the code counts.
   - [ ] b. *The prediction test.* `tools/agent/predict.py` predicts, from a month's state in a played game, the state 12 months later: people, workers, treasury, housing level. Written on starts 15-19
     of the 45 games of 11.4c, tested once on starts 20-23, which are not looked at before. Two simple guesses to beat: "nothing changes" and "last year's change goes on".
     A quantity is *understood* if the rule book's average error is at least 25% under the better simple guess, in at least four of five cities. Reported per quantity, also where it fails.
     What the autopilot built during the year may be given to it (this tests the rules, not foresight); the report says so, and shows the result without it too.
-  - [ ] c. *Gardens, one trial of a rule.* Does the code say gardens and plazas cost no workers and lift houses that lack surroundings? If yes: a trial in Valentia, then guard 3 on nine unused
+  - [x] c. *Not kept: quality 47.0 to 37.3, up in 1 of 9, one lost run (FORK.md "11.6r").* *Gardens, one trial of a rule.* Does the code say gardens and plazas cost no workers and lift houses that lack surroundings? If yes: a trial in Valentia, then guard 3 on nine unused
     starts there. Not kept: stop, no second try with other settings.
-  - [ ] d. What holds each of the five cities back, calculated from the rules a and b showed to hold. Then report to Patrik before any plan is written by a model.
+  - [ ] d. What holds each of the five cities back (Valentia first: it falls in the last years with and without gardens), calculated from the rules a and b showed to hold. Then report to Patrik before any plan is written by a model.
 
 - [ ] 11.7 *Report* against the marks, and ten minutes of watching for Patrik. **Stop.**
 

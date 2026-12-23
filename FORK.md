@@ -3246,3 +3246,14 @@ place; water, engineers and prefects, food, what earns money (forum, workshops, 
 - What makes the debt, by the model (explains 10% of the spread, so a hint): homes_a_quarter above 0, then a high jobs_above_unemployment. The model of the score explains 4 to 6%.
 - The debt rule is coarse with 12 starts: if the default's true rate were round 3's 26%, it would still show one or none in 12 about one time in seven. So "more debt" is not proven for a single round 3 policy.
 - A run's history also has the months before the autopilot takes over: count years from its end (`learn.year`). 95 of 96 replayed games were identical. Raw: `11.6-learn/search`, `look`.
+
+### 11.6r The rule book, and gardens as a trial of one rule (23 December)
+
+`tools/agent/RULES.md`: the balances read from the code, each with its source. Not tested against games yet.
+
+**Gardens and plazas in Valentia: not kept.** By the code they need no workers or upkeep and lift the houses beside them. Ten years, starts 64 to 72, before and after:
+quality 47.03 to 37.28, up in 1 of 9, one lost run (start 71) against none, books 2,650 to 3,887, no debt runs. 20 to 34 tiles were placed a game. Why it got worse isn't known.
+What the games do show: Valentia falls late *without* gardens too (starts 65 and 67 end at quality 23 and 34 from about 50), while the treasury holds 60,000 to 80,000. In start 71 entertainment
+went first, then religion, with the gods angry and up to 10 buildings a month to put back. The patch and runs: `~/.local/share/c3-runs/11.6r-gardens`.
+`wages_paid` in `history.jsonl` never changes during a game, so it can't be used to count workers.
+
