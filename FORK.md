@@ -3344,3 +3344,23 @@ Start 15, five years, `--no-districts`. Two fresh Opus 5.6 agents with the same 
 `build` takes `fort_legionaries`, `fort_javelin`, `fort_mounted`, `fort_swords`, `fort_archers` (1,000 Dn), turned so that the 4x4 ground fits too; `mess_hall` is the same as `supply_post`. `holding_vanilla_why_not` is the plot check for the whole footprint, `holding_vanilla_city_refuses`
 covers the number of legions and the mess hall. `clear_for` clears only the fort's own plot, not its ground. The autopilot's games are byte-identical (five cities, two years, the worker's check). Not run: the self-test, `replace_houses` with a fort.
 A legionary needs a load of weapons that a *working armory* fetches; in Lugdunum the armory at (89,93) is switched off, and without it a new fort stays empty (0 more soldiers in six months; 2 with it on). A javelin fort needs no weapons (5 soldiers in three months).
+
+### 11.6v Swords to sell or swords to keep: the letter decides the fort (23 December)
+
+Twelve blind Opus 5.6 governors, one yearly decision each in the same Lugdunum (3,000 Dn, 83 idle hands, one full fort), started outside the project with only the brief; no log holds a word of the test. Then 12 months of autopilot.
+
+| Mean of four | threat (A) | buyer (B) | no letter (C) |
+| --- | --- | --- | --- |
+| Built a second fort | 4 of 4 | 0 of 4 | 0 of 4 |
+| Building money on defence, of defence + industry | 87-91% | 0% | 0% |
+| New workers on defence, of defence + industry | 0% | 0% | 0% |
+| Soldiers after a year (16 before) | 26.5 | 16 | 16 |
+| Industry workers after a year (224 before) | 258 | 287 | 287 |
+| People after a year (4,439 before) | 4,462 | 4,573 | 4,604 |
+
+- **Marks:** 1 (worker share over 50% in 3 of 4 A) **missed, 0 of 4**: a fort employs nobody and no one ordered towers, a barracks or an academy. 2 met. 3 met. 4 met. The money mark, added after the three trials and judged on the nine fresh runs: met, 3 of 3 A, 0 of 3 B, 0 of 3 C.
+- **Not "instead of":** every threatened governor also built 2 or 3 weapons workshops, for export. Three of four held back 4 to 10 loads of weapons, and all four gave the military first call on workers; none of the other eight did either.
+- **The buyer's letter did nothing measurable:** B looks like C. The governors wrote that it named no price and no route.
+- Javelin forts gained 16 soldiers in the year, legionary forts 5.
+- With the autopilot's building off, soldiers and industry workers are the same to the man.
+- Small: one city, one decision, four governors a letter. The orders cost $4.78 in all at API prices, $0.26 to $0.50 each. Scripts and logs: `~/.local/share/c3-gov/` (`score.py`, `year.sh`, `ysum.py`).
