@@ -142,16 +142,28 @@ Two questions, in this order; places and roads stay with the hands; clear limits
   value. At a big choice the autopilot tries its options in copies of the city that play on for about a year, takes the one that left the city best off, and remembers situation, choice
   and result; that memory grows into the playbook the model reads in stage 3. No new fixes for single problems; workers (11.4) and the way in (11.4b) stay as the safety net.
   - [x] a. *Small test.* No: one quarter's choice, judged after 12 or 24 months, does not beat the arbiter at year 10 (-0.35 and +0.12 quality, chance about 0.5; FORK.md "11.5a").
-- [ ] 11.6 **Learning across whole games** (Patrik, 23 December: "go on until the learning setup is done"). The way of governing becomes one short list of settings (a policy); many full
+- [x] 11.6 **Learning across whole games** (Patrik, 23 December: "go on until the learning setup is done"). The way of governing becomes one short list of settings (a policy); many full
   games are played with different policies, what ends best is kept, and it is tested on cities it never practised on. Judged at year ten, so no guess from a year's picture; luck evens out.
   Practice: Syracusae (small, room to grow) and Tarsus. Test: Valentia, Mediolanum 09-12, Lugdunum. The safety rules (workers, way in, what fell) are not up for learning.
   - [x] a. (FORK.md "11.6a") The policy file: today's behaviour is the default, byte-identical. Which settings move the end at all? (each one low and high, practice cities)
   - [x] b. (FORK.md "11.6b": **nothing found**; no policy scored better without more debt, so no proof was played and c has nothing to test) The search: many policies, few starts, the best get more starts; the winner is measured on practice-city starts it was not picked on.
-  - [ ] c. The test on the three other cities, nine unused starts each. Learned = KEEP by guard 3 on the practice cities, and on the test cities together quality not lower, no more lost runs,
+  - [x] c. *Nothing to test (b).* The test on the three other cities, nine unused starts each. Learned = KEEP by guard 3 on the practice cities, and on the test cities together quality not lower, no more lost runs,
     no more debt. Generalised = also at least 3% better there. Better only where it practised is said plainly, and is not learning the game.
-  - [ ] d. What it learned, in words, as the first page of the playbook, and one command that repeats the learning with a new city or setting.
+  - [x] d. *Moved to 11.6r.* What it learned, in words, as the first page of the playbook, and one command that repeats the learning with a new city or setting.
   - If b finds nothing better than chance: stop and report.
 - Watch in both: an arbiter that is too careful builds too little, and quality falls. Lugdunum's drop to 0 is explained: a building on open ground cut the way in (11.4b).
+
+- [ ] 11.6r **The rule book** (Patrik, 23 December: study the mechanics from the code and the manual, then "Ok" to the rule book, its prediction test and gardens in Valentia). Know the
+  game's balances instead of guessing them. No fixes come out of it until a and b are reported; defence is left out.
+  - [ ] a. `tools/agent/RULES.md`, at most 300 lines: workers, people moving in and out, food, money, mood, health, gods, what each housing level needs, surroundings. Every rule has its number
+    and its source (file:line, or the manual's page); what depends on streets, walkers or chance is marked so. Where the manual and the code differ, the code counts.
+  - [ ] b. *The prediction test.* `tools/agent/predict.py` predicts, from a month's state in a played game, the state 12 months later: people, workers, treasury, housing level. Written on starts 15-19
+    of the 45 games of 11.4c, tested once on starts 20-23, which are not looked at before. Two simple guesses to beat: "nothing changes" and "last year's change goes on".
+    A quantity is *understood* if the rule book's average error is at least 25% under the better simple guess, in at least four of five cities. Reported per quantity, also where it fails.
+    What the autopilot built during the year may be given to it (this tests the rules, not foresight); the report says so, and shows the result without it too.
+  - [ ] c. *Gardens, one trial of a rule.* Does the code say gardens and plazas cost no workers and lift houses that lack surroundings? If yes: a trial in Valentia, then guard 3 on nine unused
+    starts there. Not kept: stop, no second try with other settings.
+  - [ ] d. What holds each of the five cities back, calculated from the rules a and b showed to hold. Then report to Patrik before any plan is written by a model.
 
 - [ ] 11.7 *Report* against the marks, and ten minutes of watching for Patrik. **Stop.**
 
