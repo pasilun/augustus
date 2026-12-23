@@ -33,6 +33,12 @@ const char *holding_vanilla_why_not_clear(int x, int y, int size);
 /** The plot is clear and the game would place the type there. */
 int holding_vanilla_fits(building_type type, int x, int y, int size);
 int holding_vanilla_land_suits(building_type type, int x, int y);
+/** Why the game would not place the type at x,y (its whole footprint, a fort's ground too), or 0 if the land allows it. */
+const char *holding_vanilla_why_not(building_type type, int x, int y, int size);
+/** Why the city can't have one more of the type anywhere (forts: the legions, the mess hall), or 0. */
+const char *holding_vanilla_city_refuses(building_type type);
+/** The building rotation (0-3) in which a fort's ground fits beside a fort at x,y, or -1. */
+int holding_vanilla_fort_turn(int x, int y);
 struct cJSON;
 /** Drags a road, aqueduct, wall, housing, clearing... from x1,y1 to x2,y2 of the order, as a player drags it. */
 void holding_vanilla_drag(building_type type, const char *label, const struct cJSON *order, char *report, size_t size);

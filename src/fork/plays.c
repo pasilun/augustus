@@ -350,10 +350,11 @@ static int find_site(building_type t, int cx, int cy, int radius, int main_net, 
 // Why no plot: the commonest cause among the plots within the radius, in the player's words
 static void explain_no_plot(building_type t, int cx, int cy, int radius, char *report, size_t size)
 {
-    int s = size_of(t), counts[8] = {0};
-    static const char *names[8] = {"houses and other buildings stand there", "roads run there", "water", "rock",
+    int s = size_of(t), counts[9] = {0};
+    static const char *names[9] = {"houses and other buildings stand there", "roads run there", "water", "rock",
         "trees (clear them first)", "the land is not clear (gardens, rubble)", "the game does not allow it on this land",
-        "the plots that fit have no road of the city beside them"};
+        "the plots that fit have no road of the city beside them",
+        "no clear land for the fort's 4x4 training ground beside it"};
     for (int dy = -radius; dy <= radius; dy++) {
         for (int dx = -radius; dx <= radius; dx++) {
             int x = cx + dx, y = cy + dy;
@@ -361,14 +362,14 @@ static void explain_no_plot(building_type t, int cx, int cy, int radius, char *r
                 continue;
             }
             const char *why = holding_vanilla_why_not_clear(x, y, s);
-            int k = !why ? (holding_vanilla_fits(t, x, y, s) ? 7 : 6) : strstr(why, "building") ? 0 :
+            int k = !why ? (holding_vanilla_fits(t, x, y, s) ? 7 : building_is_fort(t) ? 8 : 6) : strstr(why, "building") ? 0 :
                 strstr(why, "road") ? 1 : strstr(why, "water") ? 2 : strstr(why, "rock") ? 3 :
                 strstr(why, "trees") ? 4 : 5;
             counts[k]++;
         }
     }
     int best = 0;
-    for (int k = 1; k < 8; k++) {
+    for (int k = 1; k < 9; k++) {
         best = counts[k] > counts[best] ? k : best;
     }
     append(report, size, "  why: mostly %s (%d of the plots tried)", names[best], counts[best]);
@@ -421,7 +422,7 @@ static int clear_for(building_type t, int cx, int cy, int radius, int max_cost, 
                     ok = clearable_tile(x + i, y + j, &cost);
                 }
             }
-            if (!ok || cost > max_cost) {
+            if (!ok || cost > max_cost || (building_is_fort(t) && !holding_vanilla_land_suits(t, x, y))) {
                 continue;
             }
             if (needs_workers(t) && main_net &&

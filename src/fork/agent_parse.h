@@ -85,4 +85,10 @@ int agent_building_lost(int type_before, int state_before, int type_after, int s
 /** True when the orders cost too many people after the tried month: over 20 and over 3% under doing nothing. */
 int agent_try_refuses(int people_without, int people_with);
 
+#define AGENT_FORT_GROUND_SIZE 4
+#define AGENT_FORT_TURNS 4
+
+/** Where a fort's 4x4 ground lies from the fort's corner, by building rotation 0-3 (construction_building.c, add_fort). */
+void agent_fort_ground(int turn, int *dx, int *dy);
+
 #endif // FORK_AGENT_PARSE_H

@@ -513,3 +513,11 @@ int agent_try_refuses(int people_without, int people_with)
     int lost = people_without - people_with;
     return lost > 20 && lost * 100 > people_without * 3;
 }
+
+void agent_fort_ground(int turn, int *dx, int *dy)
+{
+    static const int offsets_x[AGENT_FORT_TURNS] = { 3, -1, -4, 0 };
+    static const int offsets_y[AGENT_FORT_TURNS] = { -1, -4, 0, 3 };
+    *dx = offsets_x[turn];
+    *dy = offsets_y[turn];
+}

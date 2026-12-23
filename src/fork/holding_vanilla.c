@@ -1,5 +1,6 @@
 #include "fork/holding_vanilla.h"
 
+#include "fork/agent_parse.h"
 #include "fork/holding_advisors.h"
 #include "fork/holding_play.h"
 #include "fork/holding_sim.h"
@@ -9,8 +10,10 @@
 #include "building/construction_building.h"
 #include "building/properties.h"
 #include "building/type.h"
+#include "city/buildings.h"
 #include "city/finance.h"
 #include "city/labor.h"
+#include "figure/formation.h"
 #include "map/building.h"
 #include "map/grid.h"
 #include "map/road_access.h"
@@ -464,22 +467,64 @@ static int houses_near(int x, int y, int radius, int need)
     return n;
 }
 
-int holding_vanilla_fits(building_type type, int x, int y, int size)
+int holding_vanilla_fort_turn(int x, int y)
 {
-    if (why_not_clear(x, y, size)) {
+    for (int turn = 0; turn < AGENT_FORT_TURNS; turn++) {
+        int dx, dy;
+        agent_fort_ground(turn, &dx, &dy);
+        if (!why_not_clear(x + dx, y + dy, AGENT_FORT_GROUND_SIZE) &&
+            !map_tiles_exists_outskirts(x + dx, y + dy, AGENT_FORT_GROUND_SIZE)) {
+            return turn;
+        }
+    }
+    return -1;
+}
+
+// The land rules of a fort beyond its own nine tiles: the ground beside it, and nothing military on the outskirts
+static const char *why_no_fort(int x, int y, int size)
+{
+    if (map_tiles_exists_outskirts(x, y, size)) {
+        return "the game allows no military buildings on the outskirts of the map";
+    }
+    return holding_vanilla_fort_turn(x, y) < 0 ?
+        "its 4x4 training ground must be clear on one side of the fort, and no side is" : 0;
+}
+
+const char *holding_vanilla_city_refuses(building_type type)
+{
+    if (!building_is_fort(type)) {
         return 0;
     }
-    int warning = 0;
-    building_construction_set_type(type, 0);
-    int ok = building_construction_can_place_on_terrain(x, y, &warning);
-    building_construction_clear_type();
-    return ok;
+    if (formation_get_num_legions_cached() >= formation_get_max_legions()) {
+        return "the city has all the legions the game allows";
+    }
+    return city_buildings_has_mess_hall() ? 0 : "a fort needs a supply_post (mess hall) in the city first";
+}
+
+const char *holding_vanilla_why_not(building_type type, int x, int y, int size)
+{
+    const char *why = why_not_clear(x, y, size);
+    if (why) {
+        return why;
+    }
+    if (building_is_fort(type)) {
+        return why_no_fort(x, y, size);
+    }
+    return holding_vanilla_land_suits(type, x, y) ? 0 : "the game does not allow it on this land";
+}
+
+int holding_vanilla_fits(building_type type, int x, int y, int size)
+{
+    return !holding_vanilla_why_not(type, x, y, size);
 }
 
 // The game's own land rules (meadow for farms, water for clay pits, rock for quarries and mines, trees for timber
 // yards...) without asking whether the plot is clear: for plots that will be cleared first
 int holding_vanilla_land_suits(building_type type, int x, int y)
 {
+    if (building_is_fort(type)) { // only the fort's own plot is ever cleared for it, so its ground must be clear now
+        return !why_no_fort(x, y, building_properties_for_type(type)->size);
+    }
     int warning = 0;
     building_construction_set_type(type, 0);
     int ok = building_construction_can_place_on_terrain(x, y, &warning);

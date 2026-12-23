@@ -9,6 +9,7 @@
 #include "building/construction_building.h"
 #include "building/menu.h"
 #include "building/properties.h"
+#include "building/rotation.h"
 #include "building/storage.h"
 #include "building/type.h"
 #include "city/constants.h"
@@ -112,7 +113,7 @@ static int is_drag(building_type type)
 
 static void add_name(building_type type, int menu)
 {
-    if (names.n_types >= BUILDING_TYPE_MAX || type <= BUILDING_NONE || building_is_fort(type) ||
+    if (names.n_types >= BUILDING_TYPE_MAX || type <= BUILDING_NONE ||
         (building_is_house(type) && type != BUILDING_HOUSE_VACANT_LOT) || !building_menu_is_enabled(type)) {
         return;
     }
@@ -140,6 +141,8 @@ static void add_name(building_type type, int menu)
         snprintf(n->name, sizeof(n->name), "temple_%s", base);
     } else if (menu == BUILD_MENU_LARGE_TEMPLES) {
         snprintf(n->name, sizeof(n->name), "large_temple_%s", base);
+    } else if (building_is_fort(type)) { // fort_legionaries, fort_javelin... as the game's own events call them
+        snprintf(n->name, sizeof(n->name), "%s", props->event_data.attr);
     } else {
         snprintf(n->name, sizeof(n->name), "%s", base);
     }
@@ -187,6 +190,13 @@ static const named_type *type_named(const char *name)
     building_type old = holding_play_buildable_type(name);
     for (int i = 0; old != BUILDING_NONE && i < names.n_types; i++) {
         if (names.types[i].type == old) {
+            return &names.types[i];
+        }
+    }
+    // The game's own word in its event files, where the menu shows another (mess_hall: "Supply Post")
+    for (int i = 0; wanted[0] && i < names.n_types; i++) {
+        const char *attr = building_properties_for_type(names.types[i].type)->event_data.attr;
+        if (!names.types[i].drag && attr && strcmp(attr, wanted) == 0) {
             return &names.types[i];
         }
     }
@@ -344,6 +354,9 @@ const char *controls_menu(void)
                 model_get_building(n->type)->cost);
         }
     }
+    append(menu, sizeof(menu), "\n(fort_*: a fort and its 4x4 training ground beside it, on whichever side is clear. It needs "
+        "a supply_post (mess hall) in the city; its soldiers come from a barracks with workers, and each legionary "
+        "takes a load of weapons, which an armory with workers fetches from the warehouses.)");
     append(menu, sizeof(menu), "\nDRAG:");
     for (int i = 0; i < names.n_types; i++) {
         if (names.types[i].drag) {
@@ -422,7 +435,10 @@ static void suggest(building_type type, int x, int y, int size, char *report, si
             }
         }
     }
-    append(report, rsize, found ? "" : "; no plot within %d tiles fits it with a road beside it", SUGGEST_RADIUS);
+    if (!found) {
+        append(report, rsize, "; no plot within %d tiles fits it%s", SUGGEST_RADIUS,
+            building_is_fort(type) ? "" : " with a road beside it");
+    }
 }
 
 void controls_suggest(int type, int x, int y, char *report, size_t size)
@@ -509,10 +525,14 @@ static void build(const named_type *n, int x, int y, char *report, size_t size)
         append(report, size, "- %s at (%d,%d): off the map.\n", n->name, x, y);
         return;
     }
-    const char *why = holding_vanilla_why_not_clear(x, y, bsize);
-    if (why || !holding_vanilla_fits(n->type, x, y, bsize)) {
-        append(report, size, "- %s at (%d,%d), %dx%d: not built: %s", n->name, x, y, bsize, bsize,
-            why ? why : "the game does not allow it on this land");
+    const char *why = holding_vanilla_city_refuses(n->type);
+    if (why) {
+        append(report, size, "- %s at (%d,%d): not built: %s.\n", n->name, x, y, why);
+        return;
+    }
+    why = holding_vanilla_why_not(n->type, x, y, bsize);
+    if (why) {
+        append(report, size, "- %s at (%d,%d), %dx%d: not built: %s", n->name, x, y, bsize, bsize, why);
         suggest(n->type, x, y, bsize, report, size);
         append(report, size, ".\n");
         return;
@@ -530,8 +550,14 @@ static void build(const named_type *n, int x, int y, char *report, size_t size)
     }
     int before = city_finance_treasury();
     building_construction_set_type(n->type, 0);
+    if (building_is_fort(n->type)) {
+        building_rotation_setup_rotation(holding_vanilla_fort_turn(x, y)); // the player turns it so the ground fits
+    }
     int ok = building_construction_place_building(n->type, x, y, 1);
     building_construction_clear_type();
+    if (building_is_fort(n->type)) {
+        building_rotation_reset_rotation();
+    }
     if (!ok) {
         append(report, size, "- %s at (%d,%d): the game refused it.\n", n->name, x, y);
         return;
@@ -540,7 +566,12 @@ static void build(const named_type *n, int x, int y, char *report, size_t size)
         city_finance_process_construction(cost);
     }
     placed_workers += model_get_building(n->type)->laborers;
-    append(report, size, "- built %s at (%d,%d) for %d Dn.\n", n->name, x, y, before - city_finance_treasury());
+    append(report, size, "- built %s at (%d,%d)", n->name, x, y);
+    if (building_is_fort(n->type)) {
+        building *ground = building_get(building_get(map_building_at(map_grid_offset(x, y)))->next_part_building_id);
+        append(report, size, ", its ground at (%d,%d),", ground->x, ground->y);
+    }
+    append(report, size, " for %d Dn.\n", before - city_finance_treasury());
 }
 
 static building *building_at(const cJSON *order)
@@ -875,7 +906,11 @@ int controls_build_type(int type, int x, int y, char *report, size_t size)
     named_type n;
     memset(&n, 0, sizeof(n));
     n.type = (building_type) type;
-    slug((const char *) lang_get_building_type_string(type), n.name, sizeof(n.name));
+    if (building_is_fort(n.type)) {
+        snprintf(n.name, sizeof(n.name), "%s", controls_type_name(type));
+    } else {
+        slug((const char *) lang_get_building_type_string(type), n.name, sizeof(n.name));
+    }
     size_t before = strlen(report);
     build(&n, x, y, report, size);
     return strstr(report + before, "- built ") != 0;
@@ -1066,7 +1101,11 @@ static void do_order(const cJSON *order, char *report, size_t size)
         strcmp(what, "replace_houses") == 0 ||
         (strcmp(what, "aqueduct") == 0 && *json_string(order, "from")) ||
         (strcmp(what, "build") == 0 && (cJSON_IsTrue(reach) || (!*json_string(order, "what") && *tname)));
-    if (block) {
+    const char *refused = block && strcmp(what, "demolish") != 0 && *name ?
+        holding_vanilla_city_refuses(controls_type_named(name)) : 0;
+    if (refused) { // before anything is cleared for it
+        append(report, size, "- %s %s: not built: %s.\n", what, name, refused);
+    } else if (block) {
         plays_order(order, report, size);
     } else if (strcmp(what, "build") == 0 || strcmp(what, "drag") == 0) {
         const named_type *n = type_named(name);

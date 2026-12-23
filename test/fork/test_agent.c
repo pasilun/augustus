@@ -147,6 +147,17 @@ void test_agent(void)
     CHECK(agent_try_refuses(1000, 969) && !agent_try_refuses(1000, 970)); // over 3%
     CHECK(agent_try_refuses(100, 79) && !agent_try_refuses(100, 80));     // over 20 people
     CHECK(!agent_try_refuses(1000, 1100) && !agent_try_refuses(0, 0));
+    for (int turn = 0; turn < AGENT_FORT_TURNS; turn++) { // the ground touches the 3x3 fort and never covers it
+        int dx, dy, over = 0, beside = 0;
+        agent_fort_ground(turn, &dx, &dy);
+        for (int j = dy; j < dy + AGENT_FORT_GROUND_SIZE; j++) {
+            for (int i = dx; i < dx + AGENT_FORT_GROUND_SIZE; i++) {
+                over += i >= 0 && i < 3 && j >= 0 && j < 3;
+                beside += ((i == -1 || i == 3) && j >= 0 && j < 3) || ((j == -1 || j == 3) && i >= 0 && i < 3);
+            }
+        }
+        CHECK(!over && beside == 3);
+    }
     cJSON_Delete(book);
     cJSON_Delete(ok);
     cJSON_Delete(dup);
