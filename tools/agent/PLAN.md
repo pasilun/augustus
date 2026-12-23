@@ -124,8 +124,19 @@ failing drills cost under 10% of the people each. At most three fixes, then the 
 
 - [ ] 11.1 *Measuring.* How often and how: all six saves, many starts; every run in which a city loses more than a quarter of its people in twelve months, and what came before it.
 - [x] 11.2 *Measuring.* Why Valentia dies in start 9: the first link in the chain, tested by changing it, not read from the order of events.
-- [x] 11.3 *Fix tried:* temples for the low gods. Not built: coverage is 80 to 90% with enough temples; it drops to 0 when the temples have no workers (FORK.md "11.3"). Labour priority for the temples tried and dropped: start 13 lives, start 9 dies sooner.
-- [ ] 11.4 and 11.5 *Fixes*, largest cause first, each judged by guard 3 (bar for this stage: fewer lost cities, quality not down by more than 3%).
+- [x] 11.3 *Dropped.* Priority for the temples' workers: saved start 13, start 9 died sooner (FORK.md "11.3"). A symptom: see the arbiter below.
+
+**The arbiter weighs the whole city** (Patrik, 23 December; replaces the single fixes 11.4 and 11.5). Because: in 3,236 decisions of 72 games it never refused anything for lack of
+workers (the number a building needs is never filled in for services); 83% of the buildings it picked in Valentia and 92% in Tarsus came when nobody was unemployed; in the start
+that died the city went from 2,108 workers needed and had to 2,570 needed and 2,074 had, temples 11 of 106. 78% of its refusals are "class full", a queue and not a judgment.
+Two questions, in this order; places and roads stay with the hands; clear limits and a short reason for each choice, no single score for everything.
+
+- [ ] 11.4 *Is what stands safe?* Workers, food, gods, health, fire, money: where each is heading, not only where it is. What slips comes first, and nothing is built that makes it worse.
+  Workers first, judged on their own; the others only where a lost or fading city shows the need.
+- [ ] 11.5 *What helps most with what is left?* Only if 11.4 is kept. Each proposal says what it costs in money and workers and what it should improve; best value replaces the fixed
+  class order and the one pick a quarter.
+- Watch in both: an arbiter that is too careful builds too little, and quality falls. Lugdunum's drop to 0 (3 of 12 starts) is not explained yet.
+
 - [ ] 11.6 *Report* against the marks, and ten minutes of watching for Patrik. **Stop.**
 
 ## Stage 2: it plays a whole game [ ]
