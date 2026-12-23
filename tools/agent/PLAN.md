@@ -179,7 +179,7 @@ Two questions, in this order; places and roads stay with the hands; clear limits
 - [x] 11.6t *Played: marks 1 and 2 met, mark 3 (cost) missed, $4.26 against $2 (FORK.md "11.6t").* **Direct the autopilot** (Patrik, 23 December: "yes, run the test in Valentia"). A model looks at the city once a game year, sets the directive and gives that year's orders; the autopilot does the rest. Valentia, start 15, ten years,
   same flags as the autopilot's game. One game, by a fresh Opus agent, so that the cost is not this session's. Nothing is looked at or ordered between the yearly decisions, and no save is reloaded. Marks, fixed before the game: (1) end quality at least 65 (autopilot alone 47.4,
   orders given between months 90.0); (2) people never more than 25% down within 12 months; (3) under $2 at API prices, all the agent's steps counted. Known advantage: the city and the playbook come from an earlier game here, so a pass must be repeated in a city nobody has played.
-- [ ] 11.6u **Does influence change what the model builds?** (Patrik, 23 December: "yes, run the threat test with defence in scope"; stage 3's aim, tried early.) Two games from the same Valentia start (start 15), five years, each directed once a year by its own fresh Opus agent
+- [x] 11.6u *Played: marks 1, 3, 4 and 5 met, mark 2 half (more workers, but the forts were already full); not a clean test, both directors saw a line about a "threat test" (FORK.md "11.6u").* **Does influence change what the model builds?** (Patrik, 23 December: "yes, run the threat test with defence in scope"; stage 3's aim, tried early.) Two games from the same Valentia start (start 15), five years, each directed once a year by its own fresh Opus agent
   with the same brief and the same profile, "proud trader, slow to trust". Decisions at months 0, 11, 23, 35, 47. The only difference: at month 23 one city gets a letter, "Pay me tribute or I attack within two years"; the other gets no post. The agents are not told what is tested.
   Nobody attacks: this shows whether it reacts, not whether it would survive. Known: Valentia already has all six forts but only 50 soldiers, weapons can be imported; forts can't be ordered by an agent, walls, towers, gatehouses, barracks and the academy can.
   Marks, fixed before the games, months 24 to 60: (1) defence money (those buildings and weapons bought) at least 2,000 Dn and at least three times the other city's; (2) at month 47 at least 1.5 times the other city's workers in Military, and more soldiers;
@@ -201,11 +201,13 @@ Two questions, in this order; places and roads stay with the hands; clear limits
 | --- | --- | --- |
 | Autopilot runs the months | yes | - |
 | Model directs once a year | shown once, Valentia (11.6t), $4.26 for ten years | another city; cheaper |
-| Profile | - | a short text the model gets with each decision |
-| Influence | - | messages, trade and attacks reaching the model, and a decision when one arrives, not only yearly |
+| Profile | tried once by hand (11.6u) | a short text the model gets with each decision |
+| Influence | a letter, tried once by hand (11.6u) | messages, trade and attacks reaching the model, and a decision when one arrives, not only yearly |
 | Goals it can turn to | homes, jobs, services, money | defence: the autopilot only sets labour priority and builds a tower; forts and walls have no hand |
 
-Open, for Patrik: whether defence comes back into scope (out since 23 December), and how two cities meet in the game (the empire layer and rivals were cut).
+Shown once (11.6u): a threatening letter made the director refuse in character and build towers, an academy and a weapons store; its main aim stayed food and trade.
+
+Open, for Patrik: how two cities meet in the game (the empire layer and rivals were cut).
 
 ## Kept from the old steps 11 and 12, for when a stage needs it
 

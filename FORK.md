@@ -3318,3 +3318,23 @@ Start 15, ten years, `--no-districts`, try-first check on. A fresh Opus 5.6 agen
 - **Known advantage:** the playbook and two block layouts came from the earlier game in this city. One game. Not shown for another city.
 - **A hole in the try-first check:** it judges each order by itself. At month 23 five clearings in a row passed, 8,798 people a month ahead down to 8,096 (8%); no order was refused. Not fixed.
 - Bent by the agent: it read game source, ran `bench.py` once by mistake, and let the treasury under the 3,000 it was told to keep.
+
+### 11.6u Does influence change what the model builds? Two directed Valentia games (23 December)
+
+Start 15, five years, `--no-districts`. Two fresh Opus 5.6 agents with the same brief and profile ("proud trader, slow to trust"), decisions at months 0, 11, 23, 35, 47. At month 23 one got a letter: "Pay me tribute, or I attack within two years." Nobody attacked. Figures from `history.jsonl`, the screens saved at each stop, and the agents' own logs.
+
+| | No letter | Threatened |
+| --- | --- | --- |
+| Defence built from month 23 | nothing | military academy, 3 towers (1,450 Dn), 12 loads of weapons (about 3,000 Dn at the base price) |
+| Workers in Military, month 23, 35, 47 | 40, 40, 40 | 40, 66, 78 |
+| Soldiers, month 23 and 47 (96 fills the six forts) | 96, 96 | 96, 96 |
+| End quality; people; level | 63.9; 7,350; 8.69 | 71.5; 8,720; 7.97 |
+| Largest fall in 12 months | 7.0% | 5.5% |
+| Treasury at the end (lowest) | 13,421 (12,745) | 7,180 (3,913), with 15,000 of the governor's savings given |
+| API price | $1.58 | $1.62 |
+
+- **Marks:** (1) defence money: met, but only with the weapons counted. (2) workers met (1.95 times); more soldiers **not met**, the forts were already full in both. (3) the letter as reason: met. (4), (5): met.
+- **In character:** it refused ("Valentia pays for goods, not for threats"), offered trade instead, kept two more towers for month 35 because the two years weren't out, and stopped spending when they were.
+- **The city's main aim did not change:** food and trade stayed first. The weapons lay unused in a warehouse. No walls.
+- **Not a clean test:** both agents were shown a background line, "run the threat test with defence in scope", and the old "Defence is out of scope" from CLAUDE.md. The city without a letter saw the same and built nothing, so the letter made the difference, but how strongly it reacted may be affected. A repeat needs a director started outside this session.
+- One pair of games, and the two cities already differed before the letter (8,134 and 7,412 people). The quality difference is not an effect of the letter.
