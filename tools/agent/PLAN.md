@@ -124,7 +124,8 @@ failing drills cost under 10% of the people each. At most three fixes, then the 
 
 - [ ] 11.1 *Measuring.* How often and how: all six saves, many starts; every run in which a city loses more than a quarter of its people in twelve months, and what came before it.
 - [x] 11.2 *Measuring.* Why Valentia dies in start 9: the first link in the chain, tested by changing it, not read from the order of events.
-- [ ] 11.3 to 11.5 *Fixes*, largest cause first, each judged by guard 3 (bar for this stage: fewer lost cities, quality not down by more than 3%).
+- [x] 11.3 *Fix tried:* temples for the low gods. Not built: coverage is 80 to 90% with enough temples; it drops to 0 when the temples have no workers (FORK.md "11.3").
+- [ ] 11.4 and 11.5 *Fixes*, largest cause first, each judged by guard 3 (bar for this stage: fewer lost cities, quality not down by more than 3%).
 - [ ] 11.6 *Report* against the marks, and ten minutes of watching for Patrik. **Stop.**
 
 ## Stage 2: it plays a whole game [ ]

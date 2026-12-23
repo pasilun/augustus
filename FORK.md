@@ -3127,3 +3127,13 @@ Not verified: the verdict on nine starts (quality 150.0, under 164) and the Medi
   one at a time. The autopilot built 1 temple in the whole run. `hands.gods` (tools/agent/ap/hands.py:16) orders only festivals and never looks at coverage or temples.
 - Guessed: mood falls because temple coverage is uneven or low (`city_gods_calculate_moods`: coverage + 12 - months since festival); the Mars uprising then destroys the
   temples. Neither was read from the run. One fix to try: the gods hand builds temples for the lowest god when festivals cannot hold its mood above 40.
+
+## 11.3 (measuring, nothing built): Valentia's gods fall for lack of temple workers, not of temples
+
+- Three runs, 5 years, `--no-districts`, religion coverage and labour per quarter from ledger.jsonl: starts 9, 13 (lost in 10 years) and 8 (lives).
+- Coverage is 80 to 90% for all five gods most of the time (start 8: Mercury 67 to 72, still lives). Too few temples does not explain it, so no temple hand was built.
+- Coverage drops to 0 when Governance/Religion is short of workers (no priority, no unemployed). Start 9: 30 of 104 at month 36 (Mars, Venus 0), 8 of 104 at
+  month 48 (four gods 0), 11 at month 51. Start 13: 34, then 18 of 104 at months 30 and 33 (up to three gods 0), back to 104 at month 39. Start 8: 102 of 102 throughout.
+- Entertainment is starved the same way (start 9, month 48: 9 of 380). The loss in start 13 comes after month 60 and was not looked at.
+- Guessed: staffed temples would keep start 9 alive (11.2 held the moods, not the workers). To try: labour priority for Governance/Religion when a
+  god's coverage falls under its temples' capacity (`hands.labour`, CRITICAL lacks it), or whatever makes the worker shortage itself.
