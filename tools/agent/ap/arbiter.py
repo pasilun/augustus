@@ -41,7 +41,7 @@ def choose(cands, ledger, directive):
     d = directive
     money = ledger.get("treasury", 0) - d["reserve_dn"]
     survival_money = ledger.get("treasury", 0)  # survival may spend the reserve
-    workers = ledger.get("unemployed", 0)
+    workers = ledger.get("spare", ledger.get("unemployed", 0))   # spare: unemployed less the standing buildings' shortage
     surplus, cushion, wage = ledger.get("surplus"), ledger.get("cushion"), ledger.get("wage") or 0
     left = None if surplus is None else max(0, surplus)      # the surplus not yet promised to a pick
     spent = 0
@@ -62,7 +62,7 @@ def choose(cands, ledger, directive):
         cash = survival_money if c.cls == "survival" else money
         if c.cost > 0 and c.cost > cash:   # a free action never fails the money budget
             rej.append((c.name, "money")); continue
-        if c.workers > workers and c.cls not in ("survival", "safety"):
+        if c.workers > 0 and c.workers > workers and c.cls not in ("survival", "safety"):
             rej.append((c.name, "workers")); continue
         earns = c.earns - c.hires * wage / 10      # a year's wages are workers x wage / 10
         if left is not None and c.cls in ("gating", "growth"):
@@ -73,7 +73,7 @@ def choose(cands, ledger, directive):
                 rej.append((c.name, "no payback")); continue
             left = max(0, left - max(0, c.cost - earns))
         picks.append(c); used[c.cls] += 1
-        spent += c.cost; money -= c.cost; survival_money -= c.cost; workers = max(0, workers - c.workers)
+        spent += c.cost; money -= c.cost; survival_money -= c.cost; workers -= c.workers
     return {"picks": picks, "rejected": rej}
 def log_line(q, ledger, result):
     return {"q": q, "treasury": ledger.get("treasury"), "unemployed": ledger.get("unemployed"), "last_net": ledger.get("last_net"),

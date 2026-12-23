@@ -3146,7 +3146,7 @@ Not verified: the verdict on nine starts (quality 150.0, under 164) and the Medi
 - Start 9 with the fix: the order was given once (priority 5, pushed to 8 by three later critical sectors), and all five gods' coverage is 0
   from month 27 to at least 39. Why was not measured (guessed: temples lost, or too few workers for all prioritized sectors).
 
-## 11.4 (trial only, not judged): a building that needs workers is picked only if the city can staff it
+## 11.4 (kept): a building that needs workers is picked only if the city can staff it
 
 On local branch `trial-11.4` (43c67dda4, not pushed). Spare = unemployed - (need - have over all sectors) + 2% of all jobs; each pick takes
 its share. Survival and safety are exempt, as are buildings with 0 workers. A district counts as 0 (it brings houses). Wants take their
@@ -3156,3 +3156,7 @@ number from a table copied from c3_model.txt; build plans from the dry run (firs
 - Books, last three years: Valentia 9 and 13 up; Tarsus 3 and 4 down (489 -> -201, 2286 -> -2404), Valentia 10 8547 -> -343.
 - Refusals for "workers": Valentia 165 to 317 a game, Tarsus 149 and 271, Mediolanum0912+4 2, the other five games 0.
 - Temples in Valentia 9 still dip (t80/104 at one of the yearly samples). Before judging: check that the books' fall is not caused by the rule.
+- Judged on unused starts, 51 games a side (four cities, starts 15 to 23; Valentia also 24 to 38). Lost runs: Valentia 19, 22, 34, 36, 37 before, none after; with the trial's 9 and
+  13, 7 to 0. Quality at the end: Valentia 36.6 to 48.6 (starts 15 to 23) and 39.0 to 48.6 (24 to 38), Tarsus 41.7 to 41.4, Mediolanum 09-12 49.7 to 49.6, Syracusae byte-identical.
+  Books of three years: Valentia 6,036 to 10,205, Tarsus -1,843 to -3,123, Mediolanum 09-12 -1,519 to -1,873. Runs in debt 2 to 0. KEPT.
+- Not explained: why Tarsus' books fall (-1,280; the bar was -1,500 a city on average).

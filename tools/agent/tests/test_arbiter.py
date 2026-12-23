@@ -70,6 +70,16 @@ def fixture(city, treasury=None, services=True):
     return led, cs
 def names(dec):
     return [c.name for c in dec["picks"]]
+class TWorkers(unittest.TestCase):
+    def test_spare_workers(self):
+        from ap import hands
+        d = D(max_picks={"survival": 2, "gating": 3})
+        cs = [Cand("a", "gating", workers=10), Cand("b", "gating", workers=10), Cand("statue", "gating"), Cand("well", "survival", workers=1)]
+        run = lambda spare: names(choose(cs, dict(treasury=9000, unemployed=50, spare=spare), d))
+        self.assertEqual(sorted(run(-30)), ["statue", "well"])      # no spare: refused; survival and no-worker pass
+        self.assertEqual(sorted(run(12)), ["a", "statue", "well"])  # b would use the same workers as a
+        lab = "- Food Production: no priority, need 100, have 80\n- Military: priority, need 100, have 100\n"
+        self.assertEqual((hands.spare_workers(lab, 0), hands.spare_workers(lab, 30)), (-16, 14))
 class TFixtures(unittest.TestCase):
     """Expected picks written by hand from the rules: survival first and may use the reserve, a loss year blocks gating and
     growth, one gating and one growth pick per quarter, money above the reserve, workers from the unemployed."""
@@ -88,12 +98,14 @@ class TFixtures(unittest.TestCase):
         self.assertIn(("service market@147,65", "money"), dec["rejected"])
     def test_tarsus_labour_festival_and_one_service(self):
         led, cs = fixture("Tarsus"); self.assertEqual(led["unemployed"], 0)
+        led["spare"] = 100      # workers are not what this one is about
         dec = choose(cs, led, DEFAULT)
         self.assertEqual(len([n for n in names(dec) if n.startswith("service")]), 1)
         self.assertEqual([n.split()[0] for n in names(dec)].count("festival"), 1)
         self.assertTrue(any(n.startswith("labour priority") for n in names(dec)))
     def test_tarsus_three_gating_picks_when_the_directive_allows(self):
         led, cs = fixture("Tarsus")
+        led["spare"] = 100      # workers are not what this one is about
         d = copy.deepcopy(DEFAULT); d["max_picks"]["gating"] = 3
         got = names(choose(cs, led, d))
         self.assertEqual(len([n for n in got if n.startswith(("service", "entertainment"))]), 3)

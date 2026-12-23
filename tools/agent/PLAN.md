@@ -132,7 +132,7 @@ that died the city went from 2,108 workers needed and had to 2,570 needed and 2,
 Two questions, in this order; places and roads stay with the hands; clear limits and a short reason for each choice, no single score for everything.
 
 - [ ] 11.4 *Is what stands safe?* Workers, food, gods, health, fire, money: where each is heading, not only where it is. What slips comes first, and nothing is built that makes it worse.
-  Workers first, judged on their own; the others only where a lost or fading city shows the need.
+  Workers first, judged on their own: kept, 7 lost runs to 0 (FORK.md "11.4"). The others only where a lost or fading city shows the need.
 - [ ] 11.5 *What helps most with what is left?* Only if 11.4 is kept. Each proposal says what it costs in money and workers and what it should improve; best value replaces the fixed
   class order and the one pick a quarter.
 - Watch in both: an arbiter that is too careful builds too little, and quality falls. Lugdunum's drop to 0 (3 of 12 starts) is not explained yet.

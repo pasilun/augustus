@@ -526,6 +526,14 @@ def water(housing_text, tried, banned, q, m):
                 c.cls = "survival"; c.cost = 5; c.name = "water: " + c.name
                 out.append(c)
     return out
+# workers each building employs (the game's c3_model.txt); what is not listed employs nobody we count
+WORKERS = {"amphitheater": 12, "theater": 8, "gladiator_school": 8, "actor_colony": 5, "school": 10, "academy": 30, "library": 20,
+           "baths": 10, "barber": 2, "doctor": 5, "hospital": 30, "market": 5, "well": 1, "fountain": 4,
+           **{"temple_" + g: 2 for g in ("ceres", "venus", "mercury", "mars", "neptune")}}
+def spare_workers(lab_text, unemployed, slack=0.02):
+    """Unemployed less what the standing buildings lack; a shortage up to `slack` of all jobs counts as none."""
+    rows = [(int(n), int(h)) for n, h in re.findall(r"^- [^:\n]+: (?:priority|no priority)[^,\n]*, need (\d+), have (\d+)", lab_text, re.M)]
+    return unemployed - sum(max(0, n - h) for n, h in rows) + int(slack * sum(n for n, _ in rows))
 def _want(people, key, opts, xys, kind, tried, banned, q, m):
     """One build want as a candidate, or None when every anchor was tried this two years or is banned after a failed outcome."""
     live = [(x, y) for (x, y) in xys[:3]
@@ -533,7 +541,7 @@ def _want(people, key, opts, xys, kind, tried, banned, q, m):
     if not live:
         return None
     cls = "growth" if kind == "culture" else "gating"
-    return Cand("%s %s@%d,%d" % (kind, opts[0], live[0][0], live[0][1]), cls, 60, 0, float(people),
+    return Cand("%s %s@%d,%d" % (kind, opts[0], live[0][0], live[0][1]), cls, 60, sum(WORKERS.get(b, 0) for b in (opts if kind == "entertainment" else opts[:1])), float(people),
                 [{"do": "want", "key": key, "kind": kind, "opts": list(opts), "xys": live, "people": people}], supplies="services")
 # what only villas ask for (the game's info-panel texts): wine, or temples to more than one god. An insula district's houses
 # stay grand insulae.

@@ -309,6 +309,7 @@ def run(a):
             if un:
                 led_h["unemployed"] = int(un[1])
             led_h["cushion"] = dyn
+            led_h["spare"] = hands.spare_workers(lab_t, led_h.get("unemployed", 0))
             wg = re.search(r"wages (\d+) Dn", lab_t)
             led_h["wage"] = int(wg[1]) if wg else 0
             h = look("housing")
@@ -369,6 +370,8 @@ def run(a):
                     if c.orders and c.orders[0].get("do") == "want":
                         remaining -= built - b0; led_h["treasury"] -= 60 * (built - b0)
                     cands.remove(c)
+                    if not (c.orders and c.orders[0].get("do") == "want") or built > b0:
+                        led_h["spare"] -= c.workers      # later rounds see these workers as taken
                 cands = [c for c in cands if c.orders and c.orders[0].get("do") == "want"]   # later rounds: only more build wants
         c3(env, "advance", "1", "quiet")
         if m % 12 == 11:
