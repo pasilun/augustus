@@ -3137,3 +3137,11 @@ Not verified: the verdict on nine starts (quality 150.0, under 164) and the Medi
 - Entertainment is starved the same way (start 9, month 48: 9 of 380). The loss in start 13 comes after month 60 and was not looked at.
 - Guessed: staffed temples would keep start 9 alive (11.2 held the moods, not the workers). To try: labour priority for Governance/Religion when a
   god's coverage falls under its temples' capacity (`hands.labour`, CRITICAL lacks it), or whatever makes the worker shortage itself.
+
+- Fix tried and dropped: `hands.labour` gave Governance/Religion priority behind every prioritized sector (number: sectors with priority
+  + 2; `city_labor_set_priority`, src/city/labor.c:571, shifts equal and higher numbers down one, and allocation at :318 serves 1 to 9 first, the
+  rest after; a number pushed past 9 gets nobody). Trial, 10 years, `--no-districts`, before > after, one run each:
+  start 9 lost from month 51 > from month 27; start 13 lost from 103 > lives (quality 4.5 > 44.8); start 8 quality 52.8 > 40.2 (-24%), books
+  level. Tarsus, Syracusae, Mediolanum0912: byte-identical history. Start 9 had to live, so no verdict runs; code reverted.
+- Start 9 with the fix: the order was given once (priority 5, pushed to 8 by three later critical sectors), and all five gods' coverage is 0
+  from month 27 to at least 39. Why was not measured (guessed: temples lost, or too few workers for all prioritized sectors).
