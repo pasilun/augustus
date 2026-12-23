@@ -5,7 +5,7 @@ CLASSES = ["survival", "safety", "gating", "growth"]
 DEFAULT = {"reserve_dn": 3000, "class_order": CLASSES,
            "coverage_floor": {"fire": 0.9, "damage": 0.9, "water": 0.95, "gods": 1.0},
            "criterion_weights": {"Population": 1, "Culture": 1, "Prosperity": 1, "Peace": 1, "Favour": 1},
-           "festival_months": 12, "tax_max": 10, "tax_mood_min": 70, "export_floor_months": 2,
+           "festival_months": 12, "tax_max": 10, "tax_mood_min": 65, "export_floor_months": 2,
            "loss_year_blocks": ["gating", "growth"], "max_picks": {"survival": 9, "safety": 2, "gating": 1, "growth": 1},
            "hands_off": ["fire_collapse"],   # hands that never run; fire_collapse is off because the bench fell from 16 to 14 with one collapse (s1)
            "allow_villas": False, "standing_orders": [], "note": "default"}

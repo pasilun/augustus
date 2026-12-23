@@ -105,7 +105,7 @@ statues, planned here before, have to earn their place. Gaps after 10.3: Mediola
   why). The answer names one cause with its share of the lost quality, or says that there is none.
 - [x] 10.6 *Code and round, one worker.* The fix for that cause. Unit test. Trial on that city, before and after. Doesn't move the number: put the code back. It does: the
   verdict (guard 3), keep or revert. All marks met: go to 10.10.
-- [ ] 10.8 *Code and round, one worker.* The same once more for the biggest gap that is left, measured first.
+- [x] 10.8 *Code and round, one worker.* The same once more for the biggest gap that is left, measured first.
 - [ ] 10.10 *Report* (guard 7, with the pictures of guard 6) against the marks. **Stop**, pass or fail.
 
 ## Step 11: live within a budget [ ]
@@ -138,6 +138,8 @@ today's autopilot loses 2,000 to 16,000 Dn in the five cities, which make +13,58
 - drill money is inert: Rome's rescue masks debt, so it passes without testing the reserve (same as the old `broke` drill).
 
 ## Ideas, not now
+
+- Valentia dies in one of nine runs, gods and fires, money in the bank (FORK.md "10.8: Valentia"). Large enough for an item of its own: propose it in the 10.10 report.
 
 - Loading a save changes how a city goes on; which state is not saved is unknown (FORK.md "10.1 S6").
 - 8.21 (farms only when granaries are empty) and 8.24 (land of unpaid districts stays open) were reverted on single runs, within what is now known to be noise:

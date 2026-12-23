@@ -170,6 +170,7 @@ def run(a):
     log, fixes, led, decl, inc_log = op("autopilot.jsonl"), op("fixes.jsonl"), op("ledger.jsonl"), op("decisions.jsonl"), op("incidents.jsonl")
     built = refused = 0
     tried, tre_hist, tried_safety, tried_chain, tried_crime = set(), [], {}, set(), {}
+    tax_prev = {}
     district = {"plan": None, "stage": 0, "taken": set(), "closed": a.no_districts}
     zones = {}          # when farms and an industry block were last built
     pending, stats, banned = [], {}, {}
@@ -344,7 +345,8 @@ def run(a):
                     district_log()
                 if m % 12 == 9 and a.finance:
                     fin_t = look("finance")
-                    cands += hands.tax(fin_t, hs.get("mood", 0), DIRECTIVE["tax_max"], DIRECTIVE["tax_mood_min"], a.old_tax)
+                    cands += hands.tax(fin_t, hs.get("mood", 0), DIRECTIVE["tax_max"], DIRECTIVE["tax_mood_min"], a.old_tax, tax_prev.get("mood"))
+                    tax_prev["mood"] = hs.get("mood", 0)
                     if not a.no_forum:
                         cands += hands.forum(fin_t, look, lambda: scan_map(env, overlay="tax"))
                 if can:

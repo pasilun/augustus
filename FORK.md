@@ -3077,3 +3077,12 @@ Three 10-year `--no-districts` runs; histories identical to 10.3, and on/off byt
 - Syracusae, setting 1: 220/-542/-284 > -156/-542/136; quality 16.1/13.9/13.6 > 12.3/13.9/13.6 (start 0: people 2303 > 1878). Setting 2: books and quality unchanged in all three.
 - Tarsus, both: 1473/-277/-124 > 1496/1707/-1102; quality about the same. Valentia unchanged. Lowest mood 36 in Syracusae either way.
 - Bar: Syracusae's books had to improve in 2 of 3 starts (1, then 0). Mediolanum passes it (2 of 3, start 0 equal). "class full" turned a step away once or twice a run; left alone.
+- Judged after all (planner): the trial's bar asked for Syracusae in 2 of 3 starts, stricter than guard 3, which leaves out what a fix doesn't touch. Setting 2 on top of 10.6, four cities,
+  starts 3 to 11, guard 3's bar for a money fix: books of three years, sum of the changed cities, +1,931 on average, +1,406 without the best start, up in 7 of 9 (-4,543 to
+  +6,130); quality -1.0 (0.9%); debt 0 and 0. KEPT. Books per city: Tarsus 301 to 1,718, Syracusae -973 to -699, Mediolanum 09-12 -2,844 to -2,605; Valentia untouched.
+
+## 10.8: Valentia dies in one of nine runs (start 9, with and without the tax fix; found while judging)
+
+- 5,412 people in month 24, 2,592 in month 67, 127 in month 130, with 13,000 to 32,000 Dn in the treasury. From month 55: gods wrathful, wrath of Neptune (56, 63, 70), Mercury
+  (59, 65), Ceres (73), and fires in between; food 0 from about month 90. It pulls the city's nine-run average from about 47 to 43. The order of events is
+  measured; that the gods start it is a guess. Not fixed in step 10 (its two fixes are used).

@@ -2,6 +2,8 @@
 import os, sys, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from ap import planner, hands, arbiter, directive
+from ap.directive import DEFAULT
+
 class T(unittest.TestCase):
     def test_labour(self):
         t = "- Food Production: no priority, need 122, have 90\n- Industry and Commerce: no priority, need 80, have 10\n- Prefectures: priority, need 36, have 20\n- Water Services: no priority, need 20, have 20"
@@ -338,14 +340,26 @@ class T(unittest.TestCase):
         c = hands.tax(loss, 80)
         self.assertEqual(c[0].orders, [{"do": "tax", "value": 8}]); self.assertEqual(c[0].cls, "gating")
         self.assertEqual(hands.tax(gain, 80), [])                                          # profit: no rise
-        self.assertEqual(hands.tax(loss, 69), [])                                          # mood under tax_mood_min
-        self.assertEqual(hands.tax(loss.replace("tax 7%", "tax 10%"), 80), [])             # at tax_max
+        self.assertEqual(hands.tax(loss, 64), [])                                          # mood under tax_mood_min
+        self.assertEqual(hands.tax(loss, 70, prev_mood=75), [])                            # mood falling
+        self.assertEqual(hands.tax(loss.replace("tax 7%", "tax 12%"), 80)[0].orders[0]["value"], 13)
+        self.assertEqual(hands.tax(gain.replace("tax 7%", "tax 9%"), 44)[0].orders[0]["value"], 8)   # one step back
+        self.assertEqual(hands.tax(loss.replace("tax 7%", "tax 10%"), 79), [])             # at tax_max
         self.assertEqual(hands.tax(loss, 80, old_tax=False), [])                           # tax-gate arm: only with 90% registered
         self.assertEqual(len(hands.tax(loss.replace("36%", "95%"), 80, old_tax=False)), 1)
         self.assertEqual(hands.tax(loss, 69, tax_mood_min=60)[0].orders[0]["value"], 8)
         for city in ("Lugdunum", "Mediolanum"):                                            # real screens parse without error
             fx = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "test", "fork-saves", "fixtures", city + ".finance.txt")
             hands.tax(open(fx).read(), 80)
+    def test_tax_passes_arbiter_in_loss_year(self):
+        fin = "tax 7% (95% of people registered for tax). net -895. Last year: income taxes 1400, exports 0"
+        c = hands.tax(fin, 80) + [arbiter.Cand("bath", "gating", 100, 0, 1.0)]
+        self.assertEqual(c[0].earns, 200)
+        led = dict(treasury=6000, unemployed=0, last_net=-895, surplus=-895)
+        d = {**DEFAULT, "max_picks": {**DEFAULT["max_picks"], "gating": 2}}
+        r = arbiter.choose(c, led, d)
+        self.assertEqual([x.name for x in r["picks"]], [c[0].name])
+        self.assertEqual(dict(r["rejected"])["bath"], "loss year")
     def test_forum(self):
         loss = "Finance advisor: treasury 1215 Dn, tax 7% (36% of people registered for tax), x.\nMoney: last year income 7320, spending 8215, net -895. One"
         grid = {(x, y): "0" for x in range(20, 24) for y in range(20, 23)}       # 12 uncovered house tiles

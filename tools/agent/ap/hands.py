@@ -576,19 +576,28 @@ def culture(ratings_text, housing_text, tried, banned, q, m):
             if c:
                 out.append(c)
     return out
-def tax(finance_text, mood, tax_max=10, tax_mood_min=70, old_tax=True):
-    """Tax (gating): after a loss year (net under 0) raise the tax rate by one, up to tax_max, when the people's mood is at least
-    tax_mood_min (raising taxes angers them). old_tax=True raises whatever the share of people registered; False only when
-    90% or more are registered (the tax-gate arm)."""
+def tax(finance_text, mood, tax_max=10, tax_mood_min=65, old_tax=True, prev_mood=None):
+    """Tax (gating): after a loss year (net under 0) raise the tax rate by one, when the people's mood is at least tax_mood_min
+    and not falling since last year's look; up to tax_max, and up to 13 at mood 80 or more. Under mood 45 one step back.
+    The step earns last year's income taxes / the rate, and hires nobody, so a loss year doesn't hold it back.
+    old_tax=True raises whatever the share of people registered; False only when 90% or more are registered (the tax-gate arm)."""
     t = re.search(r"tax (\d+)% \((\d+)% of people registered", finance_text)
-    net = re.search(r"net (-?\d+)\.", finance_text)          # only a negative net matches: the sign of a positive one is "+"
-    if not (t and net and int(net[1]) < 0):
+    if not t:
         return []
     rate, reg = int(t[1]), int(t[2])
-    if rate >= tax_max or mood < tax_mood_min or not (old_tax or reg >= 90):
+    if 0 < mood < 45 and rate > 7:
+        return [Cand("tax %d -> %d (mood %d)" % (rate, rate - 1, mood), "survival", 0, 0, 2.0,
+                     [{"do": "tax", "value": rate - 1}], supplies="money")]
+    net = re.search(r"net (-?\d+)\.", finance_text)          # only a negative net matches: the sign of a positive one is "+"
+    if not (net and int(net[1]) < 0):
         return []
+    top = max(tax_max, 13) if mood >= 80 else tax_max
+    falling = prev_mood is not None and mood < prev_mood
+    if rate >= top or mood < tax_mood_min or falling or not (old_tax or reg >= 90):
+        return []
+    taxes = re.search(r"Last year: income taxes (\d+)", finance_text)
     return [Cand("tax %d -> %d (net %s, %d%% registered, mood %d)" % (rate, rate + 1, net[1], reg, mood), "gating", 0, 0, 2.0,
-                 [{"do": "tax", "value": rate + 1}], supplies="money")]
+                 [{"do": "tax", "value": rate + 1}], supplies="money", earns=int(taxes[1]) / rate if taxes and rate else 0)]
 def forum(finance_text, look, scan):
     """Forum (gating): a loss year with under 90% of people registered for tax and 8 or more houses no collector reaches (the tax
     overlay shows 0): a forum on the nearest of 3 plots with a road beside it to the most crowded uncovered spot. The order
