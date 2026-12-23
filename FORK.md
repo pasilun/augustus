@@ -3058,3 +3058,11 @@ Three 10-year `--no-districts` runs; histories identical to 10.3, and on/off byt
 - Mediolanum: exports -1,298 a year against year 2 (iron, weapons; why is not measured), wages +539. Worst is year 9, -1,642.
 - Festivals and buildings: 304 and 407 Dn a year. Only wages, or exports, are large enough to close both gaps alone.
 - 10.6's clay order moved Mediolanum's three years from -1,932 to -187, so these lines depend on it.
+
+## 10.8 (trial): the tax hand let further; no help, reverted
+
+- Mood (sentiment.c 276-303): each point above the base rate (difficulty.c: 8 normal, 7 hard) takes 12-base = 4-5 off the mood houses drift to; below it adds base/2.
+- Tried: up to 13 at mood 80+, a step at mood 55+ if not falling, one step back under 45. One setting; no other limits tried. `quick --no-districts`, 10 years, starts 0/1/2, against 10.3's runs.
+- Books, last 3 years: Mediolanum 09-12 -911/-2567/-2318 to -1772/-2567/-2318 (avg -1932 to -2219). Syracusae +662/-1628/-853 to +1294/-1628/-1301 (avg -606 to -545).
+- Quality averages: Mediolanum 43.2 to 42.3, Syracusae 14.55 both. Tarsus and Valentia unchanged in all six games.
+- Seen in decisions.jsonl: tax steps are offered and then turned down by the arbiter ("class full", "loss year"), so the limits are not what mostly holds the rate. A guess, not tried: the arbiter should let the tax step through.
