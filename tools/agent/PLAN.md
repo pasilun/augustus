@@ -189,6 +189,19 @@ Two questions, in this order; places and roads stay with the hands; clear limits
 
 **What Patrik sees:** a model sets the direction, explains its choices and learns from one city to the next. Adopted only if it beats the fixed rules; under $5 per real-time hour.
 
+**The aim in Patrik's words (23 December, after 11.6t):** the autopilot runs most of a city; a model directs its development. The player plays against that model: gives it a *profile*, and influences it by *messages*, *trade* or
+*invasion*. Because of that influence the model moves its city towards new goals (threatened with an attack, it turns to defence).
+
+| Part | Have | Missing |
+| --- | --- | --- |
+| Autopilot runs the months | yes | - |
+| Model directs once a year | shown once, Valentia (11.6t), $4.26 for ten years | another city; cheaper |
+| Profile | - | a short text the model gets with each decision |
+| Influence | - | messages, trade and attacks reaching the model, and a decision when one arrives, not only yearly |
+| Goals it can turn to | homes, jobs, services, money | defence: the autopilot only sets labour priority and builds a tower; forts and walls have no hand |
+
+Open, for Patrik: whether defence comes back into scope (out since 23 December), and how two cities meet in the game (the empire layer and rivals were cut).
+
 ## Kept from the old steps 11 and 12, for when a stage needs it
 
 - A yearly budget: expected income less running costs, upkeep of the houses and the reserve; only the rest goes to growth.
