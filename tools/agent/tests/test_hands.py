@@ -386,6 +386,19 @@ class T(unittest.TestCase):
         self.assertEqual(hands.fire_collapse(look, {}, 5, 399), [])                                                                          # treasury under 400
         calm = "Fire risk: 1 buildings\n- house at (60,45): 50\nDamage: 1\n- house at (57,48): 100"
         self.assertEqual(hands.fire_collapse(lambda *a: calm, {}, 5, 3000), [])                                                              # under 60% and not URGENT
+    def test_ruins(self):
+        t = ("Ruins (what stood there; clear the rubble, then build it again):\n- temple_mars at (40,50), 2x2: 50 Dn, 5 workers\n- housing at (10,20), 2x2: 40 Dn, 0 workers\n"
+             "- weapons_workshop at (30,30), 2x2: 50 Dn, 10 workers\n- engineers_post at (5,6), 1x1: 30 Dn, 5 workers\n- fountain at (7,8), 1x1: 15 Dn, 4 workers\n")
+        self.assertEqual(hands.ruins("Ruins (what stood there; clear the rubble, then build it again):\n", 5000), [])     # nothing fell
+        c, = hands.ruins(t, 5000)
+        self.assertEqual((c.cls, c.cost, c.workers), ("survival", 185 + 3 * 14, 24))
+        self.assertEqual([o["what"] for o in c.orders if o["what"] != "clear_land"], ["fountain", "engineers_post", "weapons_workshop", "housing", "temple_mars"])
+        self.assertEqual(c.orders[-2:], [{"do": "drag", "what": "clear_land", "x1": 40, "y1": 50, "x2": 41, "y2": 51}, {"do": "build", "what": "temple_mars", "x": 40, "y": 50}])
+        self.assertEqual([o["what"] for o in c.orders if o["do"] == "drag" and o["what"] == "housing"], ["housing"])
+        few, = hands.ruins(t, hands.RUINS_FLOOR + 60)                                                                       # only what the money allows
+        self.assertEqual([o["what"] for o in few.orders if o["what"] != "clear_land"], ["fountain", "engineers_post"])
+        self.assertEqual(hands.ruins(t, hands.RUINS_FLOOR), []); self.assertEqual(hands.ruins(t, -200), [])                 # never into debt
+        self.assertEqual(arbiter.choose([c], {"treasury": 1000, "spare": 0}, DEFAULT)["picks"], [c])                        # may spend the reserve
     def test_hands_off(self):
         from ap import directive
         d, bad = directive.validate({})

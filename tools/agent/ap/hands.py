@@ -652,6 +652,31 @@ def fire_collapse(look, tried, q, treasury):
                             key=("safety", b, x // 10, y // 10), supplies="services"))
             break
     return out
+RUINS_FLOOR = 500       # Dn that putting ruins back leaves in the treasury
+RUINS_FIRST = (("reservoir", "fountain", "well"), ("engineers_post", "prefecture"), ("farm", "granary", "market", "wharf"),
+               ("forum", "workshop", "mine", "quarry", "pit", "timber", "warehouse", "dock"), ("housing",),
+               ("temple", "doctor", "hospital", "bath", "barber", "school", "library", "academy", "theater", "colosseum", "gladiator", "lion", "actor", "chariot"))
+def ruins(text, treasury):
+    """Puts back what burnt or collapsed (survival), from `look ruins`: the game remembers what stood where until the rubble is cleared, so
+    a deliberate removal is never undone. Water first, then the posts against fire and collapse, food, what earns money (tax and
+    exports pay for the rest), houses, services;
+    as much as the treasury pays for above RUINS_FLOOR, the others next month."""
+    rows = []
+    for name, x, y, side, cost, workers in re.findall(r"^- (\S+) at \((\d+),(\d+)\), (\d+)x\d+: (\d+) Dn, (\d+) workers", text or "", re.M):
+        rank = next((i for i, names in enumerate(RUINS_FIRST) if any(n in name for n in names)), len(RUINS_FIRST))
+        rows.append((rank, int(cost), name, int(x), int(y), int(side), int(workers)))
+    left, orders, n, hires = treasury - RUINS_FLOOR, [], 0, 0
+    for rank, cost, name, x, y, side, workers in sorted(rows):
+        price = cost + 3 * side * side          # the rubble costs a little to clear
+        if price > left:
+            continue
+        left -= price; n += 1; hires += workers
+        box = {"x1": x, "y1": y, "x2": x + side - 1, "y2": y + side - 1}
+        orders.append({"do": "drag", "what": "clear_land", **box})
+        orders.append({"do": "drag", "what": "housing", **box} if name == "housing" else {"do": "build", "what": name, "x": x, "y": y})
+    if not orders:
+        return []
+    return [Cand("put back %d of %d ruins" % (n, len(rows)), "survival", treasury - RUINS_FLOOR - left, hires, 1000.0, orders, supplies="services")]
 WRATH = {41: "ceres", 42: "neptune", 43: "mercury", 44: "mars", 45: "venus", 81: "neptune", 82: "mars"}
 def curse(new_messages, treasury, look=None):
     """A god's wrath arrived this month (survival): a festival for that god at once (large when the treasury is 2,000 or more, else

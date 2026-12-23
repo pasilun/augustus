@@ -277,6 +277,8 @@ def run(a):
         if a.festivals:
             cands += hands.gods(look("religion"), yearly=(m % 12 == 3), treasury=tre, months_since_limit=DIRECTIVE["festival_months"])
         cands += hands.curse(new, tre, look)
+        if not a.no_build:
+            cands += hands.ruins(look("ruins"), tre)
         if m % 3 == 0 or any(x["kind"] == "invasion" for x in new):
             cands += hands.defence(look("scenario"), new, hs.get("year", 0), hs.get("month", 0), lab_t, look("housing"), look("military"))
         led_h = ledger.for_arbiter(last_row, tre, DIRECTIVE) if last_row else {"treasury": tre, "unemployed": int(un[1]) if un else 0, "last_net": None}

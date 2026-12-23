@@ -10,7 +10,7 @@
 
 static const char *ADVISORS[] = {
     "labour", "military", "imperial", "ratings", "trade", "population", "health", "education", "entertainment",
-    "religion", "finance", "chief", "housing", "risk", "supply"
+    "religion", "finance", "chief", "housing", "risk", "supply", "ruins"
 };
 
 static const char *OVERLAYS[] = {

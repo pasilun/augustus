@@ -3172,3 +3172,23 @@ number from a table copied from c3_model.txt; build plans from the dry run (firs
 - Judged on unused starts (Lugdunum 15 to 32, the four cities 15 to 23; 54 games a side): 53 byte-identical, Lugdunum 30 lost before (0 people)
   and alive after (4,785). No other run lost on either side. KEPT.
   No fork_tests check (needs a loaded map).
+
+### 11.4c What fell is put back (kept; `hands.ruins`, `look ruins`)
+
+New read-only screen `look ruins`: every building whose rubble still lies there, with place, size, price and workers. The game keeps that until the rubble is
+cleared, so any fire or collapse counts and a deliberate removal is never undone. Every month, as survival: clear the rubble and build the same thing in the same
+place; water, engineers and prefects, food, what earns money (forum, workshops, mines), houses, services; only with money above 500 Dn. C code: build needed.
+- Cause: the drill fells 59 to 74 buildings and in the one list looked at no house, but: temples, schools, theatres, farms, workshops, the forum. Nothing put them back. Culture 73 to
+  16, jobless 0 to 14-32%, exports and tax fall, houses decline. After 24 months 3,600 to 3,840 people. Not counted: what was still down at 3, 6, 12 and 24 months.
+- Collapse drill, Lugdunum, start 0 / 6 / 12, people after 24 months against the drill month: before 81 / 85 / 80%, after 101 / 100 / 103%. At 6 months 102 / 100 / 99%,
+  at 12 months 103 / 99 / 99%. Lowest treasury in those 24 months: before 143 / -3,018 / -457, after -18 / -190 / -69.
+- Normal games, 10 years, `--no-districts`, starts 3 to 5: total quality at the end 153.9 without and 158.8 with it (+3.2%, inside the noise of 6), books +9,973 to +12,523, lowest treasury -50 both. Quality by city:
+  Tarsus 40.6 to 41.7; Valentia 49.1 to 51.5; Syracusae 14.7 to 15.6; Mediolanum 09-12 49.5 to 49.9.
+- Tried: (1) houses and services before earners, 300 Dn left: 104 / 100 / 100% but debt to -7,131, since the forum and workshops stayed down. (2) this one. (3) the same, but each
+  building put back at most twice and never again after a refusal: drill identical, normal games 148.2 (-3.7%), books +7,512, so not taken; `rebuild-twice.patch`.
+- The gap between (2) and (3) is 1.8 times the noise (6), on one set of starts, and (2) was picked on it: judge on unused starts.
+- Flaws of (2): a fallen wharf is refused and asked for again every month (120 times in Tarsus and Valentia; costs nothing, wastes calls). Mediolanum's collapse messages 6-10 to
+  56-67 a game: the same school, market and academy fall and are rebuilt up to 12 times, no engineer reaches them. Next: an engineers' post there.
+- Judged on unused starts. Drill, delay 3 / 9 / 15, people after 24 months: before 85 / 94 / 96%, after 99 / 97 / 103% (lowest treasury -413 / -2,039 / -5,397 and -1,244 / -51 / -269).
+  Normal games, five cities, starts 15 to 23: quality Tarsus 42.1 to 42.2, Valentia 49.0 to 48.2, Syracusae 13.5 to 13.5, Mediolanum 09-12 50.0 to 50.3, Lugdunum 37.1 to 37.3; books
+  -3,123 to -1,494, 10,205 to 10,423, -893 to -1,506, -1,873 to -2,252, 493 to 492; no run lost on either side, one in debt on each. Collapse messages 3.3 to 18.6 a game. KEPT.

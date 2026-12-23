@@ -782,6 +782,40 @@ static void risk(char *buf, size_t size)
 }
 
 
+// ---- The ruins screen: every building that burnt or collapsed and whose rubble still lies there, as it stood ----
+
+#define RUINS_MAX 400
+
+static void ruins(char *buf, size_t size)
+{
+    static int seen[RUINS_MAX];
+    int count = 0;
+    append(buf, size, "Ruins (what stood there; clear the rubble, then build it again):\n");
+    for (int i = 1; i < building_count() && count < RUINS_MAX; i++) {
+        building *b = building_get(i);
+        if (b->state != BUILDING_STATE_RUBBLE || !b->grid_offset) {
+            continue;
+        }
+        building_type type = b->data.rubble.og_type ? b->data.rubble.og_type : b->type;
+        int offset = b->data.rubble.og_grid_offset ? b->data.rubble.og_grid_offset : b->grid_offset;
+        int side = b->data.rubble.og_size ? b->data.rubble.og_size : b->size;
+        int house = building_is_house(type);
+        const char *name = controls_type_name(house ? BUILDING_HOUSE_VACANT_LOT : type);
+        int known = !name || !name[0] || strcmp(name, "?") == 0; // not something the player can build here
+        for (int k = 0; k < count && !known; k++) {
+            known = seen[k] == offset; // a burnt building leaves a ruin on each of its tiles
+        }
+        if (known) {
+            continue;
+        }
+        seen[count++] = offset;
+        side = side > 0 ? side : 1;
+        append(buf, size, "- %s at (%d,%d), %dx%d: %d Dn, %d workers\n", name, map_grid_offset_to_x(offset),
+            map_grid_offset_to_y(offset), side, side,
+            cost_of(house ? BUILDING_HOUSE_VACANT_LOT : type) * (house ? side * side : 1), house ? 0 : workers_of(type));
+    }
+}
+
 // ---- The supply screen: each good the city makes or its houses use, from raw material to market ----
 
 static int count_type(building_type t, int *staffed)
@@ -1015,6 +1049,8 @@ static int advisor(const char *name, char *buf, size_t size)
         housing(buf, size);
     } else if (strcmp(name, "risk") == 0) {
         risk(buf, size);
+    } else if (strcmp(name, "ruins") == 0) {
+        ruins(buf, size);
     } else if (strcmp(name, "supply") == 0) {
         supply(buf, size);
     } else if (strcmp(name, "ratings") == 0) {
