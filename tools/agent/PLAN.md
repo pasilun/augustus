@@ -168,6 +168,14 @@ Two questions, in this order; places and roads stay with the hands; clear limits
   - [x] e. *The planner plays Valentia by hand* (Patrik, 23 December: "yes, play Valentia yourself"). Quality 90.0 at the end against the autopilot's 47.4 from the same start, but it counts as a
     lost city by our own mark: people fell 42% within a year, by the planner's own mistake. First page of `tools/agent/PLAYBOOK.md`. What comes next waits for Patrik.
 
+- [ ] 11.6s **Try first** (Patrik, 23 December: "yes, build the try-first check"). Before orders that clear or tear down are carried out, the game plays them one month ahead on a copy, beside a
+  copy where nothing is done, and refuses them when they cost people. In the `act` tool itself, so the autopilot, a model and a person all pass through it. Not a water fix: it judges the harm, not the cause.
+  - Checked: a batch with `demolish`, `clear_for`, `replace_houses` or a `drag` of `clear_land` or `clear_area`. All other orders go through as before. A batch that changes nothing is not tried.
+  - Refused: people more than 3% and more than 20 under doing nothing after a month. Nothing of the batch is done; the answer says what it would have cost. `"force": true` beside `"orders"` carries it out anyway.
+  - Marks, set before building: (1) cutting the aqueduct at (122,100)-(122,104) in the finished hand-played Valentia is refused, and the city is as it was; (2) clearing trees that carry nothing goes through;
+    (3) `force` works; (4) games where nothing is refused end exactly as without the check, in all five cities; (5) a game takes at most 20% longer; (6) the stress test passes.
+  - Known limit: harm that shows later than a month is not seen.
+
 - [ ] 11.7 *Report* against the marks, and ten minutes of watching for Patrik. **Stop.**
 
 ## Stage 2: it plays a whole game [ ]
