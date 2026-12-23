@@ -3115,3 +3115,15 @@ Valentia without start 9 (eight games): 48.4>48.5 (100%), books +10429. Start 9 
 Picture: `pictures/mediolanum0912-start-full.png` (Mediolanum 09-12, the start save, full city, 9600 px wide, 30 MB). Only the start: the autopilot writes no save at the end, so the end state cannot be photographed without a code change. `cityshot.sh` needs xvfb-run (not installed here); the same command ran with `SDL_VIDEODRIVER=offscreen`. The 1600 px copy was not made (no Pillow in the system Python).
 
 Not verified: the verdict on nine starts (quality 150.0, under 164) and the Mediolanum end picture.
+
+## 11.2 (measuring): why Valentia dies in start 9 (replay identical over its 130 lines; one start, each change tried once)
+
+- Timeline (month: people, level): 24: 5,365, 9.46; 40 collapse; 48: 5,105, 8.35; 54: 4,799, 7.01; 55-56 gods wrathful, Neptune, moods near 0 by about 51-54 (arbiter picks);
+  57: farms fully staffed 16 of 44 (43 at 55); 58 Mars uprising (message 121); 60: 4,150, 5.28; 66: 2,592, 2.0, every house "no access to any local religious
+  facilities"; 90: 2,252, food 0; 141: 0.
+- Gods held content (mood 100, no bolts) from month 36: lives, 5,422 people and level 9.72 at month 141. Same from month 56: still dies. Fires off from month 36
+  or 56: still dies (61 and 0 people). So the gods' anger is the first link found, not the fires. Food fails after the people do. A living start was not compared.
+- Festivals: 405 orders, 47 planned, the rest "one is already planned"; planned by god: Ceres 13, Mars 10, Mercury 9, Venus 8, Neptune 7 in 141 months. Carried out, but
+  one at a time. The autopilot built 1 temple in the whole run. `hands.gods` (tools/agent/ap/hands.py:16) orders only festivals and never looks at coverage or temples.
+- Guessed: mood falls because temple coverage is uneven or low (`city_gods_calculate_moods`: coverage + 12 - months since festival); the Mars uprising then destroys the
+  temples. Neither was read from the run. One fix to try: the gods hand builds temples for the lowest god when festivals cannot hold its mood above 40.
