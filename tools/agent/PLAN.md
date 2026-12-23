@@ -51,11 +51,12 @@ quality is counted this way.)
 2. Push to `empire-step2`. **Stop at the end of each step and wait for Patrik's go.**
 3. If an item can't be done as written, stop and ask.
 4. Quote only numbers a finished run printed. Say what was measured and what is a guess.
-5. **A task takes at most 5 minutes, all included** (Patrik, 22 December). Note the time at the start. A task either changes code or plays a full round, never both.
+5. **A task takes at most 5 minutes, all included** (Patrik, 22 December). Note the time at the start. A code task whose trial helped plays its own full round (Patrik, 23 December).
    - One worker does one task, commits, pushes, reports to the planner (`PLANNER.md`) in at most 5 lines, and stops. The planner goes on with the next. The report names the next task and the minutes used.
    - Code tasks are tested with `unit` and a *trial*: `bench.py quick --cities ONE --years 2`, one city that has the problem, well under a minute. A trial shows
      whether the number the item is about moves. It never decides whether an item is kept.
-   - Only a verdict task plays `bench.py full --runs 3` (about 4 minutes), and it does nothing else: run, write the lines down, keep or revert, stop.
+   - Only `bench.py full --runs 3` (33 s in 10.3) decides whether an item is kept, and only a fix whose trial helped gets one. No gain in the trial: the code goes back, no round.
+     At most one full round a task.
    - At 5 minutes, stop where you are. Commit what works, or put the code back, and write in one line what is left. Too big means: split it in this
      file, and stop. Don't wait for a run that will not finish in time, and never start a second full round in the same task.
 6. A hand reads the game through `look(...)` and returns `Cand`s; only the loop acts. Every hand has a unit test.
@@ -103,10 +104,9 @@ statues, planned here before, have to earn their place. Gaps after 10.3: Mediola
 
 - [x] 10.5 *Measuring.* Which houses in Mediolanum 09-12 lose a level, when, and what the game says they lack (it falls in months 1-12 and 85-108; 10.4 could not tell
   why). The answer names one cause with its share of the lost quality, or says that there is none.
-- [ ] 10.6 *Code.* The fix for that cause. Unit test. Trial on that city, before and after. Doesn't move the number: put the code back.
-- [ ] 10.7 *Round.* The verdict on 10.6 (guard 3). Keep or revert. All marks met: go to 10.10.
-- [ ] 10.8 *Code.* The same once more for the biggest gap that is left, measured first.
-- [ ] 10.9 *Round.* The verdict on 10.8. Keep or revert.
+- [ ] 10.6 *Code and round, one worker.* The fix for that cause. Unit test. Trial on that city, before and after. Doesn't move the number: put the code back. It does: the
+  full round and the verdict (guard 3), keep or revert. All marks met: go to 10.10.
+- [ ] 10.8 *Code and round, one worker.* The same once more for the biggest gap that is left, measured first.
 - [ ] 10.10 *Report* (guard 7, with the pictures of guard 6) against the marks. **Stop**, pass or fail.
 
 ## Step 11: live within a budget [ ]

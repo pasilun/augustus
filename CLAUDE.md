@@ -121,7 +121,7 @@ fixing, all five cities decide, two items in a row that don't help means stop, r
 
 **How to work here, to keep it fast and cheap (Patrik, 22 December):**
 
-- **One task a worker, at most 5 minutes in all, then it reports to the planner** (PLAN.md, working rule 5). Code tasks use short trials; only a "Round" task plays a full round.
+- **One task a worker, at most 5 minutes in all, then it reports to the planner** (PLAN.md, working rule 5). Code tasks use short trials; a fix whose trial helped plays its own full round.
 - One worker at a time; it starts no agents of its own. No team consults for this step.
 - Start with PLAN.md down to the open step (short). Read only the FORK.md section an item names. Never read FORK.md or PLAN-v5.md whole.
 - One test command, `tools/agent/bench.py`: `unit` after every edit, `quick --cities ONE --years 2` as a trial, `full --runs 3` (four saves, 12 games,
