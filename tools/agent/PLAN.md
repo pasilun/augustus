@@ -145,7 +145,7 @@ Two questions, in this order; places and roads stay with the hands; clear limits
 - [ ] 11.6 **Learning across whole games** (Patrik, 23 December: "go on until the learning setup is done"). The way of governing becomes one short list of settings (a policy); many full
   games are played with different policies, what ends best is kept, and it is tested on cities it never practised on. Judged at year ten, so no guess from a year's picture; luck evens out.
   Practice: Syracusae (small, room to grow) and Tarsus. Test: Valentia, Mediolanum 09-12, Lugdunum. The safety rules (workers, way in, what fell) are not up for learning.
-  - [ ] a. The policy file: today's behaviour is the default, byte-identical. Which settings move the end at all? (each one low and high, practice cities)
+  - [x] a. (FORK.md "11.6a") The policy file: today's behaviour is the default, byte-identical. Which settings move the end at all? (each one low and high, practice cities)
   - [ ] b. The search: many policies, few starts, the best get more starts; the winner is measured on practice-city starts it was not picked on.
   - [ ] c. The test on the three other cities, nine unused starts each. Learned = KEEP by guard 3 on the practice cities, and on the test cities together quality not lower, no more lost runs,
     no more debt. Generalised = also at least 3% better there. Better only where it practised is said plainly, and is not learning the game.

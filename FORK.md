@@ -3202,3 +3202,27 @@ place; water, engineers and prefects, food, what earns money (forum, workshops, 
 - A year's direction (2 points only): +0.94 picked at 12 months, +0.20 at 24; a hint, not proof. Valentia is level at 51 to 53, with 55,000 to 65,000 Dn unused: workers limit it, not money.
 - Cost: 0.23 s of clock per option-year with ten games side by side, so a ten-year game about 2.3 s.
 - Tables and scripts: `~/.local/share/c3-runs/11.5a-learn/`.
+
+### 11.6a The policy: 15 settings, and which of them move the end
+- `ap/policy.py`: 15 settings with default, range and plain words; `--policy FILE` or `C3_POLICY` (JSON, only what differs); an unknown name or bad value stops the run; the policy in force is in
+  the run's `policy.json`. New, off by default: `homes_a_quarter`, `wages_over_rome`, `tax_cut_above`. No file: history, decisions and actions byte-identical (Tarsus, Syracusae, Valentia, 10 years).
+- `learn.py screen --out DIR` plays each setting low and high (29 policies and the default; Syracusae and Tarsus, starts 40 to 45, 10 years, no districts); it resumes. 360 games in 777 s, none lost.
+- Quality at the end in % of the city's start, against the default on the same starts (standard error); ** is 2 standard errors. Default: Syracusae 153, Tarsus 101.
+
+| setting | Syracusae | Tarsus | | setting | Syracusae | Tarsus |
+| --- | --- | --- | --- | --- | --- | --- |
+| services_a_quarter 1 / 8 (3) | +10.6 (9.1) / +6.0 (1.9)** | -2.3 (1.7) / -3.7 (1.0)** | | festivals_a_year 0 / 4 (1) | +7.2 (6.1) / +14.9 (4.4)** | -0.9 (1.9) / -0.5 (2.4) |
+| growth_a_quarter 1 / 8 (3) | +11.2 (4.8)** / 0 | 0 / 0 | | tax_max 7 / 14 (10) | -2.3 (4.1) / 0 | -3.4 (2.3) / 0 |
+| people_waiting 60 / 250 (0) | +6.8 (9.2) / -16.8 (5.3)** | -1.5 (1.6) / -1.4 (1.6) | | tax_cut_above 5000 / 15000 (never) | +6.0 (4.7) / +4.2 (4.2) | -0.8 (2.5) / -0.8 (0.8) |
+| homes_a_quarter 5 / 20 (0) | 0 / +2.0 (2.0) | -2.2 (4.0) / -25.5 (5.7)** | | reserve 1000 / 10000 (3000) | +2.9 (2.9) / +5.8 (6.6) | +1.1 (1.1) / -0.1 (2.5) |
+| labour_slack -0.04 / 0.1 (0.02) | +0.4 (0.4) / 0 | -3.4 (2.2) / +1.8 (2.9) | | jobs_above_unemployment 4 / 25 (10) | -3.2 (3.1) / -2.6 (5.1) | -2.2 (1.2) / +2.7 (1.6) |
+| wages_over_rome -2 / 4 (as is) | +6.4 (6.0) / +4.5 (5.9) | -0.5 (2.9) / -2.2 (2.9) | | food_months 1 / 8 (3) | +4.8 (3.5) / +5.8 (6.3) | 0 / 0 |
+
+- growth_first and export_floor_months: 1 standard error or less; payback_years never changed a game.
+- **Nothing is proven.** Six of 58 comparisons pass 2 standard errors; with six starts chance alone passes about one in ten of the 36 that could (the others changed one game or none): about four.
+  None survives a correction for the number tried. The default's six games are in every comparison: 17 of 21 changes look good in Syracusae and 18 of 22 bad in Tarsus, low and high alike,
+  so the default was probably unlucky in the one and lucky in the other.
+- Opposite in the two cities: services_a_quarter 8. Most likely real, both for the worse: homes 20 in Tarsus (worse in all six) and waiting for 250 people in Syracusae. No setting is clearly wrong today.
+- Homes 5 in Tarsus: +331 people (117), but unemployment 19% against 9 and the lowest treasury 2,583 Dn lower (debt in 2 of 6; homes 20 in 4, tax_cut_above 5000 in 4, tax_max 7 in 3, the default in none): more people alone did not become quality. Homes hardly act in Syracusae (work is short).
+- For 11.6b: homes_a_quarter (0 to 10), people_waiting, services_a_quarter, growth_a_quarter, festivals_a_year, reserve, labour_slack, jobs_above_unemployment; the default on many more starts than a candidate.
+- Neither practice city is Valentia's case (much money, no workers), so what they teach about workers may not carry over. Raw results: `~/.local/share/c3-runs/11.6-learn/`.
