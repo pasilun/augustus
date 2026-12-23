@@ -121,11 +121,11 @@ fixing, all five cities decide, two items in a row that don't help means stop, r
 
 **How to work here, to keep it fast and cheap (Patrik, 22 December):**
 
-- **One task a worker, at most 5 minutes in all, then it reports to the planner** (PLAN.md, working rule 5). Code tasks use short trials; a fix whose trial helped plays its own full round.
+- **One task a worker, at most 5 minutes in all, then it reports to the planner** (PLAN.md, working rule 5). Code tasks use short trials; a fix whose trial helped is judged on the cities it changes (guard 3).
 - At most two workers at a time, one of them in the shared working copy (PLANNER.md); they start no agents of their own. No team consults for this step.
 - Start with PLAN.md down to the open step (short). Read only the FORK.md section an item names. Never read FORK.md or PLAN-v5.md whole.
-- One test command, `tools/agent/bench.py`: `unit` after every edit, `quick --cities ONE --years 2` as a trial, `full --runs 3` (four saves, 12 games,
-  3.5 to 4.5 minutes) to decide whether an item is kept. Don't read run logs whole; `benchsum.py DIR` sums a run up.
+- One test command, `tools/agent/bench.py`: `unit` after every edit, `quick --cities ONE --years 2` as a trial, guard 3 in PLAN.md to decide
+  whether an item is kept, `full --runs 3` (four saves, 12 games, 33 s) at the end of a step. Don't read run logs whole; `benchsum.py DIR` sums a run up.
 - First time on a machine: `tools/agent/setup.sh`, then `bench.py quick --baseline`. After a change to C code, build with
   `cmake --build build -j --target augustus 2>&1 | grep -E 'error|Built'`.
 - One item, one commit, pushed to `empire-step2` only.

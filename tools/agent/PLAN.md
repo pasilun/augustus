@@ -29,15 +29,15 @@ quality is counted this way.)
    is seen in. No such number: it is not an item.
 2. **Size before fix.** Before changing code, count what the problem costs. Under 3% of the people in a city, or under 500 Dn a year, or seen in only one
    city: one line in "Ideas, not now", and carry on. This holds for bugs too, unless the bug makes the run or the scoreboard wrong.
-3. **All four cities and three runs decide, never one.** The same code gives total quality up to 14 points apart when it starts a month or two later, and
-   Mediolanum alone ranged from 51 to 65 (FORK.md "9.2"). An item is kept only on the verdict of `bench.py full --runs 3` (3.5 to 4.5 minutes; 10.1; Mediolanum 11-12 is left out for now): the
-   average of three runs that start 0, 1 and 2 months in, against the same three starts of the code before it.
-   - BETTER: total quality up by more than the noise (6), total books not down by more than their noise (5,383 Dn), no city's average down by more than
-     5%, no city newly in debt (under -300 Dn) in two or more of its three runs. Kept.
-   - SAME: total quality within the noise and none of the other three broken. Reverted, unless the item said beforehand that it only repairs the run or the
-     measuring.
-   - WORSE: anything else. Reverted. No second version without a new `Because:`.
-4. **Two in a row, then stop.** After two items in a row that are not BETTER, stop and report. Don't start a third. The report says what the two had
+3. **A fix is judged on the cities it changes, with many starts** (Patrik, 23 December; before that: all four cities, three runs, noise 6). The same code gives total quality up
+   to 14 points apart when it starts a month or two later (FORK.md "9.2"), so one run proves nothing; and cities a fix never touches only add noise.
+   - *Which cities:* one 10-year run each of all four, with and without the fix. Byte-identical history means untouched.
+   - *Judge:* the cities it changes, nine starts not used in the trial (`quick --cities ... --runs 9 --first 3 --years 10`), before and after, each start against itself.
+   - KEEP, all of: average quality of those cities up by 3% of their starting quality or more; still up without the best start; up in 6 of 9 starts or more; books not lower; no more
+     runs in debt (under -300 Dn). A fix for the books (said beforehand): books up on average, without the best start, and in 6 of 9; quality not down by more than 3%.
+   - DROP: anything else. No second version without a new `Because:`. The bar is set before the runs and not changed after them.
+   - At the end of a step all four cities are played once (`full --runs 3`) with everything kept, against the marks.
+4. **Two in a row, then stop.** After two items in a row that are not kept, stop and report. Don't start a third. The report says what the two had
    in common and whether the step's question is still the right one. `bench.py` prints the STOP itself (9.1).
 5. **A step has a budget.** At most the items listed. New ones come only from Patrik.
 6. **One look at the whole.** At the end of each step, two pictures of one city (`tools/test/look/cityshot.sh`), at the start and after 10 years. Say in one
@@ -55,8 +55,7 @@ quality is counted this way.)
    - One worker does one task, commits, pushes, reports to the planner (`PLANNER.md`) in at most 5 lines, and stops. The planner goes on with the next. The report names the next task and the minutes used.
    - Code tasks are tested with `unit` and a *trial*: `bench.py quick --cities ONE --years 2`, one city that has the problem, well under a minute. A trial shows
      whether the number the item is about moves. It never decides whether an item is kept.
-   - Only `bench.py full --runs 3` (33 s in 10.3) decides whether an item is kept, and only a fix whose trial helped gets one. No gain in the trial: the code goes back, no round.
-     At most one full round a task.
+   - Guard 3 decides whether an item is kept, and only a fix whose trial helped gets judged. No gain in the trial: the code goes back.
    - At 5 minutes, stop where you are. Commit what works, or put the code back, and write in one line what is left. Too big means: split it in this
      file, and stop. Don't wait for a run that will not finish in time, and never start a second full round in the same task.
 6. A hand reads the game through `look(...)` and returns `Cand`s; only the loop acts. Every hand has a unit test.
@@ -105,7 +104,7 @@ statues, planned here before, have to earn their place. Gaps after 10.3: Mediola
 - [x] 10.5 *Measuring.* Which houses in Mediolanum 09-12 lose a level, when, and what the game says they lack (it falls in months 1-12 and 85-108; 10.4 could not tell
   why). The answer names one cause with its share of the lost quality, or says that there is none.
 - [x] 10.6 *Code and round, one worker.* The fix for that cause. Unit test. Trial on that city, before and after. Doesn't move the number: put the code back. It does: the
-  full round and the verdict (guard 3), keep or revert. All marks met: go to 10.10.
+  verdict (guard 3), keep or revert. All marks met: go to 10.10.
 - [ ] 10.8 *Code and round, one worker.* The same once more for the biggest gap that is left, measured first.
 - [ ] 10.10 *Report* (guard 7, with the pictures of guard 6) against the marks. **Stop**, pass or fail.
 
