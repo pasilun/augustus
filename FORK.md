@@ -3044,3 +3044,17 @@ Three 10-year `--no-districts` runs; histories identical to 10.3, and on/off byt
 - Per start (planner, last month of history.jsonl): 42.7 to 58.9, 38.6 to 42.6, 43.0 to 42.4. Three quarters or more of the gain is one start, so it is not a steady gain.
 - Marks with the fix: total 155.1 of 164 no; no city under 90% no; books +10683 in total but negative in two cities, no; no debt yes.
 - Not measured: houses held for pottery, workshops with clay. Guess: stopping the brickworks while bricks pile up would add to it.
+
+## 10.8 (measuring): why Syracusae and Mediolanum 09-12 lose money (10.3's runs, replayed with yearly books; 6 of 6 histories identical)
+
+| Dn a year, average of 3 runs | taxes | exports | imports | wages | construction | sundries | tribute | net (runs) |
+|---|---|---|---|---|---|---|---|---|
+| Syracusae, year 2 (without the 3,000 donated) | 1497 | 1080 | 0 | 1602 | 279 | 271 | 911 | -856 |
+| Syracusae, years 7-9 | 1601 | 1740 | 0 | 2350 | 175 | 367 | 267 | -202 (-543 to +221) |
+| Mediolanum 09-12, year 2 | 10717 | 6000 | 5128 | 7586 | 173 | 219 | 500 | +841 |
+| Mediolanum 09-12, years 7-9 | 10602 | 4702 | 4781 | 8125 | 149 | 326 | 300 | -644 (-856 to -304) |
+
+- Syracusae: 475 workers at the start, 809 in year 9 (industry +131, entertainment +99, health and education +83): about 1,000 Dn a year more in wages.
+- Mediolanum: exports -1,298 a year against year 2 (iron, weapons; why is not measured), wages +539. Worst is year 9, -1,642.
+- Festivals and buildings: 304 and 407 Dn a year. Only wages, or exports, are large enough to close both gaps alone.
+- 10.6's clay order moved Mediolanum's three years from -1,932 to -187, so these lines depend on it.
