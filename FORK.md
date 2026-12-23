@@ -3226,3 +3226,23 @@ place; water, engineers and prefects, food, what earns money (forum, workshops, 
 - Homes 5 in Tarsus: +331 people (117), but unemployment 19% against 9 and the lowest treasury 2,583 Dn lower (debt in 2 of 6; homes 20 in 4, tax_cut_above 5000 in 4, tax_max 7 in 3, the default in none): more people alone did not become quality. Homes hardly act in Syracusae (work is short).
 - For 11.6b: homes_a_quarter (0 to 10), people_waiting, services_a_quarter, growth_a_quarter, festivals_a_year, reserve, labour_slack, jobs_above_unemployment; the default on many more starts than a candidate.
 - Neither practice city is Valentia's case (much money, no workers), so what they teach about workers may not carry over. Raw results: `~/.local/share/c3-runs/11.6-learn/`.
+
+### 11.6b The search for a better policy: nothing found
+- **No finalist, so no proof was played** (starts 64 to 87 are unused) and there is no `learned-1.json`. Every one of the 22 policies with 12 starts ran into debt more often than the default.
+- `learn.py search` (resumes): score = mean over Syracusae and Tarsus of quality at year ten / the default's on the same starts. Out from 8 starts: more lost runs or more debt runs (under -300 Dn)
+  than the default. Lost is now stage 1's: people under 75% of the most in the 12 months before, at any time. `learn.py proof` holds the bar for practice (`verdict()`); no finalist has used it.
+- 896 games, starts 40 to 51: 55 policies on 4 starts, the best 12 on 8 more, 10 new ones on 12. After round 2 all 12 were out, so round 3 was changed before it was played: only policies that a
+  second fitted model (of the lowest treasury) puts level with the default. Score and rules were not changed.
+
+| | policies x starts a city | score (standard error) | Syracusae | Tarsus | debt runs in Tarsus | the default's |
+| --- | --- | --- | --- | --- | --- | --- |
+| round 1, spread evenly | 55 x 4 | 0.989 (0.026) | 1.014 | 0.965 | 90 of 220 | 0 of 4 |
+| round 2, only its fresh starts | 12 x 8 | 1.042 (0.017) | 1.076 | 1.008 | 46 of 96 | 1 of 8 |
+| round 3, chosen to avoid debt | 10 x 12 | 1.025 (0.015) | 1.066 | 0.983 | 31 of 120 | 1 of 12 |
+
+- **More quality can be had, but it is bought.** r1-26 (homes 3, workshops above 20% unemployed, growth 7) scored 1.066 (0.010) on starts it was not picked on. At year ten in Tarsus: people 5,148
+  against 4,801, treasury -447 against 5,130, unemployment 18% against 9, mood 66 against 74, debt in 9 of 12. In Syracusae unemployment 21% against 8. Not a way to govern; years 5 and 8 look the same.
+- Largest gain the data allows with little debt: r3-07 (services 1, growth 1, reserve 9,900, 3 festivals), 1.028 (0.011), so about 5% at most; debt 2 against 1; mood down 9 to 17 points, unemployment up.
+- What makes the debt, by the model (explains 10% of the spread, so a hint): homes_a_quarter above 0, then a high jobs_above_unemployment. The model of the score explains 4 to 6%.
+- The debt rule is coarse with 12 starts: if the default's true rate were round 3's 26%, it would still show one or none in 12 about one time in seven. So "more debt" is not proven for a single round 3 policy.
+- A run's history also has the months before the autopilot takes over: count years from its end (`learn.year`). 95 of 96 replayed games were identical. Raw: `11.6-learn/search`, `look`.
