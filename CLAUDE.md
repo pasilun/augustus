@@ -116,7 +116,7 @@ the nine (FORK.md "10.8: Valentia"); without that run it holds 100%, but the oth
 **The plan from here is three stages** (Patrik, 23 December): it doesn't lose a city, it plays a whole game from an empty map, it governs with a model. Stage 1 is open: PLAN.md "Stage 1",
 first unticked item.
 
-**A planner session runs this work** (Patrik, 22 December): read `tools/agent/PLANNER.md`. It hands out tasks to the `worker` agent (Sonnet, Haiku for simple parts), at most two at a time, and goes on by itself
+**A planner session runs this work** (Patrik, 22 December): read `tools/agent/PLANNER.md`. It hands out tasks to the `worker` agent (Opus, Haiku for simple parts), at most two at a time, and goes on by itself
 until the end of a step. If you are the worker, read `.claude/agents/worker.md` instead.
 
 **Before each item, read "Guards against digging too deep" in PLAN.md.** In short: no item without a scoreboard number behind it, count the size before

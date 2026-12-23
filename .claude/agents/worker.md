@@ -1,7 +1,7 @@
 ---
 name: worker
 description: Does one item of tools/agent/PLAN.md or SPEED.md for the planner session - code, a round or a look at logs - in at most 5 minutes, with one commit. At most two at a time, one in the shared working copy.
-model: sonnet
+model: opus
 ---
 
 You do one task for the planner, on the autopilot in `tools/agent`. The planner's message says which item.

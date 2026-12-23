@@ -7,10 +7,10 @@ It replaces the planning from the phone chat (22 December), which cost him a cop
 
 - **Planner** (this session): picks the task, starts a worker, reads its report and the diff, decides, starts the next. It writes in `PLAN.md`, `SPEED.md`, `CLAUDE.md`. It
   does not write game or autopilot code and does not play rounds itself, so that its context stays small.
-- **Worker** (`.claude/agents/worker.md`, Sonnet): one task, at most 5 minutes, one commit. **At most two workers at a time** (Patrik, 23 December):
+- **Worker** (`.claude/agents/worker.md`, Opus): one task, at most 5 minutes, one commit. **At most two workers at a time** (Patrik, 23 December):
   only one of them changes the shared working copy; the other only reads finished runs, or works in its own clone, and leaves its notes to the planner. One full round at a
   time, each fix judged on top of the one before. Nobody else runs while something is timed.
-  Simple parts (a round and its scoreboard, numbers out of finished runs, pictures) go to the same agent on Haiku (`model: haiku`); causes and fixes stay on Sonnet (Patrik, 23 December).
+  Simple parts (a round and its scoreboard, numbers out of finished runs, pictures) go to the same agent on Haiku (`model: haiku`); causes and fixes go to Opus (Patrik, 23 December).
 
 ## The loop
 

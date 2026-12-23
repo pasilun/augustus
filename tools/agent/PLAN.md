@@ -116,13 +116,14 @@ when they stand in the way of the stage that is open. Only the open stage is pla
 ## Stage 1: it doesn't lose a city [open]
 
 **What Patrik sees:** he leaves a city alone for ten years and comes back to a living one. **Because:** Valentia died in one of nine starts (5,412 people to 127, FORK.md "10.8:
-Valentia"), and the drills for collapse, health and defence cost 19 to 31% of the people (Known gaps).
+Valentia"), and the drills for collapse and health cost 19 and 26% of the people (Known gaps).
 
 Proposed marks (the planner's; Patrik may change them), four cities, nine starts not used for building the fixes:
-no city loses more than a quarter of its people within twelve months; none ends under 75% of the people it started with; average quality of every city 90% of its start or more; the three
-failing drills cost under 10% of the people each. At most three fixes, then the report.
+no city loses more than a quarter of its people within twelve months; none ends under 75% of the people it started with; average quality of every city 90% of its start or more. Drills (Patrik,
+23 December): after the collapse drill the city is back to 95% of its people within two years; the health drill costs under 10% of them. **Defence is out of scope:** no work, no mark.
+Patrik, 23 December: go on until the stage is done (11.6); guard 4 still holds.
 
-- [ ] 11.1 *Measuring.* How often and how: all six saves, many starts; every run in which a city loses more than a quarter of its people in twelve months, and what came before it.
+- [x] 11.1 *Measuring.* How often and how: all six saves, many starts; every run in which a city loses more than a quarter of its people in twelve months, and what came before it.
 - [x] 11.2 *Measuring.* Why Valentia dies in start 9: the first link in the chain, tested by changing it, not read from the order of events.
 - [x] 11.3 *Dropped.* Priority for the temples' workers: saved start 13, start 9 died sooner (FORK.md "11.3"). A symptom: see the arbiter below.
 
@@ -134,9 +135,12 @@ Two questions, in this order; places and roads stay with the hands; clear limits
 - [ ] 11.4 *Is what stands safe?* Workers, food, gods, health, fire, money: where each is heading, not only where it is. What slips comes first, and nothing is built that makes it worse.
   Workers first, judged on their own: kept, 7 lost runs to 0 (FORK.md "11.4"). The others only where a lost or fading city shows the need.
 - [ ] 11.4b The safety check, the way in: built and tried (Lugdunum 3, 7, 14 live); the judging is left (FORK.md "11.4b").
+- [ ] 11.4c The safety check, collapse: put back what fell (being built).
+- [x] 11.4d *Dropped in the trial.* Health buildings may use the reserve when health is low: people lost in the drill 40.8% to 49.4% on average (three starts, 36 months), two ended deeper in debt;
+  in normal games health never got that low. Rerun the health drill once 11.4b is judged: it plays on Lugdunum, where the way in could be cut.
 - [ ] 11.5 *What helps most with what is left?* Only if 11.4 is kept. Each proposal says what it costs in money and workers and what it should improve; best value replaces the fixed
   class order and the one pick a quarter.
-- Watch in both: an arbiter that is too careful builds too little, and quality falls. Lugdunum's drop to 0 (3 of 12 starts) is not explained yet.
+- Watch in both: an arbiter that is too careful builds too little, and quality falls. Lugdunum's drop to 0 is explained: a building on open ground cut the way in (11.4b).
 
 - [ ] 11.6 *Report* against the marks, and ten minutes of watching for Patrik. **Stop.**
 
@@ -160,7 +164,6 @@ Two questions, in this order; places and roads stay with the hands; clear limits
 
 - drill collapse: damage risk 190 on every building gave 58 collapses and 19% of the people lost; no engineers' post was built because the fire/collapse hand is in `hands_off` (bench s1: 14 with one wipe). Decide at step 7.
 - drill health: city health 5 cost 26% of the people and the treasury went to -2,397; the health hand only reacts to sickness messages and a clinic was never built. Fix after step 7.
-- drill defence: an enemy army of 30 cost 31% of the people and the treasury went to -2,982; the hand set military priority and built one tower, no soldiers. Fix after step 7.
 - drill money is inert: Rome's rescue masks debt, so it passes without testing the reserve (same as the old `broke` drill).
 
 ## Ideas, not now
@@ -172,7 +175,7 @@ Two questions, in this order; places and roads stay with the hands; clear limits
   not shown to be good or bad. Try again only if a step's question needs them.
 - One gating buy a quarter turns away most education and entertainment wants (439 "class full" in 9.3; 51 and 32 houses held).
 
-- Drills collapse, health and defence fail (Known gaps); fire, money, food, crime and labour pass without testing much (21 December review).
+- Drills collapse and health fail (Known gaps); fire, money, food, crime and labour pass without testing much (21 December review).
 - The scenarios' time limits are not on any screen yet.
 - A district's connector road can run across its own granary site (seen in the 8.23 test: 51 tiles on 400 random maps), so the granary would be refused.
 
