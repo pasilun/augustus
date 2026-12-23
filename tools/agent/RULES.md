@@ -53,7 +53,8 @@ For calculating, not for playing. Read from the game's code on 23 December (item
 ## 3. Ages, births and deaths
 
 - **Newcomers' ages** [chance]: 0-63 evenly; over 50 becomes 30 younger; under 10 and odd becomes 20 older (city/population.c:92-105).
-  Calculated: 75% land in 20-49, so **45% of newcomers become workers**. Leavers are taken from random ages (115-152).
+  Calculated: 75% land in 20-49, so **45% of newcomers become workers**. Leavers are drawn by age, 0-63 evenly and not by head (115-152): only
+  about 47% are 20-49, and nobody over 63 leaves. People put out of a falling home are taken out and, if they find another, get a new age.
 - **Once a year** everybody ages one year, then deaths, then births (population.c:336-354, 381-391, 445-452).
 - **Births** [formula] % of the age group a year: 10-19 3, 20-29 16, 30-39 9, 40-49 2 (population.c:12-14). Only into homes with room
   (house_population.c:13-34): a full city has no births.
@@ -68,7 +69,9 @@ For calculating, not for playing. Read from the game's code on 23 December (item
 | 80 | 0 | 0 | 0 | 0 | 0 | 2 | 6 | 10 | 15 | 30 |
 | 100 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 5 | 10 |
 
-- Better health means more old people, who eat, pay tax and don't work. A full city that takes nobody in ages, and its workers fall while its people don't.
+- Better health means more old people, who eat, pay tax and don't work. **"A full city ages, so its workers fall" did not hold in the games** (45 games, ten years):
+  homes fall and rise all the time, 0.6-2% of the people in the better homes are replaced a month (fitted), mostly by people of 20-49, and a full city has few children.
+  The share aged 20-49 rose in four cities (Lugdunum 68 to 74%). Only Valentia, which replaces fewest, aged: 50+ from 6 to 12-13%, workers 0 to -3%, and 5-7% short.
 
 ## 4. Food
 
@@ -276,8 +279,8 @@ building/properties.c, line of each entry; "v / step / each / range". Homes: ten
 
 ## Key balances
 
-1. **Workers over** = 0.6 x (people aged 20-49) x (share below villas) - sum of building workers. A new home of 100 newcomers brings about 45; after that the figure
-   falls with age unless new people keep coming.
+1. **Workers over** = 0.6 x (people aged 20-49) x (share below villas) - sum of building workers. A new home of 100 newcomers brings about 45; after that the
+   turnover in homes keeps the share of 20-49 up; it falls with age only where homes seldom change (Valentia).
 2. **Moving in a month** = min(room, 192 / 144 / 96 / 0 at city mood over 70 / over 60 / 50 up / under 50). Under 41 people leave.
 3. **Mood target** (house) = 70 + 4 x (8 - rate) + 2 x (wage - Rome's) - (unemployment% - 5) - 9 / 6 / 3 x levels under the average + (desirability - 50) / 2 if over 50 + extra
    entertainment + 12 x extra food kinds + festival. The real mood gets there at 4 a month at most.
@@ -291,10 +294,11 @@ building/properties.c, line of each entry; "v / step / each / range". Homes: ten
 9. **Health** (house) = level (10 at most) + 30/40/50 clinic, hospital, both + 15 bath + 10 barber + 10 fountain + 10 a food kind. Under 40 for the city is dangerous.
 10. **A god stays calm** if coverage% + 12 - months since its festival (40 at most) >= 40, with coverage = 750 x small temples + 3000 x large + 500 x oracles, by people.
 
-## Not settled
+## Checked in the games (11.6r b, 45 games of ten years)
 
-- **Numbers inside the saves.** The game takes the model tables from the save, not from properties.c (game/file_io.c:971-973). My try at reading them out of the saves
-  found no such table, so it isn't known whether our five cities carry the numbers in sections 9 and 11.
-- **Climate, Rome's wage limits, trade quotas and changed prices** of the five cities: set by each scenario, not looked up. A northern climate halves wheat; desert takes a tile off fountains and adds fire.
-- **Everything marked [streets]**: how much walkers and carts really reach, and how long newcomers walk. Needs measuring in games.
-- **Nothing here has been tested against a game.** That is the prediction test's job.
+- **The saves carry the numbers of properties.c**: every building compared (86) and all 20 house levels, in all five cities. Trade quotas and changed prices: not looked up.
+- **Climate**: Tarsus desert, Lugdunum and Mediolanum northern (half wheat), Valentia and Syracusae central. **Rome's wages** can only change in Tarsus: up, to 45 at most.
+- **Exact each month**: tax (within 3 Dn), wages (5 on average), workers available (2 on average). The books add up to the treasury. Upkeep is 9 to 49 Dn off in three cities (highways, a guess).
+- **A year ahead** (predict.py, starts 20-23): employment is right to 0-3 workers where hands are plenty and the buildings are known. Treasury isn't: trade swings by 750-1600 Dn a year.
+  Housing level is no better than "nothing changes": it hangs on what walkers and sellers reach. That, and how long newcomers walk, is still not settled.
+- `wages_paid` in history.jsonl stands still: the game fills that field only when an adviser window asks for the estimate (city/finance.c:236).
