@@ -25,6 +25,7 @@
 #include "map/grid.h"
 
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -872,6 +873,13 @@ static void respond(const char *text)
     }
 }
 
+static int64_t now_ns(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (int64_t) ts.tv_sec * 1000000000 + ts.tv_nsec;
+}
+
 int fork_agent_run(void (*run_month)(void))
 {
     const char *d = getenv("FORK_AGENT_DIR");
@@ -912,16 +920,22 @@ int fork_agent_run(void (*run_month)(void))
     printf("{\"agent\":\"ready\",\"dir\":\"%s\"}\n", dir);
     fflush(stdout);
     static char out[BIG];
-    int waited = 0; // naps since the last request: short ones while calls keep coming (about 2 seconds), then long ones
+    int64_t since = now_ns(); // the last request: naps grow with the time waited since, long ones after 2 seconds
     while (!quit_requested) {
         char *text = read_file(request);
         if (!text) {
-            struct timespec ts = { 0, waited < 4000 ? 500 * 1000 : 20 * 1000 * 1000 };
-            waited++;
+            int64_t waited = now_ns() - since, nap = waited / 8;
+            if (waited >= 2000000000) {
+                nap = 20 * 1000 * 1000;
+            } else if (nap < 50 * 1000) {
+                nap = 50 * 1000;
+            } else if (nap > 500 * 1000) {
+                nap = 500 * 1000;
+            }
+            struct timespec ts = { 0, (long) nap };
             nanosleep(&ts, 0);
             continue;
         }
-        waited = 0;
         char tool[32] = "", arg[BIG / 2];
         if (!agent_parse_request(text, tool, sizeof(tool), arg, sizeof(arg))) {
             if (!strchr(text, '}')) { // half written: wait a moment and read again
@@ -949,6 +963,7 @@ reply:
         }
         remove(request); // before the answer: the caller may write its next request the moment it sees one
         respond(out);
+        since = now_ns();
         free(text);
     }
     return 0;

@@ -50,7 +50,8 @@ def c3_call(env, *a):
             waited = time.monotonic() - start
         if waited > 600:
             return "ERROR: no answer in 10 minutes (is the game running?)\n"
-        time.sleep(0.0005 if waited < 1 else 0.02)
+        # short naps while the answer is still young, so a short call does not lose most of a 0.5 ms nap
+        time.sleep(min(max(waited / 8, 0.00005), 0.0005) if waited < 1 else 0.02)
 ACTLOG = [None]
 def act(env, orders):
     r = c3(env, "act", json.dumps({"orders": orders}))

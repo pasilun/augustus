@@ -46,7 +46,7 @@ The same results, byte for byte: `history.jsonl`, `decisions.jsonl` and `actions
   - *Map scan:* scan once a quarter and reuse it until an order changes the city. In the game, one answer for the whole map instead of 16.
   - *Dry runs:* keep the saved copy in memory or on `/dev/shm`, save once for several checks in a row while nothing has changed, or don't ask the same check twice.
   - *District search:* reuse the result while neither the map nor the land already taken has changed.
-  - *Waiting:* `loop.c3` and `agent.c` look for each other's files every 0.5 ms. A change here needs the stress test of CLAUDE.md (six games at once, 20,000 calls each).
+  - *Waiting:* `loop.c3_call` and `agent.c` nap about an eighth of the time already waited, 50 us to 0.5 ms (S25). A change here needs `tools/agent/stress.py` (six games at once, 20,000 calls each).
 - [x] S5 No round played twice. An item judged BETTER becomes the baseline from the run that judged it, so the next item needs no baseline round. A round that is the same
   commit, flags and starts as a stored one is not played again (never for a working copy with changes). Then update the times in PLAN.md and CLAUDE.md
   ("about 12 minutes"), write the result in FORK.md (at most 15 lines: before, after, what gave how much, what sets the limit now), and go on with 10.1.
@@ -223,3 +223,5 @@ above 6.4% own time.
 - Stopping a round early when an item is clearly worse: worth a look when the noise after 10.1 is known.
 - A simplified city model that plays 10 years in milliseconds (people, goods and money by month, no walkers). It could sort out bad ideas fast, but it can't show whether
   pottery reaches a house, which is what step 10 is about, and it has to be checked against the real engine all the time. Only if the goals above are not enough.
+
+**S25 (kept):** shorter first naps on both sides. 2 years, four runs each: Valentia 3.44-3.49 s to 3.05-3.13, Mediolanum0912 2.46-2.74 to 2.29-2.42; four side by side, 10 years, 28.2 to 27.2 s (one run each); processor time about the same; 12 files identical; stress 120,000 calls, 0 wrong. start.sh's 0.2 s ready poll not tried.

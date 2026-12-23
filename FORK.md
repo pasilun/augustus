@@ -2684,6 +2684,8 @@ start slept 8 seconds. `ap/loop.py` now calls the game from its own process and 
 The first version of this lost requests: the game deleted `request.json` after answering, by which time the next request could be there (five of six
 bench runs hung; that s12 is void). It now deletes it before answering; checked with 120,000 calls from six games at once.
 
+S25: both sides now nap about waited/8, from 50 us up to 0.5 ms; the 20 ms naps still start after 1 s (Python) and 2 s (game, by CLOCK_MONOTONIC). Load test: `tools/agent/stress.py`.
+
 ### s12, the bench after the fixes (22 December): still failed, a little better
 
 Run directory s12r (214 s; the first two starts were void: lost requests, then leftover games). Same machine as r11.
