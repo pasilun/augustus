@@ -42,6 +42,4 @@ table; (3) what was kept and dropped; (4) the one decision. After each worker, o
 
 ## Where it starts
 
-1. The speed round (SPEED.md) ends with S10 (compiler settings) and S13 (our Python), one worker each. Then stop optimizing, also if a goal is not reached. If `perf` works
-   (Patrik may have set `kernel.perf_event_paranoid=1`), one profile afterwards, for the record; a big and easy win there is a question to Patrik, not a task.
-2. Then step 10 in PLAN.md from 10.2. The city questions come first from here on.
+At the first unticked item of the open step in PLAN.md. The speed round (SPEED.md) is closed: a new speed task is a question to Patrik.

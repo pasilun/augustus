@@ -109,9 +109,9 @@ and the whole conversation so far. So cost grows with the number of steps and th
 The work: an autopilot without a model (`tools/agent/autopilot.py`) that grows and runs a city like a player. The win criteria are only a
 scorecard. No other game development until this works (Patrik). Older notes: `tools/agent/HISTORY.md` (don't read it by default).
 
-**Now (22 December):** `tools/agent/PLAN.md` (v6), step 10 is open, its marks are set. Step 9 found: the autopilot beats leaving a city alone on quality
-(213 to 227 against 185) but loses money doing it, and one run is too noisy to judge by (14 points). 10.1 is done (FORK.md "10.1"; Mediolanum 11-12 left out for now). Next: what tools/agent/PLANNER.md says under "Where it starts".
-Step 10's marks for four cities are set (PLAN.md step 10).
+**Now (23 December):** `tools/agent/PLAN.md` (v6), step 10 is open and was simplified: fix the biggest gap to the marks, judge it, at most twice, then report.
+The speed round is closed (SPEED.md; a full round took 33 s in 10.3). The baseline without new districts is played (FORK.md "10.3"), its runs are read ("10.4"):
+three cities hold their quality, Mediolanum 09-12 loses a fifth. Next: the first unticked item of step 10.
 
 **A planner session runs this work** (Patrik, 22 December): read `tools/agent/PLANNER.md`. It hands out one task at a time to the `worker` agent (Sonnet) and goes on by itself
 until the end of a step. If you are the worker, read `.claude/agents/worker.md` instead.

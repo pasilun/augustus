@@ -98,14 +98,14 @@ Each task below is one worker of at most 5 minutes (working rule 5).
 - [x] 10.3 *Round.* `full --runs 3 --flags="--no-districts" --baseline`. The baseline of this step, no verdict. Scoreboard into FORK.md "10.3".
 - [x] 10.4 *Reading.* From the runs of 10.3, the 9.3 table again (causes by houses held, first five lines). If desirability and pottery are no longer the two largest, stop
   and tell Patrik.
-- [ ] 10.5 *Reading.* Where pottery stops in Mediolanum 09-12. Because: it held 127 houses in an average month, 93 of them there, with 8 staffed workshops, no loads
-  in the warehouses and 1 of 25 markets stocking it (9.3). One run's `incident-*.txt` and `actions.jsonl` are enough: clay, output, export orders, or markets
-  not fetching it? The answer in at most 5 lines, FORK.md "10.5", with the one link to fix.
-- [ ] 10.6 *Code.* A hand for that link only. Unit test. Trial on Mediolanum 09-12, before and after: houses waiting for pottery. No fewer: put the code back, and say so.
-- [ ] 10.7 *Round.* The verdict on 10.6 (guard 3). Keep or revert.
-- [ ] 10.8 *Code.* Desirability around houses that already stand. Because: it held 322 houses in an average month, in every city, and no hand answers it (9.3). Medium statues close
-  to the largest group waiting for it (`planner.statues` picks spots; 8.16: statues worked, gardens hardly), one or two a quarter, within the arbiter's
-  money rules. Unit test. Trial on Valentia: houses waiting for desirability.
+Simplified on 23 December (Patrik): the runs decide what is fixed, not a list made beforehand. At most two fixes, for the biggest gap to the marks. Pottery and
+statues, planned here before, have to earn their place. Gaps after 10.3: Mediolanum 09-12 at 80% of its quality, total 149.7 against 164, books negative in two of four cities.
+
+- [ ] 10.5 *Measuring.* Which houses in Mediolanum 09-12 lose a level, when, and what the game says they lack (it falls in months 1-12 and 85-108; 10.4 could not tell
+  why). The answer names one cause with its share of the lost quality, or says that there is none.
+- [ ] 10.6 *Code.* The fix for that cause. Unit test. Trial on that city, before and after. Doesn't move the number: put the code back.
+- [ ] 10.7 *Round.* The verdict on 10.6 (guard 3). Keep or revert. All marks met: go to 10.10.
+- [ ] 10.8 *Code.* The same once more for the biggest gap that is left, measured first.
 - [ ] 10.9 *Round.* The verdict on 10.8. Keep or revert.
 - [ ] 10.10 *Report* (guard 7, with the pictures of guard 6) against the marks. **Stop**, pass or fail.
 
