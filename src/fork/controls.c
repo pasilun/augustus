@@ -331,6 +331,9 @@ const char *controls_menu(void)
         "Caesar, from your savings).\n"
         "- {\"do\":\"check\",\"plan\":[orders...]}: a dry run: the game tries the orders in turn on a copy of the city "
         "and reports each one, the total cost and the workers it needs, then puts the city back. Nothing is built.\n"
+        "Orders that clear or tear down (clear_land, clear_for, replace_houses, demolish) are first played one month ahead "
+        "on a copy of the city; if they cost many people, nothing of the answer is done and the reply says what it would "
+        "cost. \"force\":true beside \"orders\" carries them out anyway.\n"
         "\"notes\" is your own ledger: your plan in a few lines; the game shows it back to you next turn. Add "
         "\"escalate\":\"reason\" to ask the strategist for new goals.\n");
     append(menu, sizeof(menu), "NAME (size, cost in Dn):");

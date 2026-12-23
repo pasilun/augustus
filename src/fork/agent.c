@@ -14,6 +14,7 @@
 #include "fork/screens.h"
 #include "fork/screens_parse.h"
 
+#include "building/building.h"
 #include "city/data_private.h"
 #include "city/finance.h"
 #include "city/labor.h"
@@ -22,9 +23,12 @@
 #include "city/resource.h"
 #include "city/sentiment.h"
 #include "cJSON/cJSON.h"
+#include "core/config.h"
 #include "game/file.h"
+#include "game/settings.h"
 #include "game/time.h"
 #include "map/grid.h"
+#include "map/terrain.h"
 
 #include <stdarg.h>
 #include <stdint.h>
@@ -33,6 +37,11 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#ifndef _WIN32
+#include <errno.h>
+#include <fcntl.h>
+#include <sys/wait.h>
+#endif
 
 #define BIG 65536
 
@@ -42,6 +51,9 @@ static void (*month)(void);
 static int messages_seen = -1;
 static int start_year, start_month;
 static int resumed;
+
+static int gov_month(void);
+static void append_line(const char *file, const char *text);
 
 static void date_line(char *buf, size_t size)
 {
@@ -165,6 +177,141 @@ static void look_one(const char *arg, char *out, size_t size)
     }
 }
 
+#ifndef _WIN32
+static uint64_t mix(uint64_t h, const void *data, size_t n)
+{
+    const char *p = data;
+    uint64_t v; // eight bytes at a time: this runs twice for every order that clears
+    for (; n >= sizeof(v); n -= sizeof(v), p += sizeof(v)) {
+        memcpy(&v, p, sizeof(v));
+        h = (h ^ v) * 1099511628211u;
+        h ^= h >> 32;
+    }
+    v = 0;
+    memcpy(&v, p, n);
+    h = (h ^ v) * 1099511628211u;
+    return h ^ h >> 32;
+}
+
+// The land, the buildings and the city's own numbers in one value: the same before and after orders that changed nothing.
+static uint64_t city_print(void)
+{
+    uint64_t h = mix(14695981039346656037u, &city_data, sizeof(city_data));
+    for (int i = 0; i < GRID_SIZE * GRID_SIZE; i++) {
+        int t = map_terrain_get(i);
+        h = mix(h, &t, sizeof(t));
+    }
+    for (int i = 1; i < building_count(); i++) {
+        const building *b = building_get(i);
+        int v[] = { b->type, b->state, b->x, b->y };
+        h = mix(h, v, sizeof(v));
+    }
+    return h;
+}
+
+// One month in a child process, on its own copy of the city, with the orders (arg) or without (arg 0). Not by save and
+// load as in `try`: a load changes how the city goes on (FORK.md "10.1 S6"), the copy leaves this city untouched.
+static pid_t month_ahead(const char *arg, int *from)
+{
+    int fd[2];
+    if (pipe(fd)) {
+        return -1;
+    }
+    fflush(0); // or what is buffered now could be written twice
+    pid_t child = fork();
+    if (child < 0) {
+        close(fd[0]);
+        close(fd[1]);
+        return -1;
+    }
+    if (child == 0) {
+        close(fd[0]);
+        int null = open("/dev/null", O_WRONLY); // no log lines or autosaves from a month that never was
+        dup2(null, STDOUT_FILENO);
+        dup2(null, STDERR_FILENO);
+        config_set(CONFIG_GP_CH_YEARLY_AUTOSAVE, 0);
+        if (setting_monthly_autosave()) {
+            setting_toggle_monthly_autosave();
+        }
+        if (arg) {
+            static char report[8192];
+            uint64_t before = city_print();
+            controls_execute(arg, report, sizeof(report));
+            int changed = city_print() != before;
+            if (write(fd[1], &changed, sizeof(changed)) != sizeof(changed) || !changed) {
+                _exit(0);
+            }
+        }
+        month();
+        int people = city_population();
+        _exit(write(fd[1], &people, sizeof(people)) == sizeof(people) ? 0 : 1);
+    }
+    close(fd[1]);
+    *from = fd[0];
+    return child;
+}
+
+static int read_int(int fd, int *value) // so short a message comes whole
+{
+    ssize_t n;
+    do {
+        n = read(fd, value, sizeof(*value));
+    } while (n < 0 && errno == EINTR);
+    return n == sizeof(*value);
+}
+
+static void month_ahead_end(pid_t child, int fd)
+{
+    close(fd);
+    while (waitpid(child, 0, 0) < 0 && errno == EINTR) {
+    }
+}
+
+// Orders that clear or tear down, played a month ahead beside doing nothing. Returns 1 if they are refused.
+static int refused_by_try(const char *arg, char *out, size_t size)
+{
+    const char *setting = getenv("FORK_TRY_FIRST"); // 0 switches it off, to compare games
+    if ((setting && strcmp(setting, "0") == 0) || !agent_orders_need_try(arg)) {
+        return 0;
+    }
+    int fd, fd_idle, changed = 1, with = 0, without = 0, ok = 0;
+    pid_t child = month_ahead(arg, &fd);
+    if (child > 0) {
+        ok = read_int(fd, &changed);
+        if (ok && changed) {
+            pid_t idle = month_ahead(0, &fd_idle); // beside the other, on its own processor
+            ok = read_int(fd, &with);
+            if (idle > 0) {
+                ok &= read_int(fd_idle, &without);
+                month_ahead_end(idle, fd_idle);
+            } else {
+                ok = 0;
+            }
+        }
+        month_ahead_end(child, fd);
+    }
+    int refused = ok && changed && agent_try_refuses(without, with);
+    char line[120];
+    snprintf(line, sizeof(line), "%d\t%s\t%d\t%d", gov_month(), !ok ? "failed" : !changed ? "unchanged" :
+        refused ? "refused" : "passed", without, with);
+    append_line("tryfirst.log", line);
+    if (!ok) {
+        add(out, size, "- the month's tryout of these orders did not run; they go through untried.\n");
+    }
+    if (refused) {
+        add(out, size, "- refused, nothing was done: tried a month ahead on a copy, these orders leave %d people, doing nothing "
+            "leaves %d (%d fewer). Something they clear is needed. To do it anyway: \"force\":true beside \"orders\".\n",
+            with, without, without - with);
+    }
+    return refused;
+}
+#else
+static int refused_by_try(const char *arg, char *out, size_t size)
+{
+    return 0;
+}
+#endif
+
 static void tool_act(const char *arg, char *out, size_t size)
 {
     while (*arg == ' ') {
@@ -181,6 +328,9 @@ static void tool_act(const char *arg, char *out, size_t size)
             return;
         }
         add(out, size, "%s", report);
+        return;
+    }
+    if (refused_by_try(arg, out, size)) {
         return;
     }
     int n = controls_execute(arg, report, sizeof(report));

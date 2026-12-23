@@ -111,6 +111,19 @@ void test_agent(void)
         CHECK(!agent_note_valid(ok, full, error, sizeof(error)) && strstr(error, "playbook full: merge or remove first"));
         cJSON_Delete(a); cJSON_Delete(b); cJSON_Delete(c); cJSON_Delete(all); cJSON_Delete(full);
     }
+    CHECK(agent_orders_need_try("{\"orders\":[{\"do\":\"tax\",\"value\":7},{\"do\":\"demolish\",\"types\":[\"well\"]}]}"));
+    CHECK(agent_orders_need_try("{\"orders\":[{\"do\":\"clear_for\"}]}"));
+    CHECK(agent_orders_need_try("{\"orders\":[{\"do\":\"replace_houses\"}],\"force\":false}"));
+    CHECK(agent_orders_need_try("{\"orders\":[{\"do\":\"drag\",\"what\":\"clear_land\"}]}"));
+    CHECK(agent_orders_need_try("{\"orders\":[{\"do\":\"drag\",\"what\":\"clear_area\"}]}"));
+    CHECK(agent_orders_need_try("{\"orders\":[{\"do\":\"clear\",\"x\":1,\"y\":1}]}"));
+    CHECK(!agent_orders_need_try("{\"orders\":[{\"do\":\"demolish\"}],\"force\":true}"));
+    CHECK(!agent_orders_need_try("{\"orders\":[{\"do\":\"drag\",\"what\":\"road\"},{\"do\":\"build\",\"what\":\"well\"}]}"));
+    CHECK(!agent_orders_need_try("{\"orders\":[{\"do\":\"check\",\"plan\":[{\"do\":\"demolish\"}]}]}"));
+    CHECK(!agent_orders_need_try("not json") && !agent_orders_need_try("") && !agent_orders_need_try(0));
+    CHECK(agent_try_refuses(1000, 969) && !agent_try_refuses(1000, 970)); // over 3%
+    CHECK(agent_try_refuses(100, 79) && !agent_try_refuses(100, 80));     // over 20 people
+    CHECK(!agent_try_refuses(1000, 1100) && !agent_try_refuses(0, 0));
     cJSON_Delete(book);
     cJSON_Delete(ok);
     cJSON_Delete(dup);

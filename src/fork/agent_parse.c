@@ -449,3 +449,37 @@ void agent_note_use(cJSON *note)
     cJSON_DeleteItemFromObject(note, "uses");
     cJSON_AddNumberToObject(note, "uses", v + 1);
 }
+
+static int clears(const cJSON *order)
+{
+    const char *what = jstr(order, "do"), *name = jstr(order, "what");
+    if (strcmp(what, "drag") == 0 || strcmp(what, "build") == 0) { // "clear" is another name for clear_land
+        return strcmp(name, "clear_land") == 0 || strcmp(name, "clear_area") == 0 || strcmp(name, "clear") == 0;
+    }
+    return strcmp(what, "demolish") == 0 || strcmp(what, "clear_for") == 0 || strcmp(what, "replace_houses") == 0 ||
+        strcmp(what, "clear") == 0;
+}
+
+int agent_orders_need_try(const char *answer)
+{
+    // read as controls_execute reads it
+    const char *start = answer ? strchr(answer, '{') : 0;
+    const char *end = answer ? strrchr(answer, '}') : 0;
+    cJSON *root = start && end > start ? cJSON_ParseWithLength(start, (size_t) (end - start + 1)) : 0;
+    int need = 0;
+    const cJSON *order;
+    cJSON_ArrayForEach(order, cJSON_GetObjectItemCaseSensitive(root, "orders")) {
+        need |= clears(order);
+    }
+    if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root, "force"))) {
+        need = 0;
+    }
+    cJSON_Delete(root);
+    return need;
+}
+
+int agent_try_refuses(int people_without, int people_with)
+{
+    int lost = people_without - people_with;
+    return lost > 20 && lost * 100 > people_without * 3;
+}

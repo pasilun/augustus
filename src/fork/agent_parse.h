@@ -67,4 +67,10 @@ void agent_note_line(const struct cJSON *note, char *out, size_t size);
 /** Adds 1 to the "uses" counter of the note. */
 void agent_note_use(struct cJSON *note);
 
+/** True when the answer's "orders" hold one that clears or tears down (so it is tried first), without "force": true. */
+int agent_orders_need_try(const char *answer);
+
+/** True when the orders cost too many people after the tried month: over 20 and over 3% under doing nothing. */
+int agent_try_refuses(int people_without, int people_with);
+
 #endif // FORK_AGENT_PARSE_H
