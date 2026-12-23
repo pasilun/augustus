@@ -135,11 +135,17 @@ Two questions, in this order; places and roads stay with the hands; clear limits
 - [ ] 11.4 *Is what stands safe?* Workers, food, gods, health, fire, money: where each is heading, not only where it is. What slips comes first, and nothing is built that makes it worse.
   Workers first, judged on their own: kept, 7 lost runs to 0 (FORK.md "11.4"). The others only where a lost or fading city shows the need.
 - [x] 11.4b The safety check, the way in: kept (Lugdunum 3, 7, 14 and 30 live; 53 of 54 judged games byte-identical, FORK.md "11.4b").
-- [ ] 11.4c The safety check, collapse: put back what fell. Tried, not judged, not in the code: drill 80-85% to 100-103% after two years, 12 normal games no worse. Waits for Patrik's answer on the learning setup.
+- [ ] 11.4c The safety check, collapse: put back what fell. Tried, not judged, not in the code: drill 80-85% to 100-103% after two years, 12 normal games no worse. Being judged.
 - [x] 11.4d *Dropped in the trial.* Health buildings may use the reserve when health is low: people lost in the drill 40.8% to 49.4% on average (three starts, 36 months), two ended deeper in debt;
   in normal games health never got that low. Rerun the health drill once 11.4b is judged: it plays on Lugdunum, where the way in could be cut.
-- [ ] 11.5 *What helps most with what is left?* Only if 11.4 is kept. Each proposal says what it costs in money and workers and what it should improve; best value replaces the fixed
-  class order and the one pick a quarter.
+- [ ] 11.5 **Learning instead of rules** (Patrik, 23 December: "we are still building a lot of detail fixes instead of generalizing for a setup that can learn the game"). Replaces choice by
+  value. At a big choice the autopilot tries its options in copies of the city that play on for about a year, takes the one that left the city best off, and remembers situation, choice
+  and result; that memory grows into the playbook the model reads in stage 3. No new fixes for single problems; workers (11.4) and the way in (11.4b) stay as the safety net.
+  - [ ] a. *Small test, one city, by replaying a start with another choice.* Does the choice matter more than chance? Does the picture after a year foretell the end? If not, drop it here.
+  - [ ] b. Do choices made this way beat today's arbiter over ten years, on futures the copies haven't seen? Same bar as guard 3.
+  - [ ] c. The copies inside the game, fast enough to use.
+  - [ ] d. The memory, tested on cities it hasn't practised on; getting better only where it trained is not learning.
+  - A copy must not know the real future: it plays on with other dice than the real game.
 - Watch in both: an arbiter that is too careful builds too little, and quality falls. Lugdunum's drop to 0 is explained: a building on open ground cut the way in (11.4b).
 
 - [ ] 11.6 *Report* against the marks, and ten minutes of watching for Patrik. **Stop.**
