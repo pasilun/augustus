@@ -6,6 +6,7 @@
 #include "fork/agent.h"
 
 #include "fork/agent_parse.h"
+#include "fork/city_log.h"
 #include "fork/controls.h"
 #include "fork/holding_sim.h"
 #include "fork/house_log.h"
@@ -788,6 +789,7 @@ static void write_history(int is_start)
     if (text) {
         append_line("history.jsonl", text);
         house_log_month(dir, gov_month());
+        city_log_month(dir, gov_month());
     }
     cJSON_free(text);
     cJSON_Delete(o);
