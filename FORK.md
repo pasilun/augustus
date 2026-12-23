@@ -3162,12 +3162,13 @@ number from a table copied from c3_model.txt; build plans from the dry run (firs
 - Stage 1's marks on these 51 games: no city lost; fewest people at the end 79% of the start (Valentia); every city at 92% of its quality or more. The drills are not run yet.
 - Not explained: why Tarsus' books fall (-1,280; the bar was -1,500 a city on average).
 
-### 11.4b The way in (not judged yet)
+### 11.4b The way in (kept)
 
 - Cause (Lugdunum, starts 3, 7, 14): a library, market or farm on the only open ground between the map's entry point and the houses; the
   daily `building_maintenance_check_rome_access` then removes every house.
 - `controls.c`: a placing order that would leave a house (reachable before) without a way from the entry point is refused: "not built (way in): N houses
   would lose their way to the road into the city." Real orders are tried first in a child process; dry runs check each step. Not on Windows for real orders.
 - Trial, 10 years: starts 3, 7, 14 live, start 4 the same as before (4,979 people). Tarsus 2 years: instructions +0.05%.
-- Left: judge on Lugdunum 15-32 and the other four cities 15-23 (bar in the task); the runs were stopped half done (no lost run in the 34 finished).
+- Judged on unused starts (Lugdunum 15 to 32, the four cities 15 to 23; 54 games a side): 53 byte-identical, Lugdunum 30 lost before (0 people)
+  and alive after (4,785). No other run lost on either side. KEPT.
   No fork_tests check (needs a loaded map).

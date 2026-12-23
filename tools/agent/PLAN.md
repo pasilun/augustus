@@ -134,8 +134,8 @@ Two questions, in this order; places and roads stay with the hands; clear limits
 
 - [ ] 11.4 *Is what stands safe?* Workers, food, gods, health, fire, money: where each is heading, not only where it is. What slips comes first, and nothing is built that makes it worse.
   Workers first, judged on their own: kept, 7 lost runs to 0 (FORK.md "11.4"). The others only where a lost or fading city shows the need.
-- [ ] 11.4b The safety check, the way in: built and tried (Lugdunum 3, 7, 14 live); the judging is left (FORK.md "11.4b").
-- [ ] 11.4c The safety check, collapse: put back what fell (being built).
+- [x] 11.4b The safety check, the way in: kept (Lugdunum 3, 7, 14 and 30 live; 53 of 54 judged games byte-identical, FORK.md "11.4b").
+- [ ] 11.4c The safety check, collapse: put back what fell. Tried, not judged, not in the code: drill 80-85% to 100-103% after two years, 12 normal games no worse. Waits for Patrik's answer on the learning setup.
 - [x] 11.4d *Dropped in the trial.* Health buildings may use the reserve when health is low: people lost in the drill 40.8% to 49.4% on average (three starts, 36 months), two ended deeper in debt;
   in normal games health never got that low. Rerun the health drill once 11.4b is judged: it plays on Lugdunum, where the way in could be cut.
 - [ ] 11.5 *What helps most with what is left?* Only if 11.4 is kept. Each proposal says what it costs in money and workers and what it should improve; best value replaces the fixed
