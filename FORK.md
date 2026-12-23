@@ -3032,3 +3032,14 @@ Three 10-year `--no-districts` runs; histories identical to 10.3, and on/off byt
 - Cause: pottery. Net of regains -7.1 and -12.4 points, more than each whole fall. Sickness is not it.
 - Month-end averages: 8 of 8 workshops staffed, only 1.7-2.7 hold clay or a batch; 0.2-0.7 loads warehoused; no pottery trade; markets with
   pottery fell from 5.5 of 17 to 1.8 of 25. Measured: little stock. Guess: too little clay reaches the workshops; clay pits and carts not logged.
+
+## 10.6: raising the clay import order (tried, reverted)
+
+- Limiting link (measured, 2-year looks at the save): clay is "import up to 5", so buying stops at 5 loads for 8 pottery workshops (4-7 idle)
+  and 2 brickworks. 45-50 bricks sit unused in warehouses. Not checked: the route's yearly limit, clay pit, buying pottery.
+- Fix tried (`hands.restock`): houses wait for a good, its workshops idle, raw import already set: raise the amount to 2 a workshop (16), quarterly.
+- Trial, Mediolanum 09-12, three starts: quality 2 years 48.7 to 51.8; 10 years 43.2 to 48.6, books -1932 to -187.
+- Round (e59327a4d, not pushed; runs in `~/.local/share/c3-runs/10.6-e59327a4d/`), against eb611b6fb: total quality 149.7 to 155.1 (+5.4, noise 6):
+  SAME, so reverted. Only Mediolanum 09-12 changed (+5.4, 89.7% of its start).
+- Marks with the fix: total 155.1 of 164 no; no city under 90% no; books +10683 in total but negative in two cities, no; no debt yes.
+- Not measured: houses held for pottery, workshops with clay. Guess: stopping the brickworks while bricks pile up would add to it.

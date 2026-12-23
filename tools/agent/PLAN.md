@@ -104,7 +104,7 @@ statues, planned here before, have to earn their place. Gaps after 10.3: Mediola
 
 - [x] 10.5 *Measuring.* Which houses in Mediolanum 09-12 lose a level, when, and what the game says they lack (it falls in months 1-12 and 85-108; 10.4 could not tell
   why). The answer names one cause with its share of the lost quality, or says that there is none.
-- [ ] 10.6 *Code and round, one worker.* The fix for that cause. Unit test. Trial on that city, before and after. Doesn't move the number: put the code back. It does: the
+- [x] 10.6 *Code and round, one worker.* The fix for that cause. Unit test. Trial on that city, before and after. Doesn't move the number: put the code back. It does: the
   full round and the verdict (guard 3), keep or revert. All marks met: go to 10.10.
 - [ ] 10.8 *Code and round, one worker.* The same once more for the biggest gap that is left, measured first.
 - [ ] 10.10 *Report* (guard 7, with the pictures of guard 6) against the marks. **Stop**, pass or fail.
