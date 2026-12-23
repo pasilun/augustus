@@ -191,7 +191,8 @@ Two questions, in this order; places and roads stay with the hands; clear limits
   - **Blind:** the directors are started outside this project in an empty folder, with only the brief and the game's orders. Their logs are searched for any word of the test; a run that saw one doesn't count.
   - **Measured:** defence share = new workers for defence / new workers for defence and industry together, from the orders and the labour screen; the same share in money; whether weapons are still exported; soldiers and industry workers 12 months later.
   - **Marks:** (1) defence share over 50% in at least 3 of 4 threatened runs; (2) under 25% in at least 3 of 4 runs of B and of C; (3) threatened cities end with fewer industry workers than C, and more soldiers (means of four); (4) no run loses more than 25% of its people. If C also turns to defence, the letter is not the cause and the test fails.
-  - **First:** a fort order for the agent (`build`, `fort_legionaries`; `controls.c` leaves forts out today), with the autopilot's games unchanged. Then one run of each post to check the setup, then the other nine.
+  - *Changed while setting up, before any decision:* the closed workshops are 3 furniture, 2 wine and 3 pottery (mostly idle for lack of raw material), not all pottery; the armory is switched on, or a new fort stays empty. 3,000 Dn and about 80 free workers as planned.
+  - *Done (`875184580`).* **First:** a fort order for the agent (`build`, `fort_legionaries`; `controls.c` leaves forts out today), with the autopilot's games unchanged. Then one run of each post to check the setup, then the other nine.
 - [ ] 11.7 *Report* against the marks, and ten minutes of watching for Patrik. **Stop.**
 
 ## Stage 2: it plays a whole game [ ]

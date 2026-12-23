@@ -3338,3 +3338,9 @@ Start 15, five years, `--no-districts`. Two fresh Opus 5.6 agents with the same 
 - **The city's main aim did not change:** food and trade stayed first. The weapons lay unused in a warehouse. No walls.
 - **Not a clean test:** both agents were shown a background line, "run the threat test with defence in scope", and the old "Defence is out of scope" from CLAUDE.md. The city without a letter saw the same and built nothing, so the letter made the difference, but how strongly it reacted may be affected. A repeat needs a director started outside this session.
 - One pair of games, and the two cities already differed before the letter (8,134 and 7,412 people). The quality difference is not an effect of the letter.
+
+### 11.6v Forts can be ordered (23 December)
+
+`build` takes `fort_legionaries`, `fort_javelin`, `fort_mounted`, `fort_swords`, `fort_archers` (1,000 Dn), turned so that the 4x4 ground fits too; `mess_hall` is the same as `supply_post`. `holding_vanilla_why_not` is the plot check for the whole footprint, `holding_vanilla_city_refuses`
+covers the number of legions and the mess hall. `clear_for` clears only the fort's own plot, not its ground. The autopilot's games are byte-identical (five cities, two years, the worker's check). Not run: the self-test, `replace_houses` with a fort.
+A legionary needs a load of weapons that a *working armory* fetches; in Lugdunum the armory at (89,93) is switched off, and without it a new fort stays empty (0 more soldiers in six months; 2 with it on). A javelin fort needs no weapons (5 soldiers in three months).
