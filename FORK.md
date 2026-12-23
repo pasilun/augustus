@@ -3008,7 +3008,7 @@ total            17760>18376   152.9>149.7    +8938  9.3%>4%        -50
   102 (7-12), about 90 later; desirability 34 to 47.
 - Just before, months 0-8: orders were festivals, a gift, 1-2 markets, wheat farms; collapses in months 1-2 (two runs); treasury 9,676 to about 7,100
   (month 6), unemployment 15% (month 3). Months 90-104: a gift, festivals, in places a market, library or baths; no collapse after month 83; sickness
-  months 88-92 (not all runs); unemployment 0-7%. Months 105-120: mostly only festivals; sickness 105-114; treasury ends 4,600-6,900.
+  months 88-92 (all runs); unemployment 0-7%. Months 105-120: mostly only festivals; sickness 105-114; treasury ends 4,600-6,900.
 - Not measured: which houses lost a level and why, deaths from sickness, pottery made and stored by month. So pottery as the cause of the fall is a
   guess, and sickness too.
 - Books, advisor's "Last year" lines in `incident-*.txt` (history.jsonl has no imports, and its taxes and wages do not move). First run year against
