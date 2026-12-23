@@ -95,7 +95,7 @@ debt in two or more of its runs. What an item builds has to be worth its running
 Each task below is one worker of at most 5 minutes (working rule 5).
 
 - [x] 10.2 *Code.* A flag `--no-districts` that turns off new districts only (services, farms, industry and repairs stay). Unit test. Trial on Tarsus: no district is started.
-- [ ] 10.3 *Round.* `full --runs 3 --flags="--no-districts" --baseline`. The baseline of this step, no verdict. Scoreboard into FORK.md "10.3".
+- [x] 10.3 *Round.* `full --runs 3 --flags="--no-districts" --baseline`. The baseline of this step, no verdict. Scoreboard into FORK.md "10.3".
 - [ ] 10.4 *Reading.* From the runs of 10.3, the 9.3 table again (causes by houses held, first five lines). If desirability and pottery are no longer the two largest, stop
   and tell Patrik.
 - [ ] 10.5 *Reading.* Where pottery stops in Mediolanum 09-12. Because: it held 127 houses in an average month, 93 of them there, with 8 staffed workshops, no loads

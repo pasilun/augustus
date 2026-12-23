@@ -102,7 +102,7 @@ Do S7 first (fork as the default), since it changes the results. After S7 every 
   Wall time before the change: `survey` 2.5 s, `_find` 1.5 s.
 
 **Closed again (22 December, after S20 to S24).** Patrik had reopened it for S20 to S24. Nothing large is left that one task can fix; `advance` is half of a game and flat (S17). Gains of a few percent are judged by `perf stat` instructions on the game process, not by wall time. Before that it was closed after S15 to S19, which Patrik asked for.
-The seconds of a full round are not measured since S2. Next is 10.3 in PLAN.md, on Patrik's go.
+A full round (`--runs 3 --no-districts`, 12 games, 10.3, `eb611b6fb`): 33 s wall, unit tests included.
 
 **Reading the engine (22 December, no run)** pointed at path finding (870 searches a month, counted in the saves). S9 measured it: not a single sample. Measure before the next guess.
 

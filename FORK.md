@@ -2973,3 +2973,20 @@ both given ones (callers reuse buffers). Emptied with the S14 table. 1.8% fewer 
 
 `autopilot.py --no-districts` starts no new district (`state["closed"]` in `hands._district_stage`); a started one, rebuilds, services, farms and
 industry go on. Pass it to the bench as `--flags="--no-districts"` (with a space argparse refuses it). Trial: Tarsus, 2 years.
+
+## 10.3: step 10's baseline, `--no-districts` (`eb611b6fb`; 12 games, 10 years, 33 s)
+
+```
+city            people>       quality>         books unemp>       lowest
+Tarsus            4352>4593     41.9>42.0     +1071    0%>2.13%     576
+Valentia          5451>5384     48.4>49.9    +10405    9%>0%      18855
+Syracusae         1421>2163      8.4>14.6      -606   27%>16.8%     -50
+Mediolanum0912    6536>6236     54.2>43.2     -1932   12%>4.3%     4555
+total            17760>18376   152.9>149.7    +8938  9.3%>4%        -50
+```
+
+- End quality as % of start: Tarsus 100, Valentia 103, Syracusae 174, Mediolanum 80. Books are the last three years. No run in debt. 0 districts in all 12.
+- Marks: total quality 164 or more: no (149.7). No city under 90%: no (Mediolanum). Books (total and 3 of 4 cities): no (total +8938, 2 of 4). Debt: yes.
+- Districts on (10.1 baseline, `765d9e6f6`, another commit; results byte-identical since, not re-run here): quality 163.8 (no); % of start 100, 131, 167, 83
+  (no); books -3056, -736, -1489, -1853, total -7134 (no); runs in debt 1, 0, 0, 0 (yes).
+- Runs: `~/.local/share/c3-runs/10.3-eb611b6fb/` (copy of `/tmp/nm/full-1223-063430`, which a reboot clears), with both baseline files beside it.
