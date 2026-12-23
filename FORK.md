@@ -3298,3 +3298,23 @@ the game. If something other than trees, shrubs or rubble is gone after, the cop
 **What it doesn't catch.** Harm slower than a month: cutting the road into the third district goes through (0 people after a month, 143 or 1.6% after a year). Harm from the other orders in a batch
 that itself only clears trees. **Known.** No order was refused in the autopilot's games. If its "put back what fell" order were refused, it would ask again every month: harmless, but it would not put that building back.
 Not run: `act` under ASan (the unit tests are), and `selftest.sh` as it stands (no `xvfb-run` here; the same command with a dummy video driver passed 41 checks).
+
+### 11.6t Directing the autopilot once a year, Valentia (23 December)
+
+Start 15, ten years, `--no-districts`, try-first check on. A fresh Opus 5.6 agent decided at months 0, 11, 23 ... 107 and played nothing in between (`play.py` pauses the game). Figures from `history.jsonl` and the agent's own log.
+
+| | Autopilot alone | Orders between months (11.6r) | Directed once a year |
+| --- | --- | --- | --- |
+| End quality (last 12 months) | 47.4 | 90.0 | 88.1 |
+| People, level | 5,334, 9.24 | 9,118, 9.93 | 9,950, 8.92 |
+| Largest fall within 12 months | 4.2% | 41.9% | 6.7% |
+| Treasury at the end (lowest) | 57,043 (26,081) | 25,503 (7,416) | 4,560 (2,184) |
+| Unemployed, mood | 0%, 97 | 3%, 97 | 15%, 74 |
+| Prosperity | 59 | 48 | 51 |
+| API price | 0 | $9.15 | $4.26 |
+
+- **Marks:** quality 65: met. No fall over 25%: met. Under $2: **missed**, 52 steps: written $1.36, new text $1.18, re-read $1.72. By month 47, when quality was already 91, $2.22 was spent.
+- **What the quality was bought with:** the agent reports about 32,000 Dn of the governor's savings (15,000 in 11.6r). The treasury was still falling at the end, so this city is less safe than the figure says.
+- **Known advantage:** the playbook and two block layouts came from the earlier game in this city. One game. Not shown for another city.
+- **A hole in the try-first check:** it judges each order by itself. At month 23 five clearings in a row passed, 8,798 people a month ahead down to 8,096 (8%); no order was refused. Not fixed.
+- Bent by the agent: it read game source, ran `bench.py` once by mistake, and let the treasury under the 3,000 it was told to keep.

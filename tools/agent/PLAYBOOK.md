@@ -33,3 +33,9 @@ was not tested one decision at a time. Try a rule in another city before trustin
 - The map shows an aqueduct as "b", like any building, though its legend promises "a". `clear_land` took the aqueduct with the trees and said only "done".
 - Roadblocks can't be placed. `building` and `storage` don't know a new building until a month has passed.
 - The autopilot orders two wharves at (54,43) and (56,43) every month and is refused every time.
+
+## Added from the directed game (11.6t, same city and start)
+
+- Check that a road leads from new farms to the town before building them: farms on the plateau at x 55 never delivered, and about 50 houses stayed unfed.
+- Give a large clearing as ONE order. Split in five, each part passed the try-first check and together they cost 8% of the people.
+- Quality stopped rising after month 47. Later decisions cost tokens and gave nothing.

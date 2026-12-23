@@ -176,7 +176,7 @@ Two questions, in this order; places and roads stay with the hands; clear limits
     (3) `force` works; (4) games where nothing is refused end exactly as without the check, in all five cities; (5) a game takes at most 20% longer; (6) the stress test passes.
   - Known limit: harm that shows later than a month is not seen.
 
-- [ ] 11.6t **Direct the autopilot** (Patrik, 23 December: "yes, run the test in Valentia"). A model looks at the city once a game year, sets the directive and gives that year's orders; the autopilot does the rest. Valentia, start 15, ten years,
+- [x] 11.6t *Played: marks 1 and 2 met, mark 3 (cost) missed, $4.26 against $2 (FORK.md "11.6t").* **Direct the autopilot** (Patrik, 23 December: "yes, run the test in Valentia"). A model looks at the city once a game year, sets the directive and gives that year's orders; the autopilot does the rest. Valentia, start 15, ten years,
   same flags as the autopilot's game. One game, by a fresh Opus agent, so that the cost is not this session's. Nothing is looked at or ordered between the yearly decisions, and no save is reloaded. Marks, fixed before the game: (1) end quality at least 65 (autopilot alone 47.4,
   orders given between months 90.0); (2) people never more than 25% down within 12 months; (3) under $2 at API prices, all the agent's steps counted. Known advantage: the city and the playbook come from an earlier game here, so a pass must be repeated in a city nobody has played.
 - [ ] 11.7 *Report* against the marks, and ten minutes of watching for Patrik. **Stop.**
