@@ -113,7 +113,7 @@ scorecard. No other game development until this works (Patrik). Older notes: `to
 The speed round is closed (SPEED.md; a full round took 33 s in 10.3). The baseline without new districts is played (FORK.md "10.3"), its runs are read ("10.4"):
 three cities hold their quality, Mediolanum 09-12 loses a fifth. Next: the first unticked item of step 10.
 
-**A planner session runs this work** (Patrik, 22 December): read `tools/agent/PLANNER.md`. It hands out one task at a time to the `worker` agent (Sonnet) and goes on by itself
+**A planner session runs this work** (Patrik, 22 December): read `tools/agent/PLANNER.md`. It hands out tasks to the `worker` agent (Sonnet, Haiku for simple parts), at most two at a time, and goes on by itself
 until the end of a step. If you are the worker, read `.claude/agents/worker.md` instead.
 
 **Before each item, read "Guards against digging too deep" in PLAN.md.** In short: no item without a scoreboard number behind it, count the size before
@@ -122,7 +122,7 @@ fixing, all five cities decide, two items in a row that don't help means stop, r
 **How to work here, to keep it fast and cheap (Patrik, 22 December):**
 
 - **One task a worker, at most 5 minutes in all, then it reports to the planner** (PLAN.md, working rule 5). Code tasks use short trials; a fix whose trial helped plays its own full round.
-- One worker at a time; it starts no agents of its own. No team consults for this step.
+- At most two workers at a time, one of them in the shared working copy (PLANNER.md); they start no agents of their own. No team consults for this step.
 - Start with PLAN.md down to the open step (short). Read only the FORK.md section an item names. Never read FORK.md or PLAN-v5.md whole.
 - One test command, `tools/agent/bench.py`: `unit` after every edit, `quick --cities ONE --years 2` as a trial, `full --runs 3` (four saves, 12 games,
   3.5 to 4.5 minutes) to decide whether an item is kept. Don't read run logs whole; `benchsum.py DIR` sums a run up.

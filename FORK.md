@@ -3041,5 +3041,6 @@ Three 10-year `--no-districts` runs; histories identical to 10.3, and on/off byt
 - Trial, Mediolanum 09-12, three starts: quality 2 years 48.7 to 51.8; 10 years 43.2 to 48.6, books -1932 to -187.
 - Round (e59327a4d, not pushed; runs in `~/.local/share/c3-runs/10.6-e59327a4d/`), against eb611b6fb: total quality 149.7 to 155.1 (+5.4, noise 6):
   SAME, so reverted. Only Mediolanum 09-12 changed (+5.4, 89.7% of its start).
+- Per start (planner, last month of history.jsonl): 42.7 to 58.9, 38.6 to 42.6, 43.0 to 42.4. Three quarters or more of the gain is one start, so it is not a steady gain.
 - Marks with the fix: total 155.1 of 164 no; no city under 90% no; books +10683 in total but negative in two cities, no; no debt yes.
 - Not measured: houses held for pottery, workshops with clay. Guess: stopping the brickworks while bricks pile up would add to it.
