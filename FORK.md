@@ -3066,3 +3066,12 @@ Three 10-year `--no-districts` runs; histories identical to 10.3, and on/off byt
 - Books, last 3 years: Mediolanum 09-12 -911/-2567/-2318 to -1772/-2567/-2318 (avg -1932 to -2219). Syracusae +662/-1628/-853 to +1294/-1628/-1301 (avg -606 to -545).
 - Quality averages: Mediolanum 43.2 to 42.3, Syracusae 14.55 both. Tarsus and Valentia unchanged in all six games.
 - Seen in decisions.jsonl: tax steps are offered and then turned down by the arbiter ("class full", "loss year"), so the limits are not what mostly holds the rate. A guess, not tried: the arbiter should let the tax step through.
+
+## 10.8 (second trial): the tax step given its earnings; fails the trial's bar, reverted
+
+- Tax Cand got `earns` = last year's income taxes / rate: it passes the arbiter in a loss year, no arbiter change. Ceiling 13 at mood 80+, step if mood not falling, one back under 45. `quick --no-districts`, 10 years, starts 0/1/2.
+- Books, average of the last 3 years, before > after; quality at the end. Setting 1 (step at mood 55+), setting 2 (65+):
+- Mediolanum 09-12, both settings: -303/-855/-772 > -303/-508/-394; quality 46.9/42.6/40.2 > 46.9/50.4/56.4. Rate 10 to 12.
+- Syracusae, setting 1: 220/-542/-284 > -156/-542/136; quality 16.1/13.9/13.6 > 12.3/13.9/13.6 (start 0: people 2303 > 1878). Setting 2: books and quality unchanged in all three.
+- Tarsus, both: 1473/-277/-124 > 1496/1707/-1102; quality about the same. Valentia unchanged. Lowest mood 36 in Syracusae either way.
+- Bar: Syracusae's books had to improve in 2 of 3 starts (1, then 0). Mediolanum passes it (2 of 3, start 0 equal). "class full" turned a step away once or twice a run; left alone.
