@@ -3086,3 +3086,32 @@ Three 10-year `--no-districts` runs; histories identical to 10.3, and on/off byt
 - 5,412 people in month 24, 2,592 in month 67, 127 in month 130, with 13,000 to 32,000 Dn in the treasury. From month 55: gods wrathful, wrath of Neptune (56, 63, 70), Mercury
   (59, 65), Ceres (73), and fires in between; food 0 from about month 90. It pulls the city's nine-run average from about 47 to 43. The order of events is
   measured; that the gods start it is a guess. Not fixed in step 10 (its two fixes are used).
+
+## 10.10: step 10's closing round (`95d1d1677`, `--no-districts`; 3 runs, 10 years)
+
+Runs: `~/.local/share/c3-runs/10.10-95d1d1677/` (12 game folders, `pictures/` beside them). Baselines: `baseline-full-10.10.3-eb611b6fb.json` (the old one), `baseline-full-10.json` (now `95d1d1677`).
+
+Three starts, averages of three runs (10.3 in brackets):
+```
+city            quality>      %      books
+Tarsus          41.9>42.4    101%    +2101  [42.0 100%  +1071]
+Valentia        48.4>49.9    103%   +10405  [49.9 103%  +10405]
+Syracusae        8.4>14.6    174%     -606  [14.6 174%   -606]
+Mediolanum0912  54.2>50.4     93%    +1808  [43.2  80%  -1932]
+total          152.9>157.3          +13708  [149.7        +8938]
+```
+Marks: total quality 164 or more: no (157.3). No city under 90%: yes (lowest Mediolanum, 93%). Books of the last three years: total not negative yes (+13708); three of four cities not negative yes (Syracusae -606). Debt: yes, no run under -300 (lowest -50, Syracusae, in all three runs).
+
+Nine starts (3 to 11, nine games each, same code; `judge2/out-after/quick-1223-065813`):
+```
+Tarsus          41.9>40.6    97%    +1718
+Valentia        48.4>43.1    89%    +7656
+Syracusae        8.4>15.1   181%     -699
+Mediolanum0912  54.2>51.1    94%    -2605
+total          152.9>150.0          +6070
+```
+Valentia without start 9 (eight games): 48.4>48.5 (100%), books +10429. Start 9 is where it dies.
+
+Picture: `pictures/mediolanum0912-start-full.png` (Mediolanum 09-12, the start save, full city, 9600 px wide, 30 MB). Only the start: the autopilot writes no save at the end, so the end state cannot be photographed without a code change. `cityshot.sh` needs xvfb-run (not installed here); the same command ran with `SDL_VIDEODRIVER=offscreen`. The 1600 px copy was not made (no Pillow in the system Python).
+
+Not verified: the verdict on nine starts (quality 150.0, under 164) and the Mediolanum end picture.
