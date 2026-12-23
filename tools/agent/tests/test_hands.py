@@ -58,6 +58,16 @@ class T(unittest.TestCase):
         self.assertEqual(c[0].cls, "gating")
         self.assertEqual(hands.exports(lambda *a: sup if a[0] == "supply" else "- all fine"), [])                       # houses are not waiting for it
         self.assertEqual(hands.exports(lambda *a: sup if a[0] == "supply" else hou, floor_months=6)[0].orders[0]["amount"], 7)
+    def test_restock(self):
+        sup = ("- Pottery: raw Clay (0 producers, 3 in warehouses, the land has none, a route sells it); 8 workshops (6 idle for lack of raw material, 80 workers); 2 in warehouses; HOUSES USE IT.\n"
+               "- Bricks: raw Sand (0 producers, 5 in warehouses); raw Clay (0 producers, 3 in warehouses); 2 workshops (1 idle for lack of raw material, 20 workers).")
+        hou = "It needs supplies of pottery provided to it by its local market."
+        trade = "- Clay: 3 in warehouses; made 0, used 10; import up to 5; a route sells it"
+        look = lambda *a: {"supply": sup, "housing": hou, "trade": trade}[a[0]]
+        self.assertEqual([x.orders[0] for x in hands.restock(look, 5000)], [{"do": "trade", "good": "clay", "set": "import", "amount": 16}])
+        self.assertEqual(hands.restock(look, 1000), [])                                                   # no money
+        for t, h in ((trade.replace("up to 5", "up to 16"), hou), (trade.replace("import up to 5", "no trade"), hou), (trade, "- all fine")):
+            self.assertEqual(hands.restock(lambda *a: {"supply": sup, "housing": h, "trade": t}[a[0]], 5000), [])
     def test_imports(self):
         sup = ("- Pottery: raw Clay (0 producers, 6 in warehouses, the land has none, a route sells it); 18 workshops (11 idle for lack of raw material, 180 workers); made 13.\n"
                "- Bricks: raw Sand (0 producers, 6 in warehouses, the land has none, a route sells it); 2 workshops (3 idle for lack of raw material, 20 workers).\n"

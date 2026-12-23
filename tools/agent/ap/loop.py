@@ -326,6 +326,8 @@ def run(a):
                 cands += hands.food(look, tre)
             if a.upkeep and a.imports and m % 12 == 0:
                 cands += hands.imports(look, bk[2] if bk else None, tre)
+            if a.upkeep:                # an order already set, so also without --imports
+                cands += hands.restock(look, tre)
             if a.upkeep and m % 12 == 0:
                 cands += hands.exports(look, DIRECTIVE["export_floor_months"])
             if not a.no_build:

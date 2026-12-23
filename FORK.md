@@ -3033,7 +3033,7 @@ Three 10-year `--no-districts` runs; histories identical to 10.3, and on/off byt
 - Month-end averages: 8 of 8 workshops staffed, only 1.7-2.7 hold clay or a batch; 0.2-0.7 loads warehoused; no pottery trade; markets with
   pottery fell from 5.5 of 17 to 1.8 of 25. Measured: little stock. Guess: too little clay reaches the workshops; clay pits and carts not logged.
 
-## 10.6: raising the clay import order (tried, reverted)
+## 10.6: raising the clay import order (reverted on three starts, then kept on nine)
 
 - Limiting link (measured, 2-year looks at the save): clay is "import up to 5", so buying stops at 5 loads for 8 pottery workshops (4-7 idle)
   and 2 brickworks. 45-50 bricks sit unused in warehouses. Not checked: the route's yearly limit, clay pit, buying pottery.
@@ -3044,6 +3044,8 @@ Three 10-year `--no-districts` runs; histories identical to 10.3, and on/off byt
 - Per start (planner, last month of history.jsonl): 42.7 to 58.9, 38.6 to 42.6, 43.0 to 42.4. Three quarters or more of the gain is one start, so it is not a steady gain.
 - Marks with the fix: total 155.1 of 164 no; no city under 90% no; books +10683 in total but negative in two cities, no; no debt yes.
 - Not measured: houses held for pottery, workshops with clay. Guess: stopping the brickworks while bricks pile up would add to it.
+- Judged again under the new guard 3 (23 December), Mediolanum 09-12, starts 3 to 11, same binary: quality at the end 42.5 to 51.2 (78 to 94% of its start), +8.7 on
+  average, +7.8 without the best start, higher in 9 of 9 (+0.1 to +15.9); books of three years -5,341 to -2,844; runs in debt 1 to 0. KEPT. The other cities are untouched.
 
 ## 10.8 (measuring): why Syracusae and Mediolanum 09-12 lose money (10.3's runs, replayed with yearly books; 6 of 6 histories identical)
 

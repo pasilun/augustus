@@ -93,6 +93,24 @@ def exports(look, floor_months=2):
         out.append(Cand("export floor %s: keep %d (used %d this year)" % (g[1], floor, used), "gating", 0, 0, 3.0,
                         [{"do": "trade", "good": g[1].lower(), "set": "export", "amount": floor}], supplies="money"))
     return out
+def restock(look, treasury, reserve=1500, per_workshop=2):
+    """A good houses use and wait for, its workshops standing for a raw material already set to import: the order's amount (the
+    stock at which buying stops) is raised to `per_workshop` loads a workshop, so each can hold one and take the next."""
+    sup, hou = look("supply"), look("housing").lower()
+    trade, out = None, []
+    for ln in sup.splitlines():
+        g = re.match(r"- (\w+):", ln)
+        w = re.search(r"(\d+) workshops \((\d+) idle for lack of raw material", ln)
+        if not (g and w and int(w[2]) > 0 and "HOUSES USE IT" in ln and re.search(r"supplies of %s" % g[1].lower(), hou)) or treasury <= reserve:
+            continue
+        for raw in re.findall(r"raw (\w+) \(0 producers", ln):
+            trade = trade or look("trade")
+            o = re.search(r"- %s: .*; import up to (\d+)" % raw, trade)
+            want = per_workshop * int(w[1])
+            if o and int(o[1]) < want:
+                out.append(Cand("restock %s: import up to %d, was %s (%s workshops idle)" % (raw.lower(), want, o[1], w[2]), "gating", 0, 0, float(w[2]),
+                                [{"do": "trade", "good": raw.lower(), "set": "import", "amount": want}], supplies="jobs"))
+    return out
 def imports(look, last_net, treasury, reserve=1500):
     """A raw material the land lacks, which a route sells, with workshops idle for lack of it (growth): import 15 loads a year.
     Only when last year's net was above 0 (a bought good bankrupted Lugdunum at -24,524) and the treasury is above `reserve`;
