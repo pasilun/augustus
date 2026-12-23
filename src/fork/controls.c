@@ -19,6 +19,8 @@
 #include "city/health.h"
 #include "building/destruction.h"
 #include "building/granary.h"
+#include "city/map.h"
+#include "map/routing.h"
 #include "scenario/invasion.h"
 #include "city/festival.h"
 #include "city/finance.h"
@@ -427,6 +429,69 @@ void controls_suggest(int type, int x, int y, char *report, size_t size)
 
 #define JOIN_ROAD_REACH 4 // a missing road this short is laid by the build order itself
 
+// ---- The way in: the game removes every house that can no longer be reached from the map's entry point ----
+
+static int in_copy; // running on a throwaway city (a dry run, or the try of one order)
+static unsigned char *had_way; // by building id: a house with its way in before the plan
+static int had_way_size, houses_cut;
+
+static int has_way(const building *b) // the game's own test (building_maintenance_check_rome_access)
+{
+    int x = 0, y = 0;
+    if (map_closest_road_within_radius(b->x, b->y, b->size, 2, &x, &y) &&
+        map_routing_distance(map_grid_offset(x, y))) {
+        return 1;
+    }
+    return map_closest_reachable_road_within_radius(b->x, b->y, b->size, 2, &x, &y);
+}
+
+// Counts the houses that had their way in at the last way_in_note and have lost it; only reads the city.
+static int way_in_lost(void)
+{
+    const map_tile *entry = city_map_entry_point();
+    map_routing_calculate_distances(entry->x, entry->y);
+    int lost = 0;
+    for (int i = 1; i < building_count() && i < had_way_size; i++) {
+        building *b = building_get(i);
+        lost += had_way[i] && b->state == BUILDING_STATE_IN_USE && b->house_size && !has_way(b);
+    }
+    return lost;
+}
+
+static void way_in_note(void)
+{
+    const map_tile *entry = city_map_entry_point();
+    map_routing_calculate_distances(entry->x, entry->y);
+    free(had_way);
+    had_way_size = building_count();
+    had_way = calloc(had_way_size, 1);
+    houses_cut = 0;
+    if (!had_way) {
+        had_way_size = 0;
+    }
+    for (int i = 1; i < had_way_size; i++) {
+        building *b = building_get(i);
+        had_way[i] = b->state == BUILDING_STATE_IN_USE && b->house_size && has_way(b);
+    }
+}
+
+static void refuse_way_in(int houses, char *report, size_t size)
+{
+    append(report, size, "- not built (way in): %d houses would lose their way to the road into the city.\n", houses);
+}
+
+static int places(const char *what) // orders that can put something in the way
+{
+    static const char *list[] = { "build", "drag", "road", "aqueduct", "housing", "wall", "clear", "clear_for",
+        "demolish", "replace_houses" };
+    for (size_t i = 0; i < sizeof(list) / sizeof(list[0]); i++) {
+        if (strcmp(what, list[i]) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static int placed_workers; // the workers the buildings placed since the last reset need (for the dry run)
 
 static void build(const named_type *n, int x, int y, char *report, size_t size)
@@ -831,6 +896,9 @@ static int run_steps(cJSON *steps, char *report, size_t size)
 {
     int treasury = city_finance_treasury(), idle = city_labor_workers_unemployed();
     placed_workers = 0;
+    int was_copy = in_copy;
+    in_copy = 1;
+    way_in_note();
     cJSON *wrap = cJSON_CreateObject();
     cJSON_AddItemToObject(wrap, "orders", steps);
     static char run[8192];
@@ -854,6 +922,7 @@ static int run_steps(cJSON *steps, char *report, size_t size)
         workers > idle ? ": the rest would be taken from other work unless houses are added" : "");
     cJSON_free(text);
     cJSON_Delete(wrap); // the steps with it
+    in_copy = was_copy;
     return k;
 }
 
@@ -981,6 +1050,217 @@ int controls_dry_run(const char *answer, char *report, size_t size)
     return k;
 }
 
+static void do_order(const cJSON *order, char *report, size_t size)
+{
+    const char *what = json_string(order, "do");
+    const char *name = json_string(order, "what");
+    const char *tname = json_string(order, "type");
+    if (!*name && strcmp(what, "drag") != 0) {
+        name = tname; // "type" and "what" both name the building
+    }
+    const cJSON *reach = cJSON_GetObjectItemCaseSensitive(order, "reach");
+    int block = strcmp(what, "clear_for") == 0 || strcmp(what, "demolish") == 0 || strcmp(what, "send_request") == 0 ||
+        strcmp(what, "replace_houses") == 0 ||
+        (strcmp(what, "aqueduct") == 0 && *json_string(order, "from")) ||
+        (strcmp(what, "build") == 0 && (cJSON_IsTrue(reach) || (!*json_string(order, "what") && *tname)));
+    if (block) {
+        plays_order(order, report, size);
+    } else if (strcmp(what, "build") == 0 || strcmp(what, "drag") == 0) {
+        const named_type *n = type_named(name);
+        if (!n && (strcmp(name, "road") == 0 || strcmp(name, "clear_land") == 0 || strcmp(name, "clear") == 0)) {
+            static named_type extra;
+            extra.type = strcmp(name, "road") == 0 ? BUILDING_ROAD : BUILDING_CLEAR_LAND;
+            snprintf(extra.name, sizeof(extra.name), "%s", name);
+            extra.drag = 1;
+            n = &extra;
+        }
+        if (!n) {
+            append(report, size, "- %s: no building called '%s' is allowed here.\n", what, name);
+        } else if (n->drag) {
+            cJSON *o = cJSON_Duplicate(order, 1);
+            if (!cJSON_GetObjectItemCaseSensitive(o, "x1")) { // one tile
+                cJSON_AddNumberToObject(o, "x1", json_int(order, "x", -1));
+                cJSON_AddNumberToObject(o, "y1", json_int(order, "y", -1));
+            }
+            holding_vanilla_drag(n->type, n->name, o, report, size);
+            cJSON_Delete(o);
+        } else {
+            build(n, json_int(order, "x", -1), json_int(order, "y", -1), report, size);
+        }
+    } else if (strcmp(what, "road") == 0 || strcmp(what, "aqueduct") == 0 || strcmp(what, "housing") == 0 ||
+        strcmp(what, "clear") == 0 || strcmp(what, "wall") == 0) {
+        building_type t = strcmp(what, "road") == 0 ? BUILDING_ROAD : strcmp(what, "aqueduct") == 0 ?
+            BUILDING_AQUEDUCT : strcmp(what, "housing") == 0 ? BUILDING_HOUSE_VACANT_LOT :
+            strcmp(what, "wall") == 0 ? BUILDING_WALL : BUILDING_CLEAR_LAND;
+        holding_vanilla_drag(t, what, order, report, size);
+    } else if (strcmp(what, "labour") == 0 || strcmp(what, "priority") == 0) {
+        if (!cJSON_GetObjectItemCaseSensitive(order, "sector")) {
+            cJSON *o = cJSON_Duplicate(order, 1);
+            cJSON_AddStringToObject(o, "sector", name);
+            labour(o, report, size);
+            cJSON_Delete(o);
+        } else {
+            labour(order, report, size);
+        }
+    } else if (strcmp(what, "festival") == 0) {
+        festival(order, report, size);
+    } else if (strcmp(what, "open_route") == 0) {
+        open_route(order, report, size);
+    } else if (strcmp(what, "trade") == 0) {
+        trade(order, report, size);
+    } else if (strcmp(what, "storage") == 0) {
+        storage(order, report, size);
+    } else if (strcmp(what, "switch") == 0) {
+        building *b = building_at(order);
+        const cJSON *on = cJSON_GetObjectItemCaseSensitive(order, "on");
+        if (!b || !model_get_building(b->type)->laborers) {
+            append(report, size, "- switch: no workplace at (%d,%d).\n", json_int(order, "x", -1),
+                json_int(order, "y", -1));
+        } else {
+            building_mothball_set(b, !cJSON_IsTrue(on));
+            char bname[NAME_LENGTH];
+            slug((const char *) lang_get_building_type_string(b->type), bname, sizeof(bname));
+            append(report, size, "- %s at (%d,%d) is now %s.\n", bname, b->x, b->y,
+                b->state == BUILDING_STATE_MOTHBALLED ? "off" : "on");
+        }
+    } else if (strcmp(what, "check") == 0) { // a dry run of a plan: nothing stays built
+        char *t = cJSON_PrintUnformatted(order);
+        static char dry[6144];
+        if (!controls_dry_run(t, dry, sizeof(dry))) {
+            append(report, size, "- check: give the steps as \"plan\":[orders...].\n");
+        } else {
+            append(report, size, "- check (a dry run; nothing was built or spent):\n%s", dry);
+        }
+        cJSON_free(t);
+    } else if (strcmp(what, "salary") == 0 || strcmp(what, "donate") == 0 || strcmp(what, "gift") == 0) {
+        emperor(what, order, report, size);
+    } else if (strcmp(what, "drill") == 0) { // test only (FORK_DRILLS=1): make a crisis happen so the arbiter's answer can be tested
+        if (!getenv("FORK_DRILLS")) {
+            append(report, size, "- drill: only with FORK_DRILLS=1 in the game's environment.\n");
+        } else {
+            const char *kind = json_string(order, "kind");
+            int value = json_int(order, "value", 0);
+            if (strcmp(kind, "god_mood") == 0) {
+                city_god_set_happiness(json_int(order, "god", 0), value);
+                append(report, size, "- drill: god %d mood set to %d.\n", json_int(order, "god", 0), value);
+            } else if (strcmp(kind, "favour") == 0) {
+                city_ratings_change_favor(value - city_rating_favor());
+                append(report, size, "- drill: favour set to %d.\n", city_rating_favor());
+            } else if (strcmp(kind, "treasury") == 0) {
+                city_finance_treasury_add(value);
+                append(report, size, "- drill: treasury changed by %d.\n", value);
+            } else if (strcmp(kind, "caesar_attack") == 0) {
+                city_emperor_force_attack(value ? value : 1);
+                append(report, size, "- drill: Caesar's army of size %d sent.\n", value ? value : 1);
+            } else if (strcmp(kind, "food") == 0) { // empty every granary
+                int taken = 0;
+                for (int i = 1; i < building_count(); i++) {
+                    building *b = building_get(i);
+                    if (b->state == BUILDING_STATE_IN_USE && b->type == BUILDING_GRANARY) {
+                        for (resource_type r = RESOURCE_MIN_FOOD; r < RESOURCE_MAX_FOOD; r++) {
+                            taken += building_granary_try_remove_resource(b, r, 32000);
+                        }
+                    }
+                }
+                append(report, size, "- drill: granaries emptied (%d loads taken).\n", taken);
+            } else if (strcmp(kind, "fire_risk") == 0 || strcmp(kind, "damage_risk") == 0) { // every working building to `value`
+                int n = 0, fire = kind[0] == 'f';
+                for (int i = 1; i < building_count(); i++) {
+                    building *b = building_get(i);
+                    if (b->state == BUILDING_STATE_IN_USE && !b->house_size) {
+                        if (fire) b->fire_risk = value; else b->damage_risk = value;
+                        n++;
+                    }
+                }
+                append(report, size, "- drill: %s of %d buildings set to %d.\n", kind, n, value);
+            } else if (strcmp(kind, "mood") == 0) { // everybody's mood changes by value (a crash breeds crime)
+                city_sentiment_change_happiness(value);
+                append(report, size, "- drill: mood changed by %d.\n", value);
+            } else if (strcmp(kind, "health") == 0) {
+                city_health_set(value);
+                append(report, size, "- drill: city health set to %d.\n", value);
+            } else if (strcmp(kind, "destroy") == 0) { // `count` buildings of building type `type` collapse (a reservoir: water; a house: fewer workers)
+                int type = json_int(order, "type", 0), done = 0;
+                for (int k = 0; k < json_int(order, "count", 1); k++) {
+                    if (building_destroy_first_of_type(type)) done++;
+                }
+                append(report, size, "- drill: %d buildings of type %d collapsed.\n", done, type);
+            } else if (strcmp(kind, "invasion") == 0) { // an enemy army of `value` soldiers now
+                scenario_invasion_start_from_console(INVASION_TYPE_ENEMY_ARMY, value ? value : 20, json_int(order, "point", 0));
+                append(report, size, "- drill: enemy army of %d sent.\n", value ? value : 20);
+            } else {
+                append(report, size, "- drill: kinds are god_mood (god 0-4, value), favour, treasury (change), caesar_attack (size), food, fire_risk, damage_risk (value), mood (change), health (value), destroy (type, count), invasion (value, point).\n");
+            }
+        }
+    } else if (strcmp(what, "tax") == 0 || strcmp(what, "wages") == 0 || strcmp(what, "repair") == 0) {
+        cJSON *one = cJSON_CreateObject();
+        cJSON *list = cJSON_AddArrayToObject(one, "orders");
+        cJSON_AddItemToArray(list, cJSON_Duplicate(order, 1));
+        char *text = cJSON_PrintUnformatted(one);
+        char sub[512];
+        holding_play_execute(text, 0, 0, sub, sizeof(sub));
+        append(report, size, "%s", sub);
+        cJSON_free(text);
+        cJSON_Delete(one);
+    } else {
+        append(report, size, "- \"%s\": not an order.\n", what);
+    }
+}
+
+#ifndef _WIN32
+// A real order is tried first in a child process: the houses it would cut off, or 0.
+static int tried_cut(const cJSON *order)
+{
+    fflush(0);
+    pid_t child = fork();
+    if (child < 0) {
+        return 0;
+    }
+    if (child == 0) {
+        static char scratch[8192];
+        in_copy = 1;
+        way_in_note();
+        do_order(order, scratch, sizeof(scratch));
+        int lost = way_in_lost();
+        fflush(0);
+        _exit(lost > 250 ? 250 : lost);
+    }
+    int status = 0;
+    pid_t done;
+    do {
+        done = waitpid(child, &status, 0);
+    } while (done < 0 && errno == EINTR);
+    return done == child && WIFEXITED(status) ? WEXITSTATUS(status) : 0;
+}
+#endif
+
+static void run_order(const cJSON *order, char *report, size_t size)
+{
+    if (!places(json_string(order, "do"))) {
+        do_order(order, report, size);
+        return;
+    }
+    if (in_copy) { // a dry run: the step stays in the copy, and a step that cuts houses off reads as refused
+        size_t before = strlen(report);
+        do_order(order, report, size);
+        int lost = way_in_lost();
+        if (lost > houses_cut) {
+            report[before] = 0;
+            refuse_way_in(lost - houses_cut, report, size);
+        }
+        houses_cut = lost;
+        return;
+    }
+#ifndef _WIN32
+    int lost = tried_cut(order);
+    if (lost) {
+        refuse_way_in(lost, report, size);
+        return;
+    }
+#endif
+    do_order(order, report, size);
+}
+
 int controls_execute(const char *answer, char *report, size_t size)
 {
     report[0] = 0;
@@ -1000,159 +1280,7 @@ int controls_execute(const char *answer, char *report, size_t size)
             append(report, size, "- orders past the %dth were ignored.\n", MAX_ORDERS);
             break;
         }
-        const char *what = json_string(order, "do");
-        const char *name = json_string(order, "what");
-        const char *tname = json_string(order, "type");
-        if (!*name && strcmp(what, "drag") != 0) {
-            name = tname; // "type" and "what" both name the building
-        }
-        const cJSON *reach = cJSON_GetObjectItemCaseSensitive(order, "reach");
-        int block = strcmp(what, "clear_for") == 0 || strcmp(what, "demolish") == 0 || strcmp(what, "send_request") == 0 ||
-            strcmp(what, "replace_houses") == 0 ||
-            (strcmp(what, "aqueduct") == 0 && *json_string(order, "from")) ||
-            (strcmp(what, "build") == 0 && (cJSON_IsTrue(reach) || (!*json_string(order, "what") && *tname)));
-        if (block) {
-            plays_order(order, report, size);
-        } else if (strcmp(what, "build") == 0 || strcmp(what, "drag") == 0) {
-            const named_type *n = type_named(name);
-            if (!n && (strcmp(name, "road") == 0 || strcmp(name, "clear_land") == 0 || strcmp(name, "clear") == 0)) {
-                static named_type extra;
-                extra.type = strcmp(name, "road") == 0 ? BUILDING_ROAD : BUILDING_CLEAR_LAND;
-                snprintf(extra.name, sizeof(extra.name), "%s", name);
-                extra.drag = 1;
-                n = &extra;
-            }
-            if (!n) {
-                append(report, size, "- %s: no building called '%s' is allowed here.\n", what, name);
-            } else if (n->drag) {
-                cJSON *o = cJSON_Duplicate(order, 1);
-                if (!cJSON_GetObjectItemCaseSensitive(o, "x1")) { // one tile
-                    cJSON_AddNumberToObject(o, "x1", json_int(order, "x", -1));
-                    cJSON_AddNumberToObject(o, "y1", json_int(order, "y", -1));
-                }
-                holding_vanilla_drag(n->type, n->name, o, report, size);
-                cJSON_Delete(o);
-            } else {
-                build(n, json_int(order, "x", -1), json_int(order, "y", -1), report, size);
-            }
-        } else if (strcmp(what, "road") == 0 || strcmp(what, "aqueduct") == 0 || strcmp(what, "housing") == 0 ||
-            strcmp(what, "clear") == 0 || strcmp(what, "wall") == 0) {
-            building_type t = strcmp(what, "road") == 0 ? BUILDING_ROAD : strcmp(what, "aqueduct") == 0 ?
-                BUILDING_AQUEDUCT : strcmp(what, "housing") == 0 ? BUILDING_HOUSE_VACANT_LOT :
-                strcmp(what, "wall") == 0 ? BUILDING_WALL : BUILDING_CLEAR_LAND;
-            holding_vanilla_drag(t, what, order, report, size);
-        } else if (strcmp(what, "labour") == 0 || strcmp(what, "priority") == 0) {
-            if (!cJSON_GetObjectItemCaseSensitive(order, "sector")) {
-                cJSON *o = cJSON_Duplicate(order, 1);
-                cJSON_AddStringToObject(o, "sector", name);
-                labour(o, report, size);
-                cJSON_Delete(o);
-            } else {
-                labour(order, report, size);
-            }
-        } else if (strcmp(what, "festival") == 0) {
-            festival(order, report, size);
-        } else if (strcmp(what, "open_route") == 0) {
-            open_route(order, report, size);
-        } else if (strcmp(what, "trade") == 0) {
-            trade(order, report, size);
-        } else if (strcmp(what, "storage") == 0) {
-            storage(order, report, size);
-        } else if (strcmp(what, "switch") == 0) {
-            building *b = building_at(order);
-            const cJSON *on = cJSON_GetObjectItemCaseSensitive(order, "on");
-            if (!b || !model_get_building(b->type)->laborers) {
-                append(report, size, "- switch: no workplace at (%d,%d).\n", json_int(order, "x", -1),
-                    json_int(order, "y", -1));
-            } else {
-                building_mothball_set(b, !cJSON_IsTrue(on));
-                char bname[NAME_LENGTH];
-                slug((const char *) lang_get_building_type_string(b->type), bname, sizeof(bname));
-                append(report, size, "- %s at (%d,%d) is now %s.\n", bname, b->x, b->y,
-                    b->state == BUILDING_STATE_MOTHBALLED ? "off" : "on");
-            }
-        } else if (strcmp(what, "check") == 0) { // a dry run of a plan: nothing stays built
-            char *t = cJSON_PrintUnformatted(order);
-            static char dry[6144];
-            if (!controls_dry_run(t, dry, sizeof(dry))) {
-                append(report, size, "- check: give the steps as \"plan\":[orders...].\n");
-            } else {
-                append(report, size, "- check (a dry run; nothing was built or spent):\n%s", dry);
-            }
-            cJSON_free(t);
-        } else if (strcmp(what, "salary") == 0 || strcmp(what, "donate") == 0 || strcmp(what, "gift") == 0) {
-            emperor(what, order, report, size);
-        } else if (strcmp(what, "drill") == 0) { // test only (FORK_DRILLS=1): make a crisis happen so the arbiter's answer can be tested
-            if (!getenv("FORK_DRILLS")) {
-                append(report, size, "- drill: only with FORK_DRILLS=1 in the game's environment.\n");
-            } else {
-                const char *kind = json_string(order, "kind");
-                int value = json_int(order, "value", 0);
-                if (strcmp(kind, "god_mood") == 0) {
-                    city_god_set_happiness(json_int(order, "god", 0), value);
-                    append(report, size, "- drill: god %d mood set to %d.\n", json_int(order, "god", 0), value);
-                } else if (strcmp(kind, "favour") == 0) {
-                    city_ratings_change_favor(value - city_rating_favor());
-                    append(report, size, "- drill: favour set to %d.\n", city_rating_favor());
-                } else if (strcmp(kind, "treasury") == 0) {
-                    city_finance_treasury_add(value);
-                    append(report, size, "- drill: treasury changed by %d.\n", value);
-                } else if (strcmp(kind, "caesar_attack") == 0) {
-                    city_emperor_force_attack(value ? value : 1);
-                    append(report, size, "- drill: Caesar's army of size %d sent.\n", value ? value : 1);
-                } else if (strcmp(kind, "food") == 0) { // empty every granary
-                    int taken = 0;
-                    for (int i = 1; i < building_count(); i++) {
-                        building *b = building_get(i);
-                        if (b->state == BUILDING_STATE_IN_USE && b->type == BUILDING_GRANARY) {
-                            for (resource_type r = RESOURCE_MIN_FOOD; r < RESOURCE_MAX_FOOD; r++) {
-                                taken += building_granary_try_remove_resource(b, r, 32000);
-                            }
-                        }
-                    }
-                    append(report, size, "- drill: granaries emptied (%d loads taken).\n", taken);
-                } else if (strcmp(kind, "fire_risk") == 0 || strcmp(kind, "damage_risk") == 0) { // every working building to `value`
-                    int n = 0, fire = kind[0] == 'f';
-                    for (int i = 1; i < building_count(); i++) {
-                        building *b = building_get(i);
-                        if (b->state == BUILDING_STATE_IN_USE && !b->house_size) {
-                            if (fire) b->fire_risk = value; else b->damage_risk = value;
-                            n++;
-                        }
-                    }
-                    append(report, size, "- drill: %s of %d buildings set to %d.\n", kind, n, value);
-                } else if (strcmp(kind, "mood") == 0) { // everybody's mood changes by value (a crash breeds crime)
-                    city_sentiment_change_happiness(value);
-                    append(report, size, "- drill: mood changed by %d.\n", value);
-                } else if (strcmp(kind, "health") == 0) {
-                    city_health_set(value);
-                    append(report, size, "- drill: city health set to %d.\n", value);
-                } else if (strcmp(kind, "destroy") == 0) { // `count` buildings of building type `type` collapse (a reservoir: water; a house: fewer workers)
-                    int type = json_int(order, "type", 0), done = 0;
-                    for (int k = 0; k < json_int(order, "count", 1); k++) {
-                        if (building_destroy_first_of_type(type)) done++;
-                    }
-                    append(report, size, "- drill: %d buildings of type %d collapsed.\n", done, type);
-                } else if (strcmp(kind, "invasion") == 0) { // an enemy army of `value` soldiers now
-                    scenario_invasion_start_from_console(INVASION_TYPE_ENEMY_ARMY, value ? value : 20, json_int(order, "point", 0));
-                    append(report, size, "- drill: enemy army of %d sent.\n", value ? value : 20);
-                } else {
-                    append(report, size, "- drill: kinds are god_mood (god 0-4, value), favour, treasury (change), caesar_attack (size), food, fire_risk, damage_risk (value), mood (change), health (value), destroy (type, count), invasion (value, point).\n");
-                }
-            }
-        } else if (strcmp(what, "tax") == 0 || strcmp(what, "wages") == 0 || strcmp(what, "repair") == 0) {
-            cJSON *one = cJSON_CreateObject();
-            cJSON *list = cJSON_AddArrayToObject(one, "orders");
-            cJSON_AddItemToArray(list, cJSON_Duplicate(order, 1));
-            char *text = cJSON_PrintUnformatted(one);
-            char sub[512];
-            holding_play_execute(text, 0, 0, sub, sizeof(sub));
-            append(report, size, "%s", sub);
-            cJSON_free(text);
-            cJSON_Delete(one);
-        } else {
-            append(report, size, "- \"%s\": not an order.\n", what);
-        }
+        run_order(order, report, size);
     }
     cJSON_Delete(root);
     return k;

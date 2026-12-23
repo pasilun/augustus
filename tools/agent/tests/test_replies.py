@@ -70,5 +70,14 @@ class TAccessRoad(unittest.TestCase):
         self.assertEqual(replies.verdict(road + "- market: 0 of 1 placed near (4,3).\n"), replies.REFUSED)
         self.assertEqual(replies.verdict(road + "- market: 1 of 1 placed near (4,3).\n"), replies.OK)
         self.assertEqual(replies.verdict(road), replies.OK)
+
+class TWayIn(unittest.TestCase):
+    def test_a_plan_that_cuts_houses_off_is_refused(self):
+        line = "- not built (way in): 12 houses would lose their way to the road into the city.\n"
+        self.assertEqual(replies.verdict(line), replies.REFUSED)
+        report = "1. " + line[2:] + "The plan costs 0 Dn of 100 in the treasury and needs 0 workers; 0 are idle now.\n"
+        self.assertEqual([replies.verdict(s) for s in replies.steps(report)], [replies.REFUSED])
+
+
 if __name__ == "__main__":
     unittest.main()
