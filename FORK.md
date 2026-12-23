@@ -3157,6 +3157,7 @@ number from a table copied from c3_model.txt; build plans from the dry run (firs
 - Refusals for "workers": Valentia 165 to 317 a game, Tarsus 149 and 271, Mediolanum0912+4 2, the other five games 0.
 - Temples in Valentia 9 still dip (t80/104 at one of the yearly samples). Before judging: check that the books' fall is not caused by the rule.
 - Judged on unused starts, 51 games a side (four cities, starts 15 to 23; Valentia also 24 to 38). Lost runs: Valentia 19, 22, 34, 36, 37 before, none after; with the trial's 9 and
-  13, 7 to 0. Quality at the end: Valentia 36.6 to 48.6 (starts 15 to 23) and 39.0 to 48.6 (24 to 38), Tarsus 41.7 to 41.4, Mediolanum 09-12 49.7 to 49.6, Syracusae byte-identical.
+  13, 7 to 0. Quality at the end (`bench.numbers`): Valentia 37.1 to 49.0 (starts 15 to 23) and 39.0 to 48.6 (24 to 38), Tarsus 42.1 to 42.1, Mediolanum 09-12 50.0 to 50.0 (92% of its start), Syracusae byte-identical.
   Books of three years: Valentia 6,036 to 10,205, Tarsus -1,843 to -3,123, Mediolanum 09-12 -1,519 to -1,873. Runs in debt 2 to 0. KEPT.
+- Stage 1's marks on these 51 games: no city lost; fewest people at the end 79% of the start (Valentia); every city at 92% of its quality or more. The drills are not run yet.
 - Not explained: why Tarsus' books fall (-1,280; the bar was -1,500 a city on average).
