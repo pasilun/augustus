@@ -24,6 +24,7 @@ was not tested one decision at a time. Try a rule in another city before trustin
 4. **Leave gaps for statues in a block of houses** more than two deep; the middle is bare otherwise.
 5. **Stop at grand insula** when workers are short: 84 people in a grand insula, 40 in a small villa.
 6. **Before clearing or building over land, find the aqueducts.** After it, look at the water one month later. An aqueduct joins a reservoir only at the middle of a side.
+   Since 11.6s the game tries such an order a month ahead and refuses it if it costs people; slower harm still gets through.
 7. **Never play more than two months without looking**, and stop when people fall by 3%.
 8. When workers run out, close what makes nothing (workshops without raw material, spare academies) first.
 

@@ -3280,3 +3280,21 @@ entertainment with about 64,000 Dn unused; Tarsus lacks oil, Mediolanum pottery,
 By hand also used 15,000 Dn of the governor's savings, which the autopilot never touches. The fall was the planner's mistake: clearing trees for a third town cut the main aqueduct, and seven months were then
 played without a look. No save was reloaded. One game: it shows what is possible in this city, not which decision did it. The page of rules is `tools/agent/PLAYBOOK.md`; the run is
 `~/.local/share/c3-runs/play-valentia` (with the scripts that placed the towns).
+
+### 11.6s Try first: orders that clear or tear down are played a month ahead on a copy (23 December)
+
+In the `act` tool (`src/fork/agent.c`, `refused_by_try`), so every player passes through it. A batch or recipe with `demolish`, `clear_for`, `replace_houses`, `clear_land` or `clear_area` runs in a forked copy of
+the game. If something other than trees, shrubs or rubble is gone after, the copy plays a month, beside a copy where nothing was done. More than 3% and more than 20 people fewer: refused, and nothing is done.
+`"force": true` beside `"orders"` (or `act recipe <name> force`) carries it out anyway; `FORK_TRY_FIRST=0` switches the check off; `tryfirst.log` in the run's folder lists each tryout.
+
+| Mark | Result |
+| --- | --- |
+| Aqueduct cut in the hand-played Valentia | Refused: 8,031 people against 9,057; the city untouched |
+| Harmless clearing, and `force` | Go through |
+| Five cities, ten years, with and without | Byte-identical, 11 runs a city |
+| Time (limit +20%) | Valentia +13%, Tarsus +5%, Syracusae +5%, Mediolanum +4%, Lugdunum +3% |
+| Stress test | 120,000 calls, 0 wrong |
+
+**What it doesn't catch.** Harm slower than a month: cutting the road into the third district goes through (0 people after a month, 143 or 1.6% after a year). Harm from the other orders in a batch
+that itself only clears trees. **Known.** No order was refused in the autopilot's games. If its "put back what fell" order were refused, it would ask again every month: harmless, but it would not put that building back.
+Not run: `act` under ASan (the unit tests are), and `selftest.sh` as it stands (no `xvfb-run` here; the same command with a dummy video driver passed 41 checks).
