@@ -2990,3 +2990,28 @@ total            17760>18376   152.9>149.7    +8938  9.3%>4%        -50
 - Districts on (10.1 baseline, `765d9e6f6`, another commit; results byte-identical since, not re-run here): quality 163.8 (no); % of start 100, 131, 167, 83
   (no); books -3056, -736, -1489, -1853, total -7134 (no); runs in debt 1, 0, 0, 0 (yes).
 - Runs: `~/.local/share/c3-runs/10.3-eb611b6fb/` (copy of `/tmp/nm/full-1223-063430`, which a reboot clears), with both baseline files beside it.
+
+## 10.4: what 10.3's runs show (four cities x 3 runs, months 1-120; read only)
+
+| Cause: houses held / declining | Total | Tarsus | Valentia | Syracusae | Med 09-12 |
+|---|---|---|---|---|---|
+| Desirability | 155 / 0.2 | 33 / 0 | 71 / 0.1 | 14 / 0 | 36 / 0 |
+| Pottery | 104 / 1.2 | 0 / 0 | 0 / 0 | 11 / 0 | 92 / 1.2 |
+| Entertainment | 51 / 2.5 | 6 / 0.3 | 32 / 2.1 | 10 / 0 | 1 / 0.1 |
+| Education | 37 / 0 | 13 / 0 | 7 / 0 | 0 / 0 | 17 / 0 |
+| Health | 17 / 0 | 1 / 0 | 3 / 0 | 7 / 0 | 6 / 0 |
+
+- Desirability and pottery are still the two largest. Only the 8 largest groups a month are listed.
+- Med 09-12 quality, average (runs): start 54.2; month 3 51.8; 6 49.5; year ends 1-10: 48.0, 47.6, 50.9, 46.6, 48.4, 49.6, 51.7, 48.4, 42.5, 42.7
+  (year 10 per run 42.7, 40.2, 45.0). Lost mostly in months 1-12 (-6.2) and 85-108 (-9.2). People 6,536 to 6,218, level 8.3 to 6.86.
+- Declining then: pottery (months 4-6: 1.7 houses on average; up to 13 in single bad months), little else listed. Held for pottery: 55 (months 1-3),
+  102 (7-12), about 90 later; desirability 34 to 47.
+- Just before, months 0-8: orders were festivals, a gift, 1-2 markets, wheat farms; collapses in months 1-2 (two runs); treasury 9,676 to about 7,100
+  (month 6), unemployment 15% (month 3). Months 90-104: a gift, festivals, in places a market, library or baths; no collapse after month 83; sickness
+  months 88-92 (not all runs); unemployment 0-7%. Months 105-120: mostly only festivals; sickness 105-114; treasury ends 4,600-6,900.
+- Not measured: which houses lost a level and why, deaths from sickness, pottery made and stored by month. So pottery as the cause of the fall is a
+  guess, and sickness too.
+- Books, advisor's "Last year" lines in `incident-*.txt` (history.jsonl has no imports, and its taxes and wages do not move). First run year against
+  years 7-9 (yearly average): Syracusae wages 1,603 to 2,371, exports 1,080 to 1,780, donated 3,000 to 0, tribute 912 to 268, taxes 1,497 to 1,605.
+  Med 09-12 donated 7,500 to 0, tribute 2,094 to 275, exports 6,000 to 4,125, taxes 10,823 to 9,982, wages 7,678 to 8,165, imports 4,845 to 4,435
+  (first year from 2 runs). Why Med's exports fall is not measured.
