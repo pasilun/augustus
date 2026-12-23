@@ -141,7 +141,8 @@ Two questions, in this order; places and roads stay with the hands; clear limits
 - [ ] 11.5 **Learning instead of rules** (Patrik, 23 December: "we are still building a lot of detail fixes instead of generalizing for a setup that can learn the game"). Replaces choice by
   value. At a big choice the autopilot tries its options in copies of the city that play on for about a year, takes the one that left the city best off, and remembers situation, choice
   and result; that memory grows into the playbook the model reads in stage 3. No new fixes for single problems; workers (11.4) and the way in (11.4b) stay as the safety net.
-  - [ ] a. *Small test, one city, by replaying a start with another choice.* Does the choice matter more than chance? Does the picture after a year foretell the end? If not, drop it here.
+  - [x] a. *Small test.* No: one quarter's choice, judged after 12 or 24 months, does not beat the arbiter at year 10 (-0.35 and +0.12 quality, chance about 0.5; FORK.md "11.5a").
+    b to d wait for Patrik's decision on another form.
   - [ ] b. Do choices made this way beat today's arbiter over ten years, on futures the copies haven't seen? Same bar as guard 3.
   - [ ] c. The copies inside the game, fast enough to use.
   - [ ] d. The memory, tested on cities it hasn't practised on; getting better only where it trained is not learning.

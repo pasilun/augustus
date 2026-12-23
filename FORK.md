@@ -3192,3 +3192,13 @@ place; water, engineers and prefects, food, what earns money (forum, workshops, 
 - Judged on unused starts. Drill, delay 3 / 9 / 15, people after 24 months: before 85 / 94 / 96%, after 99 / 97 / 103% (lowest treasury -413 / -2,039 / -5,397 and -1,244 / -51 / -269).
   Normal games, five cities, starts 15 to 23: quality Tarsus 42.1 to 42.2, Valentia 49.0 to 48.2, Syracusae 13.5 to 13.5, Mediolanum 09-12 50.0 to 50.3, Lugdunum 37.1 to 37.3; books
   -3,123 to -1,494, 10,205 to 10,423, -893 to -1,506, -1,873 to -2,252, 493 to 492; no run lost on either side, one in debt on each. Collapse messages 3.3 to 18.6 a game. KEPT.
+
+### 11.5a Trying options at one choice, looking a year ahead (not taken)
+- Valentia, 153 ten-year games: a start replayed with another purchase in one quarter (arbiter's own, nothing, the best offer refused as "class full", both), 6 points in 3 starts, 4 to 6
+  dice each. Picked on half the dice, measured on the other half, quality at year 10 against the arbiter's own: picked at 12 months -0.35 (standard error about 0.5), at 24 months +0.12.
+  The bar was a gain larger than chance at 3 points or more: not met.
+- Why: options differ beyond chance at 5 of 6 points after 12 months, 3 of 6 after 24, 0 of 6 at year 10; the spread from dice alone grows from 0.1-0.8 to 1.8-3.2. None of 12 yardsticks
+  foretold the end. End differences under about 2.5 quality at one point can't be seen with so few dice.
+- A year's direction (2 points only): +0.94 picked at 12 months, +0.20 at 24; a hint, not proof. Valentia is level at 51 to 53, with 55,000 to 65,000 Dn unused: workers limit it, not money.
+- Cost: 0.23 s of clock per option-year with ten games side by side, so a ten-year game about 2.3 s.
+- Tables and scripts: `~/.local/share/c3-runs/11.5a-learn/`.
