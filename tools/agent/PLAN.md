@@ -157,13 +157,16 @@ Two questions, in this order; places and roads stay with the hands; clear limits
   game's balances instead of guessing them. No fixes come out of it until a and b are reported; defence is left out.
   - [x] a. (done, 300 lines; not yet tested against games) `tools/agent/RULES.md`, at most 300 lines: workers, people moving in and out, food, money, mood, health, gods, what each housing level needs, surroundings. Every rule has its number
     and its source (file:line, or the manual's page); what depends on streets, walkers or chance is marked so. Where the manual and the code differ, the code counts.
-  - [ ] b. *The prediction test.* `tools/agent/predict.py` predicts, from a month's state in a played game, the state 12 months later: people, workers, treasury, housing level. Written on starts 15-19
+  - [x] b. *Missed: no quantity was understood in four of five cities (FORK.md "11.6r b to e").* *The prediction test.* `tools/agent/predict.py` predicts, from a month's state in a played game, the state 12 months later: people, workers, treasury, housing level. Written on starts 15-19
     of the 45 games of 11.4c, tested once on starts 20-23, which are not looked at before. Two simple guesses to beat: "nothing changes" and "last year's change goes on".
     A quantity is *understood* if the rule book's average error is at least 25% under the better simple guess, in at least four of five cities. Reported per quantity, also where it fails.
     What the autopilot built during the year may be given to it (this tests the rules, not foresight); the report says so, and shows the result without it too.
   - [x] c. *Not kept: quality 47.0 to 37.3, up in 1 of 9, one lost run (FORK.md "11.6r").* *Gardens, one trial of a rule.* Does the code say gardens and plazas cost no workers and lift houses that lack surroundings? If yes: a trial in Valentia, then guard 3 on nine unused
     starts there. Not kept: stop, no second try with other settings.
-  - [ ] d. What holds each of the five cities back (Valentia first: it falls in the last years with and without gardens), calculated from the rules a and b showed to hold. Then report to Patrik before any plan is written by a model.
+  - [x] d. *Done from 45 finished games: all five cities are full and never add plots, because the runs use `--no-districts` (FORK.md "11.6r b to e").* What holds each of the five cities back (Valentia first: it falls in the last years with and without gardens), calculated from the rules a and b showed to hold. Then report to Patrik before any plan is written by a model.
+
+  - [x] e. *The planner plays Valentia by hand* (Patrik, 23 December: "yes, play Valentia yourself"). Quality 90.0 at the end against the autopilot's 47.4 from the same start, but it counts as a
+    lost city by our own mark: people fell 42% within a year, by the planner's own mistake. First page of `tools/agent/PLAYBOOK.md`. What comes next waits for Patrik.
 
 - [ ] 11.7 *Report* against the marks, and ten minutes of watching for Patrik. **Stop.**
 

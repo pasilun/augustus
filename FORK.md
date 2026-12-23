@@ -3257,3 +3257,26 @@ What the games do show: Valentia falls late *without* gardens too (starts 65 and
 went first, then religion, with the gods angry and up to 10 buildings a month to put back. The patch and runs: `~/.local/share/c3-runs/11.6r-gardens`.
 `wages_paid` in `history.jsonl` never changes during a game, so it can't be used to count workers.
 
+
+### 11.6r b to e: the prediction test, what holds the cities back, and Valentia played by hand (23 December)
+
+**The prediction test: missed.** No quantity was at least 25% better than the simple guesses in four of five cities. Employed workers were understood in three cities, when told what was built.
+
+**What holds the cities back (45 finished games).** No city adds housing plots in ten years; the runs use `--no-districts`, and all five cities are full. Valentia is short of workers, surroundings and
+entertainment with about 64,000 Dn unused; Tarsus lacks oil, Mediolanum pottery, Lugdunum surroundings, furniture and food, Syracusae surroundings, pottery and baths.
+
+**Valentia by hand, start 15, ten years.** The autopilot ran as usual and the planner gave extra orders between months.
+
+| | By hand | Autopilot alone |
+| --- | --- | --- |
+| Quality, last 12 months | 90.0 | 47.4 |
+| Quality, mean of all months in the history | 71.2 | 50.7 |
+| People at the end | 9,118 | 5,334 |
+| Average house level at the end | 9.93 | 9.24 |
+| Treasury at the end | 25,503 | 57,043 |
+| Largest fall in people | 42% within 12 months: lost, by our mark | not lost |
+| Mission: people (10,000) and prosperity (65) | 9,118 and 48: not won | 5,334 and 59: not won |
+
+By hand also used 15,000 Dn of the governor's savings, which the autopilot never touches. The fall was the planner's mistake: clearing trees for a third town cut the main aqueduct, and seven months were then
+played without a look. No save was reloaded. One game: it shows what is possible in this city, not which decision did it. The page of rules is `tools/agent/PLAYBOOK.md`; the run is
+`~/.local/share/c3-runs/play-valentia` (with the scripts that placed the towns).

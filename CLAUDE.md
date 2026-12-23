@@ -112,7 +112,8 @@ scorecard. No other game development until this works (Patrik). Older notes: `to
 **Now (23 December, evening):** stage 1 of `tools/agent/PLAN.md`. Kept: buildings only if the city can staff them, the way in stays open, what fell is put back (FORK.md "11.4" to "11.4c"); no
 city was lost in the last 45 judged games. The health drill still costs 10 to 17% of the people (mark: under 10%). Defence is out of scope. Learning (Patrik's direction, instead of
 detail fixes) was tried twice and found nothing: single choices looked at a year ahead ("11.5a"), and a search over governing settings in whole games ("11.6b": more quality only with
-more debt). What form learning takes next waits for Patrik; no new detail fixes.
+more debt). The planner then played Valentia by hand: quality 90 against 47, with one self-made
+collapse on the way (`tools/agent/PLAYBOOK.md`, FORK.md "11.6r b to e"). What comes next waits for Patrik; no new detail fixes.
 
 **The plan from here is three stages** (Patrik, 23 December): it doesn't lose a city, it plays a whole game from an empty map, it governs with a model. Stage 1 is open: PLAN.md "Stage 1",
 first unticked item.
