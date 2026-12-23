@@ -109,9 +109,10 @@ and the whole conversation so far. So cost grows with the number of steps and th
 The work: an autopilot without a model (`tools/agent/autopilot.py`) that grows and runs a city like a player. The win criteria are only a
 scorecard. No other game development until this works (Patrik). Older notes: `tools/agent/HISTORY.md` (don't read it by default).
 
-**Now (23 December):** step 10 of `tools/agent/PLAN.md` is closed (FORK.md "10.10"): two fixes kept (clay orders, tax rises), three of four marks met on three starts,
-total quality 157.3 against 164. On nine starts only the debt mark is met (total quality 150.0, Valentia at 89%, books negative in two cities). Valentia dies in one of
-the nine (FORK.md "10.8: Valentia"); without that run it holds 100%, but the other two marks are still missed.
+**Now (23 December, evening):** stage 1 of `tools/agent/PLAN.md`. Kept: buildings only if the city can staff them, the way in stays open, what fell is put back (FORK.md "11.4" to "11.4c"); no
+city was lost in the last 45 judged games. The health drill still costs 10 to 17% of the people (mark: under 10%). Defence is out of scope. Learning (Patrik's direction, instead of
+detail fixes) was tried twice and found nothing: single choices looked at a year ahead ("11.5a"), and a search over governing settings in whole games ("11.6b": more quality only with
+more debt). What form learning takes next waits for Patrik; no new detail fixes.
 
 **The plan from here is three stages** (Patrik, 23 December): it doesn't lose a city, it plays a whole game from an empty map, it governs with a model. Stage 1 is open: PLAN.md "Stage 1",
 first unticked item.
