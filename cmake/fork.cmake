@@ -8,6 +8,7 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/screencheck.c
     ${PROJECT_SOURCE_DIR}/src/fork/simulate.c
     ${PROJECT_SOURCE_DIR}/src/fork/holding_sim.c
+    ${PROJECT_SOURCE_DIR}/src/fork/house_log.c
     ${PROJECT_SOURCE_DIR}/src/fork/holding_play.c
     ${PROJECT_SOURCE_DIR}/src/fork/holding_vanilla.c
     ${PROJECT_SOURCE_DIR}/src/fork/holding_advisors.c

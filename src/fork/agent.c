@@ -8,6 +8,7 @@
 #include "fork/agent_parse.h"
 #include "fork/controls.h"
 #include "fork/holding_sim.h"
+#include "fork/house_log.h"
 #include "fork/plays.h"
 #include "fork/screens.h"
 #include "fork/screens_parse.h"
@@ -786,6 +787,7 @@ static void write_history(int is_start)
     char *text = cJSON_PrintUnformatted(o);
     if (text) {
         append_line("history.jsonl", text);
+        house_log_month(dir, gov_month());
     }
     cJSON_free(text);
     cJSON_Delete(o);

@@ -3015,3 +3015,20 @@ total            17760>18376   152.9>149.7    +8938  9.3%>4%        -50
   years 7-9 (yearly average): Syracusae wages 1,603 to 2,371, exports 1,080 to 1,780, donated 3,000 to 0, tribute 912 to 268, taxes 1,497 to 1,605.
   Med 09-12 donated 7,500 to 0, tribute 2,094 to 275, exports 6,000 to 4,125, taxes 10,823 to 9,982, wages 7,678 to 8,165, imports 4,845 to 4,435
   (first year from 2 runs). Why Med's exports fall is not measured.
+
+## 10.5: why Mediolanum 09-12's quality falls (`FORK_HOUSE_LOG=1` writes `houses.jsonl` in the run's directory; reads only)
+
+Three 10-year `--no-districts` runs; histories identical to 10.3, and on/off byte-identical (2 years). Log quality matches history to 0.1.
+
+| Points, average of 3 runs | months 1-12 | months 85-108 |
+|---|---|---|
+| Level drops, pottery (reason after: 19 or 49) | -7.41 | -23.95 |
+| Level regained by houses that waited for pottery | +0.30 | +11.58 |
+| Other level drops / gains | -0.43 / +0.36 | -1.19 / +0.65 |
+| People at the same level (plague houses) | +1.16 (0) | +5.54 (-0.21) |
+| Merges, splits, new and removed houses | -0.22 | -1.58 |
+| Total (unexplained 0) | -6.24 | -9.16 |
+
+- Cause: pottery. Net of regains -7.1 and -12.4 points, more than each whole fall. Sickness is not it.
+- Month-end averages: 8 of 8 workshops staffed, only 1.7-2.7 hold clay or a batch; 0.2-0.7 loads warehoused; no pottery trade; markets with
+  pottery fell from 5.5 of 17 to 1.8 of 25. Measured: little stock. Guess: too little clay reaches the workshops; clay pits and carts not logged.

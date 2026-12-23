@@ -101,7 +101,7 @@ Each task below is one worker of at most 5 minutes (working rule 5).
 Simplified on 23 December (Patrik): the runs decide what is fixed, not a list made beforehand. At most two fixes, for the biggest gap to the marks. Pottery and
 statues, planned here before, have to earn their place. Gaps after 10.3: Mediolanum 09-12 at 80% of its quality, total 149.7 against 164, books negative in two of four cities.
 
-- [ ] 10.5 *Measuring.* Which houses in Mediolanum 09-12 lose a level, when, and what the game says they lack (it falls in months 1-12 and 85-108; 10.4 could not tell
+- [x] 10.5 *Measuring.* Which houses in Mediolanum 09-12 lose a level, when, and what the game says they lack (it falls in months 1-12 and 85-108; 10.4 could not tell
   why). The answer names one cause with its share of the lost quality, or says that there is none.
 - [ ] 10.6 *Code.* The fix for that cause. Unit test. Trial on that city, before and after. Doesn't move the number: put the code back.
 - [ ] 10.7 *Round.* The verdict on 10.6 (guard 3). Keep or revert. All marks met: go to 10.10.
