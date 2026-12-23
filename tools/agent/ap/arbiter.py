@@ -37,7 +37,7 @@ def choose(cands, ledger, directive):
     """A candidate that brings in more than it costs to run is not held back by a loss year. ledger needs: treasury, unemployed, last_net (None unknown). Returns {'picks': [...], 'rejected': [(name, reason)]}.
     Spending on gating and growth keeps reserve_dn for problems and has to earn back, when the ledger carries `surplus`
     (last year's net, exports included): its running cost must be covered by surplus and earnings, and its price by a year
-    of them, unless the money is idle (still above `cushion`, half a year's spending, after paying). `wage` prices workers."""
+    of them (ledger `payback_years`), unless the money is idle (still above `cushion`, half a year's spending, after paying). `wage` prices workers."""
     d = directive
     money = ledger.get("treasury", 0) - d["reserve_dn"]
     survival_money = ledger.get("treasury", 0)  # survival may spend the reserve
@@ -69,7 +69,7 @@ def choose(cands, ledger, directive):
             if left + earns < 0:
                 rej.append((c.name, "running costs")); continue
             idle = cushion is not None and ledger.get("treasury", 0) - spent - c.cost >= cushion
-            if c.cost > 0 and c.cost > left + earns and not idle:
+            if c.cost > 0 and c.cost > (left + earns) * ledger.get("payback_years", 1) and not idle:
                 rej.append((c.name, "no payback")); continue
             left = max(0, left - max(0, c.cost - earns))
         picks.append(c); used[c.cls] += 1

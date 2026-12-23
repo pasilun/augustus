@@ -5,7 +5,7 @@ budgets are shared), executed pick by pick; decisions.jsonl has every pick and r
 import atexit
 import json, os, re, subprocess, sys, time
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-from . import screens, incidents, ledger, arbiter, directive, hands, replies
+from . import screens, incidents, ledger, arbiter, directive, hands, policy, replies
 PROFILE = {}        # C3_PROFILE=1: what was asked of the game -> [calls, seconds]
 
 
@@ -157,6 +157,13 @@ def load_directive(path):
     except (OSError, ValueError):
         return directive.validate(directive.DEFAULT)
 def run(a):
+    P = policy.load(a.policy)             # a bad policy stops here, before a game is started
+    if a.reserve is None:
+        a.reserve = P["reserve"]
+    os.makedirs(a.dir, exist_ok=True)
+    with open(os.path.join(a.dir, "policy.json"), "w") as f:
+        json.dump(P, f, indent=1)
+    feasts = policy.festival_months(P["festivals_a_year"])
     env = dict(os.environ, FORK_AGENT_DIR=os.path.abspath(a.dir))
     subprocess.run([os.path.join(HERE, "start.sh"), a.save, a.dir], capture_output=True)      # returns when the game is ready
     rat = c3(env, "look", "ratings")
@@ -170,7 +177,7 @@ def run(a):
     log, fixes, led, decl, inc_log = op("autopilot.jsonl"), op("fixes.jsonl"), op("ledger.jsonl"), op("decisions.jsonl"), op("incidents.jsonl")
     built = refused = 0
     tried, tre_hist, tried_safety, tried_chain, tried_crime = set(), [], {}, set(), {}
-    tax_prev = {}
+    tax_prev, homes_tried = {}, set()
     district = {"plan": None, "stage": 0, "taken": set(), "closed": a.no_districts}
     zones = {}          # when farms and an industry block were last built
     pending, stats, banned = [], {}, {}
@@ -179,6 +186,8 @@ def run(a):
     look = lambda *x: c3(env, "look", *x)
     act(env, [{"do": "salary", "rank": 0}])
     DIRECTIVE, dbad = load_directive(a.directive)
+    if not a.directive:
+        DIRECTIVE = policy.into_directive(P, DIRECTIVE)
     json.dump(DIRECTIVE, open(os.path.join(a.dir, "directive.json"), "w"))
 
     def district_log():
@@ -222,6 +231,11 @@ def run(a):
         elif c.key is not None and c.key[0] == "district":
             built += replies.OK in [replies.verdict(x) for x in each]
             hands.district_done(district, each)
+        elif c.key is not None and c.key[0] == "homes":
+            got = [replies.verdict(x) for x in each]
+            built += replies.OK in got
+            if replies.OK in got or replies.MONEY not in got:
+                homes_tried.update(hands.home_tiles(c))
         elif c.key is not None and c.key[0] in ("rebuild", "posts"):
             built += replies.OK in [replies.verdict(x) for x in each]
         elif c.key is not None and c.key[0] == "statues":
@@ -275,7 +289,7 @@ def run(a):
         fav_now = rt["favour"][0] if rt.get("favour") else None
         cands = hands.favour(fav_now, tg.get("Favour", 0), m, last_gift, a.gifts) + hands.labour(lab_t)
         if a.festivals:
-            cands += hands.gods(look("religion"), yearly=(m % 12 == 3), treasury=tre, months_since_limit=DIRECTIVE["festival_months"])
+            cands += hands.gods(look("religion"), yearly=(m % 12 in feasts), treasury=tre, months_since_limit=DIRECTIVE["festival_months"])
         cands += hands.curse(new, tre, look)
         if not a.no_build:
             cands += hands.ruins(look("ruins"), tre)
@@ -306,12 +320,16 @@ def run(a):
             dyn = max(a.reserve, (bk[1] // 2) if bk else 0)
             keep = max(a.reserve, DIRECTIVE["reserve_dn"])          # for problems; the arbiter judges the rest by payback
             can = tre_hist[-1] > keep and (len(tre_hist) < 5 or tre_hist[-1] >= tre_hist[-5] - 300) and (not bk or bk[2] >= -300)
-            budget = 3 if (can and bk and bk[2] > 0 and tre_hist[-1] > dyn + 2000) else a.per_quarter
+            good = can and bk and bk[2] > 0 and tre_hist[-1] > dyn + 2000
+            budget = P["services_a_quarter"] if good else a.per_quarter
+            growth = P["growth_a_quarter"] if good else a.per_quarter
             led_h = ledger.for_arbiter(last_row, tre, DIRECTIVE)
             if un:
                 led_h["unemployed"] = int(un[1])
             led_h["cushion"] = dyn
-            led_h["spare"] = hands.spare_workers(lab_t, led_h.get("unemployed", 0))
+            led_h["spare"] = hands.spare_workers(lab_t, led_h.get("unemployed", 0), P["labour_slack"])
+            led_h["payback_years"] = P["payback_years"]
+            cands += hands.wages(lab_t, P["wages_over_rome"])
             wg = re.search(r"wages (\d+) Dn", lab_t)
             led_h["wage"] = int(wg[1]) if wg else 0
             h = look("housing")
@@ -341,7 +359,8 @@ def run(a):
             if not a.no_build:
                 cands += hands.chains(look, tried_chain)
                 lots = district["plan"]["lots"] if district["plan"] else ()
-                cands = hands.farms(look, zones, q, district["plan"]) + hands.industry(look, zones, q, lots) + cands
+                cands = hands.farms(look, zones, q, district["plan"], P["food_months"]) + hands.industry(look, zones, q, lots, P["jobs_above_unemployment"]) + cands
+                cands += hands.homes(look, lambda: scan_map(env, 0, 162, 40), homes_tried, P["homes_a_quarter"])
                 if a.population:          # first, so the dry run prices it
                     cands = hands.district(look, lambda: scan_map(env, 0, 162, 40), district, hs.get("mood", 0), DIRECTIVE, led_h.get("needs"), q=q,
                                            check=lambda o: c3(env, "act", json.dumps({"orders": [{"do": "check", "plan": o}]}))) + cands
@@ -349,14 +368,15 @@ def run(a):
                 if m % 12 == 9 and a.finance:
                     fin_t = look("finance")
                     cands += hands.tax(fin_t, hs.get("mood", 0), DIRECTIVE["tax_max"], DIRECTIVE["tax_mood_min"], a.old_tax, tax_prev.get("mood"))
+                    cands += hands.tax_cut(fin_t, tre, P["tax_cut_above"])
                     tax_prev["mood"] = hs.get("mood", 0)
                     if not a.no_forum:
                         cands += hands.forum(fin_t, look, lambda: scan_map(env, overlay="tax"))
                 if can:
-                    cands += hands.services(h, tried, banned, q, m, a.ent, district.get("villa_box"))
+                    cands += hands.services(h, tried, banned, q, m, a.ent, district.get("villa_box"), P["people_waiting"])
                     if a.culture:
                         cands += hands.culture(look("ratings"), h, tried, banned, q, m)
-            Dq = dict(DIRECTIVE, reserve_dn=keep, max_picks={**DIRECTIVE["max_picks"], "gating": max(budget, 1) if can else DIRECTIVE["max_picks"]["gating"], "growth": max(budget, 1) if can else DIRECTIVE["max_picks"]["growth"]})
+            Dq = dict(DIRECTIVE, reserve_dn=keep, max_picks={**DIRECTIVE["max_picks"], "gating": max(budget, 1) if can else DIRECTIVE["max_picks"]["gating"], "growth": max(growth, 1) if can else DIRECTIVE["max_picks"]["growth"]})
             arbiter.annotate(cands, lambda o: c3(env, "act", json.dumps({"orders": [{"do": "check", "plan": o}]})))
             remaining = budget
             for rnd in range(12):                  # a refused build want lets the next one try, up to the quarter's budget

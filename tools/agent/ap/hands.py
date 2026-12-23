@@ -405,6 +405,49 @@ def finish(state, plan, reason=""):
     _clear_stage(state)
 
 
+def homes(look, scan, tried, most):
+    """Homes (growth): with under 5% unemployed and room for few more people, up to `most` house lots on free ground beside the
+    old houses and by a road, so their water and markets are near. `tried`: tiles built on or refused before. Off at 0."""
+    if not most:
+        return []
+    pop, lab = look("population"), look("labour")
+    room, pm = re.search(r"room for (\d+) more", pop), re.search(r"(\d+) people in", pop)
+    un, people = re.search(r"(\d+) unemployed \((\d+)%\)", lab), int(pm[1]) if pm else 0
+    if not (room and un and int(un[2]) < 5 and int(room[1]) < max(150, 0.1 * people)):
+        return []
+    grid = scan()
+    near = lambda p, what: sum(grid.get(t, " ") in what for t in land._around(p, 2))
+    free = [p for p, ch in grid.items() if ch in ".," and p not in tried and near(p, land.HOUSES) and near(p, land.ROAD)]
+    lots = sorted(free, key=lambda p: (-near(p, land.HOUSES), p[1], p[0]))[:most]
+    if not lots:
+        return []
+    return [Cand("homes: %d lots (%s%% unemployed, room for %s)" % (len(lots), un[2], room[1]), "growth", 0, 0, 10.0,
+                 [planner._drag("housing", r) for r in planner.rectangles(lots)], key=("homes",),
+                 earns=resident_earns(look("finance"), lab, people) * NEW_PER_LOT * len(lots), supplies="housing")]
+
+
+def home_tiles(c):
+    return [(x, y) for o in c.orders for x in range(o["x1"], o["x2"] + 1) for y in range(o["y1"], o["y2"] + 1)]
+
+
+def wages(labour_text, over):
+    """Wages kept `over` Dn above Rome's (survival, so nothing holds it back); None leaves them alone."""
+    m = re.search(r"wages (\d+) Dn, Rome pays (\d+)", labour_text)
+    want = int(m[2]) + over if m and over is not None else None
+    if want is None or want == int(m[1]):
+        return []
+    return [Cand("wages %s -> %d (Rome pays %s)" % (m[1], want, m[2]), "survival", 0, 0, 1.0, [{"do": "wages", "value": want}], supplies="money")]
+
+
+def tax_cut(finance_text, treasury, above):
+    """After a year without a loss, with more than `above` Dn in the treasury: the tax one lower, not under 3%. None: never."""
+    t, net = re.search(r"tax (\d+)% \(", finance_text), re.search(r"net ([+-]?\d+)\.", finance_text)
+    if above is None or treasury <= above or not (t and net) or int(net[1]) < 0 or int(t[1]) <= 3:
+        return []
+    return [Cand("tax %s -> %d (%d Dn unused)" % (t[1], int(t[1]) - 1, treasury), "survival", 0, 0, 1.0,
+                 [{"do": "tax", "value": int(t[1]) - 1}], supplies="money")]
+
+
 def plots(look, name, max_road=3, min_houses=0, away=(), min_away=6):
     """Plots from `look sites NAME` that fit now, nearest first: (x, y, road, houses, warehouse) with the tiles to the road,
     the houses and a warehouse. `away` are planned house lots, kept `min_away` tiles off."""
@@ -422,8 +465,8 @@ def plots(look, name, max_road=3, min_houses=0, away=(), min_away=6):
 def _reach(name, x, y):
     return {"do": "build", "type": name, "x": x, "y": y, "reach": True}
 FARMS = ("wheat_farm", "vegetable_farm", "fruit_farm", "pig_farm")
-def farms(look, state, q, district_plan=None):
-    """Food: under 3 months in store, or fewer than a year ago, with every farm staffed: two farms on land that takes them, plus a granary for a district
+def farms(look, state, q, district_plan=None, low=3):
+    """Food: under `low` months in store, or fewer than a year ago, with every farm staffed: two farms on land that takes them, plus a granary for a district
     that has none. No months at all is survival; otherwise it needs idle hands. At most once a year."""
     hou = look("housing")
     months = re.search(r"Food: (\d+) months in store", hou)
@@ -436,7 +479,7 @@ def farms(look, state, q, district_plan=None):
         return []
     lab = look("labour")
     staffed = re.search(r"(\d+) farms or wharves \((\d+) fully staffed\)", hou)
-    if (int(months[1]) >= 3 and not falling) or (staffed and int(staffed[2]) < int(staffed[1])):
+    if (int(months[1]) >= low and not falling) or (staffed and int(staffed[2]) < int(staffed[1])):
         return []
     empty = int(months[1]) == 0
     idle = re.search(r"(\d+) unemployed", lab)
@@ -456,8 +499,8 @@ def farms(look, state, q, district_plan=None):
 # a workshop makes about 40/100 of a load a month (resource.c production_per_month); what Rome's partners pay per load
 EXPORT_PRICE = {"Pottery": 140, "Furniture": 150, "Oil": 140, "Wine": 160, "Weapons": 180}
 LOADS_A_YEAR = 4.8
-def industry(look, state, q, lots=()):
-    """Jobs (growth): with unemployment over 10% or people leaving, an industry block away from the houses: the raw producer if
+def industry(look, state, q, lots=(), above=10):
+    """Jobs (growth): with unemployment over `above`% or people leaving, an industry block away from the houses: the raw producer if
     the land has none yet, one or two workshops, a warehouse when none is near, and the export order when a route buys the
     good. Picks a good a route buys first, then one houses use and the city lacks. At most once a year."""
     if q - state.get("industry_q", -99) < 4:
@@ -465,7 +508,7 @@ def industry(look, state, q, lots=()):
     lab, pop = look("labour"), look("population")
     un = re.search(r"(\d+) unemployed \((\d+)%\)", lab)
     mig = re.search(r"Migration (-?\d+)%", pop)
-    if not (un and (int(un[2]) > 10 or (mig and int(mig[1]) < 0))):
+    if not (un and (int(un[2]) > above or (mig and int(mig[1]) < 0))):
         return []
     goods = []
     for ln in look("supply").splitlines():
@@ -546,13 +589,13 @@ def _want(people, key, opts, xys, kind, tried, banned, q, m):
 # what only villas ask for (the game's info-panel texts): wine, or temples to more than one god. An insula district's houses
 # stay grand insulae.
 VILLA_ONLY = re.compile(r"wine|other gods")
-def services(housing_text, tried, banned, q, m, ent=True, villa_box=None):
+def services(housing_text, tried, banned, q, m, ent=True, villa_box=None, waiting=0):
     """What the largest stuck housing groups wait for (gating): temple, baths, school, library, academy, barber, doctor,
     hospital, amphitheater, theater, market, well, fountain from NEEDS; groups that want entertainment get the bundle
     (amphitheater, actor colony, gladiator school, theater). One candidate per group, anchored at its houses. The loop's
-    executor dry-runs each build with `check` first and records it for the two-quarter outcome test."""
+    executor dry-runs each build with `check` first and records it for the two-quarter outcome test. Groups under `waiting` people wait."""
     out = []
-    for g in [g for g in sorted(groups(housing_text), key=lambda g: -g["people"]) if g["xy"]]:
+    for g in [g for g in sorted(groups(housing_text), key=lambda g: -g["people"]) if g["xy"] and g["people"] >= waiting]:
         need = g["need"].lower()
         if WATER_NONE in need:
             continue                       # houses with no water at all are the water hand's (survival)
@@ -599,7 +642,7 @@ def tax(finance_text, mood, tax_max=10, tax_mood_min=65, old_tax=True, prev_mood
     net = re.search(r"net (-?\d+)\.", finance_text)          # only a negative net matches: the sign of a positive one is "+"
     if not (net and int(net[1]) < 0):
         return []
-    top = max(tax_max, 13) if mood >= 80 else tax_max
+    top = max(tax_max, 13) if mood >= 80 and tax_max >= 10 else tax_max
     falling = prev_mood is not None and mood < prev_mood
     if rate >= top or mood < tax_mood_min or falling or not (old_tax or reg >= 90):
         return []
