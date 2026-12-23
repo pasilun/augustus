@@ -19,6 +19,12 @@ const char *controls_menu(void);
 /** Carries out {"orders":[...]}; one line per order in report. Returns the number of orders read. */
 int controls_execute(const char *answer, char *report, size_t size);
 
+/**
+ * The same in a process that is itself a throwaway copy of the city, without a further copy for each order. Returns 1 if
+ * this copy is now just what controls_execute would have made of the city: a single order that cuts no house off.
+ */
+int controls_execute_in_copy(const char *answer, char *report, size_t size);
+
 /** The sites screen: the plots where the game would accept the named building, near cx,cy if has_tile. */
 int controls_sites(const char *what, int has_tile, int cx, int cy, char *buf, size_t size);
 

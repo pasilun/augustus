@@ -28,6 +28,7 @@
 #include "game/settings.h"
 #include "game/time.h"
 #include "map/grid.h"
+#include "map/property.h"
 #include "map/terrain.h"
 
 #include <stdarg.h>
@@ -53,6 +54,7 @@ static int start_year, start_month;
 static int resumed;
 
 static int gov_month(void);
+static cJSON *read_book(const char *file, const char *key);
 static void append_line(const char *file, const char *text);
 
 static void date_line(char *buf, size_t size)
@@ -178,40 +180,54 @@ static void look_one(const char *arg, char *out, size_t size)
 }
 
 #ifndef _WIN32
-static uint64_t mix(uint64_t h, const void *data, size_t n)
+static unsigned int tile_now(int offset)
 {
-    const char *p = data;
-    uint64_t v; // eight bytes at a time: this runs twice for every order that clears
-    for (; n >= sizeof(v); n -= sizeof(v), p += sizeof(v)) {
-        memcpy(&v, p, sizeof(v));
-        h = (h ^ v) * 1099511628211u;
-        h ^= h >> 32;
-    }
-    v = 0;
-    memcpy(&v, p, n);
-    h = (h ^ v) * 1099511628211u;
-    return h ^ h >> 32;
+    return (unsigned int) map_terrain_get(offset) |
+        (map_property_is_plaza_earthquake_or_overgrown_garden(offset) ? AGENT_TILE_PLAZA : 0);
 }
 
-// The land, the buildings and the city's own numbers in one value: the same before and after orders that changed nothing.
-static uint64_t city_print(void)
+enum { AS_ORDERS, AS_ORDERS_FAST, AS_RECIPE };
+enum { LOOSE, LOST, AGAIN };
+
+// Runs the orders, or the recipe, in the copy; LOST if something other than trees, shrubs or rubble is gone after. AGAIN if the
+// fast way did not do what the real orders would (several orders, or one refused for the houses it cuts off).
+static int run_and_compare(const char *arg, int how)
 {
-    uint64_t h = mix(14695981039346656037u, &city_data, sizeof(city_data));
+    static unsigned int land[GRID_SIZE * GRID_SIZE];
+    static char report[8192];
     for (int i = 0; i < GRID_SIZE * GRID_SIZE; i++) {
-        int t = map_terrain_get(i);
-        h = mix(h, &t, sizeof(t));
+        land[i] = tile_now(i);
     }
-    for (int i = 1; i < building_count(); i++) {
+    int n = building_count();
+    int (*stood)[2] = malloc(sizeof(*stood) * (size_t) (n + 1));
+    for (int i = 1; stood && i < n; i++) {
         const building *b = building_get(i);
-        int v[] = { b->type, b->state, b->x, b->y };
-        h = mix(h, v, sizeof(v));
+        stood[i][0] = b->type;
+        stood[i][1] = b->state;
     }
-    return h;
+    int same = 1;
+    if (how == AS_RECIPE) {
+        plays_recipe_run(arg, report, sizeof(report));
+    } else if (how == AS_ORDERS_FAST) {
+        same = controls_execute_in_copy(arg, report, sizeof(report));
+    } else {
+        controls_execute(arg, report, sizeof(report));
+    }
+    int lost = !stood || building_count() < n;
+    for (int i = 0; i < GRID_SIZE * GRID_SIZE && !lost; i++) {
+        lost = agent_tile_lost(land[i], tile_now(i));
+    }
+    for (int i = 1; i < n && !lost; i++) {
+        const building *b = building_get(i);
+        lost = agent_building_lost(stood[i][0], stood[i][1], b->type, b->state);
+    }
+    free(stood);
+    return !same ? AGAIN : lost ? LOST : LOOSE;
 }
 
-// One month in a child process, on its own copy of the city, with the orders (arg) or without (arg 0). Not by save and
+// One month in a child process, on its own copy of the city, with the orders or recipe (arg) or without (arg 0). Not by save and
 // load as in `try`: a load changes how the city goes on (FORK.md "10.1 S6"), the copy leaves this city untouched.
-static pid_t month_ahead(const char *arg, int *from)
+static pid_t month_ahead(const char *arg, int how, int *from)
 {
     int fd[2];
     if (pipe(fd)) {
@@ -234,11 +250,8 @@ static pid_t month_ahead(const char *arg, int *from)
             setting_toggle_monthly_autosave();
         }
         if (arg) {
-            static char report[8192];
-            uint64_t before = city_print();
-            controls_execute(arg, report, sizeof(report));
-            int changed = city_print() != before;
-            if (write(fd[1], &changed, sizeof(changed)) != sizeof(changed) || !changed) {
+            int lost = run_and_compare(arg, how);
+            if (write(fd[1], &lost, sizeof(lost)) != sizeof(lost) || lost != LOST) {
                 _exit(0);
             }
         }
@@ -267,19 +280,24 @@ static void month_ahead_end(pid_t child, int fd)
     }
 }
 
-// Orders that clear or tear down, played a month ahead beside doing nothing. Returns 1 if they are refused.
-static int refused_by_try(const char *arg, char *out, size_t size)
+// Orders or a recipe that clear or tear down, played a month ahead beside doing nothing. Returns 1 if they are refused.
+static int refused_by_try(const char *arg, int recipe, char *out, size_t size)
 {
     const char *setting = getenv("FORK_TRY_FIRST"); // 0 switches it off, to compare games
-    if ((setting && strcmp(setting, "0") == 0) || !agent_orders_need_try(arg)) {
+    if (setting && strcmp(setting, "0") == 0) {
         return 0;
     }
-    int fd, fd_idle, changed = 1, with = 0, without = 0, ok = 0;
-    pid_t child = month_ahead(arg, &fd);
+    int fd, fd_idle, lost = LOST, with = 0, without = 0, ok = 0;
+    pid_t child = month_ahead(arg, recipe ? AS_RECIPE : AS_ORDERS_FAST, &fd);
     if (child > 0) {
-        ok = read_int(fd, &changed);
-        if (ok && changed) {
-            pid_t idle = month_ahead(0, &fd_idle); // beside the other, on its own processor
+        ok = read_int(fd, &lost);
+        if (ok && lost == AGAIN) {
+            month_ahead_end(child, fd);
+            child = month_ahead(arg, AS_ORDERS, &fd);
+            ok = child > 0 && read_int(fd, &lost);
+        }
+        if (ok && lost) {
+            pid_t idle = month_ahead(0, AS_ORDERS, &fd_idle); // beside the other, on its own processor
             ok = read_int(fd, &with);
             if (idle > 0) {
                 ok &= read_int(fd_idle, &without);
@@ -288,11 +306,13 @@ static int refused_by_try(const char *arg, char *out, size_t size)
                 ok = 0;
             }
         }
-        month_ahead_end(child, fd);
+        if (child > 0) {
+            month_ahead_end(child, fd);
+        }
     }
-    int refused = ok && changed && agent_try_refuses(without, with);
-    char line[120];
-    snprintf(line, sizeof(line), "%d\t%s\t%d\t%d", gov_month(), !ok ? "failed" : !changed ? "unchanged" :
+    int refused = ok && lost && agent_try_refuses(without, with);
+    char line[120]; // loose: only trees, shrubs, rubble or nothing at all is gone, so no month was played
+    snprintf(line, sizeof(line), "%d\t%s\t%d\t%d", gov_month(), !ok ? "failed" : !lost ? "loose" :
         refused ? "refused" : "passed", without, with);
     append_line("tryfirst.log", line);
     if (!ok) {
@@ -300,17 +320,30 @@ static int refused_by_try(const char *arg, char *out, size_t size)
     }
     if (refused) {
         add(out, size, "- refused, nothing was done: tried a month ahead on a copy, these orders leave %d people, doing nothing "
-            "leaves %d (%d fewer). Something they clear is needed. To do it anyway: \"force\":true beside \"orders\".\n",
-            with, without, without - with);
+            "leaves %d (%d fewer). Something they clear is needed. To do it anyway: %s.\n",
+            with, without, without - with, recipe ? "act recipe <name> force" : "\"force\":true beside \"orders\"");
     }
     return refused;
 }
 #else
-static int refused_by_try(const char *arg, char *out, size_t size)
+static int refused_by_try(const char *arg, int recipe, char *out, size_t size)
 {
     return 0;
 }
 #endif
+
+static int recipe_needs_try(const char *name)
+{
+    cJSON *book = read_book("recipes.json", "recipes");
+    const cJSON *r;
+    int need = 0;
+    cJSON_ArrayForEach(r, cJSON_GetObjectItem(book, "recipes")) {
+        const cJSON *n = cJSON_GetObjectItem(r, "name");
+        need |= cJSON_IsString(n) && strcmp(n->valuestring, name) == 0 && agent_recipe_needs_try(r);
+    }
+    cJSON_Delete(book);
+    return need;
+}
 
 static void tool_act(const char *arg, char *out, size_t size)
 {
@@ -319,9 +352,19 @@ static void tool_act(const char *arg, char *out, size_t size)
     }
     char report[8192] = "";
     if (strncmp(arg, "recipe", 6) == 0 && (arg[6] == ' ' || !arg[6])) {
-        const char *name = arg + 6;
-        while (*name == ' ') {
-            name++;
+        const char *start = arg + 6;
+        while (*start == ' ') {
+            start++;
+        }
+        char name[200];
+        snprintf(name, sizeof(name), "%s", start);
+        size_t length = strlen(name);
+        int force = length > 6 && strcmp(name + length - 6, " force") == 0;
+        if (force) {
+            name[length - 6] = 0;
+        }
+        if (!force && recipe_needs_try(name) && refused_by_try(name, 1, out, size)) {
+            return;
         }
         if (!plays_recipe_run(name, report, sizeof(report))) {
             add(out, size, "ERROR: no recipe called '%s'. Try: memory search <words>\n", name);
@@ -330,7 +373,7 @@ static void tool_act(const char *arg, char *out, size_t size)
         add(out, size, "%s", report);
         return;
     }
-    if (refused_by_try(arg, out, size)) {
+    if (agent_orders_need_try(arg) && refused_by_try(arg, 0, out, size)) {
         return;
     }
     int n = controls_execute(arg, report, sizeof(report));

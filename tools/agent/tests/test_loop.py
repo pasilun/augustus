@@ -74,6 +74,36 @@ class TLoop(unittest.TestCase):
         picks = [n for x in dec if x["q"] == 0 for n in x["picks"]]
         self.assertTrue(any(n.startswith(("service", "entertainment")) for n in picks), picks)
 
+    def test_a_refusal_by_the_months_tryout_is_not_done_and_does_not_stop_the_run(self):
+        from test_replies import TRY_FIRST
+        acts = []
+        def refusing(city, d):
+            real = fake_game(city, d)
+            def c3(env, *a):
+                if a[:2] == ("look", "ruins"):         # the same ruin every month: its rubble was never cleared
+                    return "Ruins:\n- market at (37,83), 2x2: 40 Dn, 5 workers\n"
+                if a[0] == "act":
+                    o = json.loads(a[1])["orders"][0]
+                    acts.append(o)
+                    if o.get("what") == "clear_land":
+                        return TRY_FIRST
+                    if o.get("what") == "market":
+                        return "- market at (37,83), 2x2: not built: rubble lies there.\n"
+                return real(env, *a)
+            return c3
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "dir.json"); json.dump({}, open(f, "w"))
+            play("Valentia", d, f, game=refusing)      # to the end of the year
+            rows = [json.loads(l) for l in open(os.path.join(d, "fixes.jsonl"))]
+        got = [r["outcome"] for r in rows if str(r["key"]).startswith("put back")]
+        self.assertTrue(got)
+        self.assertTrue(all(g.startswith("- refused, nothing was done") for g in got), got)
+        self.assertFalse(any(o.get("force") for o in acts))
+        clears = sum(o.get("what") == "clear_land" for o in acts)
+        self.assertLessEqual(clears, 12)               # never twice in a month (it does ask again the next month)
+        if os.environ.get("SHOW"):
+            print("clear_land asked %d times in 12 months" % clears)
+
     def test_the_directive_is_reloaded_every_year(self):
         with tempfile.TemporaryDirectory() as d:
             f = os.path.join(d, "dir.json"); json.dump({}, open(f, "w"))

@@ -5,7 +5,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from ap import replies, loop
 OK, NO, MONEY, NONE = replies.OK, replies.REFUSED, replies.MONEY, replies.NONE
 
+TRY_FIRST = ('- refused, nothing was done: tried a month ahead on a copy, these orders leave 8031 people, doing nothing leaves 9057 (1026 fewer). '
+             'Something they clear is needed. To do it anyway: "force":true beside "orders".\n')      # src/fork/agent.c, refused_by_try
 CASES = [
+    (NO, TRY_FIRST),
     (OK, "- built market at (37,83) for 40 Dn.\n"),
     (OK, "- road from (39,84) to the city's roads at (42,84): joined (24 Dn).\n- built market at (39,85) for 40 Dn.\n"),
     (NO, "- market at (39,85), 2x2: not built: a road runs there; it fits at (37,83), (37,84).\n"),

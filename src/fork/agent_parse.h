@@ -70,6 +70,18 @@ void agent_note_use(struct cJSON *note);
 /** True when the answer's "orders" hold one that clears or tears down (so it is tried first), without "force": true. */
 int agent_orders_need_try(const char *answer);
 
+/** True when one of the recipe's steps clears or tears down. */
+int agent_recipe_needs_try(const struct cJSON *recipe);
+
+/** Set beside a tile's TERRAIN_ flags when it is paved or planted by property only (a plaza on a road). */
+#define AGENT_TILE_PLAZA (1u << 30)
+
+/** True when a tile lost more than trees, shrubs or rubble (its TERRAIN_ flags before and after). Unknown flags count. */
+int agent_tile_lost(unsigned int before, unsigned int after);
+
+/** True when a standing building (its type and state before) is gone after. Rubble and burning ruins are not standing. */
+int agent_building_lost(int type_before, int state_before, int type_after, int state_after);
+
 /** True when the orders cost too many people after the tried month: over 20 and over 3% under doing nothing. */
 int agent_try_refuses(int people_without, int people_with);
 

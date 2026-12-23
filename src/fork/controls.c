@@ -1288,3 +1288,10 @@ int controls_execute(const char *answer, char *report, size_t size)
     cJSON_Delete(root);
     return k;
 }
+
+int controls_execute_in_copy(const char *answer, char *report, size_t size)
+{
+    in_copy = 1;
+    way_in_note();
+    return controls_execute(answer, report, size) == 1 && !houses_cut;
+}

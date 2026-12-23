@@ -2,6 +2,8 @@
 
 #include "cJSON/cJSON.h"
 #include "fork/agent_parse.h"
+#include "building/type.h"
+#include "map/terrain.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -121,6 +123,27 @@ void test_agent(void)
     CHECK(!agent_orders_need_try("{\"orders\":[{\"do\":\"drag\",\"what\":\"road\"},{\"do\":\"build\",\"what\":\"well\"}]}"));
     CHECK(!agent_orders_need_try("{\"orders\":[{\"do\":\"check\",\"plan\":[{\"do\":\"demolish\"}]}]}"));
     CHECK(!agent_orders_need_try("not json") && !agent_orders_need_try("") && !agent_orders_need_try(0));
+    cJSON *builds = cJSON_Parse("{\"steps\":[{\"do\":\"build\",\"type\":\"gardens\"}]}");
+    cJSON *tears = cJSON_Parse("{\"steps\":[{\"do\":\"build\",\"type\":\"gardens\"},{\"do\":\"clear_for\"}]}");
+    CHECK(!agent_recipe_needs_try(builds) && agent_recipe_needs_try(tears) && !agent_recipe_needs_try(0));
+    cJSON_Delete(builds);
+    cJSON_Delete(tears);
+    CHECK(!agent_tile_lost(TERRAIN_TREE | TERRAIN_ORIGINALLY_TREE, 0) && !agent_tile_lost(TERRAIN_SHRUB, 0));
+    CHECK(!agent_tile_lost(TERRAIN_RUBBLE, TERRAIN_BUILDING) && !agent_tile_lost(0, TERRAIN_ROAD));
+    CHECK(!agent_tile_lost(TERRAIN_TREE | TERRAIN_RESERVOIR_RANGE, TERRAIN_RESERVOIR_RANGE));
+    CHECK(agent_tile_lost(TERRAIN_BUILDING, 0) && agent_tile_lost(TERRAIN_ROAD, 0) && agent_tile_lost(TERRAIN_GARDEN, 0));
+    CHECK(agent_tile_lost(TERRAIN_AQUEDUCT, 0) && agent_tile_lost(TERRAIN_ROAD | TERRAIN_AQUEDUCT, TERRAIN_ROAD));
+    CHECK(agent_tile_lost(TERRAIN_HIGHWAY_TOP_LEFT | TERRAIN_AQUEDUCT, TERRAIN_HIGHWAY_TOP_LEFT));
+    CHECK(agent_tile_lost(TERRAIN_HIGHWAY_BOTTOM_RIGHT, 0) && agent_tile_lost(TERRAIN_WALL, 0) && agent_tile_lost(TERRAIN_GATEHOUSE, 0));
+    CHECK(agent_tile_lost(TERRAIN_ROAD | AGENT_TILE_PLAZA, TERRAIN_ROAD) && agent_tile_lost(TERRAIN_TREE | TERRAIN_GARDEN, 0));
+    CHECK(agent_tile_lost(TERRAIN_RESERVOIR_RANGE, 0) && agent_tile_lost(TERRAIN_WATER, 0) && agent_tile_lost(1u << 28, 0));
+    CHECK(agent_building_lost(BUILDING_WELL, BUILDING_STATE_IN_USE, BUILDING_WELL, BUILDING_STATE_DELETED_BY_PLAYER));
+    CHECK(agent_building_lost(BUILDING_WELL, BUILDING_STATE_MOTHBALLED, BUILDING_WELL, BUILDING_STATE_UNUSED));
+    CHECK(agent_building_lost(BUILDING_WELL, BUILDING_STATE_CREATED, BUILDING_FOUNTAIN, BUILDING_STATE_CREATED));
+    CHECK(!agent_building_lost(BUILDING_WELL, BUILDING_STATE_IN_USE, BUILDING_WELL, BUILDING_STATE_MOTHBALLED));
+    CHECK(!agent_building_lost(BUILDING_WELL, BUILDING_STATE_RUBBLE, BUILDING_WELL, BUILDING_STATE_DELETED_BY_GAME));
+    CHECK(!agent_building_lost(BUILDING_BURNING_RUIN, BUILDING_STATE_IN_USE, BUILDING_BURNING_RUIN, BUILDING_STATE_DELETED_BY_GAME));
+    CHECK(!agent_building_lost(BUILDING_NONE, BUILDING_STATE_UNUSED, BUILDING_WELL, BUILDING_STATE_CREATED));
     CHECK(agent_try_refuses(1000, 969) && !agent_try_refuses(1000, 970)); // over 3%
     CHECK(agent_try_refuses(100, 79) && !agent_try_refuses(100, 80));     // over 20 people
     CHECK(!agent_try_refuses(1000, 1100) && !agent_try_refuses(0, 0));

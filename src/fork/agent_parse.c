@@ -1,6 +1,8 @@
 #include "fork/agent_parse.h"
 
+#include "building/type.h"
 #include "cJSON/cJSON.h"
+#include "map/terrain.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -476,6 +478,34 @@ int agent_orders_need_try(const char *answer)
     }
     cJSON_Delete(root);
     return need;
+}
+
+int agent_recipe_needs_try(const cJSON *recipe)
+{
+    const cJSON *step;
+    cJSON_ArrayForEach(step, cJSON_GetObjectItem(recipe, "steps")) {
+        if (clears(step)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int agent_tile_lost(unsigned int before, unsigned int after)
+{
+    const unsigned int loose = TERRAIN_TREE | TERRAIN_ORIGINALLY_TREE | TERRAIN_SHRUB | TERRAIN_RUBBLE;
+    return (before & ~after & ~loose) != 0;
+}
+
+static int stands(int type, int state)
+{
+    return type != BUILDING_BURNING_RUIN && (state == BUILDING_STATE_IN_USE || state == BUILDING_STATE_CREATED ||
+        state == BUILDING_STATE_UNDO || state == BUILDING_STATE_MOTHBALLED);
+}
+
+int agent_building_lost(int type_before, int state_before, int type_after, int state_after)
+{
+    return stands(type_before, state_before) && (type_after != type_before || !stands(type_after, state_after));
 }
 
 int agent_try_refuses(int people_without, int people_with)
