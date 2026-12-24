@@ -3364,3 +3364,26 @@ Twelve blind Opus 5.6 governors, one yearly decision each in the same Lugdunum (
 - Javelin forts gained 16 soldiers in the year, legionary forts 5.
 - With the autopilot's building off, soldiers and industry workers are the same to the man.
 - Small: one city, one decision, four governors a letter. The orders cost $4.78 in all at API prices, $0.26 to $0.50 each. Scripts and logs: `~/.local/share/c3-gov/` (`score.py`, `year.sh`, `ysum.py`).
+
+### 11.6w part 1: walls (24 December)
+
+**In the game** (Lugdunum, 12 months, nobody governing, one run each; the raid enters at the west edge near (5,33)):
+
+| People after a year | no raid | 32 raiders | 100 raiders |
+| --- | --- | --- | --- |
+| No wall, 1 fort | 4,616 | 4,016 | 572 |
+| Closed wall in the north-west (276 Dn), 1 fort | not run | 2,441 | 409 |
+| A year later in the game, 1 fort (16 soldiers) | 4,590 | 2,726 | - |
+| A year later in the game, 2 forts (32 soldiers) | 4,461 | 2,568 | - |
+
+- The raiders broke one wall tile and took another way in. The soldiers stayed in their forts and none fell: `controls.c` has no order that moves a legion and the autopilot has none either. **Until there is one, forts and walls only look like defence.** Not tried: towers at a wall, the same raid with the autopilot running.
+- By the code: wall 200 hit points, gatehouse 150, palisade 60, building 10; an enemy first looks for a way round.
+
+**The governors** (six blind Opus 5.6 decisions, the trader of 11.6v; the wall line was added to the menu by the test script, not the game):
+
+| | walls | second fort | where | weapons kept back |
+| --- | --- | --- | --- | --- |
+| D: wall explained, same threat | 0 of 3 | 3 of 3, javelin | south | 0, 4, 4 loads |
+| E: wall explained, threat names the west | 0 of 3 | 3 of 3, legionary | north-west | 6, 16, 8 loads |
+
+One of E also built two towers; five of six tried towers in a dry run, nobody a wall. Cost $2.21, plus $0.33 for six runs that a bug in the test script spoiled (not counted). Logs: `~/.local/share/c3-gov/games/v1` to `v6`, raids in `atk/`.
