@@ -2548,7 +2548,7 @@ Verified: rung 1 (`fork_tests` 420 checks; Python tests 22); bench 18/25 with no
 ## Autopilot plan v5, step 4: hands as candidates (21 December)
 
 Built: `ap/hands.py` (pure sentinels returning arbiter candidates: `labour` priority for a critical sector short of workers, `gods` small festival under mood 40 or under 55 after a year, `crime` prefecture at the worst house >= 5, `health` baths/clinic/hospital beside the largest stuck group on sickness messages, `food` alert) with 6 unit tests, `--hands` in the autopilot (labour and gods monthly, crime and health quarterly; the arbiter picks, `decisions.jsonl` has `hands: true` rows, `fixes.jsonl` kind `hand`). `look scenario` now lists scripted invasions and Caesar's visible requests (C, `src/fork/agent.c`; the first version crashed on unbounded ids, fixed with the totals).
-Finding: none of the five grown saves has a scripted invasion (0 invasions, 9 requests); the only army risk is Caesar's (favour sentinel) and random barbarians, so there is no defence hand yet and the military advisor shows 2 legions, 14 soldiers on Syracusae.
+**Wrong, corrected 24 December: the agent mode had cleared the invasions before they were counted; see "11.6z".** Finding: none of the five grown saves has a scripted invasion (0 invasions, 9 requests); the only army risk is Caesar's (favour sentinel) and random barbarians, so there is no defence hand yet and the military advisor shows 2 legions, 14 soldiers on Syracusae.
 Bench (5 grown saves, 10 years): hands on 17/25 (first version with unchecked crime scan placed 20-40 prefectures per run, then limited to one per 10x10 block per 3 years and only after a crime message), debt in one run (-33 to -50 Dn, Lugdunum/Syracusae); hands off 18. Run-to-run noise is about +-2 (same config gave 16 and 18), so the hands neither help nor hurt measurably on these saves; they stay **off by default** (`--hands`) until a drill or a save shows a threat they answer. Not verified: that a labour priority or the crime/health hands change an outcome (no drill yet; the Valentia fires and collapses are not reduced by the hands: collapse 16-25, fire 23-28 per 10 years either way).
 
 ## Correction and measurement check (21 December)
@@ -3423,7 +3423,22 @@ About 130 saves from 1 to 20 December, opened as copies in the game, nobody play
 | Tarsus | 23 | 2, 0 | 4 of 4 | 5,934 |
 | Valentia | 15 | 6, 0 | 3 of 3 | 5,451 |
 
+**Against what the missions held** (the scripted list read from the loaded save with a debugger, before the agent mode clears it; attacks met counted from the message lists; danger in the game's own words):
+
+| Mission | Danger | Other choice | Attacks met | Largest met, soldiers | His most forts, soldiers, towers seen |
+| --- | --- | --- | --- | --- | --- |
+| Tarentum | slightly dangerous | Capua, peaceful | 2 in 9 years | 9 | 3, 48, 1 |
+| Syracusae | somewhat dangerous | Tarraco, peaceful | 4 in 14 years | 32 | 5, 48, 0 |
+| Mediolanum | very dangerous | Miletus, largely peaceful | 9 in 22 years | 120 | 6, 96, 11 |
+| Lugdunum | peaceful | Carthago, dangerous | 0 in 22 years | none | 2, 32, 0 |
+| Tarsus | largely peaceful | Tingis, dangerous | 6 in 22 years | 16 | 2, 32, 0 |
+| Valentia | fairly peaceful | Lutetia, dangerous | 4 in 18 years | 16 | 6, 80, 0 |
+
+Sizes are the scripted ones; what difficulty made of them on the map was not checked.
+
+- **He arms for the danger** (Lugdunum, with forts but no attack, is the exception). In Syracusae, Mediolanum, Tarsus and Valentia a fort stood before the first attack (year 3). In Tarentum the saves are too far apart to tell. A first reading without the missions called this "few forts, late"; that was wrong.
+- Mediolanum: his soldiers fell 48 to 26, 32 to 17, 96 to 51 and 71 to 25 in the intervals where attacks of 32, 50, 120 and 70 are scripted, and were filled again; people grew from 1,620 to 7,001.
+- **Caesar's calls for soldiers:** Mediolanum year 10, enemy 40, 16 of 61 soldiers away: lost, "too weak". Valentia year 15 to 17, enemy 64, 48 of 53 away: won, favour 73 to 98.
 - Requests from Caesar: every closed one still listed reads "received" or "sent"; none ignored or late. No gift to Caesar in these cities, though 31,690 Dn of personal savings lay unused in Valentia.
-- The only war decision found: Valentia, months 193 to 214, 48 of 53 soldiers sent to a distant battle; 80 soldiers before the result, 49 after, favour 73 to 98.
 - Restarted: Lugdunum (month 76 back to 21), Syracusae (a new game on 3 December), Valentia (month 44 back to 38).
-- **Limits:** the saves say how he builds, not how he fights or treats a rival. Why soldiers fell in number elsewhere (Mediolanum 96 to 51) was not looked into.
+- **Limits:** the saves say how he builds, not how he fights or treats a rival.

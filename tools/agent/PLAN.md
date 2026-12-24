@@ -232,6 +232,7 @@ Two questions, in this order; places and roads stay with the hands; clear limits
   - **The setting** (Patrik, 24 December: "a nice setting for the 'expansion' we are building here - you completed the main campaign - then your play style is analysed - and a new mighty opponent arrives that will push you to play even better"). The campaign stays untouched, so its balance is safe; the rival comes after it.
     - *First version:* the rival in the chat game has read a report on Patrik, made from his saves (RIVAL.md "What the rival has heard of you"; the readings are in FORK.md "11.6z").
     - *For the game later (proposal, not decided):* the game notes a few habits at the end of each mission, since old saves may be gone. The report reaches the player too, as a letter in the message list, so he knows what the rival knows. The rival presses one or two habits, not all, and each can be answered by playing differently; otherwise he feels unfair, not mighty.
+    - *Judge habits against the mission* (Patrik, 24 December): two forts in a quiet province is good sense, not a weakness. The analysis needs, for each mission, the attacks and their size, Caesar's calls for soldiers, and what the player had when they came.
     - *Not known:* whether a rival who knows your habits is more fun than one who doesn't. The first game only gives an impression.
   - For the game later, seen in the code but not tried: battles away from the map with months of marching (`city/military.c`, `scenario/distant_battle.c`) and yearly limits per trade route (`trade_route_set_limit`). Not known: whether a blockade hurts a city run by the autopilot; money taken from one changed nothing.
 - [ ] 11.7 *Report* against the marks, and ten minutes of watching for Patrik. **Stop.**
@@ -266,6 +267,8 @@ Open, for Patrik: how two cities meet in the game (the empire layer and rivals w
 - Growth brings its own jobs: workplaces first while unemployment is high.
 
 ## Known gaps
+
+- **Every autopilot game so far ran without the missions' own invasions** (found 24 December): the agent mode clears them when it loads a save (`simulate.c`, "as in an old city"). So "no city lost" says nothing about attacks. Mediolanum has 18 scripted attacks, up to 120 soldiers. Left so while army control is future work.
 
 (drills that fail, one line each, with the reason)
 
