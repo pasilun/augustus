@@ -3442,3 +3442,20 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
 - Requests from Caesar: every closed one still listed reads "received" or "sent"; none ignored or late. No gift to Caesar in these cities, though 31,690 Dn of personal savings lay unused in Valentia.
 - Restarted: Lugdunum (month 76 back to 21), Syracusae (a new game on 3 December), Valentia (month 44 back to 38).
 - **Limits:** the saves say how he builds, not how he fights or treats a rival.
+
+**Third reading: habits that were not forced (24 December).** Saves with over 1,000 people; the table counts saves, so cities saved often weigh more within their own row only.
+
+| City | Saves with at most 1 month of food | Weapons' share of export income | Lowest favour, then last | Lowest treasury |
+| --- | --- | --- | --- | --- |
+| Tarentum | 3 of 3 | 73% | 48, 56 | 4,912 |
+| Syracusae | 71% | 80% | 42, 42 | -601 |
+| Mediolanum | 92% | 81% | 31, 84 | -1,945 |
+| Lugdunum | 6 of 6 | 88% | 46, 72 | 1,215 |
+| Tarsus | 59% | 53% (marble 42%) | 42, 93 | 2,609 |
+| Valentia | 97% | 0 (pottery 52%) | 44, 98 | 1,385 |
+
+- Export share: goods sold so far that year times the game's price, from the last save of each game year. An estimate: part years, and few saves in Tarentum and Lugdunum.
+- Mediolanum exported weapons in all 24 saves, also with 25 soldiers in six forts; 40 to 100 loads lay in the warehouses. "Used 0": none went to his own soldiers. Whether his fort types needed any was not checked.
+- Empty granaries did not visibly hurt him: only Tarsus lost people with no food in store (4,841 to 4,352), and its mood stayed at 91, so hunger is not shown to be the cause. Tarsus imported wheat in every save.
+- **Not known:** whether other players do the same. There are no other players' saves to compare with; weapons bring the highest price, so many may sell them.
+- Left out as ordinary: closed rings of houses around a court with a fountain, tax of 7 to 10%, wages at or near Rome's, no palaces.

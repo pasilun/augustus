@@ -78,15 +78,13 @@ Take the enemy capital. If both stand after twelve seasons, the side with more o
 
 ## What the rival has heard of you
 
-From Patrik's own saves, 1 to 20 December, judged against what each mission threatened him with (six larger cities; FORK.md "11.6z"). Only what a neighbour could see or hear. He gets this text and nothing else about you:
+From Patrik's own saves, 1 to 20 December (six larger cities; FORK.md "11.6z"). Only habits that were not forced on him, that repeat from city to city and that a rival could use. "Trades early", "defends himself when attacked" and "pays Caesar" were thrown out: they fit nearly anyone who wins these missions (Patrik, 24 December). The rival gets this text and nothing else about you:
 
-> Merchants, veterans and a clerk in Rome tell the same story of the governor of Lugdunum.
-> He opens the roads to trade early, and in the end he trades with nearly everyone.
-> He arms for the danger he sees, no more and no less. In quiet provinces he kept two or three forts, and they were enough for the small bands that came. The first fort stood before the first enemy did.
-> At Mediolanum, one of the most dangerous provinces in the Empire, he was attacked nine times, once by more than a hundred men. He raised six forts and eleven towers, lost about half his soldiers more than once, filled the ranks again, and the city grew all the while.
-> He learns. The first time Caesar called for soldiers he sent too few, and the battle was lost. The next time he sent nearly every man he had, left his own city almost empty, and won.
-> Caesar has never been refused by him, nor kept waiting. He has not been heard to buy favour with gifts.
-> He has never been known to begin a war. How he behaves towards a rival, nobody knows. He has never had one.
+> The governor of Lugdunum is an arms dealer. In five cities out of six, more than half of what he sold abroad was weapons, in three of them four fifths or more. Even at Mediolanum, with the enemy at the gate every other year and his own ranks thin, the carts of swords rolled out to his buyers.
+> His granaries are bare. In city after city, for years on end, there was less than a month or two of grain behind the walls. It has not ruined him yet. Nobody has yet stopped the grain.
+> He lets Rome's goodwill sink for years while he builds, and wins it back in a rush when he needs it.
+> He spends down to the last coin to finish what he has begun. At Mediolanum and Syracusae the treasury fell below nothing.
+> How he behaves towards a rival, nobody knows. He has never had one.
 
 ## Afterwards, three questions to Patrik
 
