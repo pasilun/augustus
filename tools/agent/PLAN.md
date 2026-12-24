@@ -209,7 +209,24 @@ Two questions, in this order; places and roads stay with the hands; clear limits
   - **Marks, fixed now:** (1) a wall ordered in at least 2 of 3 runs of one of the two variants; if not, menu and direction are not the reason. (2) a reader who sees only the orders, not the profile or the answer, names the right profile out of five in at least 9 of 15 (chance is 3). (3) at least 3 of 5 profiles change their main spending or their answer in at least 2 of 3 runs, compared with part 2. Blind as in 11.6v. No new hands for the autopilot.
   - **Part 1, what a wall does (24 December, before any decision; copies of one city, 12 months, nobody governing).** Raiders enter at the west edge near (5,33). People after a year: no raid 4,616; 32 raiders 4,016 without a wall, 2,441 behind a closed wall (276 Dn): they broke one tile in the north and went another way. 100 raiders: 572 and 409. By the code a wall tile is 20 times as tough as a building, and an enemy walks round one with a gap. **Soldiers don't defend either:** with one fort (16) and with two (32) the same raid cost 41% and 42% of the people, and not one soldier fell: they stay in their forts, because neither the governor nor the autopilot has an order that moves a legion. One run each; towers at a wall not tried.
   - *So the menu line promises no safety.* It is added by the test's own `./city menu`, not by the game, until it is shown to matter: "wall: 12 Dn a tile, no workers. An enemy walks round a wall with a gap in it, and has to break one without, which takes about twenty times as long as breaking a building. A wall kills nobody: that takes soldiers or towers." Variant D: that line and letter T. Variant E: that line and letter R, "Pay me tribute, or I attack within two years. My men will come from the west, over the open ground north of your farms, before the second harvest."
-  - *Part 1 done, mark 1 missed:* 0 of 6 ordered a wall, though all six had the menu line on screen; so the missing explanation and direction are not the reason. All six built a second fort. Naming the west moved the defence: 3 of 3 (E) put a legionary fort in the north-west and kept 6 to 16 loads of weapons back, one with two towers; 3 of 3 (D) built a javelin fort in the south. FORK.md "11.6w". **Stopped for Patrik.**
+  - *Part 1 done, mark 1 missed:* 0 of 6 ordered a wall, though all six had the menu line on screen; so the missing explanation and direction are not the reason. All six built a second fort. Naming the west moved the defence: 3 of 3 (E) put a legionary fort in the north-west and kept 6 to 16 loads of weapons back, one with two towers; 3 of 3 (D) built a javelin fort in the south. FORK.md "11.6w". *Parts 2 and 3 are replaced by 11.6x (24 December); the profiles above are kept, letters T and R are parked with the raids.*
+- [ ] 11.6x **A fun opponent or supporter** (Patrik, 24 December: "ensure a governor can act based on external influence in a meaningful way that changes the fate of a city"; no raids and no army control for now; "just plan for what we need to ensure a fun opponent and then how to test it"). *Plan only, nothing built or run. Waits for Patrik.*
+  - **Known (free five- and four-year games, FORK.md "11.6x"):** money from outside changes nothing by itself. Influence has to go through what the governor decides to build. In Valentia yearly decisions took quality to 88 against 47 alone (one game, 11.6t).
+  - **What a fun opponent needs:**
+    1. *He wants something* the player can read: a character and an aim. Have: profile texts, tried only as "proud trader".
+    2. *His city can really go different ways.* Not shown: only "better", never "different".
+    3. *He can answer:* accept, refuse, make a counter-offer. Missing.
+    4. *Deals bind:* a promise has a price, a condition the game can measure and a date; kept or broken, something follows (coin, goods, trade opened or stopped). Missing; whether trade can be stopped or repriced from outside is not checked.
+    5. *He remembers* letters, deals and broken promises from year to year. Missing.
+    6. *He acts on his own:* writes first, asks, offers, complains. Missing.
+    7. *The player sees it:* his letter says why, and the city shows it a year later. Partly: reasons yes, pictures no.
+  - **Influences without raids:** friendship with coin tied to a condition; a purchase with price, amount and date; trade stopped or a dearer price; a rival's boast; a broken promise. No threat of attack: it would be empty.
+  - **Tests, in this order, stop after each. Valentia, four years, a decision a year, about $0.43 a decision:**
+    - *A. Can the city go different ways?* Three governors are told their aim outright: learning and temples, trade, many homes; one run each, beside the unsteered city. 12 decisions, about $5. Mark: each city beats the other three on its own measure by at least 20% (culture rating; exports in Dn; people), and none loses over 25% of its people within 12 months. If missed, letters can't change a fate either: fix that first.
+    - *B. Build the smallest version* of 3, 4 and 5 in the test script, not in the game: answer, deal, memory.
+    - *C. Patrik plays,* about half an hour: he picks a profile and writes the letters himself, one a year; he gets the reply and a before and after picture. About $3. Mark, his to give: did he want to send another letter, and did the answer both surprise him and make sense?
+    - *D. Is it real or luck?* Only if C is fun. The same governor, with no letters, a friend who pays for culture, or a buyer who pays for exports; 3 runs each, 36 decisions, about $15. Mark: all 3 friend cities end with higher culture, and all 3 buyer cities with higher exports, than any city without letters. Then the same letter to 3 profiles, one decision each, 3 runs, 9 decisions, about $4: a reader who sees only orders and replies names the right profile in at least 6 of 9 (chance is 3).
+  - Point 6 comes after C.
 - [ ] 11.7 *Report* against the marks, and ten minutes of watching for Patrik. **Stop.**
 
 ## Stage 2: it plays a whole game [ ]
@@ -250,6 +267,8 @@ Open, for Patrik: how two cities meet in the game (the empire layer and rivals w
 - drill money is inert: Rome's rescue masks debt, so it passes without testing the reserve (same as the old `broke` drill).
 
 ## Ideas, not now
+
+- **Raids and army control** (Patrik, 24 December: future work). Needs an order that moves a legion; until then forts and walls do not save a city and a threat of attack has no fair answer (FORK.md "11.6w", "11.6x").
 
 - Valentia dies in one of nine runs, gods and fires, money in the bank (FORK.md "10.8: Valentia"). Large enough for an item of its own: propose it in the 10.10 report.
 

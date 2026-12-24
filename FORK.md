@@ -3387,3 +3387,25 @@ Twelve blind Opus 5.6 governors, one yearly decision each in the same Lugdunum (
 | E: wall explained, threat names the west | 0 of 3 | 3 of 3, legionary | north-west | 6, 16, 8 loads |
 
 One of E also built two towers; five of six tried towers in a dry run, nobody a wall. Cost $2.21, plus $0.33 for six runs that a bug in the test script spoiled (not counted). Logs: `~/.local/share/c3-gov/games/v1` to `v6`, raids in `atk/`.
+
+### 11.6x What moves a city from outside, without a governor (24 December)
+
+Free games: autopilot, nobody deciding, one run each, the game saved and loaded every year. Raids since parked by Patrik.
+
+| Lugdunum, 5 years | People | Quality | Treasury |
+| --- | --- | --- | --- |
+| nothing | 4,703 | 32.5 | 1,611 |
+| +1,000 / +2,000 Dn a year | 4,738 / 4,650 | 32.5 / 29.5 | 4,287 / 3,978 |
+| -500 / -1,000 Dn a year | 4,715 / 4,674 | 32.3 / 31.8 | 514 / 373 |
+| raid of 32 in year 2 | 4,709 | 32.4 | 1,730 |
+| the same, 4 towers first | 1,396 | 2.6 | -16,756 |
+| raids of 32 in years 2 and 4 | 736 | 0.6 | -4,549 |
+
+| Valentia, 4 years, `--no-districts` | People | Quality | Treasury |
+| --- | --- | --- | --- |
+| nothing | 5,439 | 52.1 | 34,373 |
+| +3,000 / -3,000 Dn a year | 5,439 / 5,439 | 52.1 / 52.1 | 46,373 / 22,373 |
+| raid of 32 / 64 / 100 / 150 in year 2 | 4,601 / 4,160 / 1,787 / 0 | 38.1 / 34.1 / 2.1 / 0 | 33,597 / 27,406 / 11,146 / 1,219 |
+
+- **Money alone changes nothing:** in Valentia the city is the same to the last inhabitant; only the treasury differs. A lever has to work through a decision.
+- The raid results in Lugdunum swing between full recovery and ruin, so single runs there say little. Whether the towers made it worse or it was chance is not known.
