@@ -3409,3 +3409,21 @@ Free games: autopilot, nobody deciding, one run each, the game saved and loaded 
 
 - **Money alone changes nothing:** in Valentia the city is the same to the last inhabitant; only the treasury differs. A lever has to work through a decision.
 - The raid results in Lugdunum swing between full recovery and ruin, so single runs there say little. Whether the towers made it worse or it was chance is not known.
+
+### 11.6z How Patrik plays, read from his saves (24 December)
+
+About 130 saves from 1 to 20 December, opened as copies in the game, nobody playing on (`look ratings`, `advisor military / imperial / finance`, `routes`). Readings and scripts: `~/.local/share/c3-gov/style/`, outside git. Months are counted by the game's "months since a gift" line, which nothing had reset. A save shows when something was *there*, not when it was ordered.
+
+| City | First fort seen by month | Forts, towers at the last save | Trade routes open at the last save | People at the last save |
+| --- | --- | --- | --- | --- |
+| Tarentum | 65 | 3, 1 | 2 of 2 | 2,103 |
+| Syracusae (from 3 December) | 26 | 5, 0 | 2 of 2 | 3,921 |
+| Mediolanum | 28 | 6, 10 | 2 of 2 | 7,001 |
+| Lugdunum | 51 | 1, 0 | 2 of 2 | 4,426 |
+| Tarsus | 23 | 2, 0 | 4 of 4 | 5,934 |
+| Valentia | 15 | 6, 0 | 3 of 3 | 5,451 |
+
+- Requests from Caesar: every closed one still listed reads "received" or "sent"; none ignored or late. No gift to Caesar in these cities, though 31,690 Dn of personal savings lay unused in Valentia.
+- The only war decision found: Valentia, months 193 to 214, 48 of 53 soldiers sent to a distant battle; 80 soldiers before the result, 49 after, favour 73 to 98.
+- Restarted: Lugdunum (month 76 back to 21), Syracusae (a new game on 3 December), Valentia (month 44 back to 38).
+- **Limits:** the saves say how he builds, not how he fights or treats a rival. Why soldiers fell in number elsewhere (Mediolanum 96 to 51) was not looked into.

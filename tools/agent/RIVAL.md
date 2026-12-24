@@ -71,15 +71,29 @@ Take the enemy capital. If both stand after twelve seasons, the side with more o
 ## The rival
 
 - He sees the table and the letters, never your order or your talk with the referee.
+- Before the first letter he has read the report on you below. Nothing in it is an order: he decides what to make of it.
 - His character is drawn in secret from four: the soldier, the proud trader, the plunderer, the bookkeeper (PLAN.md 11.6w). Guess it at the end.
 - He remembers every letter, promise and broken oath.
 - Everybody sees the whole table: coin, cohorts, loyalty.
+
+## What the rival has heard of you
+
+From Patrik's own saves, 1 to 20 December (six larger cities; FORK.md "11.6z"). Only what a neighbour could see or hear. He gets this text and nothing else about you:
+
+> Merchants, veterans and a clerk in Rome tell the same story of the governor of Lugdunum.
+> He opens the roads to trade before almost anything else, and in the end he trades with nearly everyone.
+> He builds his first fort late and is often content with two or three, even when his city has grown large and rich. Once, at Mediolanum, he kept six forts and many towers, so he can arm when he wants to.
+> Caesar has never been refused by him, nor kept waiting. He has not been heard to buy favour with gifts.
+> He seldom marches. But when Caesar called from Valentia, he sent nearly every soldier he had and left his own city almost empty.
+> How he behaves towards a rival, nobody knows. He has never had one.
 
 ## Afterwards, three questions to Patrik
 
 1. Would you play again?
 2. In how many seasons did you hesitate between two orders?
 3. Did a letter, his or yours, change what somebody did?
+
+And one that decides nothing: did he seem to know you, and did it make you play differently?
 
 **It is fun enough to build in the game if** the answers are yes, at least three, and yes.
 
