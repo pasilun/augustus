@@ -2889,12 +2889,56 @@ static void garrison(int men)
     formation_calculate_figures();
 }
 
+// the city around the held place, without a message
+static void picture_of_place(const char *what)
+{
+    window_city_show();
+    city_view_go_to_grid_offset(map_grid_offset(fork_conquest.x + fork_conquest.size / 2, fork_conquest.y + fork_conquest.size / 2));
+    screenshot();
+    printf("{\"picture\":\"%s\"}\n", what);
+}
+
 static void show_and_save(const char *what)
 {
     show_letter();
     screenshot();
     printf("{\"picture\":\"%s\"}\n", what);
     window_city_show();
+}
+
+// one line a day: who stands near the place and which soldiers of the city still count (FORK_ATTACKCHECK_TRACE)
+static void print_day(void)
+{
+    static int last = -1;
+    int day = game_time_total_months() * 16 + game_time_day();
+    if (!getenv("FORK_ATTACKCHECK_TRACE") || day == last) {
+        return;
+    }
+    last = day;
+    int there = 0, groups = 0;
+    static char text[3000];
+    size_t used = 0;
+    *text = 0;
+    for (unsigned int i = 1; i < figure_count(); i++) {
+        const figure *f = figure_get(i);
+        there += f->state == FIGURE_STATE_ALIVE && !figure_is_dead(f) && f->type == FIGURE_ENEMY_CAESAR_LEGIONARY &&
+            fork_conquest_state_distance(f->x, f->y) <= 3;
+    }
+    for (int i = 1; i < formation_count() && used < sizeof(text) - 100; i++) {
+        const formation *m = formation_get(i);
+        int distance = fork_conquest_state_distance(m->x_home, m->y_home);
+        if (m->in_use && m->num_figures > 0 && fork_attack_get_kind(i)) {
+            groups++;
+            int x = 0, y = 0, ordered = fork_attack_get_order(i, &x, &y);
+            used += snprintf(text + used, sizeof(text) - used, " a%d:%dm@%d>%d", i, m->num_figures, distance,
+                ordered ? fork_conquest_state_distance(x, y) : -1);
+        } else if (fork_defence_is_fit(m)) {
+            used += snprintf(text + used, sizeof(text) - used, " D%d:%dm@%d%s,mor%d", i, formation_legion_count_alive_soldiers(i),
+                distance, m->is_at_fort ? "fort" : "out", m->morale);
+        }
+    }
+    printf("{\"day\":%d,\"place\":%d,\"count\":%d,\"attackers\":%d,\"groups\":%d,\"there\":%d,\"who\":\"%s\"}\n", day % 1600, fork_conquest.place, fork_conquest.days,
+        fork_visit_soldiers(), groups, there, text);
 }
 
 // The player's men in his city until it is taken or they go home, by the rules of a duel. @return the days it was held at most
@@ -2906,11 +2950,14 @@ static int conquer(int route, int came, int pictures)
         if (!men || (!fork_conquest_holds() && (men * 3 <= came || game_time_total_months() - start >= 4))) {
             break;
         }
-        if (tick >= 100 && tick % 50 == 0 && !fork_conquest_lead()) {
-            order_all((tick / 800 == 1) != (route == 1) || tick / 800 == 2);
+        if (tick >= 100 && tick % 50 == 0 && tick < 800) {
+            order_all(route == 1); // the first month as the route says, then by the rule
+        } else if (tick >= 800 && tick % 50 == 0) {
+            fork_conquest_lead();
         }
         fork_background_tick();
         window_city_show();
+        print_day();
         if (getenv("FORK_ATTACKCHECK_TRACE") && tick % 400 == 0) {
             print_battle("trace");
         }
@@ -2920,13 +2967,40 @@ static int conquer(int route, int came, int pictures)
             if (days == 1 && first < 0) {
                 first = tick / 50;
                 printf("{\"held_from_day\":%d,\"men\":%d}\n", first, men);
-                if (pictures) {
-                    show_and_save("held");
-                }
+            }
+            if (pictures && days == 10) { // all who are left have come by then
+                picture_of_place("senate held");
+                show_and_save("senate held, with the message");
             }
         }
     }
     return most;
+}
+
+// what the spy names and what the player's list offers, from the same books
+static int print_goods(void)
+{
+    int year = trade_route_get_history_years_stored() ? 1 : 0;
+    for (int route = 1; route < trade_route_count(); route++) {
+        for (int r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+            int sold = trade_route_history_traded(route, r, 1, year), bought = trade_route_history_traded(route, r, 0, year);
+            if (sold > 0 || bought > 0) {
+                printf("{\"route\":%d,\"good\":\"%s\",\"sold\":%d,\"bought\":%d,\"open\":%d}\n", route, (const char *) resource_get_data(r)->text,
+                    sold, bought, trade_route_was_open(route, year));
+            }
+        }
+    }
+    cJSON *root = cJSON_CreateObject();
+    fork_player_trade_write_known(root);
+    char *text = cJSON_PrintUnformatted(root);
+    printf("{\"known\":%s}\n", text);
+    free(text);
+    cJSON_Delete(root);
+    fork_spy_facts facts;
+    fork_spy_look(&facts);
+    printf("{\"spy\":[\"%s\",\"%s\"]}\n", (const char *) resource_get_data(facts.goods[0])->text,
+        (const char *) resource_get_data(facts.goods[1])->text);
+    return 1;
 }
 
 static void conquest_battle(const char *his_save, int attackers, int defenders, int route)
@@ -2960,6 +3034,13 @@ static void live_frame(void)
 static void conquest_ours(int route, int defenders)
 {
     fill_forts();
+    int before_x, before_y, middle_x = 0, middle_y = 0;
+    city_view_get_camera(&before_x, &before_y);
+    printf("{\"camera_at_first\":[%d,%d]}\n", before_x, before_y);
+    fork_defence_middle_of_city(&middle_x, &middle_y); // where a player might be looking
+    city_view_go_to_grid_offset(map_grid_offset(middle_x, middle_y));
+    city_view_get_camera(&before_x, &before_y);
+    city_view_get_camera(&before_x, &before_y);
     for (int i = 1; i < formation_count(); i++) {
         formation_get(i)->empire_service = 1;
     }
@@ -2974,10 +3055,16 @@ static void conquest_ours(int route, int defenders)
     int came = fork_visit_soldiers();
     garrison(defenders);
     conquer(route, came, 1);
+    int camera_x, camera_y, own_x, own_y;
+    city_view_get_camera(&camera_x, &camera_y);
     printf("{\"ours\":{\"came\":%d,\"standing\":%d,\"held\":%d}}\n", came, fork_visit_soldiers(), fork_conquest.days);
     check("the city is held for 16 days", fork_conquest_won(), fork_conquest.days);
     window_city_show();
     fork_visit_on_frame(); // as in the game: the visit ends by itself
+    city_view_get_camera(&own_x, &own_y);
+    check("the view at home is the one he left", own_x == before_x && own_y == before_y, own_x);
+    printf("{\"camera\":{\"before_he_left\":[%d,%d],\"in_his_city\":[%d,%d],\"at_home\":[%d,%d]}}\n", before_x, before_y, camera_x,
+        camera_y, own_x, own_y);
     check("the visit is over and the city taken", !fork_visit_active() && fork_conquest_over(), fork_conquest.taken);
     int letters = 0;
     for (int i = 0; i < city_message_count(); i++) {
@@ -3033,11 +3120,30 @@ static void conquest_ours(int route, int defenders)
     }
 }
 
-// <the player's legions are away><they come home in the middle><save and load in the middle><they defend>
+// the player sends every legion that is home to the place his city is held at, as soon as somebody holds it
+static void march_to_place(void)
+{
+    static int told;
+    for (int i = 1; fork_conquest.days && i < formation_count(); i++) {
+        formation *m = formation_get(i);
+        if (!m->in_use || !m->is_legion || m->in_distant_battle || !m->num_figures) {
+            continue;
+        }
+        if (told < 6) {
+            told++;
+            printf("{\"legion\":%d,\"men\":%d,\"morale\":%d,\"tiles_from_place\":%d,\"count\":%d}\n", i, m->num_figures, m->morale,
+                fork_conquest_state_distance(m->x, m->y), fork_conquest.days);
+        }
+        map_tile tile = { fork_conquest.x - 2, fork_conquest.y - 2, map_grid_offset(fork_conquest.x - 2, fork_conquest.y - 2) };
+        formation_legion_move_to(m, &tile);
+    }
+}
+
+// <the player's legions are away><they come home in the middle: 1 at the end of the month, 2 the day the count begins><save and load in the middle><they defend; after coming home: they march to the senate>
 static void conquest_his(const char *his_save, const char *mode)
 {
     char own[FILE_NAME_MAX] = "before.svx";
-    int away = mode[0] == '1', back = away && mode[1] == '1', saving = away && mode[2] == '1', defending = !away && mode[3] == '1';
+    int away = mode[0] == '1', back = away && mode[1] != '0', saving = away && mode[2] == '1', defending = (!away || back) && mode[3] == '1';
     game_file_write_saved_game("conquest-own.svx");
     game_file_load_saved_game(his_save);
     fill_forts();
@@ -3062,7 +3168,11 @@ static void conquest_his(const char *his_save, const char *mode)
             fork_expedition.months_left = 30;
         }
         if (defending && fork_opponent.phase == FORK_OPPONENT_HERE && tick % 50 == 0) {
-            defend();
+            if (away) {
+                march_to_place();
+            } else {
+                defend();
+            }
         }
         fork_background_tick();
         window_city_show();
@@ -3081,7 +3191,12 @@ static void conquest_his(const char *his_save, const char *mode)
             if (most == 1) {
                 show_and_save("held");
             }
-            if (back && fork_expedition.phase) { // home with the end of this month
+            if (mode[1] == '2' && fork_expedition.phase) { // home the same day
+                fork_expedition.phase = FORK_EXPEDITION_HOMEWARD;
+                fork_expedition.months_left = 1;
+                fork_expedition_on_month_end();
+                printf("{\"home_at_once\":%d}\n", !fork_expedition.phase);
+            } else if (back && fork_expedition.phase) { // home with the end of this month
                 fork_expedition.phase = FORK_EXPEDITION_HOMEWARD;
                 fork_expedition.months_left = 1;
             }
@@ -3118,12 +3233,14 @@ static void conquest_his(const char *his_save, const char *mode)
         city_population());
 }
 
-// FORK_ATTACKCHECK_CONQUEST=ours,<route>,<defenders or -1> | his,<4 digits, see conquest_his> | battle,<attackers>,<defenders or -1>,<route> (11.6z l)
+// FORK_ATTACKCHECK_CONQUEST=goods | ours,<route>,<defenders or -1> | his,<4 digits, see conquest_his> | battle,<attackers>,<defenders or -1>,<route> (11.6z l)
 static void check_conquest(const char *his_save, const char *mode)
 {
     int attackers = 48, defenders = -1, route = 0;
     check("the opponent is on in features.json", fork_features.opponent, 0);
-    if (sscanf(mode, "ours,%d,%d", &route, &defenders) == 2) {
+    if (!strcmp(mode, "goods")) {
+        fork_visit_quietly(0, print_goods);
+    } else if (sscanf(mode, "ours,%d,%d", &route, &defenders) == 2) {
         conquest_ours(route, defenders);
     } else if (!strncmp(mode, "his,", 4) && strlen(mode) == 8) {
         conquest_his(his_save, mode + 4);

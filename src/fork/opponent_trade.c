@@ -175,17 +175,21 @@ int fork_opponent_trade_options(fork_opponent_trade_option *options, int max)
     return may_move() ? list_options(options, max, fork_opponent_trade_price_factor()) : 0;
 }
 
+// what the city sold there last year, in Dn; this year if there is no last one
+static int earned_with(const empire_city *city, int resource)
+{
+    int year = trade_route_get_history_years_stored() ? 1 : 0;
+    return city->buys_resource[resource] && trade_route_was_open(city->route_id, year) ?
+        trade_route_history_traded(city->route_id, resource, 1, year) * trade_price_sell(resource, !city->is_sea_trade) : 0;
+}
+
 int fork_opponent_trade_best_export(int *route_id, int *resource)
 {
-    int most = 0, year = trade_route_get_history_years_stored() ? 1 : 0;
+    int most = 0;
     for (int route = 1; route < trade_route_count(); route++) {
         const empire_city *city = city_of(route);
-        if (!city || !trade_route_was_open(route, year)) {
-            continue;
-        }
-        for (int r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
-            int earned = city->buys_resource[r] ? trade_route_history_traded(route, r, 1, year) *
-                trade_price_sell(r, !city->is_sea_trade) : 0;
+        for (int r = RESOURCE_MIN; city && r < RESOURCE_MAX; r++) {
+            int earned = earned_with(city, r);
             if (earned > most) {
                 most = earned;
                 *route_id = route;
@@ -246,11 +250,17 @@ int fork_player_trade_months_left(void)
     return fork_player_trade.move.kind ? fork_player_trade.move.notice + fork_player_trade.move.months_left : 0;
 }
 
-static int dearer(const void *a, const void *b)
+typedef struct {
+    fork_opponent_trade_option move;
+    int earned; // with this good there last year; 0 for a blockade
+} known_option;
+
+static int more_worth(const void *a, const void *b)
 {
-    const fork_opponent_trade_option *first = a, *second = b;
-    int by_price = second->price - first->price;
-    return by_price ? by_price : first->route_id != second->route_id ? first->route_id - second->route_id :
+    const known_option *one = a, *other = b;
+    const fork_opponent_trade_option *first = &one->move, *second = &other->move;
+    int by_earned = other->earned - one->earned, by_price = second->price - first->price;
+    return by_earned ? by_earned : by_price ? by_price : first->route_id != second->route_id ? first->route_id - second->route_id :
         first->resource - second->resource;
 }
 
@@ -263,20 +273,20 @@ static void small_letters(char *text)
 
 void fork_player_trade_write_known(cJSON *root)
 {
-    static fork_opponent_trade_option options[200];
-    int count = list_options(options, 200, 1), blockades = 0, left[3] = { 0 };
-    qsort(options, count, sizeof(options[0]), dearer);
-    int route = 0, resource = 0;
-    fork_opponent_trade_best_export(&route, &resource);
-    for (int i = 0; i < count; i++) {
-        blockades += options[i].kind == FORK_OPPONENT_TRADE_BLOCKADE;
-        if (route && options[i].route_id == route && options[i].resource == resource) { // what he sells most comes first
-            fork_opponent_trade_option best = options[i];
-            memmove(options + 1, options, i * sizeof(options[0]));
-            options[0] = best;
+    static fork_opponent_trade_option found[200];
+    static known_option options[200];
+    int all = list_options(found, 200, 1), count = 0, blockades = 0, left[3] = { 0 }, route, resource;
+    int sells = fork_opponent_trade_best_export(&route, &resource) > 0;
+    for (int i = 0; i < all; i++) {
+        int blockade = found[i].kind == FORK_OPPONENT_TRADE_BLOCKADE;
+        int earned = blockade ? 0 : earned_with(city_of(found[i].route_id), found[i].resource);
+        if (blockade || earned > 0 || !sells) { // half of a good he doesn't sell hurts nobody
+            options[count++] = (known_option) { found[i], earned };
+            blockades += blockade;
         }
     }
-    // then the dearest: two routes and four goods, or more of one if there are fewer of the other
+    qsort(options, count, sizeof(options[0]), more_worth);
+    // the four goods he earns most with and the two dearest routes, or more of one if there are fewer of the other
     left[FORK_OPPONENT_TRADE_BLOCKADE] = blockades < 2 ? blockades : 2;
     left[FORK_OPPONENT_TRADE_SQUEEZE] = FORK_PLAYER_TRADE_CHOICES - left[FORK_OPPONENT_TRADE_BLOCKADE];
     if (count - blockades < left[FORK_OPPONENT_TRADE_SQUEEZE]) {
@@ -285,19 +295,19 @@ void fork_player_trade_write_known(cJSON *root)
     cJSON *trades = cJSON_AddArrayToObject(root, "trades"), *routes = cJSON_AddArrayToObject(root, "routes");
     for (int kind = FORK_OPPONENT_TRADE_SQUEEZE; kind <= FORK_OPPONENT_TRADE_BLOCKADE; kind++) {
         for (int i = 0; i < count; i++) {
-            if (options[i].kind != kind || left[kind]-- <= 0) {
+            if (options[i].move.kind != kind || left[kind]-- <= 0) {
                 continue;
             }
             char good[FORK_TRADE_NAME] = "";
             if (kind == FORK_OPPONENT_TRADE_SQUEEZE) {
-                encoding_to_utf8(resource_get_data(options[i].resource)->text, good, sizeof(good), 0);
+                encoding_to_utf8(resource_get_data(options[i].move.resource)->text, good, sizeof(good), 0);
                 small_letters(good);
             }
             cJSON *trade = cJSON_CreateObject();
             cJSON_AddNumberToObject(trade, "kind", kind);
-            cJSON_AddNumberToObject(trade, "route", options[i].route_id);
-            cJSON_AddNumberToObject(trade, "resource", options[i].resource);
-            cJSON_AddNumberToObject(trade, "price", options[i].price);
+            cJSON_AddNumberToObject(trade, "route", options[i].move.route_id);
+            cJSON_AddNumberToObject(trade, "resource", options[i].move.resource);
+            cJSON_AddNumberToObject(trade, "price", options[i].move.price);
             cJSON_AddStringToObject(trade, "good", good);
             cJSON_AddItemToArray(trades, trade);
         }

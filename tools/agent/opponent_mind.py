@@ -18,12 +18,19 @@ MOVE_FIELDS = ("kind", "city", "good", "route", "resource", "price", "months")
 
 SYSTEM = "You are the governor of a Roman city in a game, a proud trader, slow to trust. You decide as this governor would, from " \
     "what is in front of you and nothing else. You answer with one JSON object and no other text."
-RULES = """HOW THINGS ARE
-- Beyond the border lies a rival's city with a governor of its own. He can send legions and spies to you, as you can to him.
-- Legions you send arrive after some months and fight there; what is left of them comes home. They are missing at home meanwhile. The fallen are replaced by new recruits, one at a time, over months.
-- A trade city takes money to buy and sell only half of one good with the rival for 12 months (squeeze), or to stop all trade with him for 6 months (blockade). It begins two months later, and he is told.
+# The same words for both governors; duel.py uses them too.
+RULES = """THE GOAL
+Two governors, one province. Whoever takes the other's city wins: his men must hold the ground at its senate for 16 days with too few defenders there to stop them. The loser's governorship is over. Until then both cities live on.
+
+HOW THINGS ARE
+- A day counts when at least 8 attackers stand within 3 tiles of the senate and the soldiers of the city who are fit to fight within 12 tiles of it are fewer than a quarter of them. If the defenders there are at least as many as the attackers, the count starts anew. In a city without a senate it is the forum nearest the middle that still stands, else the middle of the houses.
+- Towers don't count as defenders. Soldiers who are away, or stand in a fort far from the senate, don't defend it. Soldiers with low morale are not fit to fight.
+- Beyond the border lies the rival's city. He can send legions and spies to you, as you can to him, and he is under the same rules.
+- Legions you send arrive after some months and fight there; what is left of them comes home, which takes as long again. Unless they hold the senate, they turn back after a few months or when two thirds have fallen. They are missing at home meanwhile. The fallen are replaced by new recruits slowly, one at a time, over months.
+- A trade city takes money to buy and sell only half of one good with the rival for 12 months (squeeze), or to stop all trade with him for 6 months (blockade). It begins two months later, and he is told. The price goes by what that trade is worth, at least 500 Dn, and doubles with each such move of yours in the last 36 months; only one can run at a time. He can do the same to you.
 - A spy costs money and tells you what is really in the rival's city. One in four is caught, and then the rival knows who sent him.
 - Your steward runs your city's daily business."""
+SOLDIERS_SEEN = re.compile(r"stands? (not one|one|\d+) soldiers? ready to fight|stands (not one) soldier\.")   # fork/spy.c, for both sides
 
 
 def clean(text, length=1500):
@@ -123,6 +130,21 @@ def own_city(screens, date, small):
     return "\n\n".join(screen(n, 45) for n in SCREENS)
 
 
+def soldiers_seen(text):
+    """How many soldiers a spy's report found at home, None if the text is no such report."""
+    m = SOLDIERS_SEEN.search(clean(text))
+    return {"not one": 0, "one": 1}.get(m[1] or m[2]) if m and not (m[1] or "").isdigit() else int(m[1]) if m else None
+
+
+def spied_text(state, view):
+    s = state.get("spied")
+    if not s:
+        return ""
+    ago = view["at"] - s["at"]
+    return "\nSoldiers at home in the rival's city, by your last spy's report: %d. That news is %s old." % (
+        s["men"], "less than a month" if ago < 1 else "1 month" if ago == 1 else "%d months" % ago)
+
+
 def past_text(past):
     return "\n".join("- %s: %s. %s" % (p["date"], p["what"], p["result"]) for p in past[-12:]) or "(none)"
 
@@ -153,7 +175,7 @@ OPEN TO YOU NOW
 %s
 
 Answer with {"move": number, "legions": [numbers, only for an attack], "reason": "one sentence", "notes": "your own notes for next time, at most %d words; they replace the old ones"}""" % (
-        view["date"], rules, own_city(screens, view["date"], True), view["neighbour"] or "(nothing)",
+        view["date"], rules, own_city(screens, view["date"], True), (view["neighbour"] or "(nothing)") + spied_text(state, view),
         "\n".join("- " + event_text(e) for e in events) or "(none)", state["notes"] or "(none yet)", past_text(state["past"]), moves,
         NOTE_WORDS)
 
@@ -315,7 +337,7 @@ class Claude:
 
 class Fake:
     """For tests: moves drawn by a seeded random, after one of each kind in the setting fake_order. The settings fake_seed, fake_cost, fake_late (seconds), fake_broken and fake_dead
-    (shares of the calls) make trouble."""
+    (shares of the calls) and fake_limit (no answer after so many calls) make trouble."""
     name = "fake"
 
     def __init__(self, settings):
@@ -325,6 +347,9 @@ class Fake:
         time.sleep(self.s.get("fake_late", 0))
         cost = self.s.get("fake_cost", 0)
         x = self.r.random()
+        self.calls = getattr(self, "calls", 0) + 1
+        if self.calls > self.s.get("fake_limit", 1e9):
+            return {"error": "usage limit reached (fake)", "cost": 0}
         if x < self.s.get("fake_dead", 0):
             return {"error": "not reachable (fake)", "cost": 0}
         if x < self.s.get("fake_dead", 0) + self.s.get("fake_broken", 0):
@@ -334,6 +359,7 @@ class Fake:
             d.update(aim="drawn by lot", settings={"reserve_dn": self.r.randrange(1000, 5000)},
                      orders=[{"do": "labour", "sector": "Military", "priority": self.r.randrange(1, 4)}])
         else:
+            moves = [m for m in moves if m["kind"] not in self.s.get("fake_never", [])]
             m = self.r.choice([None] + moves)
             if self.s.get("fake_quiet") and self.r.random() < self.s["fake_quiet"]:     # share of the questions without a move
                 m = None
@@ -352,7 +378,7 @@ class Fake:
 
 
 NEW_STATE = {"notes": "", "past": [], "quarter": None, "year": None, "event_month": None, "event_seen": 0, "news": [], "order": 0,
-             "waiting": None, "settings": {}, "plan": None, "plan_result": "", "treasury": None, "screens": {}, "played": 0, "queue": []}
+             "waiting": None, "settings": {}, "plan": None, "plan_result": "", "treasury": None, "screens": {}, "played": 0, "queue": [], "spied": None}
 
 
 class Mind:
@@ -488,6 +514,9 @@ class Mind:
     def happened(self, e):
         st = self.state
         st["news"] = (st["news"] + [e])[-12:]
+        men = soldiers_seen(e.get("text", ""))
+        if men is not None and self.view:
+            st["spied"] = {"men": men, "at": self.view["at"]}
         if e["kind"] in self.s["events"] and self.view and st["event_month"] != self.view["at"] and "small" not in self.state["queue"]:
             st["event_month"] = self.view["at"]
             self.state["queue"].append("small")
@@ -549,7 +578,7 @@ class Mind:
                 wrong = str(e)
         with open(os.path.join(self.own, "mind.jsonl"), "a") as f:
             f.write(json.dumps({"time": time.strftime("%F %T"), "date": call["date"], "month": call["month"], "kind": kind,
-                                "second": call["second"], "model": self.model.name, "seconds": call["seconds"], **a, "wrong": wrong,
+                                "second": call["second"], "model": self.s["model"] if self.model.name == "claude" else self.model.name, "seconds": call["seconds"], **a, "wrong": wrong,
                                 "used": d, "question": call["text"]}) + "\n")
         self.look()                         # months may have passed meanwhile
         if wrong:

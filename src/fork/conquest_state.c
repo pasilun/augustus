@@ -61,10 +61,15 @@ void fork_conquest_state_let_go(void)
     fork_conquest.told_month = -1;
 }
 
-int fork_conquest_state_day(int attackers_there, int defenders_fit)
+int fork_conquest_state_too_few(int attackers, int defenders)
 {
-    if (attackers_there <= 0 || defenders_fit > 0) {
-        fork_conquest.days = 0;
+    return defenders * 4 < attackers;
+}
+
+int fork_conquest_state_day(int attackers_there, int defenders_near)
+{
+    if (attackers_there < FORK_CONQUEST_MEN || !fork_conquest_state_too_few(attackers_there, defenders_near)) {
+        fork_conquest.days = defenders_near >= attackers_there ? 0 : fork_conquest.days;
         return 0;
     }
     fork_conquest.days++;

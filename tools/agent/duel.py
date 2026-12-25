@@ -2,6 +2,7 @@
 """duel.py: a long test game without a human, model against model (FORK.md "11.6z k7").
   duel.py PLAYER.svx OPPONENT.svx --years N --out DIR [--mind claude|fake] [--seed N] [--max-usd X]
   duel.py --again --years N --out DIR [--mind ...] [--max-usd X]     goes on from the last checkpoint (one every three months)
+  --mind-player MODEL, --mind-opponent MODEL: the model in each chair. Exit code 3: a model didn't answer, the game is paused
   duel.py --sum DIR                                                 the summary
 The player's city is played by the autopilot in the background game with FORK_DUEL set, a month at a time; his own model may send
 legions, call them home, hurt the opponent's trade or send a spy. The opponent is opponent.py follow --mind, as in opponent.sh. After each month the player's
@@ -13,6 +14,7 @@ sys.path.insert(0, HERE)
 import opponent, opponent_mind as om
 from ap import loop
 
+UNANSWERED = 3                                 # questions in a row of one side without a usable answer: the game pauses
 KEPT = ("game/visit", "program", "player")      # what a checkpoint holds
 CHECKPOINT_MONTHS = 3
 MINUTES_A_YEAR = 11                             # of a player's real time
@@ -23,14 +25,6 @@ SYSTEM = "You are the governor of a Roman city in a game. You decide as this gov
     "You are an arms dealer: more than half of what you sell abroad is weapons, often four fifths. You keep little grain in store, " \
     "for years. You let Rome's goodwill sink while you build and win it back in a rush when you need it. You spend down to the last " \
     "coin to finish what you have begun. You mostly take the safe way. You have never had a rival; how you treat one is up to you."
-RULES = """HOW THINGS ARE
-- Beyond the border lies a rival's city with a governor of its own. He can send legions and spies to you, as you can to him.
-- Legions you send arrive after three months and fight there; what is left of them comes home in three more. They are missing at home meanwhile. The fallen are replaced by new recruits, one at a time, over months.
-- The rival can pay a city you trade with to buy and sell only half of one good with you for 12 months, or to stop all trade with you for 6 months. It begins two months later, and you are told. You can pay for the same against him: half of one good (squeeze), or all his trade with one city (blockade).
-- A spy costs money and tells you after three months what is really in the rival's city. One in four is caught, and then the rival knows who sent him.
-- Your steward runs your city's daily business."""
-
-
 def event_text(e):
     if e.get("kind") in ("letter", "letter_now"):
         return "%s, a letter, \"%s\": %s" % (om.clean(e.get("date", ""), 20), om.clean(e.get("title", ""), 100), om.clean(e.get("text", "")))
@@ -51,7 +45,7 @@ def move_text(m):
 
 
 class PlayerMind(om.Mind):
-    system, rules = SYSTEM, RULES
+    system = SYSTEM             # the rules are the opponent's, word for word
     event_text, known_move, move_text = staticmethod(event_text), staticmethod(known_move), staticmethod(move_text)
 
 
@@ -65,8 +59,8 @@ class PlayerGame(opponent.Game):
                     FORK_AI_PROVIDER="mock")
 
 
-class Stop(Exception):
-    pass
+class Paused(Exception):
+    """The model of one side doesn't answer any more."""
 
 
 def at_of(r):
@@ -102,6 +96,7 @@ class Duel:
         self.game, self.visit, self.program, self.player = p("game"), p("game", "visit"), p("program"), p("player")
         self.city, self.own, self.log = p("player", "city.svx"), p("player", "city"), p("duel.jsonl")
         self.st, self.follow, self.mind = None, None, None
+        self.unanswered = {"player": 0, "opponent": 0}
 
     # --- files
     def begin(self):
@@ -142,7 +137,7 @@ class Duel:
         c = os.path.join(self.dir, "checkpoint")
         shutil.rmtree(c + ".new", ignore_errors=True)
         for n in KEPT:
-            shutil.copytree(os.path.join(self.dir, n), os.path.join(c + ".new", n), ignore=shutil.ignore_patterns("game.pid", "*.lock", "busy"))
+            shutil.copytree(os.path.join(self.dir, n), os.path.join(c + ".new", n), ignore=shutil.ignore_patterns("game.pid", "*.lock", "busy", "*.new"))
         shutil.rmtree(c, ignore_errors=True)
         os.rename(c + ".new", c)
 
@@ -341,6 +336,9 @@ class Duel:
         self.st["read"][side] = self.st["read"].get(side, 0) + len(data)
         for x in data.splitlines():
             q = json.loads(x)
+            self.unanswered[side] = 0 if not q["wrong"] else self.unanswered[side] + bool(q["second"])
+            if self.unanswered[side] >= UNANSWERED:
+                raise Paused("the %s's model gave no usable answer to %d questions in a row: %s" % (side, UNANSWERED, q["wrong"]))
             u = q["used"] or {}
             m = u.get("move")
             answer = u.get("aim") if q["kind"] == "yearly" else (m["kind"] if m else "none")
@@ -373,18 +371,22 @@ class Duel:
     def run(self):
         a = self.a
         self.again() if a.again else self.begin()
+        models = self.st.setdefault("models", {})           # --again keeps them
+        for side, model in (("player", a.mind_player), ("opponent", a.mind_opponent)):
+            models[side] = model or models.get(side) or om.SETTINGS["model"]
         settings = {"small_limit": 1e9, "yearly_limit": 1e9, "total_limit": a.max_usd,
                     "total_files": [os.path.join(self.program, "costs.jsonl"), os.path.join(self.player, "costs.jsonl")]}
         if a.mind == "fake":
-            settings.update(fake_cost=a.fake_cost, fake_quiet=a.fake_quiet)
-        his = {**settings, "fake_seed": a.seed, "fake_order": ["attack", "squeeze", "spy", "blockade"]}
+            settings.update(fake_cost=a.fake_cost, fake_quiet=a.fake_quiet, fake_never=["attack"] if a.fake_peace else [],
+                            **({"fake_limit": a.fake_limit} if a.fake_limit else {}))
+        his = {**settings, "model": models["opponent"], "fake_seed": a.seed, "fake_order": ["attack", "squeeze", "spy", "blockade"]}
         with open(os.path.join(self.dir, "his-settings.json"), "w") as f:
             json.dump(his, f)
-        mine = {**settings, "fake_seed": a.seed + 1000, "fake_order": ["spy", "squeeze", "attack", "blockade"], "events": ["letter_now", "battle", "treasury_fell"]}
+        mine = {**settings, "model": models["player"], "fake_seed": a.seed + 1000, "fake_order": ["spy", "squeeze", "attack", "blockade"], "events": ["letter_now", "battle", "treasury_fell"]}
         self.mind = PlayerMind(a.mind, self.player, mine)
         PlayerGame.folder = self.game
         self.start_follow()
-        end = "all years played"
+        end, code = "all years played", 0
         try:
             while self.st["at"] is None or self.st["at"] - self.st["at0"] < a.years * 12:
                 self.started, self.news = time.monotonic(), []
@@ -395,7 +397,7 @@ class Duel:
                 opponent.play(self.city, self.own, 1, directive, screens=om.SCREENS + ("menu",), make=PlayerGame, after=self.between)
                 self.st["months"] = self.months
                 self.st["seconds"] += time.monotonic() - self.started
-                if self.months % CHECKPOINT_MONTHS == 0:
+                if self.months % CHECKPOINT_MONTHS == 0 and not any(self.unanswered.values()):     # none with empty answers in it
                     self.checkpoint()
                 if self.taken:
                     end = "the player has taken the opponent's city" if self.taken == 1 else "the opponent has taken the player's city"
@@ -407,6 +409,10 @@ class Duel:
                 if om.over_total(settings):
                     end = "the limit of $%.2f is reached" % a.max_usd
                     break
+        except Paused as e:
+            with open(os.path.join(self.dir, "checkpoint", "player", "duel.json")) as f:
+                kept = json.load(f)["months"]
+            end, code = "PAUSED, %s; --again goes on from the last checkpoint, month %d" % (e, kept), 3
         except KeyboardInterrupt:
             end = "stopped; --again goes on from the last checkpoint"
         else:
@@ -418,6 +424,7 @@ class Duel:
                 self.follow.wait(20)
         print("End: %s, after %d months." % (end, self.st["months"]))
         summary(self.dir)
+        return code
 
 
 def cut(text, n):
@@ -442,6 +449,8 @@ def summary(folder):
         out.append("%-8s start -> end: people %s -> %s, quality %s -> %s, treasury %s -> %s, men %s+%s -> %s+%s (home+away)" % (
             side, a["people"], b["people"], a["quality"], b["quality"], a["treasury"], b["treasury"], a["home"], a["away"], b["home"], b["away"]))
     ended = next((m for m in months if m["player"].get("mission")), None)
+    if of("taken"):
+        out.append("In %s the %s has taken the other's city: he has won" % (of("taken")[0]["date"], of("taken")[0]["side"]))
     if ended:
         out.append("The game would have ended for the player in %s: mission %s (the test goes on)" % (
             ended["date"], {1: "won", -1: "lost"}.get(ended["player"]["mission"], ended["player"]["mission"])))
@@ -498,10 +507,13 @@ def summary(folder):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("saves", nargs="*"); p.add_argument("--years", type=int, default=12); p.add_argument("--out")
+    p.add_argument("saves", nargs="*"); p.add_argument("--years", type=float, default=12); p.add_argument("--out")
     p.add_argument("--mind", choices=("claude", "fake"), default="claude"); p.add_argument("--seed", type=int, default=1)
     p.add_argument("--max-usd", type=float, default=5.0); p.add_argument("--fake-cost", type=float, default=0.0)
     p.add_argument("--fake-quiet", type=float, default=0.6, help="share of the fake answers without a move")
+    p.add_argument("--fake-limit", type=int, default=0, help="each side's fake model fails after so many answers")
+    p.add_argument("--fake-peace", action="store_true", help="the fake models never attack")
+    p.add_argument("--mind-player", metavar="MODEL", help="default claude-opus-5-6"); p.add_argument("--mind-opponent", metavar="MODEL")
     p.add_argument("--again", action="store_true"); p.add_argument("--sum", metavar="DIR")
     a = p.parse_args()
     if a.sum:
@@ -509,8 +521,8 @@ def main():
     if not a.out or len(a.saves) != (0 if a.again else 2):
         p.error("two saves and --out, or --again and --out")
     signal.signal(signal.SIGTERM, signal.default_int_handler)
-    Duel(a).run()
+    return Duel(a).run()
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

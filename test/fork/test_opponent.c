@@ -112,10 +112,11 @@ static void test_conquest(void)
 {
     fork_conquest_state_register();
     CHECK(!fork_conquest.taken && !fork_conquest.days);
-    CHECK(fork_conquest_state_day(0, 0) == 0 && fork_conquest_state_day(3, 1) == 0 && !fork_conquest.days);
-    CHECK(fork_conquest_state_day(1, 0) == 1);
+    CHECK(fork_conquest_state_day(0, 0) == 0 && fork_conquest_state_day(7, 0) == 0 && fork_conquest_state_day(8, 2) == 0 && !fork_conquest.days);
+    CHECK(fork_conquest_state_day(9, 2) == 1);
     for (int day = 2; day < FORK_CONQUEST_DAYS; day++) {
-        CHECK(fork_conquest_state_day(1, 0) == 0 && fork_conquest.days == day);
+        CHECK(fork_conquest_state_day(8, 1) == 0 && fork_conquest.days == day);
+        CHECK(fork_conquest_state_day(12, 11) == 0 && fork_conquest_state_day(3, 0) == 0 && fork_conquest.days == day);
     }
     fork_conquest.x = 10; // a senate of five tiles
     fork_conquest.y = 20;
@@ -129,8 +130,8 @@ static void test_conquest(void)
     fork_save_ext_restore(bytes, length);
     free(bytes);
     CHECK(fork_conquest.days == FORK_CONQUEST_DAYS - 1 && fork_conquest.size == 5);
-    CHECK(fork_conquest_state_day(1, 0) == 2);
-    CHECK(fork_conquest_state_day(1, 1) == 0 && !fork_conquest.days); // somebody came home
+    CHECK(fork_conquest_state_day(40, 9) == 2);
+    CHECK(fork_conquest_state_day(12, 12) == 0 && !fork_conquest.days); // somebody came home
 }
 
 static void test_spy(void)

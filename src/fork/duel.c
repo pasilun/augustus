@@ -34,7 +34,6 @@
 #include <string.h>
 
 #define BATTLE_MONTHS 4 // then the men go home, as the opponent's do (FORK_OPPONENT_STAY_MONTHS)
-#define NEAR 6 // here the order ends, and the group burns and fights as the game's attackers do
 #define LETTERS 40
 
 static int speaking; // the tool is at work: view, clock and orders are real
@@ -70,46 +69,7 @@ int fork_duel_pid(void)
     return fork_duel_on() ? atoi(getenv("FORK_DUEL")) : 0;
 }
 
-// ---- the player's men in his city: to the nearest fort or senate, and home at a third left ----
-
-static int nearest_goal(const formation *m, int *x, int *y)
-{
-    int best = 0;
-    for (int i = 1; i < building_count(); i++) {
-        const building *b = building_get(i);
-        if (b->state != BUILDING_STATE_IN_USE || (b->type != BUILDING_SENATE && !building_is_fort(b->type))) {
-            continue;
-        }
-        int distance = calc_maximum_distance(m->x_home, m->y_home, b->x, b->y) + 1;
-        if (!best || distance < best) {
-            best = distance;
-            *x = b->x;
-            *y = b->y;
-        }
-    }
-    return best;
-}
-
-static void lead(void)
-{
-    if (fork_conquest_lead()) {
-        return;
-    }
-    for (int i = 1; i < formation_count(); i++) {
-        const formation *m = formation_get(i);
-        int x, y, to_x, to_y;
-        if (!m->in_use || m->num_figures <= 0 || !fork_attack_get_kind(i)) {
-            continue;
-        }
-        int distance = nearest_goal(m, &x, &y);
-        if (distance <= NEAR) {
-            fork_attack_clear_order(i);
-        } else if (!fork_attack_get_order(i, &to_x, &to_y) || calc_maximum_distance(to_x, to_y, x, y) > NEAR) {
-            for (int side = 0; side < 9 && !fork_attack_order(i, x + (side % 3) * 4 - 4, y + (side / 3) * 4 - 4); side++) {
-            }
-        }
-    }
-}
+// ---- the player's men in his city: to the senate by the rule in conquest.c, and home at a third left ----
 
 // A month of the battle, or less if it ends. @return 1 if it is over
 static int fight(void)
@@ -124,7 +84,7 @@ static int fight(void)
         }
         if (battle.day != game_time_day()) {
             battle.day = game_time_day();
-            lead();
+            fork_conquest_lead();
         }
         fork_background_tick();
     }

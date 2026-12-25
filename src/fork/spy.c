@@ -49,7 +49,8 @@ static int sold(int resource)
     int units = 0, year = trade_route_get_history_years_stored() ? 1 : 0;
     for (int route = 1; route < trade_route_count(); route++) {
         if (trade_route_is_valid(route)) {
-            units += trade_route_history_traded(route, resource, 1, year);
+            int there = trade_route_history_traded(route, resource, 1, year);
+            units += there > 0 ? there : 0; // -1 on a route that was closed
         }
     }
     return units;

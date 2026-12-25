@@ -22,6 +22,7 @@
 #include <stdio.h>
 
 #define NEAR 3 // tiles from the senate
+#define AROUND 12 // a soldier of the city this near to the senate, or to a group, can fight for it
 #define DAYS_IN_MONTH 16
 
 typedef enum {
@@ -44,12 +45,20 @@ static int is_attacker(const figure *f)
         f->type == FIGURE_ENEMY_CAESAR_LEGIONARY && fork_attack_get_kind(f->formation_id) : fork_opponent_is_his(f));
 }
 
-static int count_defenders(void)
+// Fit soldiers of the city within AROUND tiles of the group, or of the held place if there is none. Those in far forts and
+// on far lines don't count, nor do towers.
+static int count_defenders(const formation *group)
 {
     int men = 0;
-    for (int i = 1; i < formation_count(); i++) {
-        const formation *m = formation_get(i);
-        men += fork_defence_is_fit(m) ? formation_legion_count_alive_soldiers(i) : 0;
+    for (unsigned int i = 1; i < figure_count(); i++) {
+        const figure *f = figure_get(i);
+        if (f->state != FIGURE_STATE_ALIVE || !figure_is_legion(f) || figure_is_dead(f) || f->is_ghost ||
+            !fork_defence_is_fit(formation_get(f->formation_id))) {
+            continue;
+        }
+        int distance = group ? calc_maximum_distance(f->x, f->y, group->x_home, group->y_home) :
+            fork_conquest_state_distance(f->x, f->y);
+        men += distance <= AROUND;
     }
     return men;
 }
@@ -114,10 +123,10 @@ static void order_there(int formation_id, int *x, int *y)
     fork_attack_clear_order(formation_id); // no room yet: they burn and fight on as the game's attackers do
 }
 
-int fork_conquest_lead(void)
+void fork_conquest_lead(void)
 {
-    if (!fork_features.opponent || !is_fighting() || count_defenders()) {
-        return 0;
+    if (!fork_features.opponent || !is_fighting()) {
+        return;
     }
     if (!fork_conquest.days) {
         find_place();
@@ -125,18 +134,20 @@ int fork_conquest_lead(void)
     int x = 0, y = 0;
     for (int i = 1; fork_conquest.place && i < formation_count(); i++) {
         const formation *m = formation_get(i);
-        if (m->in_use && !m->is_legion && m->num_figures > 0 && fork_attack_get_kind(i)) {
+        if (!m->in_use || m->is_legion || m->num_figures <= 0 || !fork_attack_get_kind(i)) {
+            continue;
+        }
+        if (fork_conquest_state_too_few(m->num_figures, count_defenders(m))) {
             order_there(i, &x, &y);
+        } else {
+            fork_attack_clear_order(i); // they fight as the game's attackers do
         }
     }
-    return fork_conquest.place != PLACE_NONE;
 }
 
-static void lead_his(void)
+static void stop_leading_his(void)
 {
-    if (fork_conquest_lead()) {
-        led = 1;
-    } else if (led) { // somebody can fight again: the game leads them
+    if (led) {
         led = 0;
         for (int i = 0; i < fork_opponent.count; i++) {
             fork_attack_clear_order(fork_opponent.legions[i].formation_id);
@@ -155,12 +166,12 @@ static void tell_held(void)
     char text[400];
     int left = FORK_CONQUEST_DAYS - fork_conquest.days;
     if (fork_visit_active()) {
-        snprintf(text, sizeof(text), "Your men stand %s, and no soldier of the city is fit to fight them. If they hold "
-            "the place for %d more days, the city is yours.", ours[fork_conquest.place], left);
+        snprintf(text, sizeof(text), "Your men stand %s, and too few soldiers of the city are near to drive them off. If "
+            "they hold the place for %d more days, the city is yours.", ours[fork_conquest.place], left);
         fork_expedition_post("Your men hold the city", text);
     } else {
-        snprintf(text, sizeof(text), "The men of the governor of %s stand %s, and you have no soldier fit to fight "
-            "them. If nobody drives them off within %d days, the city is lost.", fork_opponent_city_name(),
+        snprintf(text, sizeof(text), "The men of the governor of %s stand %s, and you have too few soldiers fit to "
+            "fight near them. If nobody drives them off within %d days, the city is lost.", fork_opponent_city_name(),
             his[fork_conquest.place], left);
         fork_expedition_post("The enemy holds your city", text);
     }
@@ -191,14 +202,18 @@ void fork_conquest_update(void)
     }
     if (!is_fighting() || fork_conquest_won()) {
         fork_conquest.days = fork_conquest_won() ? fork_conquest.days : 0;
+        if (!fork_visit_active()) {
+            stop_leading_his();
+        }
         return;
     }
     if (!fork_conquest.days) {
         find_place();
     }
-    int result = fork_conquest_state_day(count_there(), count_defenders());
+    int result = fork_conquest_state_day(count_there(), count_defenders(0));
     if (!fork_visit_active()) {
-        lead_his();
+        led = 1;
+        fork_conquest_lead();
     }
     if (result == 1) {
         tell_held();
@@ -209,7 +224,7 @@ void fork_conquest_update(void)
 
 int fork_conquest_holds(void)
 {
-    return fork_conquest.days > 0;
+    return fork_conquest.days > 0 && count_there() >= FORK_CONQUEST_MEN;
 }
 
 int fork_conquest_won(void)
