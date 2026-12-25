@@ -3831,6 +3831,7 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
 - **Off:** Valentia, 2 years on the autopilot: history, decisions and actions byte-identical to the build before; 715 unit checks and `bench.py unit --force` pass.
 - **Not checked:** the real model in a battle or with attacks, "home" chosen by the real model, a real run of several years, `opponent.sh` with this build, ASan, macOS.
 
+
 ### 11.6z m The player hurts the opponent's trade (25 December)
 
 - **What:** the opponent's two moves (11.6z i), now the player's: squeeze (half of one good, 12 months) and blockade (one city, 6 months), two months' notice, one at a time, the price doubled by each of the player's own moves in 36 months. Same price formula. In Valentia that is 600 to 1,200 Dn for a good and 2,100 to 2,200 for a route, as his routes carry more than the player's. Refused as a spy is, at the game's own debt limit, so the player may go into debt for it; the opponent may not.
@@ -3852,3 +3853,29 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
 - **Also right:** real clicks through list and yes/no, paid once, refused without money, no second move, doubled price and back after 36 months; saved and loaded in the notice and during the move, back to both, with his city as it was then (without the program beside it). His ledger adds up in all three runs. `duel.py --mind fake` 5 years: both sides made both moves, 33 checks of the books right.
 - **Off:** Valentia, 2 years on the autopilot: the three logs are byte-identical to the build before. 737 unit checks and the Python tests pass; checks (g), (i), (j) without a failed line. In (g) and (j) the clicks' places were changed, as the buttons have moved.
 - **Not checked:** his city locked when a move begins or ends, going back while the program runs, a game that has his city from before this step (its list is empty until his city is written next), the real model, macOS, ASan, play by hand.
+
+### 11.6z l A city can be taken, both ways (25 December)
+
+- **Module** `src/fork/conquest.c/.h`; `conquest_state.c/.h` holds the count, for the unit test. Only with `"opponent"` on. Section `CONQ`, version 1, eight int32: taken (1 by the player, 2 by him), days, last day, month of the last letter, the held place (x, y, size, kind).
+- **Rule**, once a day, same code for both sides: an attacker within 3 tiles of the senate (else the forum nearest the middle, else the middle of the houses) and no fit soldier of the city; 16 such days in a row. The place stays the same if the building falls meanwhile. While they hold it nobody goes home.
+- **"Fit" is `defence.c`'s rule for a legion** (now `fork_defence_is_fit`): morale 50 in its fort, 30 outside. The first try, the game's own limit of 20, let one to five beaten men in a far fort hold the city: 96 against 35 was not taken by either route. So a player with a tired legion in its fort can lose the city while it recovers; ordered out with 30 or more it counts again.
+- **His men** are ordered to the senate as soon as nobody is fit; so are the player's in a duel. In play the player sends his own.
+- **The player takes his city:** the visit ends by itself, months away are caught up, a letter "Tarraco is yours", all come home. The map says "This city is loyal to you", without buttons. An army of his turns back, his trade move ends. `clock` and `view` say `"ended": true`; `opponent.py` then waits instead of quitting, as an earlier save may be loaded.
+- **He takes the player's:** a letter names him, a day later the game's own lost mission (`city_victory_lose_city`), without Caesar's letter of dismissal.
+- **duel.py:** a line `taken`, then the end with the summary.
+- **Check:** `FORK_ATTACKCHECK_CONQUEST=ours,<route>,<defenders or -1>`, `his,<away><come home in the middle><save and load><defend>`, `battle,<attackers>,<defenders or -1>,<route>`, with `FORK_ATTACKCHECK`, `_HIS` and a `features.json`.
+- **Measured, one run each.** His 48, the player's legions away: taken after 4 months, lost, an earlier save loads and plays 3 months on. Saved and loaded on day 7: the count goes on, taken. Legions home in the middle: broken after 8 days, not taken. Legions at home, passive or defending: not taken.
+- **The player's real expedition of 96 against his city as it is (35 at home): not taken,** route 0 or 1; 64 and 32 still stood when they went home, never at an undefended senate; 24 and 27 soldiers were left six months later, cause of that fall not looked into. With his garrison removed by the check the whole course passes: taken, letters, program told, saved game knows it, six months on, 89 soldiers.
+- **How strong must an attacker be?** On his city, half legionaries and half infantry, forts filled and then cut (35 is his city as it is). Taken or not, attackers lost; route 0 the middle first, route 1 the nearest fort first:
+
+| Attackers | 0 defenders | 35 | 64 | 96 |
+| --- | --- | --- | --- | --- |
+| 48 | no 2 / yes 0 | no 32 / no 32 | no 32 / - | no 32 / - |
+| 64 | yes 0 / - | no 43 / no 37 | no 43 / no 31 | no 43 / - |
+| 80 | no 6 / - | no 54 / no 53 | no 53 / no 48 | no 54 / no 45 |
+| 96 | no 1 / - | yes 44 / yes 45 | no 57 / no 48 | not finished / no 56 |
+
+- So only 96 against 35 took a defended city, and then not with the player's own mixed legions. The three "no" against an empty city ended with one soldier there; probably a fresh recruit in a legion of high morale, which counts as fit. Not looked into.
+- **Setting off:** Valentia, 2 years on the autopilot: history, decisions and actions byte-identical to the build before; 760 unit checks and `bench.py unit --force` pass, and the cases "taken", "saved and loaded" and "home in the middle" again with (m) merged in. (h, kinds) passes; (c) and (h, loop) had 28 and 13 lines without a failure when stopped after 60 s.
+- **Not checked:** the lost mission's last window (the picture `city-lost.png` is the letter before it), duel.py and `opponent.py` with a taken city, a city without a senate, the five empty cells, his army on its way when his city falls, ASan, play by hand.
+

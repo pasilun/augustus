@@ -370,7 +370,7 @@ def read_clock(folder):
         with open(os.path.join(folder, "clock")) as f:
             c = json.loads(f.read())
         return {"month": int(c["month"]), "save": os.path.basename(str(c.get("save", "his-city.svx"))),
-                "pid": int(c.get("pid", 0)), "turn": c.get("turn"), "back": int(c.get("back", 0))}
+                "pid": int(c.get("pid", 0)), "turn": c.get("turn"), "back": int(c.get("back", 0)), "ended": bool(c.get("ended"))}
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
 
@@ -426,7 +426,7 @@ def follow(folder, state, directive=None, mind=None, idle=False):
     failures = 0
     os.makedirs(state, exist_ok=True)
     write_whole(os.path.join(folder, "state"), state.encode() + b"\n")      # the game keeps copies of what is in there
-    said = None
+    said, ended = None, False
     while True:
         view = None
         if idle:
@@ -443,10 +443,14 @@ def follow(folder, state, directive=None, mind=None, idle=False):
                     print(json.dumps({"turn": clock["turn"], "back": clock["back"], "month": clock["month"]}), flush=True)
                 if mind:
                     mind.turn_is(own, clock["turn"], lambda: Lock(city))
-                if mind and mind.holds(own):
+                if mind and not clock["ended"] and mind.holds(own):
                     time.sleep(0.01 if idle else 0.1)
                     continue
-                behind = clock["month"] - load_memory(own, None)["months"]
+                if not clock["ended"]:          # else his city is taken: he waits, as an earlier save may be loaded
+                    behind = clock["month"] - load_memory(own, None)["months"]
+                if clock["ended"] != ended:
+                    ended = clock["ended"]
+                    print(json.dumps({"ended": ended, "month": clock["month"]}), flush=True)
             if behind > 0:
                 turned = {"turn": clock["turn"], "clock_turn": lambda: (read_clock(folder) or {}).get("turn")}
                 try:
@@ -470,7 +474,7 @@ def follow(folder, state, directive=None, mind=None, idle=False):
                     time.sleep(failures)
             elif clock["pid"] and not is_alive(clock["pid"], ""):
                 return 0
-            elif idle and mind and mind.own:
+            elif idle and mind and mind.own and not clock["ended"]:
                 now = view, clock["month"], json.dumps(mind.state["waiting"]), len(mind.state["queue"])
                 if now != said:
                     say_idle(folder, view, clock["month"], own, mind)

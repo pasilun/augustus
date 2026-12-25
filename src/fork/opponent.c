@@ -3,6 +3,8 @@
 #include "core/log.h"
 #include "figure/formation.h"
 #include "fork/attack.h"
+#include "fork/conquest.h"
+#include "fork/conquest_state.h"
 #include "fork/expedition.h"
 #include "fork/expedition_state.h"
 #include "fork/opponent_city.h"
@@ -60,7 +62,7 @@ static int send_off(void)
 
 static int attack(const char *his_save)
 {
-    if (fork_opponent.phase || fork_visit_active()) {
+    if (fork_opponent.phase || fork_visit_active() || fork_conquest_over()) {
         return FORK_OPPONENT_NOT_NOW;
     }
     fork_opponent_ledger_cause("attack");
@@ -150,6 +152,7 @@ static void arrive(void)
         }
     }
     fork_opponent.phase = FORK_OPPONENT_HERE;
+    fork_conquest_state_let_go();
     fork_opponent_mind.n.rival_men = count_rival_men();
     fork_opponent.months_left = FORK_OPPONENT_STAY_MONTHS;
     char text[300];
@@ -170,6 +173,15 @@ static void leave(void)
     char title[120];
     snprintf(title, sizeof(title), "%s withdraws", fork_opponent_city_name());
     fork_expedition_post(title, text);
+}
+
+void fork_opponent_give_up(void)
+{
+    if (fork_opponent.phase == FORK_OPPONENT_OUT) {
+        march_home();
+    } else if (fork_opponent.phase == FORK_OPPONENT_HERE && !fork_opponent.leaving) {
+        leave();
+    }
 }
 
 int fork_opponent_is_his(const figure *f)
@@ -245,7 +257,7 @@ void fork_opponent_update(void)
         battle_over();
         return;
     }
-    if (!fork_opponent.leaving && fork_opponent_state_beaten()) {
+    if (!fork_opponent.leaving && fork_opponent_state_beaten() && !fork_conquest_holds()) {
         leave();
     }
     for (int i = 0; fork_opponent.leaving && i < fork_opponent.count; i++) {
@@ -263,6 +275,10 @@ void fork_opponent_on_month_end(void)
             break;
         case FORK_OPPONENT_HERE:
             count_standing();
+            if (!fork_opponent.leaving && fork_conquest_holds()) {
+                fork_opponent.months_left = 1; // they stay for it: asked again next month
+                break;
+            }
             if (!fork_opponent.leaving) {
                 leave();
                 break;

@@ -10,6 +10,9 @@
 #include "figure/formation_legion.h"
 #include "fork/absence.h"
 #include "fork/attack.h"
+#include "city/victory.h"
+#include "fork/conquest.h"
+#include "fork/conquest_state.h"
 #include "fork/defence.h"
 #include "fork/expedition.h"
 #include "fork/expedition_state.h"
@@ -2869,6 +2872,269 @@ static void check_hurt(const char *mode)
     exit(failures != 0);
 }
 
+// the garrison is cut to this many men, or left as it is (-1)
+static void garrison(int men)
+{
+    if (men < 0) {
+        return;
+    }
+    fill_forts();
+    int left = men;
+    for (unsigned int i = 1; i < figure_count(); i++) {
+        figure *f = figure_get(i);
+        if (f->state == FIGURE_STATE_ALIVE && figure_is_legion(f) && left-- <= 0) {
+            figure_delete(f);
+        }
+    }
+    formation_calculate_figures();
+}
+
+static void show_and_save(const char *what)
+{
+    show_letter();
+    screenshot();
+    printf("{\"picture\":\"%s\"}\n", what);
+    window_city_show();
+}
+
+// The player's men in his city until it is taken or they go home, by the rules of a duel. @return the days it was held at most
+static int conquer(int route, int came, int pictures)
+{
+    int most = 0, start = game_time_total_months(), days = 0, first = -1;
+    for (int tick = 0; fork_visit_active() && !fork_conquest_won(); tick++) {
+        int men = fork_visit_soldiers();
+        if (!men || (!fork_conquest_holds() && (men * 3 <= came || game_time_total_months() - start >= 4))) {
+            break;
+        }
+        if (tick >= 100 && tick % 50 == 0 && !fork_conquest_lead()) {
+            order_all((tick / 800 == 1) != (route == 1) || tick / 800 == 2);
+        }
+        fork_background_tick();
+        window_city_show();
+        if (getenv("FORK_ATTACKCHECK_TRACE") && tick % 400 == 0) {
+            print_battle("trace");
+        }
+        if (fork_conquest.days != days) {
+            days = fork_conquest.days;
+            most = days > most ? days : most;
+            if (days == 1 && first < 0) {
+                first = tick / 50;
+                printf("{\"held_from_day\":%d,\"men\":%d}\n", first, men);
+                if (pictures) {
+                    show_and_save("held");
+                }
+            }
+        }
+    }
+    return most;
+}
+
+static void conquest_battle(const char *his_save, int attackers, int defenders, int route)
+{
+    check("the soldiers came", go(his_save, attackers) == attackers, fork_visit_soldiers());
+    garrison(defenders);
+    if (defenders >= 0) {
+        city_god_spirit_of_mars_mark_used();
+    }
+    fork_background_tick();
+    fork_spy_facts facts;
+    fork_spy_look(&facts);
+    int home = facts.men_home, start = game_time_total_months();
+    int most = conquer(route, attackers, 0), won = fork_conquest_won();
+    int left = fork_visit_soldiers();
+    fork_spy_look(&facts);
+    printf("{\"battle\":{\"attackers\":%d,\"defenders\":%d,\"route\":%d,\"taken\":%d,\"attackers_lost\":%d,\"defenders_left\":%d,"
+        "\"months\":%d,\"held\":%d}}\n", attackers, home, route, won, attackers - left, facts.men_home,
+        game_time_total_months() - start, most);
+}
+
+static void live_frame(void)
+{
+    window_city_show();
+    fork_opponent_city_on_frame();
+    fork_opponent_mind_on_frame();
+    fork_opponent_on_frame();
+    fork_expedition_on_frame();
+}
+
+static void conquest_ours(int route, int defenders)
+{
+    fill_forts();
+    for (int i = 1; i < formation_count(); i++) {
+        formation_get(i)->empire_service = 1;
+    }
+    live_frame();
+    int sent = fork_expedition_start(0);
+    check("96 men set out", sent == 96, sent);
+    for (int tick = 0; tick < 4 * 800 && !fork_visit_active(); tick++) {
+        fork_background_tick();
+        live_frame();
+    }
+    check("they are in his city", fork_visit_active(), fork_visit_soldiers());
+    int came = fork_visit_soldiers();
+    garrison(defenders);
+    conquer(route, came, 1);
+    printf("{\"ours\":{\"came\":%d,\"standing\":%d,\"held\":%d}}\n", came, fork_visit_soldiers(), fork_conquest.days);
+    check("the city is held for 16 days", fork_conquest_won(), fork_conquest.days);
+    window_city_show();
+    fork_visit_on_frame(); // as in the game: the visit ends by itself
+    check("the visit is over and the city taken", !fork_visit_active() && fork_conquest_over(), fork_conquest.taken);
+    int letters = 0;
+    for (int i = 0; i < city_message_count(); i++) {
+        const city_message *m = city_message_get(i);
+        custom_message_t *c = m->message_type == MESSAGE_CUSTOM_MESSAGE ? custom_messages_get(m->param1) : 0;
+        static char title[300];
+        if (c) {
+            encoding_to_utf8(custom_messages_get_title(c), title, sizeof(title), 0);
+            printf("{\"letter\":\"%s\"}\n", title);
+            if (strstr(title, " is yours")) {
+                letters++;
+                window_message_dialog_show_custom_message(m->param1, m->year, m->month);
+                screenshot();
+                window_city_show();
+            }
+        }
+    }
+    check("one letter says so", letters == 1, letters);
+    char path[FILE_NAME_MAX], text[300] = "";
+    live_frame();
+    fork_visit_write_clock();
+    FILE *fp = fopen(fork_visit_path("clock", path), "r");
+    if (fp) {
+        if (!fgets(text, sizeof(text), fp)) {
+            *text = 0;
+        }
+        fclose(fp);
+    }
+    check("the clock tells his program", strstr(text, "\"ended\": true") != 0, 0);
+    char *view = fork_opponent_mind_view_text();
+    check("so does the view, without a move", strstr(view, "\"ended\":true") && strstr(view, "\"moves\":[]"), 0);
+    free(view);
+    check("nothing more goes there or comes from there", !fork_expedition_start(0) && !fork_spy_can_send() &&
+        fork_opponent_attack(0, 3) == FORK_OPPONENT_NOT_NOW, 0);
+    game_file_write_saved_game("taken.svx");
+    game_file_load_saved_game("taken.svx");
+    check("a saved game knows it", fork_conquest_over(), fork_conquest.taken);
+    int until = game_time_total_months() + 6;
+    while (game_time_total_months() < until && city_victory_state() != VICTORY_STATE_LOST) {
+        fork_background_tick();
+        live_frame();
+    }
+    int men = 0;
+    for (int i = 1; i < formation_count(); i++) {
+        men += formation_get(i)->in_use && formation_get(i)->is_legion ? formation_legion_count_alive_soldiers(i) : 0;
+    }
+    check("the player's city plays on for six months and his men are home", !fork_expedition.phase &&
+        game_time_total_months() == until && !fork_visit_active(), men);
+    printf("{\"people\":%d,\"soldiers\":%d}\n", city_population(), men);
+    if (fork_conquest_over() && getenv("FORK_ATTACKCHECK_PICTURES")) {
+        select_city(fork_opponent_city_id());
+        screenshot();
+    }
+}
+
+// <the player's legions are away><they come home in the middle><save and load in the middle><they defend>
+static void conquest_his(const char *his_save, const char *mode)
+{
+    char own[FILE_NAME_MAX] = "before.svx";
+    int away = mode[0] == '1', back = away && mode[1] == '1', saving = away && mode[2] == '1', defending = !away && mode[3] == '1';
+    game_file_write_saved_game("conquest-own.svx");
+    game_file_load_saved_game(his_save);
+    fill_forts();
+    fork_background_tick();
+    game_file_write_saved_game("his-filled.svx");
+    game_file_load_saved_game("conquest-own.svx");
+    window_city_show();
+    fill_forts();
+    city_god_spirit_of_mars_mark_used();
+    fork_background_tick();
+    game_file_write_saved_game(own);
+    int sent = fork_opponent_attack("his-filled.svx", 3);
+    check("he sends 48", sent == 48, sent);
+    int days = 0, most = 0, broken = 0, months = game_time_total_months(), saved = 0, men_left = 0;
+    for (int tick = 0; game_time_total_months() < months + 14 && !fork_conquest.taken && fork_opponent.phase != FORK_OPPONENT_HOMEWARD &&
+        fork_opponent_away(); tick++) {
+        if (away && fork_opponent.phase == FORK_OPPONENT_OUT && fork_opponent.months_left == 1 && !fork_expedition.phase) {
+            for (int i = 1; i < formation_count(); i++) {
+                formation_get(i)->empire_service = 1;
+            }
+            check("the player's legions leave", fork_expedition_start(0) > 0, 0);
+            fork_expedition.months_left = 30;
+        }
+        if (defending && fork_opponent.phase == FORK_OPPONENT_HERE && tick % 50 == 0) {
+            defend();
+        }
+        fork_background_tick();
+        window_city_show();
+        if (fork_conquest.days == days) {
+            continue;
+        }
+        broken += fork_conquest.days < days && days > 0;
+        if (fork_conquest.days < days) {
+            printf("{\"broken_after\":%d,\"men_back\":%d}\n", days, !fork_expedition.phase);
+        }
+        days = fork_conquest.days;
+        most = days > most ? days : most;
+        if (days == 1) {
+            printf("{\"held_from\":[%d,%d],\"men\":%d,\"place\":%d}\n", game_time_total_months() - months, game_time_day(),
+                fork_opponent.legions[0].men + fork_opponent.legions[1].men + fork_opponent.legions[2].men, fork_conquest.place);
+            if (most == 1) {
+                show_and_save("held");
+            }
+            if (back && fork_expedition.phase) { // home with the end of this month
+                fork_expedition.phase = FORK_EXPEDITION_HOMEWARD;
+                fork_expedition.months_left = 1;
+            }
+        }
+        if (saving && days == 7 && !saved++) {
+            opponent_save_and_load("in the middle of the count");
+            check("the count is the same after loading", fork_conquest.days == 7 && fork_conquest_holds(), fork_conquest.days);
+        }
+    }
+    for (int i = 0; i < fork_opponent.count; i++) {
+        men_left += fork_opponent.legions[i].men;
+    }
+    printf("{\"his\":{\"mode\":\"%s\",\"taken\":%d,\"most_days\":%d,\"broken\":%d,\"months\":%d,\"his_men\":%d}}\n", mode, fork_conquest.taken,
+        most, broken, game_time_total_months() - months, men_left);
+    if (fork_conquest.taken != FORK_CONQUEST_BY_OPPONENT) {
+        return;
+    }
+    show_and_save("lost");
+    for (int tick = 0; tick < 200 && window_is(WINDOW_CITY); tick++) {
+        fork_background_tick();
+    }
+    check("the game ends the mission as lost", city_victory_state() == VICTORY_STATE_LOST && !window_is(WINDOW_CITY), city_victory_state());
+    for (int n = 0; n < 3; n++) { // the picture first, then the words
+        press(screen_width() / 2, screen_height() / 2);
+        screenshot();
+    }
+    check("an earlier save loads", game_file_load_saved_game(own) == FILE_LOAD_SUCCESS && !fork_conquest.taken, fork_conquest.taken);
+    window_city_show();
+    int until = game_time_total_months() + 3;
+    for (int tick = 0; tick < 3000 && game_time_total_months() < until; tick++) {
+        fork_background_tick();
+    }
+    check("and plays on", game_time_total_months() == until && city_victory_state() != VICTORY_STATE_LOST && !fork_conquest.taken,
+        city_population());
+}
+
+// FORK_ATTACKCHECK_CONQUEST=ours,<route>,<defenders or -1> | his,<4 digits, see conquest_his> | battle,<attackers>,<defenders or -1>,<route> (11.6z l)
+static void check_conquest(const char *his_save, const char *mode)
+{
+    int attackers = 48, defenders = -1, route = 0;
+    check("the opponent is on in features.json", fork_features.opponent, 0);
+    if (sscanf(mode, "ours,%d,%d", &route, &defenders) == 2) {
+        conquest_ours(route, defenders);
+    } else if (!strncmp(mode, "his,", 4) && strlen(mode) == 8) {
+        conquest_his(his_save, mode + 4);
+    } else if (sscanf(mode, "battle,%d,%d,%d", &attackers, &defenders, &route) == 3) {
+        conquest_battle(his_save, attackers, defenders, route);
+    }
+    printf("{\"done\":true,\"failures\":%d}\n", failures);
+    fflush(stdout);
+    exit(failures != 0);
+}
+
 static void too_late(int signal_number)
 {
     (void) signal_number;
@@ -2959,6 +3225,13 @@ void fork_attackcheck_on_frame(void)
     if (mind && *mind && frame > 5) {
         if (frame > 8) {
             check_mind(mind);
+        }
+        return;
+    }
+    const char *conquest = getenv("FORK_ATTACKCHECK_CONQUEST");
+    if (his_save && *his_save && conquest && *conquest && frame > 5) {
+        if (frame > 8) {
+            check_conquest(his_save, conquest);
         }
         return;
     }

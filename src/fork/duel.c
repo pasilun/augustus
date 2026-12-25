@@ -10,6 +10,8 @@
 #include "figure/formation.h"
 #include "figure/formation_legion.h"
 #include "fork/attack.h"
+#include "fork/conquest.h"
+#include "fork/conquest_state.h"
 #include "fork/expedition.h"
 #include "fork/expedition_state.h"
 #include "fork/opponent.h"
@@ -90,6 +92,9 @@ static int nearest_goal(const formation *m, int *x, int *y)
 
 static void lead(void)
 {
+    if (fork_conquest_lead()) {
+        return;
+    }
     for (int i = 1; i < formation_count(); i++) {
         const formation *m = formation_get(i);
         int x, y, to_x, to_y;
@@ -112,7 +117,8 @@ static int fight(void)
     int month = game_time_total_months();
     while (fork_visit_active() && game_time_total_months() == month) {
         int men = fork_visit_soldiers();
-        if (men * 3 <= battle.came || game_time_total_months() - battle.month >= BATTLE_MONTHS) {
+        if (fork_conquest_won() || (!fork_conquest_holds() &&
+            (men * 3 <= battle.came || game_time_total_months() - battle.month >= BATTLE_MONTHS))) {
             fork_visit_home();
             break;
         }
@@ -242,6 +248,7 @@ static void report(char *out, size_t size, int result)
         cJSON_AddNumberToObject(root, "month", game_time_month());
         cJSON_AddNumberToObject(root, "treasury", city_finance_treasury());
         cJSON_AddNumberToObject(root, "mission", city_victory_state()); // 0 goes on, 1 won, -1 lost
+        cJSON_AddNumberToObject(root, "taken", fork_conquest.taken); // 1 by the player, 2 by the opponent
         cJSON_AddStringToObject(root, "rival_city", fork_opponent_city_name());
         for (int i = 0; i < fork_expedition.count; i++) {
             men += fork_expedition.legions[i].men;

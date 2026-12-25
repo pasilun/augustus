@@ -15,6 +15,7 @@
 #include "figure/formation_layout.h"
 #include "figure/route.h"
 #include "fork/attack.h"
+#include "fork/conquest.h"
 #include "fork/opponent.h"
 #include "map/figure.h"
 #include "map/grid.h"
@@ -729,6 +730,7 @@ static void update_enemy_formation(formation *m, int *roman_distance)
 
 void formation_enemy_update(void)
 {
+    fork_conquest_update(); // fork: 11.6z l
     fork_opponent_update(); // fork: 11.6z f
     if (enemy_army_total_enemy_formations() <= 0) {
         enemy_armies_clear_ignore_roman_soldiers();

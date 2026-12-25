@@ -13,6 +13,7 @@
 #include "figure/formation.h"
 #include "figure/formation_legion.h"
 #include "fork/attack.h"
+#include "fork/conquest.h"
 #include "fork/expedition.h"
 #include "fork/features.h"
 #include "fork/opponent_city.h"
@@ -208,7 +209,7 @@ static int is_on(void)
 
 int fork_spy_can_send(void)
 {
-    return is_on() && !fork_opponent_spy.away;
+    return is_on() && !fork_opponent_spy.away && !fork_conquest_over();
 }
 
 int fork_spy_send(void)

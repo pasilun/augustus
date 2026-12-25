@@ -25,6 +25,8 @@ void fork_opponent_clock_watch(int pid);
  * @param back The number of the kept copy the game went back to with it, 0 for none
  * @return 1 if that worked
  */
+/** From now on the clock says whether his governorship has ended (11.6z l) */
+void fork_opponent_clock_end(int ended);
 int fork_opponent_clock_write(const char *folder, const char *save, int month, const char *turn, int back);
 
 #endif // FORK_OPPONENT_LOCK_H

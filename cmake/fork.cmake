@@ -10,6 +10,8 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/attack.c
     ${PROJECT_SOURCE_DIR}/src/fork/attackcheck.c
     ${PROJECT_SOURCE_DIR}/src/fork/defence.c
+    ${PROJECT_SOURCE_DIR}/src/fork/conquest.c
+    ${PROJECT_SOURCE_DIR}/src/fork/conquest_state.c
     ${PROJECT_SOURCE_DIR}/src/fork/duel.c
     ${PROJECT_SOURCE_DIR}/src/fork/visit.c
     ${PROJECT_SOURCE_DIR}/src/fork/expedition.c
@@ -100,6 +102,7 @@ macro(fork_setup_targets)
         ${PROJECT_SOURCE_DIR}/src/fork/opponent_lock.c
         ${PROJECT_SOURCE_DIR}/src/fork/opponent_kept.c
         ${PROJECT_SOURCE_DIR}/src/fork/opponent_ledger.c
+        ${PROJECT_SOURCE_DIR}/src/fork/conquest_state.c
         ${PROJECT_SOURCE_DIR}/src/fork/opponent_state.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_opponent.c
         ${PROJECT_SOURCE_DIR}/src/fork/features.c

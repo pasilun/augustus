@@ -5,6 +5,8 @@
 #include "core/log.h"
 #include "core/dir.h"
 #include "fork/ai.h"
+#include "fork/conquest.h"
+#include "fork/conquest_state.h"
 #include "fork/expedition.h"
 #include "fork/expedition_state.h"
 #include "fork/features.h"
@@ -38,6 +40,7 @@ void fork_init(void)
     fork_meta_register();
     fork_expedition_state_register();
     fork_opponent_state_register();
+    fork_conquest_state_register();
     if (fork_features_load(dir_get_file_at_location("features.json", PATH_LOCATION_CONFIG)) < 0) {
         log_error("Features: features.json isn't valid JSON, everything in it is off", 0, 0);
     }
@@ -85,7 +88,9 @@ void fork_on_frame(void)
     }
     fork_visit_on_frame();
     fork_opponent_city_on_frame();
-    fork_opponent_trade_on_frame();
+    if (!fork_conquest_over()) {
+        fork_opponent_trade_on_frame();
+    }
     fork_opponent_mind_on_frame();
     fork_opponent_on_frame(); // before the player's legions open his city
     fork_spy_on_frame();

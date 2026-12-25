@@ -30,6 +30,9 @@ int fork_opponent_attack_with(const int *ids, int count);
 /** @return 1 from the departure until his city has its legions back: only its file in the visit folder knows of it */
 int fork_opponent_away(void);
 
+/** His city was taken (11.6z l): an army of his turns back */
+void fork_opponent_give_up(void);
+
 /** @return 1 if the figure is one of his soldiers in the player's city: Caesar's rules don't count him */
 int fork_opponent_is_his(const figure *f);
 

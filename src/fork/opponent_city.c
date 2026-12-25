@@ -9,6 +9,7 @@
 #include "core/string.h"
 #include "empire/city.h"
 #include "empire/object.h"
+#include "fork/conquest.h"
 #include "fork/duel.h"
 #include "fork/expedition.h"
 #include "fork/expedition_state.h"
@@ -283,6 +284,15 @@ static void describe(char *text, size_t text_size, char *label, size_t label_siz
         snprintf(label, label_size, "Call the men home");
         return;
     }
+    if (fork_conquest_over()) {
+        if (men) {
+            snprintf(text, text_size, "This city is loyal to you. %d %s coming home: %d %s to go", men,
+                plural(men, "soldier", "soldiers"), months, plural(months, "month", "months"));
+        } else {
+            snprintf(text, text_size, "This city is loyal to you");
+        }
+        return;
+    }
     switch (fork_expedition.phase) {
         case FORK_EXPEDITION_OUT:
             snprintf(text, text_size, "Your rival's city. %d %s on the march: %d %s to go", men,
@@ -308,7 +318,7 @@ static void describe(char *text, size_t text_size, char *label, size_t label_siz
 // The buttons' row: the legions' if there is one, the spy's and the trade's, all together in the middle. @return its left edge
 static int lay_out(int x_min, int x_max, int legions)
 {
-    int spy = !fork_visit_active(), width = fork_visit_active() ? PANEL_WIDTH : LEGIONS_WIDTH;
+    int spy = !fork_visit_active() && !fork_conquest_over(), width = fork_visit_active() ? PANEL_WIDTH : LEGIONS_WIDTH;
     panel_buttons[0].width = legions ? width : 0;
     panel_buttons[1].width = spy && fork_spy_can_send() ? SPY_WIDTH : 0;
     panel_buttons[1].x = legions ? LEGIONS_WIDTH + GAP : 0;
@@ -355,7 +365,7 @@ int fork_opponent_city_draw_panel(int city_id, int x_min, int x_max, int y_max)
         button_border_draw(x, y_max - 49, panel_buttons[0].width, 26, focus_button_id == 1);
         text_draw_centered(string_from_ascii(label), x, y_max - 40, panel_buttons[0].width, FONT_NORMAL_GREEN, 0);
     }
-    if (!fork_visit_active()) {
+    if (!fork_visit_active() && !fork_conquest_over()) {
         int trade_x = x + panel_buttons[2].x;
         if (panel_buttons[2].width) {
             button_border_draw(trade_x, y_max - 49, TRADE_WIDTH, 26, focus_button_id == 3);

@@ -9,6 +9,7 @@
 #include "figure/formation.h"
 #include "figure/formation_legion.h"
 #include "fork/attack.h"
+#include "fork/conquest.h"
 #include "fork/duel.h"
 #include "fork/expedition.h"
 #include "fork/features.h"
@@ -232,6 +233,9 @@ static cJSON *add_move(cJSON *moves, int kind, int price)
 static void add_moves(cJSON *root)
 {
     cJSON *moves = cJSON_AddArrayToObject(root, "moves");
+    if (fork_conquest_over()) {
+        return;
+    }
     cJSON *means = fork_opponent_mind_read_means();
     int treasury = number_of(means, "treasury");
     if (cJSON_GetArraySize(cJSON_GetObjectItemCaseSensitive(means, "legions")) && !fork_opponent_away()) {
@@ -268,6 +272,9 @@ static cJSON *make_view(void)
     cJSON_AddStringToObject(root, "turn", fork_opponent_turn());
     snprintf(text, sizeof(text), "%s %d %s", MONTHS[game_time_month()], year < 0 ? -year : year, year < 0 ? "BC" : "AD");
     cJSON_AddStringToObject(root, "date", text);
+    if (fork_conquest_over()) { // the rival has taken his city
+        cJSON_AddBoolToObject(root, "ended", 1);
+    }
     fork_spy_neighbour(text, sizeof(text));
     cJSON_AddStringToObject(root, "neighbour", text);
     add_events(root);
@@ -306,7 +313,7 @@ void fork_opponent_mind_write_view(void)
 
 int fork_opponent_mind_read_orders(void)
 {
-    if (!is_on()) {
+    if (!is_on() || fork_conquest_over()) {
         return 0;
     }
     if (fork_opponent_mind.n.waiting) {

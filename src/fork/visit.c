@@ -10,6 +10,8 @@
 #include "figure/formation.h"
 #include "fork/absence.h"
 #include "fork/attack.h"
+#include "fork/conquest.h"
+#include "fork/conquest_state.h"
 #include "fork/expedition.h"
 #include "fork/features.h"
 #include "fork/opponent.h"
@@ -90,14 +92,16 @@ void fork_visit_new_city_file(char *name, size_t size)
 
 void fork_visit_write_clock(void)
 {
-    static int month = -1;
+    static int month = -1, ended;
     static char file[FORK_OPPONENT_CITY_FILE], turn[FORK_OPPONENT_TURN];
     int now = fork_opponent_city.months - fork_opponent_city.lived; // the program has to play only the others
     if (!fork_features.opponent || !*fork_opponent_city.file || data.active || fork_duel_rests() ||
-        (now == month && !strcmp(file, fork_opponent_city.file) && !strcmp(turn, fork_opponent_turn()))) {
+        (now == month && ended == fork_conquest_over() && !strcmp(file, fork_opponent_city.file) && !strcmp(turn, fork_opponent_turn()))) {
         return;
     }
     char folder[FILE_NAME_MAX];
+    ended = fork_conquest_over();
+    fork_opponent_clock_end(ended);
     fork_opponent_mind_write_view(); // he reads it when the clock has changed
     if (!fork_opponent_clock_write(path_of("", folder), fork_opponent_city.file, now, fork_opponent_turn(),
         fork_opponent_turn_back())) {
@@ -364,6 +368,7 @@ static int start(const char *his_save, const int *soldiers, const fork_visit_gro
         load_own_city();
         return 0;
     }
+    fork_conquest_state_let_go();
     data.came = fork_absence_now();
     data.came_men = came;
     data.his_men = count_his_men();
@@ -436,6 +441,7 @@ int fork_visit_home(void)
     int group_count = data.group_count;
     int survivors = fork_visit_soldiers() + count_survivors(groups);
     int ticks_away = fork_absence_now() - data.came, lived = game_time_total_months() - data.came_month;
+    int won = fork_conquest_end_visit();
     remove_soldiers();
     fork_attack_clear_all();
     fork_opponent_ledger_cause("battle"); // and the months it took
@@ -449,7 +455,13 @@ int fork_visit_home(void)
     fork_opponent_event_add(FORK_OPPONENT_EVENT_BATTLE_HOME, survivors * 3 <= came_men,
         his_men > his_left ? his_men - his_left : 0, his_left, came_men - survivors);
     fork_opponent_city.lived += lived; // the clock counts on while the months are caught up
+    if (won) {
+        fork_conquest_set_taken();
+    }
     fork_absence_catch_up(ticks_away); // before the men set out for home, so that they march from the day it is then
+    if (won) {
+        fork_conquest_tell_taken();
+    }
     fork_expedition_on_battle_over(groups, group_count);
     return survivors;
 }
@@ -479,7 +491,7 @@ void fork_visit_on_other_game(void)
 void fork_visit_on_frame(void)
 {
     if (data.active && !data.stuck && (window_is(WINDOW_CITY) || window_is(WINDOW_CITY_MILITARY)) &&
-        !fork_visit_soldiers()) {
+        (!fork_visit_soldiers() || fork_conquest_won())) {
         fork_visit_home();
     }
 }

@@ -37,6 +37,12 @@ void city_victory_force_lose(void)
     data.force_lose = 1;
 }
 
+void city_victory_lose_city(void) // fork: 11.6z l
+{
+    city_data.mission.fired_message_shown = 1;
+    data.force_lose = 1;
+}
+
 int city_victory_state(void)
 {
     return data.state;

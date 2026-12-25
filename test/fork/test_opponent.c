@@ -5,6 +5,7 @@
 #include "fork/opponent_kept.h"
 #include "fork/opponent_ledger.h"
 #include "fork/opponent_lock.h"
+#include "fork/conquest_state.h"
 #include "fork/opponent_state.h"
 #include "fork/save_ext.h"
 
@@ -105,6 +106,31 @@ static void test_trade(void)
     fork_save_ext_read(fp);
     fclose(fp);
     CHECK(!fork_player_trade.move.kind && !fork_trade_marked.kind);
+}
+
+static void test_conquest(void)
+{
+    fork_conquest_state_register();
+    CHECK(!fork_conquest.taken && !fork_conquest.days);
+    CHECK(fork_conquest_state_day(0, 0) == 0 && fork_conquest_state_day(3, 1) == 0 && !fork_conquest.days);
+    CHECK(fork_conquest_state_day(1, 0) == 1);
+    for (int day = 2; day < FORK_CONQUEST_DAYS; day++) {
+        CHECK(fork_conquest_state_day(1, 0) == 0 && fork_conquest.days == day);
+    }
+    fork_conquest.x = 10; // a senate of five tiles
+    fork_conquest.y = 20;
+    fork_conquest.size = 5;
+    CHECK(!fork_conquest_state_distance(14, 24) && fork_conquest_state_distance(17, 20) == 3 && fork_conquest_state_distance(12, 16) == 4);
+    uint8_t *bytes;
+    size_t length;
+    CHECK(fork_save_ext_capture(&bytes, &length));
+    fork_save_ext_reset_all();
+    CHECK(!fork_conquest.days && fork_conquest.last_day == -1); // as with a save from before the section
+    fork_save_ext_restore(bytes, length);
+    free(bytes);
+    CHECK(fork_conquest.days == FORK_CONQUEST_DAYS - 1 && fork_conquest.size == 5);
+    CHECK(fork_conquest_state_day(1, 0) == 2);
+    CHECK(fork_conquest_state_day(1, 1) == 0 && !fork_conquest.days); // somebody came home
 }
 
 static void test_spy(void)
@@ -375,6 +401,7 @@ void test_opponent(void)
     CHECK(fork_opponent_state_month() == 0); // waits for his city
     test_trade();
     test_spy();
+    test_conquest();
     fork_opponent_state_reset();
     fork_save_ext_unregister_all();
 }

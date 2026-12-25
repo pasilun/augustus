@@ -353,9 +353,12 @@ class Duel:
             loop.ACTLOG[0].flush()
         self.mind.played({"months": self.months, "treasury": loop.hist_last(os.path.join(self.own, "run")).get("treasury")}, screens)
         r = self.frame(game)
-        r = self.wait_for_him(game, r)
-        self.ask_player(game, r)
-        r = self.tool(game, "state")
+        if not r.get("taken"):
+            r = self.wait_for_him(game, r)
+        if not r.get("taken"):
+            self.ask_player(game, r)
+            r = self.tool(game, "state")
+        self.taken = r.get("taken")
         mine = loop.hist_last(os.path.join(self.own, "run"))
         his = loop.hist_last(os.path.join(self.program, r["his"]["file"], "run"))
         money, home = self.his_means(r)
@@ -394,6 +397,10 @@ class Duel:
                 self.st["seconds"] += time.monotonic() - self.started
                 if self.months % CHECKPOINT_MONTHS == 0:
                     self.checkpoint()
+                if self.taken:
+                    end = "the player has taken the opponent's city" if self.taken == 1 else "the opponent has taken the player's city"
+                    self.line("taken", side="player" if self.taken == 1 else "opponent")
+                    break
                 if not self.people:
                     end = "nobody lives in the player's city any more"
                     break

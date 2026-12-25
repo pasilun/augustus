@@ -7,6 +7,7 @@
 #include "figure/formation.h"
 #include "figure/formation_legion.h"
 #include "figure/route.h"
+#include "fork/conquest.h"
 #include "fork/duel.h"
 #include "fork/expedition_state.h"
 #include "fork/opponent_state.h"
@@ -100,7 +101,7 @@ int fork_expedition_marked_soldiers(void)
 
 int fork_expedition_start(const char *his_save)
 {
-    if (fork_expedition.phase || fork_visit_active() || (his_save && strlen(his_save) >= FORK_EXPEDITION_PATH)) {
+    if (fork_expedition.phase || fork_visit_active() || fork_conquest_over() || (his_save && strlen(his_save) >= FORK_EXPEDITION_PATH)) {
         return 0;
     }
     fork_expedition_state_reset();

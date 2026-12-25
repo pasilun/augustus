@@ -55,13 +55,13 @@ static int strength(const formation *m)
 }
 
 // may it fight today? A tired legion stays at its fort until it has recovered
-static int is_fit(const formation *m)
+int fork_defence_is_fit(const formation *m)
 {
     return m->in_use && m->is_legion && m->num_figures > 0 && !m->in_distant_battle && !m->cursed_by_mars &&
         !formation_has_low_morale(m) && m->morale >= (m->is_at_fort ? MORALE_FIT : MORALE_REST);
 }
 
-static int middle_of_city(int *x, int *y)
+int fork_defence_middle_of_city(int *x, int *y)
 {
     int count = 0, sum_x = 0, sum_y = 0;
     for (int i = 1; i < building_count(); i++) {
@@ -146,7 +146,7 @@ static void choose_line(const formation *target, int middle_x, int middle_y)
         int far = 0;
         for (int j = 1; j < formation_count(); j++) {
             const formation *m = formation_get(j);
-            int distance = is_fit(m) ? calc_maximum_distance(m->x_home, m->y_home, route[i].x, route[i].y) : 0;
+            int distance = fork_defence_is_fit(m) ? calc_maximum_distance(m->x_home, m->y_home, route[i].x, route[i].y) : 0;
             far = distance > far ? distance : far;
         }
         int score = open_ground(route[i].x, route[i].y) + 1;
@@ -171,7 +171,7 @@ static void give_orders(void)
 {
     const formation *target = 0;
     int x = 0, y = 0, nearest = 0, theirs = 0, ours = 0, fighting = 0;
-    if (!middle_of_city(&x, &y)) {
+    if (!fork_defence_middle_of_city(&x, &y)) {
         return;
     }
     for (int i = 1; i < formation_count(); i++) { // the group deepest in the city first
@@ -187,7 +187,7 @@ static void give_orders(void)
         if (target && is_attacker(m) &&
             calc_maximum_distance(m->x_home, m->y_home, target->x_home, target->y_home) <= NEAR) {
             theirs += strength(m);
-        } else if (is_fit(m)) {
+        } else if (fork_defence_is_fit(m)) {
             ours += throws(m) ? 0 : strength(m);
             fighting |= !m->is_at_fort && m->recent_fight;
         }
@@ -205,7 +205,7 @@ static void give_orders(void)
         if (!m->in_use || !m->is_legion || m->num_figures <= 0 || m->in_distant_battle) {
             continue;
         }
-        if (!line.chosen || !is_fit(m)) {
+        if (!line.chosen || !fork_defence_is_fit(m)) {
             if (!m->is_at_fort) {
                 formation_legion_return_home(m);
             }

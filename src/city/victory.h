@@ -9,6 +9,9 @@ enum {
 
 void city_victory_reset(void);
 
+/** fork: 11.6z l, the city is lost at once; what happened has been told in a letter already */
+void city_victory_lose_city(void);
+
 void city_victory_force_win(void);
 
 void city_victory_force_lose(void);

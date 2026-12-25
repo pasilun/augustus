@@ -1,3 +1,4 @@
+#include "fork/conquest.h"
 #include "fork/opponent_trade.h"
 
 #include "fork/opponent_ledger.h"
@@ -236,7 +237,7 @@ void fork_player_trade_forget_mark(void)
 
 int fork_player_trade_can_move(void)
 {
-    return fork_features.opponent && fork_opponent_city_id() && !fork_visit_active() && !fork_player_trade.move.kind &&
+    return !fork_conquest_over() && fork_features.opponent && fork_opponent_city_id() && !fork_visit_active() && !fork_player_trade.move.kind &&
         !fork_player_trade.applied;
 }
 
