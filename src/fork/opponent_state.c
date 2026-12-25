@@ -74,7 +74,7 @@ void fork_opponent_city_state_reset(void)
 
 static size_t city_size(void)
 {
-    return 3 * 4 + FORK_OPPONENT_CITY_FILE;
+    return 4 * 4 + FORK_OPPONENT_CITY_FILE;
 }
 
 static void city_save(buffer *buf)
@@ -83,16 +83,17 @@ static void city_save(buffer *buf)
     buffer_write_i32(buf, fork_opponent_city.months);
     buffer_write_i32(buf, fork_opponent_city.attacked);
     buffer_write_raw(buf, fork_opponent_city.file, FORK_OPPONENT_CITY_FILE);
+    buffer_write_i32(buf, fork_opponent_city.lived);
 }
 
 static void city_load(buffer *buf, int version)
 {
-    (void) version; // only version 1 so far
     fork_opponent_city.city_id = buffer_read_i32(buf);
     fork_opponent_city.months = buffer_read_i32(buf);
     fork_opponent_city.attacked = buffer_read_i32(buf);
     buffer_read_raw(buf, fork_opponent_city.file, FORK_OPPONENT_CITY_FILE);
     fork_opponent_city.file[FORK_OPPONENT_CITY_FILE - 1] = 0;
+    fork_opponent_city.lived = version >= 2 ? buffer_read_i32(buf) : 0;
     if (strchr(fork_opponent_city.file, '/')) { // only a file of the visit folder
         fork_opponent_city_state_reset();
     }
@@ -240,7 +241,7 @@ void fork_opponent_state_register(void)
     fork_opponent_state_reset();
     fork_save_ext_register(&section);
     static const fork_save_section city_section = {
-        { 'O', 'P', 'P', 'C' }, 1, city_size, city_save, city_load, fork_opponent_city_state_reset
+        { 'O', 'P', 'P', 'C' }, 2, city_size, city_save, city_load, fork_opponent_city_state_reset
     };
     fork_opponent_city_state_reset();
     fork_save_ext_register(&city_section);

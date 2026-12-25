@@ -1,5 +1,6 @@
 #include "fork/screencheck.h"
 
+#include "assets/assets.h"
 #include "city/view.h"
 #include "city/warning.h"
 #include "core/calc.h"
@@ -57,6 +58,7 @@
 #include "window/empire.h"
 #include "window/message_dialog.h"
 
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1595,6 +1597,7 @@ static int book(soldier_book *b, int first)
 }
 
 static soldier_book our_book, his_book;
+static int our_alive; // at the last look: during a visit his city is on the screen
 static int his_alive;
 static int read_his_book(void)
 {
@@ -1617,8 +1620,8 @@ static void loop_stage(const char *stage, int sent, int his_sent)
     if (!fork_visit_active()) {
         fork_visit_quietly(0, read_his_book);
     }
-    static int ours;
-    ours = fork_visit_active() ? ours : book(&our_book, 0);
+    our_alive = fork_visit_active() ? our_alive : book(&our_book, 0);
+    int ours = our_alive;
     his_alive = fork_visit_active() ? book(&his_book, 0) : his_alive;
     int right, here = fork_visit_active() ? 0 : his_soldiers_here(&right), his_away = 0;
     for (int i = 0; i < fork_opponent.count; i++) {
@@ -1677,7 +1680,7 @@ static int mixed_tile(int *kinds_there)
 static int watched_fell;
 static void watch_books(void) // the months that are played when the player comes home
 {
-    book(&our_book, 0);
+    our_alive = book(&our_book, 0);
     watched_fell += fork_opponent.phase == FORK_OPPONENT_HERE ? fallen_attackers(0) : 0;
 }
 
@@ -1714,7 +1717,7 @@ static void check_loop(void)
         }
         fork_background_tick();
         window_city_show();
-        book(&our_book, 0);
+        our_alive = book(&our_book, 0);
         if (phase == FORK_OPPONENT_HERE) {
             his_fell += fallen_attackers(0);
         }
@@ -1819,7 +1822,7 @@ static void check_loop(void)
     for (int tick = 0, month = game_time_total_months(); tick < 13 * 1600 && game_time_total_months() < month + 12; tick++) {
         fork_background_tick();
         window_city_show();
-        book(&our_book, 0);
+        our_alive = book(&our_book, 0);
         fork_opponent_city_on_frame();
         fork_opponent_on_frame();
         fork_expedition_on_frame();
@@ -2292,12 +2295,214 @@ static void check_all_levers(void)
     exit(failures != 0);
 }
 
+// 12 months and until all are home, with tools/agent/opponent.py beside the game: FORK_ATTACKCHECK_LIVING=1; 2 when it is
+// killed on the way (11.6z k4)
+static struct {
+    int month;
+    int people;
+    int treasury;
+    int year;
+    int sundries[2]; // this year, last year
+    int legions_away;
+    int men;
+    int letters;
+} him;
+
+static int look_at_him(void)
+{
+    fork_spy_facts facts;
+    fork_spy_look(&facts);
+    him.month = game_time_total_months();
+    him.people = facts.people;
+    him.treasury = facts.treasury;
+    him.year = game_time_year();
+    him.sundries[0] = city_finance_overview_this_year()->expenses.sundries;
+    him.sundries[1] = city_finance_overview_last_year()->expenses.sundries;
+    him.legions_away = facts.legions_away;
+    him.men = facts.men_home + facts.men_away;
+    him.letters = 0;
+    for (int i = 0; i < city_message_count(); i++) {
+        him.letters += city_message_get(i)->message_type == MESSAGE_CUSTOM_MESSAGE;
+    }
+    return 0;
+}
+
+static int look_for_month(int month, double wait) // the program may need a moment
+{
+    double start = seconds();
+    int result = fork_visit_quietly(0, look_at_him);
+    while (result >= 0 && him.month < month && seconds() - start < wait) {
+        usleep(100000);
+        result = fork_visit_quietly(0, look_at_him);
+    }
+    return result;
+}
+
+// what he paid is still in his books after the program has played on (they only grow within a year)
+static void check_books(int paid_year, int sundries)
+{
+    int now = him.sundries[him.year != paid_year];
+    check("the payment is still in his books a month later", now >= sundries, now - sundries);
+}
+
+static void check_living(int killed)
+{
+    int id = fork_opponent_city_id(), marked = 0, letters = 0, paid = 0, bribe = 0, battles = 0, came = 0, met = 0;
+    check("the setting is on and he has a city on the map", fork_features.opponent && id > 0, id);
+    if (failures) {
+        exit(1);
+    }
+    fork_visit_write_clock();
+    int start = game_time_total_months() - fork_opponent_city.months, wait = killed ? 0 : 10;
+    fork_visit_quietly(0, look_at_him);
+    int his_start = him.month, people = him.people, treasury = him.treasury, away = him.legions_away;
+    int his_letters = him.letters, returned = 0, lost = 0, sent = 0, spied = 0, before_return = 0, books = 0, books_year = 0;
+    for (int i = 1; i < formation_count(); i++) {
+        formation *m = formation_get(i);
+        m->empire_service = 0;
+        if (m->in_use && m->is_legion && marked < 3 && expedition_alive(i)) {
+            formation_toggle_empire_service(i);
+            marked++;
+        }
+    }
+    int ours = fork_expedition_start(0);
+    fork_spy_force(0);
+    for (int month = 1; month <= 24 && (month <= 12 || fork_opponent_away() || fork_expedition.phase || fork_opponent_spy.away); month++) {
+        for (int now = game_time_total_months(), tick = 0; tick < 3000 && game_time_total_months() == now; tick++) {
+            fork_background_tick();
+            window_city_show();
+            if (fork_opponent.phase == FORK_OPPONENT_HERE && tick % 50 == 0) {
+                defend();
+            }
+        }
+        fork_opponent_city_on_frame();
+        if (fork_opponent.phase == FORK_OPPONENT_RETURNED) {
+            look_for_month(his_start + fork_opponent_city.months, wait);
+            before_return = him.men;
+            lost = sent;
+            for (int i = 0; i < fork_opponent.count; i++) {
+                lost -= fork_opponent.legions[i].men;
+            }
+            fork_opponent_on_frame();
+            fork_visit_quietly(0, look_at_him);
+            check("his army is back in his file, the fallen are gone (value: fallen)", fork_opponent.phase == FORK_OPPONENT_NONE &&
+                him.legions_away == away && him.men == before_return - lost, lost);
+            returned = 1;
+        }
+        if (month == 1) {
+            check("a spy is sent", fork_spy_send(), 0);
+        } else if (month == 2) { // without waiting for the program: they may meet
+            sent = fork_opponent_attack(0, 3);
+            check("his attack leaves", sent > 0, sent);
+        } else if (month == 3) {
+            int route_id = 0, resource = 0;
+            look_for_month(his_start + fork_opponent_city.months, wait);
+            int before = him.treasury;
+            bribe = fork_opponent_trade_best_export(&route_id, &resource) ?
+                fork_opponent_trade_move(FORK_OPPONENT_TRADE_SQUEEZE, route_id, resource) : 0;
+            fork_visit_quietly(0, look_at_him);
+            check("the squeeze is paid from his treasury", bribe > 0 && (killed || before - him.treasury == bribe), before - him.treasury);
+        } else if (month == 6) {
+            char text[1000];
+            paid = fork_spy_his(text, sizeof(text)) >= 0 ? FORK_SPY_PRICE : 0;
+            check("his spy is paid", paid > 0, paid);
+        }
+        if (month == 3 || month == 6) {
+            fork_visit_quietly(0, look_at_him);
+            books = him.sundries[0];
+            books_year = him.year;
+        } else if (!killed && (month == 4 || month == 7)) {
+            look_for_month(his_start + fork_opponent_city.months, wait);
+            check_books(books_year, books);
+        }
+        int spy = fork_opponent_spy.away;
+        fork_spy_on_frame();
+        if (spy && !fork_opponent_spy.away) {
+            char text[1000];
+            letter_text(text, sizeof(text));
+            spied = strstr(text, "soldiers ready") || strstr(text, "not one soldier");
+            printf("{\"letter\":\"%s\"}\n", text);
+        }
+        for (int tries = 0; tries < 40 && fork_expedition.phase == FORK_EXPEDITION_ARRIVED && !fork_visit_active(); tries++) {
+            fork_expedition_on_frame();
+            met += !fork_visit_active();
+        }
+        if (fork_visit_active()) {
+            battles++;
+            check("the player's men are in his city", fork_visit_soldiers() == ours, fork_visit_soldiers());
+            for (int t = 0; t < 1500 && fork_visit_soldiers(); t++) {
+                if (t >= 100 && t % 50 == 0) {
+                    order_all(0);
+                }
+                fork_background_tick();
+                window_city_show();
+            }
+            fork_visit_home();
+            window_city_show();
+        }
+        if (!killed && month > 2 && fork_opponent.phase != FORK_OPPONENT_NONE) {
+            look_for_month(his_start + fork_opponent_city.months, wait);
+            if (him.legions_away != away + 3) {
+                check("his three legions stay away in his file", 0, him.legions_away);
+            }
+        } else {
+            usleep(killed ? 300000 : 900000);
+        }
+        fork_visit_quietly(0, look_at_him);
+        came |= fork_opponent.phase >= FORK_OPPONENT_HERE;
+        printf("{\"month\":%d,\"his_month\":%d,\"lived\":%d,\"people\":%d,\"treasury\":%d,\"men\":%d,\"away\":%d,\"sundries\":%d,"
+            "\"phase\":%d,\"our_phase\":%d}\n", fork_opponent_city.months, him.month - his_start, fork_opponent_city.lived, him.people,
+            him.treasury, him.men, him.legions_away, him.sundries[0], fork_opponent.phase, fork_expedition.phase);
+    }
+    int months = fork_opponent_city.months;
+    look_for_month(his_start + months, wait);
+    letters = him.letters - his_letters;
+    check("the months add up", months == game_time_total_months() - start && months >= 12, months);
+    if (!killed) {
+        check("his city is at the same month", him.month - his_start == months, him.month - his_start);
+    }
+    check("his city has changed (value: people)", him.people != people && him.treasury != treasury, him.people - people);
+    check("his attack came and is home", came && returned, came);
+    check("the spy reported", spied, spied);
+    check("one battle in his city", battles == 1, battles);
+    check("his file has no letters of the player's", letters == 0, letters);
+    printf("{\"done\":true,\"failures\":%d,\"bribe\":%d,\"spy\":%d,\"waited_frames\":%d}\n", failures, bribe, paid, met);
+    fflush(stdout);
+    exit(failures != 0);
+}
+
+static void too_late(int signal_number)
+{
+    (void) signal_number;
+    static const char text[] = "{\"check\":\"the check ends in time (FORK_ATTACKCHECK_SECONDS)\",\"ok\":0,\"value\":0}\n";
+    if (write(STDOUT_FILENO, text, sizeof(text) - 1) < 0) {
+        _exit(3);
+    }
+    _exit(2);
+}
+
+// a check that stands still says so, and one without the game's pictures doesn't start
+static void prepare(void)
+{
+    const char *limit = getenv("FORK_ATTACKCHECK_SECONDS");
+    setvbuf(stdout, 0, _IOLBF, 0); // what came before stays readable
+    signal(SIGALRM, too_late);
+    alarm(limit && atoi(limit) > 0 ? (unsigned int) atoi(limit) : 600);
+    if (image_get(assets_lookup_image_id(ASSET_UI_EMP_PANEL_HOR))->width <= 0) {
+        check("the assets folder is found (next to the program, a link to res/assets)", 0, 0);
+        exit(1);
+    }
+}
+
 void fork_attackcheck_on_frame(void)
 {
     static int frame;
     const char *save = getenv("FORK_ATTACKCHECK");
     if (!save || !*save) {
         return;
+    }
+    if (!frame) {
+        prepare();
     }
     const char *his_save = getenv("FORK_ATTACKCHECK_HIS");
     const char *months = getenv("FORK_ATTACKCHECK_PLAY");
@@ -2338,6 +2543,13 @@ void fork_attackcheck_on_frame(void)
         }
         return;
     }
+    const char *living = getenv("FORK_ATTACKCHECK_LIVING");
+    if (living && *living && frame > 5) {
+        if (frame > 8) {
+            check_living(atoi(living) == 2);
+        }
+        return;
+    }
     const char *kinds = getenv("FORK_ATTACKCHECK_KINDS");
     if (his_save && *his_save && kinds && *kinds && frame > 5) {
         check_kinds(his_save);
@@ -2370,7 +2582,7 @@ void fork_attackcheck_on_frame(void)
         }
         window_city_show();
         if ((his_save && *his_save) || (months && *months) || getenv("FORK_ATTACKCHECK_PANEL") || getenv("FORK_ATTACKCHECK_LOOP") ||
-            getenv("FORK_ATTACKCHECK_TRADE") || getenv("FORK_ATTACKCHECK_SPY")) {
+            getenv("FORK_ATTACKCHECK_TRADE") || getenv("FORK_ATTACKCHECK_SPY") || getenv("FORK_ATTACKCHECK_LIVING")) {
             return;
         }
         scenario_invasion_start_from_action(INVASION_TYPE_CAESAR, 48, 0, FORMATION_ATTACK_BEST_BUILDINGS,

@@ -47,6 +47,7 @@ typedef struct {
     int city_id; // his city on the player's empire map
     int months; // since he came
     int attacked; // the attack of the setting has been sent
+    int lived; // of these months, those his city lived through during the player's visits: they need not be played again
     char file[FORK_OPPONENT_CITY_FILE]; // his city as it is now, in the visit folder; empty: no opponent
 } fork_opponent_city_state;
 

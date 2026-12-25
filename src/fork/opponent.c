@@ -60,6 +60,9 @@ int fork_opponent_attack(const char *his_save, int legions)
     }
     moving.wanted = legions;
     int sent = fork_visit_quietly(his_save, send_off);
+    if (sent == FORK_VISIT_BUSY) {
+        return FORK_OPPONENT_NOT_NOW;
+    }
     if (sent <= 0) {
         return sent < 0 ? FORK_OPPONENT_NO_CITY : FORK_OPPONENT_NO_LEGIONS;
     }
@@ -277,7 +280,11 @@ void fork_opponent_on_frame(void)
         return;
     }
     moving.state = fork_opponent;
-    if (fork_visit_quietly(0, take_back) <= 0) {
+    int taken = fork_visit_quietly(0, take_back);
+    if (taken == FORK_VISIT_BUSY) {
+        return; // they wait before their own city until next month
+    }
+    if (taken <= 0) {
         log_error("Opponent: his city could not take back its legions", 0, 0);
     }
     if (!fork_visit_active()) {

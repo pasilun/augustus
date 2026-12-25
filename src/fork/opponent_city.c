@@ -15,6 +15,7 @@
 #include "fork/simulate.h"
 #include "fork/spy.h"
 #include "fork/visit.h"
+#include "game/time.h"
 #include "graphics/button.h"
 #include "graphics/generic_button.h"
 #include "graphics/text.h"
@@ -108,15 +109,17 @@ void fork_opponent_city_on_frame(void)
         start();
         return;
     }
+    fork_visit_write_clock(); // he has just come, or a game was loaded
     int after = fork_features.opponent_attack_after_months;
-    if (!after || fork_opponent_city.attacked || fork_opponent_city.months < after) {
+    static int tried = -1;
+    if (!after || tried == game_time_total_months() || fork_opponent_city.attacked || fork_opponent_city.months < after) {
         return;
     }
     int sent = fork_opponent_attack(0, ATTACK_LEGIONS);
     if (sent > 0) {
         fork_opponent_city.attacked = 1;
     } else if (sent != FORK_OPPONENT_NOT_NOW) {
-        fork_opponent_city.months--; // none of his legions can go: again next month
+        tried = game_time_total_months(); // none of his legions can go: again next month
     }
 }
 
@@ -124,6 +127,7 @@ void fork_opponent_city_on_month_end(void)
 {
     if (*fork_opponent_city.file) {
         fork_opponent_city.months++;
+        fork_visit_write_clock();
     }
 }
 

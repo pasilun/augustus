@@ -40,10 +40,13 @@ typedef struct {
  */
 int fork_visit_go_groups(const char *his_save, const fork_visit_group *groups, int count);
 
+#define FORK_VISIT_BUSY -2 // the program that plays his city has it open: from the next month on it can be tried again
+
 /**
  * Opens the opponent's city without an attack, runs the action in it, saves it if the action returned more than 0, and
  * returns to the player's city. No time passes in either.
- * @return what the action returned, or -1 if a city could not be opened or saved
+ * @return what the action returned, -1 if a city could not be opened or saved, or FORK_VISIT_BUSY (after 3 seconds; for
+ * the rest of that month at once)
  */
 int fork_visit_quietly(const char *his_save, int (*action)(void));
 
@@ -61,6 +64,12 @@ void fork_visit_remove_soldier(figure *f);
 
 /** A soldier has fled over the edge of the map: if he is the player's, he lives */
 void fork_visit_on_fled(const figure *f);
+
+/** @return 1 if the last visit didn't begin only because the program that plays his city had it open */
+int fork_visit_was_busy(void);
+
+/** Tells that program the month (FORK.md "11.6z k2"), if it has changed since the last time */
+void fork_visit_write_clock(void);
 
 /** @return a name for a new opponent's city that no other game in the visit folder uses */
 void fork_visit_new_city_file(char *name, size_t size);

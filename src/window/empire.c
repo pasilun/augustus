@@ -1204,7 +1204,8 @@ static void draw_paneling(void)
 
     int asset_w = image_get(masked_panel_sidebar)->width;
     int asset_h = image_get(masked_panel_sidebar)->height;
-    for (int x = data.sidebar.x_min; x <= data.sidebar.x_max; x += asset_w) {
+    // without the assets folder the picture is missing and has no size: the loops would never end
+    for (int x = data.sidebar.x_min; asset_w > 0 && asset_h > 0 && x <= data.sidebar.x_max; x += asset_w) {
         for (int y = data.sidebar.y_min; y < data.sidebar.y_max; y += asset_h) {
             image_draw(masked_panel_sidebar, x, y, COLOR_MASK_NONE, SCALE_NONE);
         }

@@ -8,6 +8,8 @@
 #include "figure/formation_legion.h"
 #include "figure/route.h"
 #include "fork/expedition_state.h"
+#include "fork/simulate.h"
+#include "game/time.h"
 #include "graphics/window.h"
 #include "map/figure.h"
 #include "map/grid.h"
@@ -16,6 +18,9 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
+
+#define BUSY_SECONDS 10 // while his city is in use the legions ask for it in every frame, then once a month
 
 void fork_expedition_post(const char *title, const char *text)
 {
@@ -200,6 +205,9 @@ static void walk_out(int arrived)
 
 void fork_expedition_on_month_end(void)
 {
+    if (fork_simulate_requested()) {
+        return; // the opponent's city, played beside the game: his file must not get the player's letters
+    }
     if (fork_expedition.phase == FORK_EXPEDITION_OUT) {
         walk_out(fork_expedition.months_left <= 1);
     }
@@ -231,6 +239,12 @@ void fork_expedition_on_frame(void)
     if (fork_expedition.phase != FORK_EXPEDITION_ARRIVED || fork_visit_active() || !window_is(WINDOW_CITY)) {
         return;
     }
+    static time_t asked_since;
+    static int asked_month = -1;
+    int month = game_time_total_months();
+    if (asked_month == month && time(0) - asked_since >= BUSY_SECONDS) {
+        return;
+    }
     fork_visit_group groups[FORK_EXPEDITION_MAX_LEGIONS] = { 0 };
     for (int i = 0; i < fork_expedition.count; i++) {
         const formation *m = legion_at(i);
@@ -246,6 +260,13 @@ void fork_expedition_on_frame(void)
     char path[FORK_EXPEDITION_PATH];
     snprintf(path, sizeof(path), "%s", fork_expedition.his_save); // his city's save has its own expedition section
     if (!fork_visit_go_groups(*path ? path : 0, groups, fork_expedition.count)) {
+        if (fork_visit_was_busy()) {
+            if (asked_month != month) {
+                asked_month = month;
+                asked_since = time(0);
+            }
+            return;
+        }
         log_error("Expedition: the opponent's city could not be opened", path, 0);
         fork_expedition_post("Your legions turn back", "Your legions found no way to your rival's city and march home again.");
         march_home();

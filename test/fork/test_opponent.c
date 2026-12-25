@@ -2,11 +2,16 @@
 
 #include "core/random.h"
 #include "fork/features.h"
+#include "fork/opponent_lock.h"
 #include "fork/opponent_state.h"
 #include "fork/save_ext.h"
 
+#include <signal.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 static void start(void)
 {
@@ -99,8 +104,78 @@ static void test_spy(void)
     CHECK(caught > 200 && caught < 300);
 }
 
+static void put_file(const char *path, const char *text)
+{
+    FILE *fp = fopen(path, "w");
+    if (fp) {
+        fputs(text, fp);
+        fclose(fp);
+    }
+}
+
+static void test_lock(void)
+{
+    char folder[] = "/tmp/fork-lock-XXXXXX", inside[60], save[80], lock[90], text[200] = "";
+    CHECK(mkdtemp(folder) != 0);
+    snprintf(inside, sizeof(inside), "%s/", folder);
+    snprintf(save, sizeof(save), "%shis-city.svx", inside);
+    snprintf(lock, sizeof(lock), "%s.lock", save);
+    CHECK(fork_opponent_lock_take(save, 0) && fork_opponent_lock_take(save, 0)); // free, then ours already
+    FILE *fp = fopen(lock, "r");
+    CHECK(fp && fgets(text, sizeof(text), fp) && strstr(text, "\"pid\": ") && strstr(text, "\"name\": \""));
+    if (fp) {
+        fclose(fp);
+    }
+    fork_opponent_lock_release();
+    fp = fopen(lock, "r");
+    CHECK(fp && fgetc(fp) == EOF);
+    if (fp) {
+        fclose(fp);
+    }
+    pid_t child = fork();
+    if (!child) {
+        for (;;) {
+            pause();
+        }
+    }
+    FILE *self = fopen("/proc/self/comm", "r"); // the child has this program's name
+    char name[40] = "fork_tests";
+    if (self) {
+        CHECK(fgets(name, sizeof(name), self) != 0);
+        name[strcspn(name, "\n")] = 0;
+        fclose(self);
+    }
+    snprintf(text, sizeof(text), "{\"pid\": %d, \"name\": \"%s\"}\n", (int) child, name);
+    put_file(lock, text);
+    CHECK(!fork_opponent_lock_take(save, 60)); // a living owner
+    snprintf(text, sizeof(text), "{\"pid\": %d, \"name\": \"python\"}\n", (int) child);
+    put_file(lock, text);
+    CHECK(fork_opponent_lock_take(save, 0)); // its number now belongs to another program
+    snprintf(text, sizeof(text), "{\"pid\": %d, \"name\": \"%s\"}\n", (int) child, name);
+    put_file(lock, text);
+    kill(child, SIGKILL);
+    waitpid(child, 0, 0);
+    CHECK(fork_opponent_lock_take(save, 0)); // a dead owner
+    fork_opponent_lock_release();
+    put_file(lock, "nonsense");
+    CHECK(fork_opponent_lock_take(save, 0));
+    fork_opponent_lock_release();
+    CHECK(fork_opponent_clock_write(inside, "his-city.svx", 7));
+    char clock[90];
+    snprintf(clock, sizeof(clock), "%sclock", inside);
+    fp = fopen(clock, "r");
+    CHECK(fp && fgets(text, sizeof(text), fp) && strstr(text, "{\"month\": 7, \"save\": \"his-city.svx\", \"pid\": ") == text);
+    if (fp) {
+        fclose(fp);
+    }
+    remove(clock);
+    remove(lock);
+    rmdir(folder);
+}
+
 void test_opponent(void)
 {
+    test_lock();
     fork_save_ext_unregister_all();
     fork_opponent_state_register();
     CHECK(fork_opponent.phase == FORK_OPPONENT_NONE && !fork_opponent_state_month());
@@ -108,7 +183,7 @@ void test_opponent(void)
     // the section keeps everything
     start();
     fork_opponent_state before = fork_opponent;
-    fork_opponent_city = (fork_opponent_city_state) { 7, 30, 1, "his-city-2.svx" };
+    fork_opponent_city = (fork_opponent_city_state) { 7, 30, 1, 4, "his-city-2.svx" };
     fork_opponent_city_state city_before = fork_opponent_city;
     uint8_t *bytes = 0;
     size_t length = 0;
