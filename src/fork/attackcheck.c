@@ -1382,7 +1382,7 @@ static void check_panel(void)
         formation_get(i)->empire_service = 0;
     }
     check("his city is selected by a click", select_city(id), id);
-    press_panel_button();
+    press(screen_width() / 2 - 300, screen_height() - 36); // where it would be, left of the spy's
     check("no legion marked: no button", window_is(WINDOW_EMPIRE) && !fork_expedition.phase, 0);
     for (int i = 1; i < formation_count(); i++) {
         if (formation_get(i)->in_use && formation_get(i)->is_legion && marked < 3 && expedition_alive(i)) {
@@ -2066,7 +2066,7 @@ static unsigned int his_file_sum(int *length)
 
 static void press_spy_button(int alone)
 {
-    press(screen_width() / 2 + (alone ? 0 : 150), screen_height() - 36);
+    press(screen_width() / 2 + (alone ? -115 : 40), screen_height() - 36); // the trade's button is to its right
 }
 
 static void letter_text(char *text, int size)
@@ -2702,6 +2702,173 @@ static void check_mind(const char *settings)
     exit(failures != 0);
 }
 
+// ---- the player hurts his trade (11.6z m) ----
+
+static struct {
+    int month;
+    int route; // his best export
+    int resource;
+    int earned;
+    int limit;
+    int open;
+    fork_trade_mark mark;
+} theirs;
+
+static int look_at_trade(void)
+{
+    if (theirs.month < 0) {
+        theirs.earned = fork_opponent_trade_best_export(&theirs.route, &theirs.resource);
+    }
+    theirs.mark = fork_trade_marked;
+    theirs.limit = trade_route_limit(theirs.route, theirs.resource, 1);
+    int city_id = empire_city_get_for_trade_route(theirs.route);
+    theirs.open = city_id && empire_city_get(city_id)->is_open;
+    print_trade(theirs.month);
+    return 0;
+}
+
+static void hurt_frame(void)
+{
+    window_city_show();
+    fork_opponent_city_on_frame();
+    fork_opponent_trade_on_frame();
+}
+
+// opens the list and picks a line; 1 if the yes/no window came. Then yes
+static int press_trade(int index, int count, int pictures)
+{
+    int marked = fork_expedition_marked_soldiers() > 0;
+    select_city(fork_opponent_city_id());
+    if (pictures) {
+        screenshot();
+    }
+    press(screen_width() / 2 + (marked ? 275 : 120), screen_height() - 36);
+    if (!window_is(WINDOW_SELECT_LIST)) {
+        return 0;
+    }
+    if (pictures) {
+        screenshot();
+    }
+    press(screen_width() / 2 + (marked ? 165 : 10) + 50, screen_height() - 49 - (20 * count + 24) + 17 + 20 * index);
+    if (!window_is(WINDOW_POPUP_DIALOG)) {
+        return 0;
+    }
+    if (pictures) {
+        screenshot();
+    }
+    press_ok();
+    return 1;
+}
+
+static int view_has(const char *kind)
+{
+    char *text = fork_opponent_mind_view_text(), key[50];
+    snprintf(key, sizeof(key), "\"%s\"", kind);
+    char *found = strstr(text, key);
+    if (found) {
+        while (found > text && *found != '{') {
+            found--;
+        }
+        printf("{\"event\":%.*s}}\n", (int) strcspn(found, "}"), found);
+    }
+    free(text);
+    return found != 0;
+}
+
+// FORK_ATTACKCHECK_HURT=<0 none, 1 squeeze, 2 blockade>,<saves and going back>,<pictures>,<seconds to wait for the program>
+static void check_hurt(const char *mode)
+{
+    int kind = 0, saving = 0, pictures = 0, wait = 0;
+    sscanf(mode, "%d,%d,%d,%d", &kind, &saving, &pictures, &wait);
+    random_fix_stdlib_seed(1);
+    random_generate_pool();
+    hurt_frame();
+    fork_visit_write_clock();
+    look_for_month(0, 0);
+    int start = him.month;
+    theirs.month = -1;
+    fork_visit_quietly(0, look_at_trade);
+    int limit = theirs.limit, before = city_finance_treasury();
+    fork_player_trade_choice choices[FORK_PLAYER_TRADE_CHOICES];
+    int count = fork_player_trade_choices(choices), index = -1;
+    for (int i = 0; i < count; i++) {
+        printf("{\"choice\":\"%s %s\",\"kind\":%d,\"price\":%d}\n", choices[i].city, choices[i].good, choices[i].move.kind,
+            choices[i].move.price);
+        index = choices[i].move.kind == (kind ? kind : 1) && choices[i].move.route_id == theirs.route &&
+            (kind == 2 || choices[i].move.resource == theirs.resource) ? i : index;
+    }
+    printf("{\"route\":%d,\"resource\":%d,\"earned\":%d,\"limit\":%d}\n", theirs.route, theirs.resource, theirs.earned, limit);
+    check("his best export is among at most six choices", index >= 0 && count <= FORK_PLAYER_TRADE_CHOICES, count);
+    if (index < 0) {
+        exit(1);
+    }
+    int price = choices[index].move.price;
+    if (kind) {
+        city_finance_treasury_add(-6000 - before);
+        int asked = press_trade(index, count, 0);
+        check("without money he is refused, and pays nothing", asked && !fork_player_trade.move.kind &&
+            city_finance_treasury() == -6000, city_finance_treasury());
+        city_finance_treasury_add(before + 6000);
+        asked = press_trade(index, count, pictures);
+        check("the clicks reach the question and the move", asked && fork_player_trade.move.kind == kind, asked);
+        check("paid once, at the listed price", before - city_finance_treasury() == price, before - city_finance_treasury());
+        if (pictures) {
+            screenshot();
+        }
+        check("no second move while it runs", !press_trade(index, count, 0) && !fork_player_trade_choices(choices) &&
+            before - city_finance_treasury() == price, 0);
+        check("he hears of it", view_has("trade_hurt"), 0);
+    }
+    window_city_show();
+    int length = kind == 2 ? 6 : 12, went_back = 0;
+    for (int month = 1; month <= 26; month++) {
+        fork_background_run_month(0);
+        hurt_frame();
+        fork_visit_write_clock();
+        if (wait) {
+            check("his city lives on", look_for_month(start + month, wait) == 0 && him.month == start + month, him.month - start - month);
+            hurt_frame();
+        }
+        theirs.month = month;
+        fork_visit_quietly(0, look_at_trade);
+        if (kind) {
+            int holds = month >= 2 && month < length + 2;
+            int right = theirs.mark.kind == (holds ? kind : 0) && (wait ||
+                theirs.limit == (!holds ? limit : kind == 2 ? 0 : limit / 2)) && theirs.open;
+            check("his city's amount is as it should be", right, month);
+        }
+        if (kind && month == length + 2) {
+            check("he hears that it is over", !fork_player_trade.move.kind && view_has("trade_free"), 0);
+            count = fork_player_trade_choices(choices);
+            check("the next costs twice as much", count && (wait || choices[index].move.price == 2 * price), choices[index].move.price);
+            int clock = fork_player_trade.move.clock;
+            fork_player_trade.move.clock = 36;
+            fork_player_trade_choices(choices);
+            check("after 36 months it costs what it did", wait || choices[index].move.price == price, choices[index].move.price);
+            fork_player_trade.move.clock = clock;
+        }
+        if (saving && (month == 1 || month == 4)) {
+            game_file_write_saved_game(month == 1 ? "hurt-1.svx" : "hurt-4.svx");
+        }
+        int back = !saving ? 0 : month == 5 && !went_back ? 1 : month == length + 3 && went_back == 1 ? 4 : 0;
+        if (back) {
+            int ledger = city_finance_treasury();
+            fork_new_game();
+            game_file_load_saved_game(back == 1 ? "hurt-1.svx" : "hurt-4.svx");
+            hurt_frame();
+            fork_visit_quietly(0, look_at_trade);
+            check("back in an earlier game: his city is as it was then", fork_player_trade.move.kind == kind &&
+                fork_player_trade.move.clock == back && theirs.mark.kind == (back == 4 ? kind : 0), back);
+            printf("{\"treasury\":%d,\"then\":%d}\n", ledger, city_finance_treasury());
+            month = back;
+            went_back++;
+        }
+    }
+    printf("{\"done\":true,\"failures\":%d}\n", failures);
+    fflush(stdout);
+    exit(failures != 0);
+}
+
 static void too_late(int signal_number)
 {
     (void) signal_number;
@@ -2763,6 +2930,13 @@ void fork_attackcheck_on_frame(void)
         }
         return;
     }
+    const char *hurt = getenv("FORK_ATTACKCHECK_HURT");
+    if (hurt && *hurt && frame > 5) {
+        if (frame > 8) {
+            check_hurt(hurt);
+        }
+        return;
+    }
     const char *spy = getenv("FORK_ATTACKCHECK_SPY");
     if (spy && *spy && frame > 5) {
         if (frame > 8) {
@@ -2820,7 +2994,7 @@ void fork_attackcheck_on_frame(void)
         }
         window_city_show();
         if ((his_save && *his_save) || (months && *months) || getenv("FORK_ATTACKCHECK_PANEL") || getenv("FORK_ATTACKCHECK_LOOP") ||
-            getenv("FORK_ATTACKCHECK_TRADE") || getenv("FORK_ATTACKCHECK_SPY") || getenv("FORK_ATTACKCHECK_LIVING") || getenv("FORK_ATTACKCHECK_MIND")) {
+            getenv("FORK_ATTACKCHECK_TRADE") || getenv("FORK_ATTACKCHECK_SPY") || getenv("FORK_ATTACKCHECK_LIVING") || getenv("FORK_ATTACKCHECK_MIND") || getenv("FORK_ATTACKCHECK_HURT")) {
             return;
         }
         scenario_invasion_start_from_action(INVASION_TYPE_CAESAR, 48, 0, FORMATION_ATTACK_BEST_BUILDINGS,

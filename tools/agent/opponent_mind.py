@@ -7,7 +7,7 @@ import contextlib, json, os, random, re, shutil, subprocess, tempfile, threading
 
 SETTINGS = {"model": "claude-opus-5-6", "effort": "medium", "small_limit": 4.00, "yearly_limit": 4.50, "small_budget": 0.25,
             "yearly_budget": 0.50, "small_seconds": 120, "yearly_seconds": 300,
-            "events": ["army_seen", "battle_over", "spy_caught", "trade_ended", "spy_report", "treasury_fell"]}
+            "events": ["army_seen", "battle_over", "spy_caught", "trade_ended", "trade_hurt", "spy_report", "treasury_fell"]}
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 SCREENS = ("status", "military", "finance", "labour", "trade", "ratings", "stores", "housing")     # his own, read after a month
 NOTE_WORDS = 150
@@ -57,6 +57,12 @@ def event_text(e):
     if kind in ("trade_begun", "trade_ended"):
         what = "blockade" if e.get("what") == "blockade" else "squeeze on " + clean(e.get("good", "a good"), 30)
         return "Your %s at %s has %s." % (what, clean(e.get("city", "a trade city"), 40), "begun" if kind == "trade_begun" else "ended")
+    if kind in ("trade_hurt", "trade_free"):    # by the rival; the player gets the same as letters
+        city, good = clean(e.get("city") or "a trade city", 40), clean(e.get("good", "a good"), 30)
+        if kind == "trade_free":
+            return "The rival's gold in %s is spent; its merchants trade with you as before%s." % (city, "" if e.get("what") == "blockade" else ", also in " + good)
+        what = "stop all trade with you" if e.get("what") == "blockade" else "trade only half as much of one good with you, %s," % good
+        return "The rival has bribed the merchants of %s. From %s they will %s for %s months." % (city, clean(e.get("from", "soon"), 20), what, n("months"))
     if kind == "spy_report":
         return "Your spy reports: " + clean(e.get("text", ""))
     if kind == "treasury_fell":         # not from the game: seen in his own books

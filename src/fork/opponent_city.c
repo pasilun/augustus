@@ -1,6 +1,7 @@
 #include "fork/opponent_city.h"
 
 #include "city/military.h"
+#include "city/warning.h"
 #include "core/dir.h"
 #include "core/encoding.h"
 #include "core/file.h"
@@ -18,6 +19,7 @@
 #include "fork/opponent_lock.h"
 #include "fork/opponent_mind.h"
 #include "fork/opponent_state.h"
+#include "fork/opponent_trade.h"
 #include "fork/simulate.h"
 #include "fork/spy.h"
 #include "fork/visit.h"
@@ -27,6 +29,7 @@
 #include "graphics/text.h"
 #include "graphics/window.h"
 #include "window/popup_dialog.h"
+#include "window/select_list.h"
 
 #include <stdio.h>
 
@@ -35,6 +38,7 @@
 #define PANEL_WIDTH 440 // as the button that opens a trade route
 #define LEGIONS_WIDTH 300
 #define SPY_WIDTH 230
+#define TRADE_WIDTH 220
 #define GAP 10
 #define LOCK_WAIT_MS 3000 // the program has it only for moments
 
@@ -42,12 +46,21 @@ static int loaded; // his city doesn't belong to the player's game yet
 
 static void button_click(const generic_button *button);
 static void spy_click(const generic_button *button);
+static void trade_click(const generic_button *button);
 
 static generic_button panel_buttons[] = {
     { 0, 0, LEGIONS_WIDTH, 26, button_click },
-    { 0, 0, SPY_WIDTH, 26, spy_click }
+    { 0, 0, SPY_WIDTH, 26, spy_click },
+    { 0, 0, TRADE_WIDTH, 26, trade_click }
 };
 static unsigned int focus_button_id;
+
+static struct {
+    int x; // of the buttons' row
+    int y;
+    int chosen;
+    fork_player_trade_choice choices[FORK_PLAYER_TRADE_CHOICES];
+} trade_list;
 
 static int is_distant_roman(const empire_city *city)
 {
@@ -151,6 +164,9 @@ static void go_back(void)
     int back = fork_opponent_kept_restore(folder, fork_opponent_city.file, kept);
     if (back) {
         note_copy("back", back, before, from);
+    }
+    if (!back || back != kept) {
+        fork_player_trade_forget_mark(); // it goes by the player's game: set or taken away in one of the next frames
     }
     fork_opponent_turn_new(back);
     if (!back) {
@@ -289,14 +305,16 @@ static void describe(char *text, size_t text_size, char *label, size_t label_siz
     }
 }
 
-// The buttons' row: the legions' to the left and the spy's to the right, one alone in the middle. @return its left edge
+// The buttons' row: the legions' if there is one, the spy's and the trade's, all together in the middle. @return its left edge
 static int lay_out(int x_min, int x_max, int legions)
 {
     int spy = !fork_visit_active(), width = fork_visit_active() ? PANEL_WIDTH : LEGIONS_WIDTH;
     panel_buttons[0].width = legions ? width : 0;
     panel_buttons[1].width = spy && fork_spy_can_send() ? SPY_WIDTH : 0;
     panel_buttons[1].x = legions ? LEGIONS_WIDTH + GAP : 0;
-    int all = (legions ? width : 0) + (spy ? SPY_WIDTH : 0) + (legions && spy ? GAP : 0);
+    panel_buttons[2].width = fork_player_trade_can_move() ? TRADE_WIDTH : 0;
+    panel_buttons[2].x = panel_buttons[1].x + SPY_WIDTH + GAP;
+    int all = (legions ? width : 0) + (spy ? SPY_WIDTH + GAP + TRADE_WIDTH : 0) + (legions && spy ? GAP : 0);
     return (x_min + x_max - all) / 2;
 }
 
@@ -309,6 +327,18 @@ static void describe_spy(char *text, size_t size)
         snprintf(text, size, "Your spy reports in %d %s", months, plural(months, "month", "months"));
     } else {
         snprintf(text, size, "Your spy reports any day");
+    }
+}
+
+static void describe_trade(char *text, size_t size)
+{
+    static const char *names[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+    int months = fork_player_trade_months_left();
+    if (months) {
+        int month = game_time_month() + months, year = game_time_year() + month / 12;
+        snprintf(text, size, "Trade hurt until %s %d %s", names[month % 12], year < 0 ? -year : year, year < 0 ? "BC" : "AD");
+    } else {
+        snprintf(text, size, fork_player_trade_can_move() ? "Hurt his trade" : "His trade is free again");
     }
 }
 
@@ -326,6 +356,12 @@ int fork_opponent_city_draw_panel(int city_id, int x_min, int x_max, int y_max)
         text_draw_centered(string_from_ascii(label), x, y_max - 40, panel_buttons[0].width, FONT_NORMAL_GREEN, 0);
     }
     if (!fork_visit_active()) {
+        int trade_x = x + panel_buttons[2].x;
+        if (panel_buttons[2].width) {
+            button_border_draw(trade_x, y_max - 49, TRADE_WIDTH, 26, focus_button_id == 3);
+        }
+        describe_trade(text, sizeof(text));
+        text_draw_centered(string_from_ascii(text), trade_x, y_max - 40, TRADE_WIDTH, FONT_NORMAL_GREEN, 0);
         x += panel_buttons[1].x;
         if (panel_buttons[1].width) {
             button_border_draw(x, y_max - 49, SPY_WIDTH, 26, focus_button_id == 2);
@@ -345,7 +381,55 @@ int fork_opponent_city_handle_mouse(const mouse *m, int city_id, int x_min, int 
     }
     describe(text, sizeof(text), label, sizeof(label));
     int x = lay_out(x_min, x_max, *label != 0);
-    return generic_buttons_handle_mouse(m, x, y_max - 49, panel_buttons, 2, &focus_button_id);
+    trade_list.x = x;
+    trade_list.y = y_max - 49;
+    return generic_buttons_handle_mouse(m, x, y_max - 49, panel_buttons, 3, &focus_button_id);
+}
+
+static void confirm_trade(int accepted, int checked)
+{
+    if (accepted) {
+        const fork_opponent_trade_option *move = &trade_list.choices[trade_list.chosen].move;
+        fork_player_trade_order(move->kind, move->route_id, move->resource);
+    }
+}
+
+static void trade_chosen(int index)
+{
+    static char title[100], text[300]; // the window keeps the pointers
+    const fork_player_trade_choice *choice = &trade_list.choices[index];
+    trade_list.chosen = index;
+    if (choice->move.kind == FORK_OPPONENT_TRADE_SQUEEZE) {
+        snprintf(title, sizeof(title), "Squeeze his trade?");
+        snprintf(text, sizeof(text), "%s takes %d Dn. In %d months it halves his trade in %s, for %d months.", choice->city,
+            choice->move.price, FORK_OPPONENT_TRADE_NOTICE_MONTHS, choice->good, FORK_OPPONENT_TRADE_SQUEEZE_MONTHS);
+    } else {
+        snprintf(title, sizeof(title), "Block his trade?");
+        snprintf(text, sizeof(text), "%s takes %d Dn. In %d months it stops all trade with him, for %d months.", choice->city,
+            choice->move.price, FORK_OPPONENT_TRADE_NOTICE_MONTHS, FORK_OPPONENT_TRADE_BLOCKADE_MONTHS);
+    }
+    window_popup_dialog_show_confirmation(string_from_ascii(title), string_from_ascii(text), 0, confirm_trade);
+}
+
+static void trade_click(const generic_button *button)
+{
+    static char texts[FORK_PLAYER_TRADE_CHOICES][120]; // the list keeps the pointers
+    static const uint8_t *items[FORK_PLAYER_TRADE_CHOICES];
+    int count = fork_player_trade_choices(trade_list.choices);
+    if (!count) {
+        city_warning_show_custom(string_from_ascii("The merchants know of no trade of his"), NEW_WARNING_SLOT);
+        return;
+    }
+    for (int i = 0; i < count; i++) {
+        const fork_player_trade_choice *choice = &trade_list.choices[i];
+        if (choice->move.kind == FORK_OPPONENT_TRADE_SQUEEZE) {
+            snprintf(texts[i], sizeof(texts[i]), "Squeeze %s in %s: %d Dn", choice->good, choice->city, choice->move.price);
+        } else {
+            snprintf(texts[i], sizeof(texts[i]), "Block all trade with %s: %d Dn", choice->city, choice->move.price);
+        }
+        items[i] = string_from_ascii(texts[i]);
+    }
+    window_select_list_show_text(trade_list.x, trade_list.y, button, items, count, trade_chosen);
 }
 
 static void confirm_spy(int accepted, int checked)

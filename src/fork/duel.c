@@ -145,6 +145,26 @@ static void frame(void)
 
 // ---- what the player sees ----
 
+static void add_trade_moves(cJSON *root)
+{
+    fork_player_trade_choice choices[FORK_PLAYER_TRADE_CHOICES];
+    int count = city_finance_out_of_money() ? 0 : fork_player_trade_choices(choices);
+    cJSON *moves = cJSON_AddArrayToObject(root, "trade_moves");
+    for (int i = 0; i < count; i++) {
+        int squeeze = choices[i].move.kind == FORK_OPPONENT_TRADE_SQUEEZE;
+        cJSON *move = cJSON_CreateObject();
+        cJSON_AddStringToObject(move, "kind", squeeze ? "squeeze" : "blockade");
+        cJSON_AddStringToObject(move, "city", choices[i].city);
+        if (squeeze) {
+            cJSON_AddStringToObject(move, "good", choices[i].good);
+            cJSON_AddNumberToObject(move, "resource", choices[i].move.resource);
+        }
+        cJSON_AddNumberToObject(move, "route", choices[i].move.route_id);
+        cJSON_AddNumberToObject(move, "price", choices[i].move.price);
+        cJSON_AddItemToArray(moves, move);
+    }
+}
+
 static void add_letters(cJSON *root)
 {
     cJSON *letters = cJSON_AddArrayToObject(root, "letters");
@@ -234,6 +254,7 @@ static void report(char *out, size_t size, int result)
         cJSON_AddNumberToObject(expedition, "sent", sent);
         cJSON_AddBoolToObject(root, "spy_open", fork_spy_can_send() && !city_finance_out_of_money());
         cJSON_AddNumberToObject(root, "spy_months", fork_opponent_spy.away ? fork_opponent_spy.months_left : -1);
+        add_trade_moves(root);
         add_legions(root);
         add_letters(root);
         add_his(root);
@@ -291,6 +312,12 @@ void fork_duel_tool(const char *arg, char *out, size_t size)
         result = fork_visit_active() ? fork_visit_home() : -1;
     } else if (!strcmp(arg, "spy")) {
         result = fork_spy_send();
+    } else if (!strncmp(arg, "trade ", 6)) { // kind, route and good as in the report
+        int route = 0, resource = 0;
+        char kind[20] = "";
+        sscanf(arg + 6, "%19s %d %d", kind, &route, &resource);
+        result = fork_player_trade_order(strcmp(kind, "squeeze") ? FORK_OPPONENT_TRADE_BLOCKADE : FORK_OPPONENT_TRADE_SQUEEZE,
+            route, resource);
     } else if (!strncmp(arg, "send ", 5)) {
         result = send(arg + 5);
     }

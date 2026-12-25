@@ -66,6 +66,13 @@ static cJSON *read_json(const char *path)
     return cJSON_Parse(text);
 }
 
+cJSON *fork_opponent_mind_read_means(void)
+{
+    char name[FORK_OPPONENT_CITY_FILE + 10], path[FILE_NAME_MAX];
+    snprintf(name, sizeof(name), "%s.legions", fork_opponent_city.file);
+    return read_json(fork_visit_path(name, path));
+}
+
 static int number_of(const cJSON *object, const char *name)
 {
     const cJSON *item = cJSON_GetObjectItemCaseSensitive(object, name);
@@ -95,6 +102,7 @@ void fork_opponent_mind_write_means(const char *save)
             cJSON_AddItemToArray(legions, legion);
         }
     }
+    fork_player_trade_write_known(root);
     snprintf(path, sizeof(path), "%s.legions", save);
     if (!write_json(path, root)) {
         log_error("Opponent: unable to write", path, 0);
@@ -113,6 +121,34 @@ static void add_trade_names(cJSON *object, int route_id, int resource)
     if (resource > RESOURCE_NONE && resource < RESOURCE_MAX) {
         encoding_to_utf8(resource_get_data(resource)->text, name, sizeof(name), 0);
         cJSON_AddStringToObject(object, "good", name);
+    }
+}
+
+static const char *MONTHS[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+
+// what the player does to his trade: the route is on his own map, not on the one in memory
+static void add_hurt(cJSON *json, const int *v)
+{
+    char name[100];
+    int squeeze = v[0] == FORK_OPPONENT_TRADE_SQUEEZE, begins = v[3] - game_time_total_months() + game_time_month();
+    cJSON_AddStringToObject(json, "what", squeeze ? "squeeze" : "blockade");
+    fork_player_trade_route_city(v[1], name, sizeof(name));
+    cJSON_AddStringToObject(json, "city", name);
+    if (squeeze && v[2] > RESOURCE_NONE && v[2] < RESOURCE_MAX) {
+        encoding_to_utf8(resource_get_data(v[2])->text, name, sizeof(name), 0);
+        cJSON_AddStringToObject(json, "good", name);
+    }
+    if (v[3]) {
+        int year = game_time_year();
+        for (; begins > 11; begins -= 12) {
+            year++;
+        }
+        for (; begins < 0; begins += 12) {
+            year--;
+        }
+        snprintf(name, sizeof(name), "%s %d %s", MONTHS[begins], year < 0 ? -year : year, year < 0 ? "BC" : "AD");
+        cJSON_AddStringToObject(json, "from", name);
+        cJSON_AddNumberToObject(json, "months", squeeze ? FORK_OPPONENT_TRADE_SQUEEZE_MONTHS : FORK_OPPONENT_TRADE_BLOCKADE_MONTHS);
     }
 }
 
@@ -149,6 +185,11 @@ static cJSON *event_json(const fork_opponent_event *event)
             kind = begun ? "trade_begun" : "trade_ended";
             cJSON_AddStringToObject(json, "what", v[0] == FORK_OPPONENT_TRADE_BLOCKADE ? "blockade" : "squeeze");
             add_trade_names(json, v[1], v[2]);
+            break;
+        case FORK_OPPONENT_EVENT_TRADE_HURT:
+        case FORK_OPPONENT_EVENT_TRADE_FREE:
+            kind = event->kind == FORK_OPPONENT_EVENT_TRADE_HURT ? "trade_hurt" : "trade_free";
+            add_hurt(json, v);
             break;
         case FORK_OPPONENT_EVENT_SPY_REPORT:
             kind = "spy_report";
@@ -190,10 +231,8 @@ static cJSON *add_move(cJSON *moves, int kind, int price)
 // what he could do now and can pay for, as far as his own books of the last month tell
 static void add_moves(cJSON *root)
 {
-    char name[FORK_OPPONENT_CITY_FILE + 10], path[FILE_NAME_MAX];
     cJSON *moves = cJSON_AddArrayToObject(root, "moves");
-    snprintf(name, sizeof(name), "%s.legions", fork_opponent_city.file);
-    cJSON *means = read_json(fork_visit_path(name, path));
+    cJSON *means = fork_opponent_mind_read_means();
     int treasury = number_of(means, "treasury");
     if (cJSON_GetArraySize(cJSON_GetObjectItemCaseSensitive(means, "legions")) && !fork_opponent_away()) {
         cJSON *move = add_move(moves, FORK_OPPONENT_MOVE_ATTACK, 0);
@@ -222,13 +261,12 @@ static void add_moves(cJSON *root)
 
 static cJSON *make_view(void)
 {
-    static const char *months[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
     char text[1000];
     int year = game_time_year();
     cJSON *root = cJSON_CreateObject();
     cJSON_AddNumberToObject(root, "month", fork_opponent_city.months - fork_opponent_city.lived); // as the clock
     cJSON_AddStringToObject(root, "turn", fork_opponent_turn());
-    snprintf(text, sizeof(text), "%s %d %s", months[game_time_month()], year < 0 ? -year : year, year < 0 ? "BC" : "AD");
+    snprintf(text, sizeof(text), "%s %d %s", MONTHS[game_time_month()], year < 0 ? -year : year, year < 0 ? "BC" : "AD");
     cJSON_AddStringToObject(root, "date", text);
     fork_spy_neighbour(text, sizeof(text));
     cJSON_AddStringToObject(root, "neighbour", text);

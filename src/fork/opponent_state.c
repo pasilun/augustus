@@ -8,6 +8,8 @@
 fork_opponent_state fork_opponent;
 fork_opponent_city_state fork_opponent_city;
 fork_opponent_trade_state fork_opponent_trade;
+fork_player_trade_state fork_player_trade;
+fork_trade_mark fork_trade_marked;
 fork_opponent_spy_state fork_opponent_spy;
 fork_opponent_mind_state fork_opponent_mind;
 
@@ -112,91 +114,195 @@ static size_t trade_size(void)
     return (7 + 2 * FORK_OPPONENT_TRADE_HITS) * 4;
 }
 
+static void write_move(buffer *buf, const fork_opponent_trade_state *move)
+{
+    buffer_write_i32(buf, move->clock);
+    buffer_write_i32(buf, move->tried);
+    buffer_write_i32(buf, move->kind);
+    buffer_write_i32(buf, move->route_id);
+    buffer_write_i32(buf, move->resource);
+    buffer_write_i32(buf, move->notice);
+    buffer_write_i32(buf, move->months_left);
+    for (int i = 0; i < FORK_OPPONENT_TRADE_HITS; i++) {
+        buffer_write_i32(buf, move->hits[i].route_id);
+        buffer_write_i32(buf, move->hits[i].month);
+    }
+}
+
+// @return 0 if it can't be one
+static int read_move(buffer *buf, fork_opponent_trade_state *move)
+{
+    move->clock = buffer_read_i32(buf);
+    move->tried = buffer_read_i32(buf);
+    move->kind = buffer_read_i32(buf);
+    move->route_id = buffer_read_i32(buf);
+    move->resource = buffer_read_i32(buf);
+    move->notice = buffer_read_i32(buf);
+    move->months_left = buffer_read_i32(buf);
+    for (int i = 0; i < FORK_OPPONENT_TRADE_HITS; i++) {
+        move->hits[i].route_id = buffer_read_i32(buf);
+        move->hits[i].month = buffer_read_i32(buf);
+    }
+    return move->kind >= FORK_OPPONENT_TRADE_NONE && move->kind <= FORK_OPPONENT_TRADE_BLOCKADE &&
+        move->notice >= 0 && move->months_left >= 0;
+}
+
 static void trade_save(buffer *buf)
 {
-    buffer_write_i32(buf, fork_opponent_trade.clock);
-    buffer_write_i32(buf, fork_opponent_trade.tried);
-    buffer_write_i32(buf, fork_opponent_trade.kind);
-    buffer_write_i32(buf, fork_opponent_trade.route_id);
-    buffer_write_i32(buf, fork_opponent_trade.resource);
-    buffer_write_i32(buf, fork_opponent_trade.notice);
-    buffer_write_i32(buf, fork_opponent_trade.months_left);
-    for (int i = 0; i < FORK_OPPONENT_TRADE_HITS; i++) {
-        buffer_write_i32(buf, fork_opponent_trade.hits[i].route_id);
-        buffer_write_i32(buf, fork_opponent_trade.hits[i].month);
-    }
+    write_move(buf, &fork_opponent_trade);
 }
 
 static void trade_load(buffer *buf, int version)
 {
     (void) version; // only version 1 so far
-    fork_opponent_trade.clock = buffer_read_i32(buf);
-    fork_opponent_trade.tried = buffer_read_i32(buf);
-    fork_opponent_trade.kind = buffer_read_i32(buf);
-    fork_opponent_trade.route_id = buffer_read_i32(buf);
-    fork_opponent_trade.resource = buffer_read_i32(buf);
-    fork_opponent_trade.notice = buffer_read_i32(buf);
-    fork_opponent_trade.months_left = buffer_read_i32(buf);
-    for (int i = 0; i < FORK_OPPONENT_TRADE_HITS; i++) {
-        fork_opponent_trade.hits[i].route_id = buffer_read_i32(buf);
-        fork_opponent_trade.hits[i].month = buffer_read_i32(buf);
-    }
-    if (fork_opponent_trade.kind < FORK_OPPONENT_TRADE_NONE || fork_opponent_trade.kind > FORK_OPPONENT_TRADE_BLOCKADE ||
-        fork_opponent_trade.notice < 0 || fork_opponent_trade.months_left < 0) {
+    if (!read_move(buf, &fork_opponent_trade)) {
         trade_reset();
     }
 }
 
-void fork_opponent_trade_begin(int kind, int route_id, int resource)
+static void player_trade_reset(void)
 {
-    fork_opponent_trade.kind = kind;
-    fork_opponent_trade.route_id = route_id;
-    fork_opponent_trade.resource = resource;
-    fork_opponent_trade.notice = FORK_OPPONENT_TRADE_NOTICE_MONTHS;
-    fork_opponent_trade.months_left = kind == FORK_OPPONENT_TRADE_SQUEEZE ? FORK_OPPONENT_TRADE_SQUEEZE_MONTHS :
+    memset(&fork_player_trade, 0, sizeof(fork_player_trade));
+}
+
+static size_t player_trade_size(void)
+{
+    return trade_size() + 4 + 2 * FORK_TRADE_NAME;
+}
+
+static void player_trade_save(buffer *buf)
+{
+    write_move(buf, &fork_player_trade.move);
+    buffer_write_i32(buf, fork_player_trade.applied);
+    buffer_write_raw(buf, fork_player_trade.city, FORK_TRADE_NAME);
+    buffer_write_raw(buf, fork_player_trade.good, FORK_TRADE_NAME);
+}
+
+static void player_trade_load(buffer *buf, int version)
+{
+    (void) version; // only version 1 so far
+    int ok = read_move(buf, &fork_player_trade.move);
+    fork_player_trade.applied = buffer_read_i32(buf);
+    buffer_read_raw(buf, fork_player_trade.city, FORK_TRADE_NAME);
+    buffer_read_raw(buf, fork_player_trade.good, FORK_TRADE_NAME);
+    fork_player_trade.city[FORK_TRADE_NAME - 1] = fork_player_trade.good[FORK_TRADE_NAME - 1] = 0;
+    if (!ok) {
+        player_trade_reset();
+    }
+}
+
+static void mark_reset(void)
+{
+    memset(&fork_trade_marked, 0, sizeof(fork_trade_marked));
+}
+
+static size_t mark_size(void)
+{
+    return 3 * 4;
+}
+
+static void mark_save(buffer *buf)
+{
+    buffer_write_i32(buf, fork_trade_marked.kind);
+    buffer_write_i32(buf, fork_trade_marked.route_id);
+    buffer_write_i32(buf, fork_trade_marked.resource);
+}
+
+static void mark_load(buffer *buf, int version)
+{
+    (void) version; // only version 1 so far
+    fork_trade_marked.kind = buffer_read_i32(buf);
+    fork_trade_marked.route_id = buffer_read_i32(buf);
+    fork_trade_marked.resource = buffer_read_i32(buf);
+}
+
+void fork_trade_begin(fork_opponent_trade_state *move, int kind, int route_id, int resource)
+{
+    move->kind = kind;
+    move->route_id = route_id;
+    move->resource = resource;
+    move->notice = FORK_OPPONENT_TRADE_NOTICE_MONTHS;
+    move->months_left = kind == FORK_OPPONENT_TRADE_SQUEEZE ? FORK_OPPONENT_TRADE_SQUEEZE_MONTHS :
         FORK_OPPONENT_TRADE_BLOCKADE_MONTHS;
     for (int i = FORK_OPPONENT_TRADE_HITS - 1; i > 0; i--) {
-        fork_opponent_trade.hits[i] = fork_opponent_trade.hits[i - 1];
+        move->hits[i] = move->hits[i - 1];
     }
-    fork_opponent_trade.hits[0].route_id = route_id;
-    fork_opponent_trade.hits[0].month = fork_opponent_trade.clock;
+    move->hits[0].route_id = route_id;
+    move->hits[0].month = move->clock;
 }
 
-int fork_opponent_trade_month(void)
+int fork_trade_month(fork_opponent_trade_state *move)
 {
-    fork_opponent_trade.clock++;
-    if (!fork_opponent_trade.kind) {
+    move->clock++;
+    if (!move->kind) {
         return 0;
     }
-    if (fork_opponent_trade.notice > 0) {
-        fork_opponent_trade.notice--;
+    if (move->notice > 0) {
+        move->notice--;
         return 0;
     }
-    return --fork_opponent_trade.months_left <= 0;
+    return --move->months_left <= 0;
 }
 
-int fork_opponent_trade_price_factor(void)
+int fork_trade_price_factor(const fork_opponent_trade_state *move)
 {
     int factor = 1;
     for (int i = 0; i < FORK_OPPONENT_TRADE_HITS; i++) {
-        if (fork_opponent_trade.hits[i].route_id &&
-            fork_opponent_trade.clock - fork_opponent_trade.hits[i].month < FORK_OPPONENT_TRADE_MEMORY_MONTHS) {
+        if (move->hits[i].route_id && move->clock - move->hits[i].month < FORK_OPPONENT_TRADE_MEMORY_MONTHS) {
             factor *= 2;
         }
     }
     return factor;
 }
 
-int fork_opponent_trade_limit(int route_id, int resource, int limit)
+void fork_opponent_trade_begin(int kind, int route_id, int resource)
 {
-    if (!fork_opponent_trade.kind || fork_opponent_trade.route_id != route_id || fork_opponent_trade.notice ||
-        !fork_features.opponent || limit <= 0) {
-        return limit;
-    }
-    if (fork_opponent_trade.kind == FORK_OPPONENT_TRADE_BLOCKADE) {
+    fork_trade_begin(&fork_opponent_trade, kind, route_id, resource);
+}
+
+int fork_opponent_trade_month(void)
+{
+    return fork_trade_month(&fork_opponent_trade);
+}
+
+int fork_opponent_trade_price_factor(void)
+{
+    return fork_trade_price_factor(&fork_opponent_trade);
+}
+
+int fork_player_trade_holds(void)
+{
+    return fork_player_trade.move.kind && !fork_player_trade.move.notice;
+}
+
+int fork_player_trade_month(void)
+{
+    if (fork_player_trade_holds() && fork_player_trade.applied != 1) { // his city could not be opened yet
+        fork_player_trade.move.clock++;
         return 0;
     }
-    return fork_opponent_trade.resource == resource ? limit / 2 : limit;
+    return fork_trade_month(&fork_player_trade.move);
+}
+
+static int withheld(int kind, int route, int marked_resource, int route_id, int resource, int limit)
+{
+    if (!kind || route != route_id || limit <= 0) {
+        return limit;
+    }
+    if (kind == FORK_OPPONENT_TRADE_BLOCKADE) {
+        return 0;
+    }
+    return marked_resource == resource ? limit / 2 : limit;
+}
+
+int fork_opponent_trade_limit(int route_id, int resource, int limit)
+{
+    if (fork_features.opponent && !fork_opponent_trade.notice) {
+        limit = withheld(fork_opponent_trade.kind, fork_opponent_trade.route_id, fork_opponent_trade.resource, route_id,
+            resource, limit);
+    }
+    // his own city is also played with the setting off, by tools/agent/opponent.py
+    return withheld(fork_trade_marked.kind, fork_trade_marked.route_id, fork_trade_marked.resource, route_id, resource, limit);
 }
 
 int fork_opponent_spy_caught(int random)
@@ -304,6 +410,16 @@ void fork_opponent_state_register(void)
     };
     trade_reset();
     fork_save_ext_register(&trade_section);
+    static const fork_save_section player_trade_section = {
+        { 'P', 'L', 'T', 'R' }, 1, player_trade_size, player_trade_save, player_trade_load, player_trade_reset
+    };
+    player_trade_reset();
+    fork_save_ext_register(&player_trade_section);
+    static const fork_save_section mark_section = {
+        { 'O', 'P', 'B', 'R' }, 1, mark_size, mark_save, mark_load, mark_reset
+    };
+    mark_reset();
+    fork_save_ext_register(&mark_section);
     static const fork_save_section spy_section = {
         { 'O', 'P', 'S', 'P' }, 1, spy_size, spy_save, spy_load, spy_reset
     };

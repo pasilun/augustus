@@ -1,6 +1,8 @@
 #ifndef FORK_OPPONENT_MIND_H
 #define FORK_OPPONENT_MIND_H
 
+#include "cJSON/cJSON.h"
+
 /*
  * The game's side of the opponent's own decisions (11.6z k5), only with "opponent" and "opponent_decides" on: each month
  * it writes what he can see and do into visit/view, and it carries out what he answers in visit/orders. The program is
@@ -22,5 +24,8 @@ int fork_opponent_mind_read_orders(void);
 void fork_opponent_mind_on_month_end(void);
 
 void fork_opponent_mind_on_frame(void);
+
+/** What is written of his city for the decisions: treasury, legions, trade. The caller deletes it; null if there is none */
+cJSON *fork_opponent_mind_read_means(void);
 
 #endif // FORK_OPPONENT_MIND_H

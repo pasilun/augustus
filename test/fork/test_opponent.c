@@ -79,7 +79,32 @@ static void test_trade(void)
     fork_save_ext_read(fp);
     fclose(fp);
     CHECK(!fork_opponent_trade.kind && !fork_opponent_trade.clock && fork_opponent_trade_price_factor() == 1);
+    // the player's own: counted only while his city carries the mark, and the mark works with the setting off
+    fork_trade_begin(&fork_player_trade.move, FORK_OPPONENT_TRADE_BLOCKADE, 4, 0);
+    CHECK(!fork_player_trade_holds() && !fork_player_trade_month() && !fork_player_trade_month() && fork_player_trade_holds());
+    CHECK(fork_opponent_trade_limit(4, 3, 25) == 25); // his route 4, not the player's
+    CHECK(!fork_player_trade_month() && fork_player_trade.move.months_left == 6 && fork_player_trade.move.clock == 3);
+    fork_player_trade.applied = 1;
+    snprintf(fork_player_trade.city, sizeof(fork_player_trade.city), "Tarsus");
+    fork_trade_marked = (fork_trade_mark) { FORK_OPPONENT_TRADE_SQUEEZE, 4, 3 };
+    fork_player_trade_state move = fork_player_trade;
+    CHECK(fork_save_ext_capture(&bytes, &length));
+    fork_player_trade.move.kind = 0;
+    fork_trade_marked.kind = 0;
+    CHECK(fork_save_ext_restore(bytes, length) == 1);
+    free(bytes);
+    CHECK(memcmp(&move, &fork_player_trade, sizeof(move)) == 0);
     fork_features.opponent = 0;
+    CHECK(fork_opponent_trade_limit(4, 3, 25) == 12 && fork_opponent_trade_limit(4, 5, 25) == 25);
+    for (int i = 0; i < 5; i++) {
+        CHECK(!fork_player_trade_month());
+    }
+    CHECK(fork_player_trade_month() && !fork_opponent_trade.kind);
+    CHECK(fork_trade_price_factor(&fork_player_trade.move) == 2 && fork_opponent_trade_price_factor() == 1);
+    fp = tmpfile();
+    fork_save_ext_read(fp);
+    fclose(fp);
+    CHECK(!fork_player_trade.move.kind && !fork_trade_marked.kind);
 }
 
 static void test_spy(void)

@@ -4,7 +4,7 @@
   duel.py --again --years N --out DIR [--mind ...] [--max-usd X]     goes on from the last checkpoint (one every three months)
   duel.py --sum DIR                                                 the summary
 The player's city is played by the autopilot in the background game with FORK_DUEL set, a month at a time; his own model may send
-legions, call them home or send a spy. The opponent is opponent.py follow --mind, as in opponent.sh. After each month the player's
+legions, call them home, hurt the opponent's trade or send a spy. The opponent is opponent.py follow --mind, as in opponent.sh. After each month the player's
 game waits until the opponent has done his. The given saves are copied and never changed. Everything goes to DIR, the lines to
 DIR/duel.jsonl. C3_DATA: the Caesar III files (default ~/c3game), only read."""
 import argparse, contextlib, hashlib, json, os, re, shutil, signal, subprocess, sys, time
@@ -26,7 +26,7 @@ SYSTEM = "You are the governor of a Roman city in a game. You decide as this gov
 RULES = """HOW THINGS ARE
 - Beyond the border lies a rival's city with a governor of its own. He can send legions and spies to you, as you can to him.
 - Legions you send arrive after three months and fight there; what is left of them comes home in three more. They are missing at home meanwhile. The fallen are replaced by new recruits, one at a time, over months.
-- The rival can pay a city you trade with to buy and sell only half of one good with you for 12 months, or to stop all trade with you for 6 months. It begins two months later, and you are told.
+- The rival can pay a city you trade with to buy and sell only half of one good with you for 12 months, or to stop all trade with you for 6 months. It begins two months later, and you are told. You can pay for the same against him: half of one good (squeeze), or all his trade with one city (blockade).
 - A spy costs money and tells you after three months what is really in the rival's city. One in four is caught, and then the rival knows who sent him.
 - Your steward runs your city's daily business."""
 
@@ -43,7 +43,7 @@ def event_text(e):
 def known_move(m):
     if m.get("kind") == "home" and om.number(m.get("n")):
         return {"n": m["n"], "kind": "home"}
-    return om.known_move(m) if m.get("kind") in ("attack", "spy") else None
+    return om.known_move(m) if m.get("kind") in ("attack", "squeeze", "blockade", "spy") else None
 
 
 def move_text(m):
@@ -274,6 +274,7 @@ class Duel:
         moves = []
         if r["legions"] and not r["expedition"]["phase"]:
             moves.append({"kind": "attack", "months": 3, "legions": r["legions"]})
+        moves += r["trade_moves"]
         if r["spy_open"]:
             moves.append({"kind": "spy", "price": 300})
         return [{"n": i + 1, **m} for i, m in enumerate(moves)]
@@ -316,6 +317,10 @@ class Duel:
                     ok, text = r["result"] > 0, "%d men are on the march." % r["result"]
                     more = {"men": r["result"], "adds_up": r["result"] == asked}
                     self.st["trip"] = r["result"]
+                elif order["kind"] in ("squeeze", "blockade"):
+                    r = self.tool(game, "trade %s %d %d" % (order["kind"], order["route"], order.get("resource", 0)))
+                    ok, text = r["result"] > 0, "%d Dn paid. It begins in 2 months." % r["result"] if r["result"] > 0 else "The merchants refuse."
+                    more = {"paid": r["result"], "adds_up": money - r["treasury"] == r["result"]}
                 else:
                     r = self.tool(game, "spy")
                     ok, text = r["result"] > 0, "300 Dn paid. He reports in 3 months."
@@ -372,7 +377,7 @@ class Duel:
         his = {**settings, "fake_seed": a.seed, "fake_order": ["attack", "squeeze", "spy", "blockade"]}
         with open(os.path.join(self.dir, "his-settings.json"), "w") as f:
             json.dump(his, f)
-        mine = {**settings, "fake_seed": a.seed + 1000, "fake_order": ["spy", "attack"], "events": ["letter_now", "battle", "treasury_fell"]}
+        mine = {**settings, "fake_seed": a.seed + 1000, "fake_order": ["spy", "squeeze", "attack", "blockade"], "events": ["letter_now", "battle", "treasury_fell"]}
         self.mind = PlayerMind(a.mind, self.player, mine)
         PlayerGame.folder = self.game
         self.start_follow()
@@ -440,7 +445,7 @@ def summary(folder):
     out.append("Per year: letters to the player      " + count(letters))
     out.append("          his attacks arriving       " + count([l for l in letters if l["title"].endswith(" attacks")]))
     out.append("          player's battles there     " + count(of("battle", "player")))
-    out.append("          his trade moves            " + count([m for m in moves if m["kind"] in ("squeeze", "blockade") and m["ok"]]))
+    out.append("          his trade moves            " + count([m for m in moves if m["side"] == "opponent" and m["kind"] in ("squeeze", "blockade") and m["ok"]]))
     heard = [at0] + sorted({r["at"] for r in letters + of("battle", "player")}) + [months[-1]["at"]]
     gap = max(range(1, len(heard)), key=lambda i: heard[i] - heard[i - 1])
     quiet = heard[gap] - heard[gap - 1]
@@ -454,7 +459,9 @@ def summary(folder):
             ", ".join("%s/%s" % (b["sent"], b["left"]) for b in fights) or "-"))
         reasons = [q for q in of("question", side) if q["answer"] == "attack"]
         out += ["  %s: %s" % (q["date"], cut(q["reason"], 150)) for q in reasons[:3]]
-    out.append("Trade moves: %s" % (", ".join("%s %s" % (m["date"], m["kind"]) for m in moves if m["kind"] in ("squeeze", "blockade") and m["ok"])[:200] or "none"))
+    for side in ("player", "opponent"):
+        out.append("Trade moves of the %s: %s" % (side, ", ".join("%s %s" % (m["date"], m["kind"]) for m in moves
+            if m["side"] == side and m["kind"] in ("squeeze", "blockade") and m["ok"])[:200] or "none"))
     caught = lambda t: sum(l["title"] == t for l in letters)
     out.append("Spies: player %d (caught %d), opponent %d (caught %d)" % (
         sum(m["side"] == "player" and m["kind"] == "spy" and m["ok"] for m in moves), caught("Your spy is caught"),

@@ -3,18 +3,25 @@
 #include "fork/opponent_ledger.h"
 
 #include "city/finance.h"
+#include "city/warning.h"
 #include "core/encoding.h"
 #include "empire/city.h"
 #include "empire/trade_prices.h"
 #include "empire/trade_route.h"
 #include "fork/expedition.h"
 #include "fork/features.h"
+#include "fork/duel.h"
 #include "fork/opponent_city.h"
+#include "fork/opponent_mind.h"
 #include "fork/simulate.h"
 #include "fork/visit.h"
+#include "game/time.h"
 #include "graphics/window.h"
 
+#include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #define MIN_PRICE 500
 
@@ -48,7 +55,7 @@ static int worth(const empire_city *city, int resource)
     return sum;
 }
 
-// @return the price, or 0 if there is nothing to withhold
+// @return the plain price, or 0 if there is nothing to withhold
 static int price_of(int kind, const empire_city *city, int resource)
 {
     int sum = 0;
@@ -60,7 +67,7 @@ static int price_of(int kind, const empire_city *city, int resource)
         }
     }
     int price = (sum / 4 + 50) / 100 * 100;
-    return !sum ? 0 : (price < MIN_PRICE ? MIN_PRICE : price) * fork_opponent_trade_price_factor();
+    return !sum ? 0 : price < MIN_PRICE ? MIN_PRICE : price;
 }
 
 static int may_move(void)
@@ -127,7 +134,7 @@ int fork_opponent_trade_move(int kind, int route_id, int resource)
         return FORK_OPPONENT_TRADE_NOT_NOW;
     }
     const empire_city *city = city_of(route_id);
-    int price = city ? price_of(kind, city, resource) : 0;
+    int price = city ? price_of(kind, city, resource) * fork_opponent_trade_price_factor() : 0;
     if (!price) {
         return FORK_OPPONENT_TRADE_NO_TRADE;
     }
@@ -142,23 +149,29 @@ int fork_opponent_trade_move(int kind, int route_id, int resource)
     return price;
 }
 
-int fork_opponent_trade_options(fork_opponent_trade_option *options, int max)
+// on the open routes of the city in memory, at so many times the plain price
+static int list_options(fork_opponent_trade_option *options, int max, int factor)
 {
     int count = 0;
-    for (int route_id = 1; may_move() && route_id < trade_route_count(); route_id++) {
+    for (int route_id = 1; route_id < trade_route_count(); route_id++) {
         const empire_city *city = city_of(route_id);
         if (!city) {
             continue;
         }
         for (int r = RESOURCE_NONE; r < RESOURCE_MAX; r++) { // the blockade first
             int kind = r == RESOURCE_NONE ? FORK_OPPONENT_TRADE_BLOCKADE : FORK_OPPONENT_TRADE_SQUEEZE;
-            int price = price_of(kind, city, r);
+            int price = price_of(kind, city, r) * factor;
             if (price && count < max) {
                 options[count++] = (fork_opponent_trade_option) { kind, route_id, r, price };
             }
         }
     }
     return count;
+}
+
+int fork_opponent_trade_options(fork_opponent_trade_option *options, int max)
+{
+    return may_move() ? list_options(options, max, fork_opponent_trade_price_factor()) : 0;
 }
 
 int fork_opponent_trade_best_export(int *route_id, int *resource)
@@ -182,8 +195,229 @@ int fork_opponent_trade_best_export(int *route_id, int *resource)
     return most;
 }
 
+// ---- the player's own moves ----
+
+static fork_trade_mark mark_to_set;
+
+// in his city
+static int set_mark(void)
+{
+    fork_trade_marked = mark_to_set;
+    return 1;
+}
+
+// his city follows the player's move as soon as it can be opened; if it is in use, again next month
+static void carry_mark(void)
+{
+    static int tried = -1;
+    int holds = fork_player_trade_holds();
+    if (!fork_opponent_city_id() || fork_player_trade.applied == holds || fork_visit_active() || fork_duel_rests() ||
+        !window_is(WINDOW_CITY) || tried == game_time_total_months()) {
+        return;
+    }
+    memset(&mark_to_set, 0, sizeof(mark_to_set));
+    if (holds) {
+        mark_to_set.kind = fork_player_trade.move.kind;
+        mark_to_set.route_id = fork_player_trade.move.route_id;
+        mark_to_set.resource = fork_player_trade.move.resource;
+    }
+    tried = game_time_total_months();
+    fork_opponent_ledger_cause(holds ? "his trade is hurt" : "his trade is free");
+    if (fork_visit_quietly(0, set_mark) > 0) { // the player's city is read again with it, as it was
+        fork_player_trade.applied = holds;
+        tried = -1;
+    }
+}
+
+void fork_player_trade_forget_mark(void)
+{
+    fork_player_trade.applied = -1;
+}
+
+int fork_player_trade_can_move(void)
+{
+    return fork_features.opponent && fork_opponent_city_id() && !fork_visit_active() && !fork_player_trade.move.kind &&
+        !fork_player_trade.applied;
+}
+
+int fork_player_trade_months_left(void)
+{
+    return fork_player_trade.move.kind ? fork_player_trade.move.notice + fork_player_trade.move.months_left : 0;
+}
+
+static int dearer(const void *a, const void *b)
+{
+    const fork_opponent_trade_option *first = a, *second = b;
+    int by_price = second->price - first->price;
+    return by_price ? by_price : first->route_id != second->route_id ? first->route_id - second->route_id :
+        first->resource - second->resource;
+}
+
+static void small_letters(char *text)
+{
+    if (isupper((unsigned char) *text)) {
+        *text = (char) tolower((unsigned char) *text);
+    }
+}
+
+void fork_player_trade_write_known(cJSON *root)
+{
+    static fork_opponent_trade_option options[200];
+    int count = list_options(options, 200, 1), blockades = 0, left[3] = { 0 };
+    qsort(options, count, sizeof(options[0]), dearer);
+    int route = 0, resource = 0;
+    fork_opponent_trade_best_export(&route, &resource);
+    for (int i = 0; i < count; i++) {
+        blockades += options[i].kind == FORK_OPPONENT_TRADE_BLOCKADE;
+        if (route && options[i].route_id == route && options[i].resource == resource) { // what he sells most comes first
+            fork_opponent_trade_option best = options[i];
+            memmove(options + 1, options, i * sizeof(options[0]));
+            options[0] = best;
+        }
+    }
+    // then the dearest: two routes and four goods, or more of one if there are fewer of the other
+    left[FORK_OPPONENT_TRADE_BLOCKADE] = blockades < 2 ? blockades : 2;
+    left[FORK_OPPONENT_TRADE_SQUEEZE] = FORK_PLAYER_TRADE_CHOICES - left[FORK_OPPONENT_TRADE_BLOCKADE];
+    if (count - blockades < left[FORK_OPPONENT_TRADE_SQUEEZE]) {
+        left[FORK_OPPONENT_TRADE_BLOCKADE] = FORK_PLAYER_TRADE_CHOICES - (count - blockades);
+    }
+    cJSON *trades = cJSON_AddArrayToObject(root, "trades"), *routes = cJSON_AddArrayToObject(root, "routes");
+    for (int kind = FORK_OPPONENT_TRADE_SQUEEZE; kind <= FORK_OPPONENT_TRADE_BLOCKADE; kind++) {
+        for (int i = 0; i < count; i++) {
+            if (options[i].kind != kind || left[kind]-- <= 0) {
+                continue;
+            }
+            char good[FORK_TRADE_NAME] = "";
+            if (kind == FORK_OPPONENT_TRADE_SQUEEZE) {
+                encoding_to_utf8(resource_get_data(options[i].resource)->text, good, sizeof(good), 0);
+                small_letters(good);
+            }
+            cJSON *trade = cJSON_CreateObject();
+            cJSON_AddNumberToObject(trade, "kind", kind);
+            cJSON_AddNumberToObject(trade, "route", options[i].route_id);
+            cJSON_AddNumberToObject(trade, "resource", options[i].resource);
+            cJSON_AddNumberToObject(trade, "price", options[i].price);
+            cJSON_AddStringToObject(trade, "good", good);
+            cJSON_AddItemToArray(trades, trade);
+        }
+    }
+    for (int route_id = 1; route_id < trade_route_count(); route_id++) {
+        const empire_city *city = city_of(route_id);
+        if (city) {
+            char name[FORK_TRADE_NAME];
+            city_name(name, sizeof(name), city);
+            cJSON *route = cJSON_CreateObject();
+            cJSON_AddNumberToObject(route, "route", route_id);
+            cJSON_AddStringToObject(route, "city", name);
+            cJSON_AddItemToArray(routes, route);
+        }
+    }
+}
+
+static int number_in(const cJSON *object, const char *key)
+{
+    const cJSON *item = cJSON_GetObjectItemCaseSensitive(object, key);
+    return cJSON_IsNumber(item) ? item->valueint : 0;
+}
+
+static void text_in(const cJSON *object, const char *key, char *text, int size)
+{
+    const cJSON *item = cJSON_GetObjectItemCaseSensitive(object, key);
+    snprintf(text, size, "%s", cJSON_IsString(item) ? item->valuestring : "");
+}
+
+static void route_city(const cJSON *known, int route_id, char *name, int size)
+{
+    const cJSON *route;
+    *name = 0;
+    cJSON_ArrayForEach(route, cJSON_GetObjectItemCaseSensitive(known, "routes")) {
+        if (number_in(route, "route") == route_id) {
+            text_in(route, "city", name, size);
+        }
+    }
+}
+
+void fork_player_trade_route_city(int route_id, char *name, int size)
+{
+    cJSON *known = fork_opponent_mind_read_means();
+    route_city(known, route_id, name, size);
+    cJSON_Delete(known);
+    if (!*name && route_id == fork_player_trade.move.route_id) {
+        snprintf(name, size, "%s", fork_player_trade.city);
+    }
+}
+
+int fork_player_trade_choices(fork_player_trade_choice *choices)
+{
+    if (!fork_player_trade_can_move()) {
+        return 0;
+    }
+    int count = 0, factor = fork_trade_price_factor(&fork_player_trade.move);
+    cJSON *known = fork_opponent_mind_read_means();
+    const cJSON *trade;
+    cJSON_ArrayForEach(trade, cJSON_GetObjectItemCaseSensitive(known, "trades")) {
+        if (count == FORK_PLAYER_TRADE_CHOICES) {
+            break;
+        }
+        fork_player_trade_choice *choice = &choices[count++];
+        choice->move = (fork_opponent_trade_option) { number_in(trade, "kind"), number_in(trade, "route"),
+            number_in(trade, "resource"), number_in(trade, "price") * factor };
+        text_in(trade, "good", choice->good, sizeof(choice->good));
+        route_city(known, choice->move.route_id, choice->city, sizeof(choice->city));
+    }
+    cJSON_Delete(known);
+    return count;
+}
+
+int fork_player_trade_order(int kind, int route_id, int resource)
+{
+    fork_player_trade_choice choices[FORK_PLAYER_TRADE_CHOICES];
+    int count = fork_player_trade_choices(choices), chosen = -1;
+    for (int i = 0; i < count; i++) {
+        const fork_opponent_trade_option *move = &choices[i].move;
+        chosen = move->kind == kind && move->route_id == route_id && move->resource == resource ? i : chosen;
+    }
+    if (chosen < 0) {
+        return 0;
+    }
+    if (city_finance_out_of_money()) {
+        city_warning_show(WARNING_OUT_OF_MONEY, NEW_WARNING_SLOT);
+        return 0;
+    }
+    city_finance_process_sundry(choices[chosen].move.price);
+    fork_trade_begin(&fork_player_trade.move, kind, route_id, resource);
+    memcpy(fork_player_trade.city, choices[chosen].city, FORK_TRADE_NAME);
+    memcpy(fork_player_trade.good, choices[chosen].good, FORK_TRADE_NAME);
+    fork_opponent_event_add(FORK_OPPONENT_EVENT_TRADE_HURT, kind, route_id, resource,
+        game_time_total_months() + FORK_OPPONENT_TRADE_NOTICE_MONTHS);
+    return choices[chosen].move.price;
+}
+
+static void player_month_end(void)
+{
+    if (!fork_player_trade_month()) {
+        return;
+    }
+    const fork_opponent_trade_state *move = &fork_player_trade.move;
+    char title[150], text[400];
+    fork_opponent_event_add(FORK_OPPONENT_EVENT_TRADE_FREE, move->kind, move->route_id, move->resource, 0);
+    snprintf(title, sizeof(title), "Your gold in %s is spent", fork_player_trade.city);
+    if (move->kind == FORK_OPPONENT_TRADE_SQUEEZE) {
+        snprintf(text, sizeof(text), "The merchants of %s again trade the full amount of one good with the governor of "
+            "%s: %s.", fork_player_trade.city, fork_opponent_city_name(), fork_player_trade.good);
+    } else {
+        snprintf(text, sizeof(text), "The merchants of %s again trade with the governor of %s.", fork_player_trade.city,
+            fork_opponent_city_name());
+    }
+    fork_expedition_post(title, text);
+    fork_player_trade.move.kind = FORK_OPPONENT_TRADE_NONE;
+}
+
 void fork_opponent_trade_on_frame(void)
 {
+    if (fork_features.opponent) {
+        carry_mark();
+    }
     int after = fork_features.opponent_trade_after_months;
     if (!after || !may_move() || fork_opponent_trade.tried || fork_opponent_trade.clock < after ||
         fork_simulate_requested() || !window_is(WINDOW_CITY)) {
@@ -204,6 +438,7 @@ void fork_opponent_trade_on_month_end(void)
     if (!fork_features.opponent || !fork_opponent_city_id()) {
         return;
     }
+    player_month_end();
     int notice = fork_opponent_trade.notice, over = fork_opponent_trade_month();
     if (over || (fork_opponent_trade.kind && notice && !fork_opponent_trade.notice)) {
         fork_opponent_event_add(over ? FORK_OPPONENT_EVENT_TRADE_ENDED : FORK_OPPONENT_EVENT_TRADE_BEGUN,

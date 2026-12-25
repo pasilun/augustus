@@ -3830,3 +3830,25 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
 - **The player's city dies in both long fake runs.** It falls from about 7,000 to 4,600 people in the first year, when his attack comes while the player's legions are away and four months pass ungoverned, and then sinks into debt (-47,000 Dn). The autopilot alone holds 7,000 to 7,800 people and stays near zero debt over ten years. Which of the causes counts most (the raid, the months away, the random January orders) was not tested. It matters before a long real run in which somebody attacks.
 - **Off:** Valentia, 2 years on the autopilot: history, decisions and actions byte-identical to the build before; 715 unit checks and `bench.py unit --force` pass.
 - **Not checked:** the real model in a battle or with attacks, "home" chosen by the real model, a real run of several years, `opponent.sh` with this build, ASan, macOS.
+
+### 11.6z m The player hurts the opponent's trade (25 December)
+
+- **What:** the opponent's two moves (11.6z i), now the player's: squeeze (half of one good, 12 months) and blockade (one city, 6 months), two months' notice, one at a time, the price doubled by each of the player's own moves in 36 months. Same price formula. In Valentia that is 600 to 1,200 Dn for a good and 2,100 to 2,200 for a route, as his routes carry more than the player's. Refused as a spy is, at the game's own debt limit, so the player may go into debt for it; the opponent may not.
+- **In his file:** a mark (section `OPBR`: kind, route, good) that `fork_opponent_trade_limit()` reads, also with the setting off, since `opponent.py` plays him so. The routes' own amounts are not touched. `carry_mark()` in `opponent_trade.c` sets and clears it under his lock; if locked, again next month, and the move's months count only while the mark is there. The player's side is section `PLTR`: the move, whether the mark is set, two names. If another copy of his city than the kept one is put back, the mark is set or cleared anew.
+- **What the player can choose** comes from `<his save>.legions` (new: `trades`, `routes`), so his city needn't be opened: his best export of last year, then the dearest, four goods and two routes. That his best export is always first tells the player which it is.
+- **Empire map:** a third button; the list is the game's `window_select_list`, then yes/no. While a move runs: "Trade hurt until May 197 BC". A letter comes when it is over. The spy's button has moved to the left.
+- **He hears:** events `trade_hurt` (what, city, good, from, months) at the order and `trade_free` at the end. `trade_hurt` brings a question at once.
+- **Duel:** tool `duel trade <kind> <route> <good>`; the player's model gets the same six moves. One sentence in its rules says it can.
+- **Check:** `FORK_ATTACKCHECK_HURT=<0 none, 1 squeeze, 2 blockade>,<going back>,<pictures>,<seconds to wait for opponent.py>`, in a scratch folder as for 11.6z k4.
+- **Measured, Mediolanum against Valentia, one run each, 26 months, his city played by `opponent.py`, his best export (pottery to Carthago, 40 a year):**
+
+| | units, months 3 to 8 | units, months 3 to 14 | all exports, months 3 to 14 | units, months 15 to 26 |
+| --- | --- | --- | --- | --- |
+| no move | 24 | 38 | 9,484 Dn | 19 |
+| squeeze (months 3 to 14) | 21 | 21 | 7,510 Dn (-21%) | 27 |
+| blockade (months 3 to 8) | 0 | 12 | 6,352 Dn (-33%) | 30 |
+
+  In months 3 to 8 a blockade took 39% of his exports. The squeeze took most of its effect after month 8, probably because the amount counts per calendar year. His treasury at the end: 22,251, 22,148 and 22,434 Dn, so neither move made him poorer after two years.
+- **Also right:** real clicks through list and yes/no, paid once, refused without money, no second move, doubled price and back after 36 months; saved and loaded in the notice and during the move, back to both, with his city as it was then (without the program beside it). His ledger adds up in all three runs. `duel.py --mind fake` 5 years: both sides made both moves, 33 checks of the books right.
+- **Off:** Valentia, 2 years on the autopilot: the three logs are byte-identical to the build before. 737 unit checks and the Python tests pass; checks (g), (i), (j) without a failed line. In (g) and (j) the clicks' places were changed, as the buttons have moved.
+- **Not checked:** his city locked when a move begins or ends, going back while the program runs, a game that has his city from before this step (its list is empty until his city is written next), the real model, macOS, ASan, play by hand.

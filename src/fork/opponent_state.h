@@ -83,6 +83,38 @@ typedef struct {
 
 extern fork_opponent_trade_state fork_opponent_trade;
 
+#define FORK_TRADE_NAME 40
+
+/** The player's own move against his trade (11.6z m), section "PLTR". Routes and goods are those of his city */
+typedef struct {
+    fork_opponent_trade_state move;
+    int applied; // his saved city carries the mark: 1 yes, 0 no, -1 not known (another copy of it was put back)
+    char city[FORK_TRADE_NAME]; // names in UTF-8, as his map isn't open here
+    char good[FORK_TRADE_NAME];
+} fork_player_trade_state;
+
+extern fork_player_trade_state fork_player_trade;
+
+/** The mark in his own city's save while the player's move holds, section "OPBR"; so it goes back with his city */
+typedef struct {
+    int kind; // fork_opponent_trade_kind
+    int route_id;
+    int resource;
+} fork_trade_mark;
+
+extern fork_trade_mark fork_trade_marked;
+
+/** @return 1 if his city should carry the mark now: the notice is over and the move isn't */
+int fork_player_trade_holds(void);
+
+/** A month has passed; the months of a move count only while his city carries the mark. @return 1 if it is over */
+int fork_player_trade_month(void);
+
+/** The same three for either side's moves */
+void fork_trade_begin(fork_opponent_trade_state *move, int kind, int route_id, int resource);
+int fork_trade_month(fork_opponent_trade_state *move);
+int fork_trade_price_factor(const fork_opponent_trade_state *move);
+
 void fork_opponent_trade_begin(int kind, int route_id, int resource);
 
 /** A month has passed. @return 1 if the move is over with it; its kind is still set then */
@@ -119,7 +151,9 @@ typedef enum {
     FORK_OPPONENT_EVENT_RIVAL_SPY_CAUGHT = 5,
     FORK_OPPONENT_EVENT_TRADE_BEGUN = 6, // kind, route, resource
     FORK_OPPONENT_EVENT_TRADE_ENDED = 7,
-    FORK_OPPONENT_EVENT_SPY_REPORT = 8 // the text is in report, for the last one only
+    FORK_OPPONENT_EVENT_SPY_REPORT = 8, // the text is in report, for the last one only
+    FORK_OPPONENT_EVENT_TRADE_HURT = 9, // by the player: kind, route, resource, the month it starts
+    FORK_OPPONENT_EVENT_TRADE_FREE = 10 // the same is over
 } fork_opponent_event_kind;
 
 #define FORK_OPPONENT_EVENTS 20
@@ -173,7 +207,7 @@ void fork_opponent_city_state_reset(void);
 
 void fork_opponent_state_reset(void);
 
-/** Registers the five sections in the save */
+/** Registers the seven sections in the save */
 void fork_opponent_state_register(void);
 
 /** A month has passed. @return the phase whose months are over with it, or 0 */
