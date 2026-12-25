@@ -3033,7 +3033,7 @@ static int conquer(int route, int came, int pictures)
     int most = 0, start = game_time_total_months(), days = 0, first = -1;
     for (tick = 0; fork_visit_active() && !fork_conquest_won(); tick++) {
         int men = fork_visit_soldiers();
-        if (!men || (!fork_conquest_holds() && (men * 3 <= came || game_time_total_months() - start >= 4))) {
+        if (!men || (!fork_conquest_holds() && (men * 3 <= came || game_time_total_months() - start >= (getenv("FORK_ATTACKCHECK_MONTHS") ? atoi(getenv("FORK_ATTACKCHECK_MONTHS")) : 4)))) {
             break;
         }
         if (tick >= 100 && tick % 50 == 0 && tick < 800) {

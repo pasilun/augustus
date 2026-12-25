@@ -4110,3 +4110,17 @@ wins of the other, undecided, of 32, home and abroad added; on the diagonal home
 - **Bench:** `D1` to `D5` choose the kind, `O` switches p4 off for one battle's process (`fork_attack_bench_without_line_rule`, called by nothing in play). Two result lines still run into each other now and then, although each goes out in one piece;
   p4's repair didn't cure it, cause not found. Such battles are now played again.
 - **Checked:** unit; Valentia, 2 years, setting off, byte-identical; two battles with pictures end as without. **Not checked:** map V, mixed groups, ASan, macOS.
+
+### 11.6z p6 An order onto the enemy, and F3: breaking a standing line (25 December)
+
+**The rule (`attack.c`, only with "opponent" on, only groups with a kind).** In a trace of a stand-off the attackers were told to go to 5,1, the middle of the standing legion; the order was put at 8,1, the nearest free place; they
+came there, held, and stood until day 48. So p4 did what was guessed in p5. Now, as `formation_legion_move_to()`: an order onto a place where soldiers of a legion stand stays there (`onto_a_legion`), and the men walk on into them.
+Buildings, water and one's own groups are avoided as before. A group holds only when its first man stands on the ordered tile itself (before: within 2 tiles).
+
+- **F1 again, 12 pairs, 16 starts:** undecided 12 of 192, before 37. Where attackers walk against a standing legion 5 of 64, before 31. By pair (home/abroad/undecided): column stands v column walks 16/0/0 (1/0/15), column stands v line
+  walks 16/0/0 (8/0/8), line stands v column walks 11/0/5 (8/0/8), line stands v line walks 16/0/0. The other 7: column walks v line stands 0/10/6, as before (there the legion at home is the one that stops short; guess); line walks v column walks 6/9/1.
+- **Standing now beats walking on both sides alike:** 115 won, 2 lost, 11 undecided of 128 (home 59/0/5, abroad 56/2/6).
+- **Conquest, 96 against 48, five starts:** route 0 taken 5 of 5 as before (32 to 52 attackers lost, before 34 to 38). **Route 1: 0 of 5 within the check's four months, before 4 of 5;** nobody was beaten, 61 to 66 attackers stood
+  against 15 to 19. With seven months 5 of 5, on day 79 to 90 instead of 76 or 77. `FORK_ATTACKCHECK_MONTHS=<n>` sets the limit. The order rule does it, not the holding: with the old holding the results are the same.
+- **Raids of 48, route 0, one run each:** his city with 16 men 12 loads and nobody lost, with 96 men 7 loads and 12 lost; the player's 16 loads without defence, 0 loads and 36 lost with one. Still possible.
+- **Checked:** unit; Valentia, 2 years, setting off, byte-identical.

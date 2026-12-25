@@ -6,6 +6,7 @@
 #include "figure/combat.h"
 #include "figure/formation.h"
 #include "figure/formation_enemy.h"
+#include "figure/formation_layout.h"
 #include "figure/movement.h"
 #include "figuretype/missile.h"
 #include "figuretype/soldier.h"
@@ -14,6 +15,7 @@
 #include "map/grid.h"
 #include "map/point.h"
 #include "map/routing.h"
+#include "map/terrain.h"
 #include "sound/speech.h"
 #include "window/city.h"
 
@@ -35,6 +37,24 @@ static int player_commands;
 static int his_orders;
 static int no_line_rule; // set by the battle bench only
 
+// A legion's order stays where it was given though men stand there (formation_legion_move_to), and they walk on into the enemy
+static int onto_a_legion(const formation *m, int x, int y)
+{
+    if (!fork_features.opponent || no_line_rule || !kinds[m->id] || map_terrain_is(map_grid_offset(x, y), TERRAIN_IMPASSABLE_ENEMY)) {
+        return 0;
+    }
+    for (int i = 0; i < m->num_figures; i++) {
+        int xx = x + formation_layout_position_x(m->layout, i), yy = y + formation_layout_position_y(m->layout, i);
+        int id = map_grid_is_inside(xx, yy, 1) ? map_figure_at(map_grid_offset(xx, yy)) : 0;
+        for (; id; id = figure_get(id)->next_figure_id_on_same_tile) {
+            if (figure_is_legion(figure_get(id)) && !figure_is_dead(figure_get(id))) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
 int fork_attack_order(int formation_id, int x, int y)
 {
     if (formation_id <= 0 || formation_id >= MAX_ORDERS || formation_id >= formation_count() ||
@@ -45,9 +65,9 @@ int fork_attack_order(int formation_id, int x, int y)
     if (!m->in_use || m->is_legion || m->is_herd || m->num_figures <= 0) {
         return 0;
     }
-    int x_tile, y_tile;
-    if (!formation_enemy_move_formation_to(m, x, y, &x_tile, &y_tile) ||
-        calc_maximum_distance(x, y, x_tile, y_tile) > MAX_TILES_ASIDE ||
+    int x_tile = x, y_tile = y;
+    if ((!onto_a_legion(m, x, y) && (!formation_enemy_move_formation_to(m, x, y, &x_tile, &y_tile) ||
+        calc_maximum_distance(x, y, x_tile, y_tile) > MAX_TILES_ASIDE)) ||
         !map_routing_noncitizen_can_travel_over_land(m->x_home, m->y_home, x_tile, y_tile, 8, 0, 0)) {
         return 0;
     }
@@ -391,7 +411,7 @@ void fork_attack_update_movement(formation *m)
     formation_update_movement_all_states(m);
     // only a group that has come to its place stands in formation, not one that waits at the edge of the map
     int there = fork_attack_get_order(m->id, &x, &y) && calc_maximum_distance(m->x_home, m->y_home, x, y) <= 2;
-    if (there && !figure_get(m->figures[0])->is_ghost) {
+    if (there && m->x_home == x && m->y_home == y && !figure_get(m->figures[0])->is_ghost) {
         orders[m->id].held = 1;
     }
     if (!there && !fork_attack_holds(m)) {
