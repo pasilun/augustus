@@ -1,0 +1,359 @@
+#!/usr/bin/env python3
+"""opponent.py: the opponent's city lives on beside the player's game, played by the autopilot (FORK.md "11.6z k2").
+  opponent.py month <his-city.svx> <state dir>     plays exactly one month and writes the save back
+  opponent.py follow <visit folder> <state dir>    plays his city up to the month in <visit folder>/clock, until the game is gone
+Prints one JSON line a month. The clock is one JSON line, written under another name and renamed:
+  {"month": 7, "save": "his-city.svx", "pid": 1234}   month: the player's game months since the opponent came; save and pid are optional
+The lock is <save>.lock, one JSON line {"pid": 1234, "name": "augustus"}, or empty when nobody holds it. It is only read and
+changed under flock(), so two programs can't both take over a dead owner's lock.
+The autopilot's loop (ap/loop.py) is not changed: it is stopped after one month, its memory kept in <state dir>/memory.pickle."""
+import contextlib, fcntl, hashlib, json, os, pickle, shutil, signal, subprocess, sys, time, types
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+import autopilot
+from ap import loop
+
+FOREVER = 100000            # years: the loop's own end is never reached
+# what ap/loop.py's run() has before its first month and makes anew at every start; all the rest is its memory
+NOT_MEMORY = {"a", "P", "f", "feasts", "env", "rat", "tg", "pm", "op", "log", "fixes", "led", "decl", "inc_log", "look",
+              "DIRECTIVE", "dbad", "district_log", "execute", "m", "_"}
+TRIES = 5                   # how often a month is started again because the game changed the save
+
+
+class MonthDone(BaseException):
+    """The loop has finished the month it was asked for."""
+
+
+class GameGone(Exception):
+    """The background game ended or didn't answer."""
+
+
+def is_alive(pid, name):
+    """Is the process there, and still the program that wrote its number down (numbers are used again after a restart)?"""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        pass
+    if not name:
+        return True
+    r = subprocess.run(["ps", "-o", "comm=", "-p", str(pid)], capture_output=True, text=True)
+    comm = os.path.basename(r.stdout.strip())
+    return r.returncode == 0 and comm.lower().startswith(name.lower()[:15])
+
+
+class Lock:
+    """with Lock(save): the save is ours. Waits while a living process holds it (the game does during a visit)."""
+    def __init__(self, save, wait=None):
+        self.path, self.wait = save + ".lock", wait
+
+    def change(self, want):
+        with open(self.path, "a+") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            f.seek(0)
+            try:
+                o = json.loads(f.read() or "{}")
+                owner, name = int(o.get("pid", 0)), str(o.get("name", ""))
+            except (ValueError, AttributeError):
+                owner, name = 0, ""
+            if want and owner and owner != os.getpid() and is_alive(owner, name):
+                return False
+            if not want and owner != os.getpid():
+                return False
+            f.seek(0); f.truncate()
+            if want:
+                f.write(json.dumps({"pid": os.getpid(), "name": "python"}) + "\n")
+            return True
+
+    def __enter__(self):
+        start = time.monotonic()
+        while not self.change(True):
+            if self.wait is not None and time.monotonic() - start > self.wait:
+                raise TimeoutError("the save is locked: " + open(self.path).read().strip())
+            time.sleep(0.05)
+        return self
+
+    def __exit__(self, *_):
+        self.change(False)
+
+
+def digest(path):
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def write_whole(path, data):
+    """Under another name first, then renamed: a reader sees the old file or the new one."""
+    tmp = "%s.%d.new" % (path, os.getpid())
+    with open(tmp, "wb") as f:
+        f.write(data); f.flush(); os.fsync(f.fileno())
+    os.rename(tmp, path)
+
+
+class Game:
+    """The background game, started as tools/agent/start.sh does."""
+    def __init__(self, save, out, run, resume):
+        self.run = run
+        self.end_leftover()
+        for n in ("request.json", "request.json.tmp", "response.txt", "response.tmp"):
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(os.path.join(run, n))
+        assets = os.path.join(ROOT, "build", "assets")
+        if not os.path.exists(assets):
+            raise GameGone("no " + assets)       # without it the same save plays differently
+        home = os.path.join(run, "home")
+        os.makedirs(home, exist_ok=True)
+        data = os.environ.get("C3_DATA") or os.path.join(os.path.expanduser("~"), "c3game")
+        env = dict(os.environ, FORK_SIMULATE=save, FORK_SIM_GOVERNANCE="agent", FORK_AGENT_DIR=run, FORK_LOGIC_ONLY="1",
+                   FORK_PLAYLOG="0", FORK_AGENT_RESUME=str(int(resume)), SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy",
+                   HOME=home, FORK_AGENT_PLAYBOOK=os.path.join(ROOT, "tools", "plays"), FORK_SIM_SAVE_OUT=out)
+        with open(os.path.join(run, "game.log"), "w") as log:
+            late = []                       # a stop signal while the game is being started waits until its number is known
+            old = signal.signal(signal.SIGTERM, lambda *_: late.append(1))
+            self.process = subprocess.Popen([os.path.join(ROOT, "build", "augustus"), data], cwd=run, env=env, stdout=log,
+                                            stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+            signal.signal(signal.SIGTERM, old)
+        try:
+            write_whole(os.path.join(run, "game.pid"), b"%d\n" % self.process.pid)
+            if late:
+                sys.exit(143)
+            start = time.monotonic()
+            while '"agent":"ready"' not in open(os.path.join(run, "game.log"), errors="replace").read():
+                if self.process.poll() is not None or time.monotonic() - start > 60:
+                    raise GameGone("the background game did not start, see %s/game.log" % run)
+                time.sleep(0.005)
+        except BaseException:
+            self.stop()
+            raise
+
+    def end_leftover(self):
+        """If this program was killed outright, its game still listens here. It is asked to quit, never killed: its number
+        may by now belong to the player's own game."""
+        try:
+            pid = int(open(os.path.join(self.run, "game.pid")).read())
+        except (OSError, ValueError):
+            return
+        start = time.monotonic()
+        while is_alive(pid, "augustus") and time.monotonic() - start < 5:
+            if not os.path.exists(os.path.join(self.run, "request.json")):
+                write_whole(os.path.join(self.run, "request.json"), b'{"tool": "quit", "arg": ""}')
+            time.sleep(0.1)
+
+    def call(self, env, *a):
+        """loop.c3_call, but it notices when the game has ended."""
+        req, resp = os.path.join(self.run, "request.json"), os.path.join(self.run, "response.txt")
+        with open(req + ".tmp", "w") as f:
+            json.dump({"tool": a[0], "arg": " ".join(a[1:])}, f)
+        os.rename(req + ".tmp", req)
+        start = time.monotonic()
+        while True:
+            try:
+                with open(resp) as f:
+                    text = f.read()
+                os.remove(resp)
+                return text
+            except FileNotFoundError:
+                waited = time.monotonic() - start
+            if waited > 0.05 and self.process.poll() is not None and not os.path.exists(resp):
+                raise GameGone("the background game ended during '%s'" % a[0])
+            if waited > 120:
+                raise GameGone("no answer in 2 minutes to '%s'" % a[0])
+            time.sleep(min(max(waited / 8, 0.00005), 0.0005))
+
+    def stop(self):
+        if self.process.poll() is None:
+            self.process.kill()
+        self.process.wait()
+
+
+def months_of_loop(first, count, memory, kept):
+    """What stands in for range() in ap/loop.py: the loop's months go on from `first` with its memory put back, and it is
+    stopped after `count` of them, its memory taken out."""
+    def months():
+        frame = sys._getframe(1)            # loop.run
+        names = [n for n in frame.f_locals if n not in NOT_MEMORY]
+        put_back(frame, {n: v for n, v in memory.items() if n in names})
+        for m in range(first, first + count):
+            yield m
+        now = frame.f_locals
+        kept.update((n, now[n]) for n in names)
+        raise MonthDone
+
+    def stand_in(*args):
+        return months() if args == (FOREVER * 12,) else range(*args)
+    return stand_in
+
+
+def put_back(frame, values):
+    frame.f_locals.update(values)           # writes through from Python 3.13 on
+    if sys.version_info < (3, 13):
+        import ctypes
+        ctypes.pythonapi.PyFrame_LocalsToFast(ctypes.py_object(frame), ctypes.c_int(0))
+
+
+def autopilot_months(save, out, run, memory, count, directive):
+    """`count` months from `save` to `out`; returns the loop's memory and the military screen at the end."""
+    argv = ["--save", save, "--dir", run, "--years", str(FOREVER)] + (["--directive", directive] if directive else [])
+    game, kept = [], {}
+    old = loop.subprocess, loop.c3_call
+    loop.subprocess = types.SimpleNamespace(run=lambda *_, **__: game.append(Game(save, out, run, memory["months"] > 0)))
+    loop.c3_call = lambda env, *a: game[0].call(env, *a)
+    loop.range = months_of_loop(memory["months"], count, memory["loop"], kept)
+    try:
+        try:
+            loop.run(autopilot.build_parser().parse_args(argv))
+        except MonthDone as e:
+            tb = e.__traceback__
+            while tb and tb.tb_frame.f_code is not loop.run.__code__:
+                tb = tb.tb_next
+            for n in ("log", "fixes", "led", "decl", "inc_log"):
+                tb.tb_frame.f_locals[n].close()
+        military = game[0].call(None, "look", "military")
+        if "(ok)" not in game[0].call(None, "quit"):
+            raise GameGone("the month was not saved")
+        game[0].process.wait(30)
+        return kept, military
+    finally:
+        loop.subprocess, loop.c3_call = old
+        del loop.range
+        if loop.ACTLOG[0]:
+            loop.ACTLOG[0].close(); loop.ACTLOG[0] = None
+        if game:
+            game[0].stop()
+
+
+def load_memory(state, now):
+    """The memory that belongs to the save as it is. A program killed between its two renames left the newer one behind."""
+    path = os.path.join(state, "memory.pickle")
+    with contextlib.suppress(FileNotFoundError, EOFError, pickle.UnpicklingError):
+        with open(path + ".next", "rb") as f:
+            if pickle.load(f)["save"] == now:
+                os.rename(path + ".next", path)
+    try:
+        with open(path, "rb") as f:
+            return pickle.load(f)
+    except FileNotFoundError:
+        return {"months": 0, "save": None, "loop": {}, "files": {}, "state": None}
+
+
+def files_as_remembered(run, memory):
+    """A month that was given up has written to the logs: back to their length at the end of the last whole month."""
+    for n in os.listdir(run):
+        path = os.path.join(run, n)
+        if not os.path.isfile(path):
+            continue
+        if n == "game.pid":
+            continue
+        if n not in memory["files"]:
+            os.remove(path)
+        elif os.path.getsize(path) > memory["files"][n]:
+            os.truncate(path, memory["files"][n])
+    if memory["state"]:
+        with open(os.path.join(run, "state.json"), "w") as f:
+            f.write(memory["state"])
+
+
+def play(city, state, count=1, directive=None, wait=None):
+    """Plays `count` months of the city; returns what to print. The lock is held only to read and to write."""
+    state, city = os.path.abspath(state), os.path.abspath(city)
+    run = os.path.join(state, "run")
+    os.makedirs(run, exist_ok=True)
+    busy = open(os.path.join(state, "busy"), "a")       # one program at a time in a state dir; let go when this one ends
+    try:
+        fcntl.flock(busy, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise RuntimeError("another opponent.py works in " + state) from None
+    with busy:
+        return play_locked(city, state, run, count, directive, wait)
+
+
+def play_locked(city, state, run, count, directive, wait):
+    before, out = os.path.join(state, "before.svx"), os.path.join(state, "after.svx")
+    start = time.monotonic()
+    for attempt in range(TRIES):
+        with Lock(city, wait):
+            shutil.copyfile(city, before)
+        read = digest(before)
+        memory = load_memory(state, read)
+        files_as_remembered(run, memory)
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(out)
+        kept, military = autopilot_months(before, out, run, memory, count, directive)
+        last = loop.hist_last(run)
+        with open(out, "rb") as f:
+            data = f.read()
+        new = {"months": memory["months"] + count, "save": hashlib.sha256(data).hexdigest(), "loop": kept,
+               "files": {n: os.path.getsize(os.path.join(run, n)) for n in os.listdir(run)
+                         if os.path.isfile(os.path.join(run, n))},
+               "state": open(os.path.join(run, "state.json")).read()}
+        path = os.path.join(state, "memory.pickle")
+        write_whole(path + ".next", pickle.dumps(new))
+        with Lock(city, wait):
+            if digest(city) != read:
+                continue                    # the game has changed his city: this month again, from there
+            write_whole(city, data)
+            os.rename(path + ".next", path)
+        return {"months": new["months"], "date": last.get("date"), "people": last.get("people"), "level": last.get("level"),
+                "treasury": last.get("treasury"), "again": attempt, "seconds": round(time.monotonic() - start, 2),
+                "military": military.strip().splitlines()}
+    raise RuntimeError("the save changed under each of %d tries" % TRIES)
+
+
+def read_clock(folder):
+    try:
+        with open(os.path.join(folder, "clock")) as f:
+            c = json.loads(f.read())
+        return {"month": int(c["month"]), "save": os.path.basename(str(c.get("save", "his-city.svx"))),
+                "pid": int(c.get("pid", 0))}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def follow(folder, state, directive=None):
+    """Each save has its own memory, so another game of the player's gets another folder in the state dir."""
+    failures = 0
+    while True:
+        clock = read_clock(folder)
+        if clock:
+            city, own = os.path.join(folder, clock["save"]), os.path.join(state, clock["save"])
+            behind = 0
+            if os.path.exists(city):
+                os.makedirs(own, exist_ok=True)
+                behind = clock["month"] - load_memory(own, None)["months"]
+            if behind > 0:
+                try:
+                    # far behind: several months in one game, which saves starting it; at most 3, so the save is never old for long
+                    print(json.dumps(play(city, own, min(behind, 3), directive)), flush=True)
+                    failures = 0
+                    continue
+                except (GameGone, RuntimeError, OSError) as e:
+                    failures += 1
+                    print(json.dumps({"error": str(e), "failures": failures}), flush=True)
+                    if failures >= 5:
+                        return 1
+                    time.sleep(failures)
+            elif clock["pid"] and not is_alive(clock["pid"], ""):
+                return 0
+        time.sleep(0.1)
+
+
+def main():
+    a = sys.argv[1:]
+    directive = None
+    if "--directive" in a:
+        i = a.index("--directive")
+        directive = os.path.abspath(a[i + 1]); del a[i:i + 2]
+    if len(a) != 3 or a[0] not in ("month", "follow"):
+        print(__doc__, file=sys.stderr)
+        return 2
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))     # so that the background game is stopped too
+    if a[0] == "month":
+        print(json.dumps(play(a[1], a[2], 1, directive)))
+        return 0
+    return follow(os.path.abspath(a[1]), os.path.abspath(a[2]), directive)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

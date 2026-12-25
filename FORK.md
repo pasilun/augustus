@@ -3679,3 +3679,27 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
 - **Not shown:** which part helped (the rules, the fuller forts and the equal soldiers changed together; the runs without rules share the last two). One run each, one city.
 - **Pictures:** `FORK_ATTACKCHECK_PICTURES=1` with a battle: on the march, just before contact, each time the fight gets thicker (the last is the thickest), the end. Saved in the scratch folder.
 - **Checked:** the five visits of 11.6z c pass; the player's orders to his legions do nothing in all eight runs; Valentia, 2 years on the autopilot: the three logs are byte-identical to a build of the commit before.
+
+### 11.6z k2 The opponent's city lives on (25 December)
+
+- **Program** `tools/agent/opponent.py`, beside the game, no C changed. `month <his-city.svx> <state dir>` plays one month with the autopilot; `follow <visit folder> <state dir>` keeps up with the clock, at most 3 months in one go. `--directive FILE` is read again each time. Nothing in the game starts it yet.
+- **Clock**, for the game to write each month as `<visit folder>/clock`, one JSON line, under another name first and then renamed: `{"month": 7, "save": "his-city.svx", "pid": 1234}`. `month` = the player's months since the opponent came (his start save is month 0). `save` = his file's name in that folder (without it `his-city.svx`). With `pid`, the game's process, the program ends when that has gone and he is up to date.
+- **Lock** `<save>.lock`, one JSON line `{"pid": 1234, "name": "augustus"}`, empty = free. The file stays; it is only read and changed under `flock(LOCK_EX)`, held for that moment, so two can't take over the same dead owner. An owner is dead if the process is gone or is another program than `name`. The game must hold it from opening his city to its last write, the whole of a visit. The program holds it only to copy the save and to put the new one back.
+- **Somebody else's change wins:** the save's checksum is compared under the lock before writing; if it differs, the month starts again from the new save (5 tries). The logs and the autopilot's memory go back too.
+- **Memory** between months: `ap/loop.py` is unchanged. `opponent.py` stands in for its month counter, stops it after a month and keeps its variables in `memory.pickle`. A new variable set before the loop's first month is kept by itself; one that can't be pickled must be named in `NOT_MEMORY`.
+- **Measured, Valentia (20-12-26 13-34), 24 months, one run each:**
+
+| | People | Level | Culture | Treasury |
+| --- | --- | --- | --- | --- |
+| one run of the autopilot | 6,321 | 9.29 | 62 | 21,517 |
+| 24 single months | 6,456 (+2%) | 9.38 (+1%) | 72 | 23,551 (+9%) |
+| 8 times 3 months | 6,418 (+2%) | 9.34 (+1%) | not read | 23,194 (+8%) |
+
+- Identical for the first two months, then slowly apart; within 0.3% after a year. The treasury and culture miss "a few percent" in the second year. Likely cause, not checked: each load restarts the C library's random numbers and the clock, so other events follow; how far two whole runs with other random numbers differ was not measured.
+- **Time:** 0.47 s a month on average, 0.81 at most; 6 months behind caught up in 1.8 s.
+- **Soldiers without any orders:** no order of the autopilot in the 24 months concerned forts, soldiers or the military's workers, and it built no tower; the barracks fills the forts by itself. Its only defence rule waits for an invasion, and those are wiped (below). The save has six forts with room for 96. In the city, month by month: 37 after month 1, 48 after 8, 64 after 12 (his last men came back from Caesar's battle), 86 after 24. All his men: 52 to 86, about 1.5 a month. This is men in the city, not the fit ones of (e). How fast he recruits after heavy losses was not measured.
+- **Legions away** (`FORK_ATTACKCHECK_OPPONENT=000`, the game halted while his city lived three months): 48 of 96 away before and after, the visit in the next month found the same 48 at home, and the survivors 9, 1 and 7 came back into his file; all checks passed.
+- **Also checked:** the save swapped in the middle of a month (his 48 away stay away); the program stopped at nine moments and killed once (the next month goes on, no game left); a dead owner, a number used by another program, a living owner (it waits), six programs at once on a dead owner's lock (240 of 240 turns counted).
+- **Invasions:** agent mode wipes his mission's scripted invasions and the wild herds from the file for good. Whether this Valentia save has any left was not read; the mission had met 4 in 18 years, at most 16 soldiers ("11.6z"). So it matters little here, and it makes his life easier than the player's; for a dangerous mission such as Mediolanum it matters. To keep them, `fork_simulate_run` would have to skip `scenario_invasion_clear()` when a new setting, e.g. `FORK_SIM_KEEP_INVASIONS`, is set.
+- **For the C side:** his file's own `EXPD` counts too: after three lived months it turns to "arrived" and posts the player's letter "Your legions have arrived" in his messages. Nothing else follows from it. To silence it, `fork_expedition_on_month_end` should return at once in a background run (`FORK_SIMULATE` set).
+- **Not checked:** a real `follow` with the game writing the clock, the lock against the game (it doesn't take it yet), macOS, Python older than 3.13 (its own branch), more than 24 months, a directive, another city, a payment made during a month.
