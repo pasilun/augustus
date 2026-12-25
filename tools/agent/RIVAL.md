@@ -1,5 +1,7 @@
 # The rival: rules for the chat version
 
+**Cut by Patrik on 25 December after one season; replaced by PLAN.md 11.6z. Only "What the rival has heard of you" is still used.**
+
 You hold Lugdunum. A stronger governor, played by an LLM, holds Valentia. Win over the cities between you, starve him of what they send, and take his capital.
 Twelve seasons, about 20 minutes. Claude is the referee: keeps the table, throws the dice, tells both sides what happened.
 
