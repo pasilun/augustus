@@ -64,7 +64,7 @@ def event_text(e):
     return None
 
 
-def read_view(folder):
+def read_view(folder, event_text=event_text, known_move=None):
     """The view with nothing but the fields the program knows, or None."""
     try:
         with open(os.path.join(folder, "view")) as f:
@@ -73,7 +73,7 @@ def read_view(folder):
         if number(v["month"]) is None or date is None:
             return None
         events = [dict(e) for e in v.get("events", []) if number(e.get("n")) is not None and event_text(e)]
-        moves = [m for m in map(known_move, v.get("moves", [])) if m]
+        moves = [m for m in map(known_move or globals()["known_move"], v.get("moves", [])) if m]
         a = v.get("answer")
         answer = {"order": a["order"], "ok": a.get("ok") is True, "text": clean(a.get("text", ""), 200)} if a else None
         return {"month": v["month"], "turn": v.get("turn"), "date": clean(v["date"], 20), "at": date, "neighbour": clean(v.get("neighbour", "")),
@@ -121,7 +121,7 @@ def past_text(past):
     return "\n".join("- %s: %s. %s" % (p["date"], p["what"], p["result"]) for p in past[-12:]) or "(none)"
 
 
-def small_question(view, events, state, screens):
+def small_question(view, events, state, screens, rules=RULES, event_text=event_text, move_text=move_text):
     moves = "\n".join(move_text(m) for m in view["moves"])
     return """It is %s. You look at how things stand with the rival.
 
@@ -147,7 +147,7 @@ OPEN TO YOU NOW
 %s
 
 Answer with {"move": number, "legions": [numbers, only for an attack], "reason": "one sentence", "notes": "your own notes for next time, at most %d words; they replace the old ones"}""" % (
-        view["date"], RULES, own_city(screens, view["date"], True), view["neighbour"] or "(nothing)",
+        view["date"], rules, own_city(screens, view["date"], True), view["neighbour"] or "(nothing)",
         "\n".join("- " + event_text(e) for e in events) or "(none)", state["notes"] or "(none yet)", past_text(state["past"]), moves,
         NOTE_WORDS)
 
@@ -158,7 +158,7 @@ def menu_for_him(menu):
     return re.sub(r', \{"do":"(salary|donate|gift)"[^}]*\}( \([^)]*\))?', "", "\n".join(rows))
 
 
-def yearly_question(view, events, state, screens):
+def yearly_question(view, events, state, screens, rules=RULES, event_text=event_text):
     return """It is %s, the day of your yearly decision. You look at your city, decide where it is heading for the year, and give the orders. Your steward then runs the daily business (food, water, taxes, repairs) for twelve months and builds what the daily life of the city asks for. What the city should aim for is your choice: trade, growth, culture, defence, savings, or something else.
 
 %s
@@ -190,7 +190,7 @@ ORDERS, carried out once, in this order, from the treasury
 You see no map; use "reach":true near a place you know from the screens above.
 
 Answer with {"aim": "one sentence", "settings": {only those you change}, "orders": [at most 12], "reason": "one sentence", "notes": "your own notes, at most %d words; they replace the old ones"}""" % (
-        view["date"], RULES, own_city(screens, view["date"], False), view["neighbour"] or "(nothing)",
+        view["date"], rules, own_city(screens, view["date"], False), view["neighbour"] or "(nothing)",
         "\n".join("- " + event_text(e) for e in events) or "(none)", state["notes"] or "(none yet)", past_text(state["past"]),
         state["plan_result"] or "(none)", json.dumps(state["settings"] or "as he sees fit"), menu_for_him(screens.get("menu", "")), NOTE_WORDS)
 
@@ -210,6 +210,17 @@ def notes_and_reason(d):
     if not isinstance(d.get("reason"), str) or not isinstance(d.get("notes"), str):
         raise ValueError('"reason" and "notes" must be there, as text')
     return {"reason": clean(d["reason"], 400), "notes": " ".join(d["notes"].split()[:NOTE_WORDS])}
+
+
+def over_total(settings):
+    """A limit for the whole of a test game (duel.py), over both sides' cost files."""
+    if "total_limit" not in settings:
+        return False
+    total = 0
+    for path in settings["total_files"]:
+        with contextlib.suppress(FileNotFoundError), open(path) as f:
+            total += sum(json.loads(x)["cost"] for x in f if x.endswith("\n"))
+    return total + settings.get("total_margin", 0.10) > settings["total_limit"]
 
 
 def check_small(text, moves):
@@ -318,6 +329,8 @@ class Fake:
                      orders=[{"do": "labour", "sector": "Military", "priority": self.r.randrange(1, 4)}])
         else:
             m = self.r.choice([None] + moves)
+            if self.s.get("fake_quiet") and self.r.random() < self.s["fake_quiet"]:     # share of the questions without a move
+                m = None
             for kind in self.s.get("fake_order", []):        # the first of these kinds that is open, each once
                 if (first := next((x for x in moves if x["kind"] == kind), None)):
                     self.s["fake_order"].remove(kind)
@@ -338,6 +351,9 @@ NEW_STATE = {"notes": "", "past": [], "quarter": None, "year": None, "event_mont
 
 class Mind:
     """What opponent.py follow asks: holds() before a month is played, how() to play it, played() afterwards."""
+    system, rules = SYSTEM, RULES       # another side has its own (duel.py)
+    event_text, known_move, move_text = staticmethod(event_text), staticmethod(known_move), staticmethod(move_text)
+
     def __init__(self, who, folder, settings=None, model=None):
         self.s = {**SETTINGS, **(settings or {})}
         self.model = model or {"claude": Claude, "fake": Fake}[who](self.s)
@@ -441,7 +457,7 @@ class Mind:
 
     # --- the view
     def look(self):
-        view, st = read_view(self.folder), self.state
+        view, st = read_view(self.folder, self.event_text, self.known_move), self.state
         if not view or view == self.view or view["turn"] != self.turn:
             return
         self.view = view
@@ -484,8 +500,12 @@ class Mind:
         if spent >= self.s[kind + "_limit"]:
             self.note("no %s question: $%.2f spent in the last hour" % (kind, spent))
             return self.done(kind)
+        if over_total(self.s):
+            self.note("no %s question: the limit for the whole game" % kind)
+            return self.done(kind)
         news = list(st["news"])
-        text = (small_question if kind == "small" else yearly_question)(view, news, st, st["screens"])
+        text = small_question(view, news, st, st["screens"], self.rules, self.event_text, self.move_text) if kind == "small" else \
+            yearly_question(view, news, st, st["screens"], self.rules, self.event_text)
         if wrong:
             text += "\n\nYour last answer could not be used: %s. Answer again." % wrong
         call = {"kind": kind, "text": text, "moves": view["moves"], "date": view["date"], "month": view["month"], "news": len(news),
@@ -494,7 +514,7 @@ class Mind:
         def run():
             start = time.monotonic()
             try:
-                call["answer"] = self.model.ask(kind, SYSTEM, text, call["moves"])
+                call["answer"] = self.model.ask(kind, self.system, text, call["moves"])
             except Exception as e:          # whatever goes wrong there, his city goes on
                 call["answer"] = {"error": "%s: %s" % (type(e).__name__, e), "cost": self.s[kind + "_budget"], "guessed": True}
             call["seconds"] = round(time.monotonic() - start, 1)
@@ -549,7 +569,7 @@ class Mind:
         if now and m["kind"] == "attack" and not set(ids) <= {l["id"] for l in now["legions"]}:
             now = None
         what = {"attack": "attack with legions " + ", ".join(map(str, ids)), "squeeze": "squeeze on %s at %s" % (m.get("good"), m.get("city")),
-                "blockade": "blockade at %s" % m.get("city"), "spy": "a spy"}[m["kind"]]
+                "blockade": "blockade at %s" % m.get("city"), "spy": "a spy", "home": "call the men home"}[m["kind"]]
         st["past"] = (st["past"] + [{"date": call["date"], "what": what, "result": "Under way." if now else "It was too late for it."}])[-30:]
         if now:
             st["order"] += 1

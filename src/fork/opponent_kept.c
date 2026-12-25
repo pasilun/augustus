@@ -23,6 +23,12 @@ void fork_opponent_turn_new(int back)
     turn_back = back;
 }
 
+void fork_opponent_turn_set(const char *text)
+{
+    snprintf(turn, sizeof(turn), "%s", text);
+    turn_back = 0;
+}
+
 const char *fork_opponent_turn(void)
 {
     return turn;

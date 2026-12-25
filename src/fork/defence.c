@@ -6,6 +6,8 @@
 #include "figure/formation.h"
 #include "figure/formation_legion.h"
 #include "fork/attack.h"
+#include "fork/duel.h"
+#include "fork/opponent_state.h"
 #include "fork/visit.h"
 #include "game/time.h"
 #include "map/grid.h"
@@ -235,7 +237,10 @@ static void give_orders(void)
 
 void fork_defence_update(void)
 {
-    if (!active || !fork_visit_active() || !fork_attack_player_commands() || game_time_day() == last_day) {
+    // in a duel nobody clicks: the player's soldiers defend his city by the same rules, and go back to their forts after it
+    int visit = fork_visit_active() && fork_attack_player_commands();
+    int duel = fork_duel_on() && !fork_visit_active() && fork_opponent.phase >= FORK_OPPONENT_HERE;
+    if (!active || !(visit || duel) || game_time_day() == last_day) {
         return;
     }
     last_day = game_time_day();

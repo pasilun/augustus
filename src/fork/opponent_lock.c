@@ -115,6 +115,13 @@ void fork_opponent_lock_release(void)
     *held = 0;
 }
 
+static int clock_pid;
+
+void fork_opponent_clock_watch(int pid)
+{
+    clock_pid = pid;
+}
+
 int fork_opponent_clock_write(const char *folder, const char *save, int month, const char *turn, int back)
 {
     char path[PATH_SIZE], temporary[PATH_SIZE];
@@ -127,7 +134,7 @@ int fork_opponent_clock_write(const char *folder, const char *save, int month, c
         return 0;
     }
     int ok = fprintf(fp, "{\"month\": %d, \"save\": \"%s\", \"pid\": %d, \"turn\": \"%s\", \"back\": %d}\n", month, save,
-        (int) getpid(), turn, back) > 0;
+        clock_pid ? clock_pid : (int) getpid(), turn, back) > 0;
     ok = fclose(fp) == 0 && ok;
     return ok && rename(temporary, path) == 0;
 }

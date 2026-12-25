@@ -18,7 +18,7 @@
 #include "fork/opponent_city.h"
 #include "fork/opponent_ledger.h"
 #include "fork/opponent_state.h"
-#include "fork/simulate.h"
+#include "fork/duel.h"
 #include "fork/visit.h"
 #include "game/resource.h"
 #include "game/time.h"
@@ -241,7 +241,7 @@ static int look(void)
 
 void fork_spy_on_frame(void)
 {
-    if (!fork_opponent_spy.away || fork_opponent_spy.months_left || !is_on() || fork_simulate_requested() ||
+    if (!fork_opponent_spy.away || fork_opponent_spy.months_left || !is_on() || fork_duel_rests() ||
         !window_is(WINDOW_CITY)) {
         return;
     }

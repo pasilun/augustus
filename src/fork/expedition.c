@@ -7,9 +7,9 @@
 #include "figure/formation.h"
 #include "figure/formation_legion.h"
 #include "figure/route.h"
+#include "fork/duel.h"
 #include "fork/expedition_state.h"
 #include "fork/opponent_state.h"
-#include "fork/simulate.h"
 #include "game/time.h"
 #include "graphics/window.h"
 #include "map/figure.h"
@@ -207,7 +207,7 @@ static void walk_out(int arrived)
 
 void fork_expedition_on_month_end(void)
 {
-    if (fork_simulate_requested()) {
+    if (fork_duel_nobody_there()) {
         return; // the opponent's city, played beside the game: his file must not get the player's letters
     }
     if (fork_expedition.phase == FORK_EXPEDITION_OUT) {

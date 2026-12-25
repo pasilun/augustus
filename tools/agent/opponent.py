@@ -140,6 +140,10 @@ def write_whole(path, data):
 
 class Game:
     """The background game, started as tools/agent/start.sh does."""
+    def environment(self, env):
+        """For another kind of game (duel.py)."""
+        return env
+
     def __init__(self, save, out, run, resume):
         self.run = run
         self.end_leftover()
@@ -151,10 +155,10 @@ class Game:
             raise GameGone("no " + assets)       # without it the same save plays differently
         home = os.path.join(run, "home")
         os.makedirs(home, exist_ok=True)
-        data = os.environ.get("C3_DATA") or os.path.join(os.path.expanduser("~"), "c3game")
-        env = dict(os.environ, FORK_SIMULATE=save, FORK_SIM_GOVERNANCE="agent", FORK_AGENT_DIR=run, FORK_LOGIC_ONLY="1",
+        env = self.environment(dict(os.environ, FORK_SIMULATE=save, FORK_SIM_GOVERNANCE="agent", FORK_AGENT_DIR=run, FORK_LOGIC_ONLY="1",
                    FORK_PLAYLOG="0", FORK_AGENT_RESUME=str(int(resume)), SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy",
-                   HOME=home, FORK_AGENT_PLAYBOOK=os.path.join(ROOT, "tools", "plays"), FORK_SIM_SAVE_OUT=out, FORK_OPPONENT_MEANS="1")
+                   HOME=home, FORK_AGENT_PLAYBOOK=os.path.join(ROOT, "tools", "plays"), FORK_SIM_SAVE_OUT=out, FORK_OPPONENT_MEANS="1"))
+        data = env.get("C3_DATA") or os.path.join(os.path.expanduser("~"), "c3game")
         with open(os.path.join(run, "game.log"), "w") as log:
             late = []                       # a stop signal while the game is being started waits until its number is known
             old = signal.signal(signal.SIGTERM, lambda *_: late.append(1))
@@ -239,12 +243,13 @@ def put_back(frame, values):
         ctypes.pythonapi.PyFrame_LocalsToFast(ctypes.py_object(frame), ctypes.c_int(0))
 
 
-def autopilot_months(save, out, run, memory, count, directive, screens=()):
-    """`count` months from `save` to `out`; returns the loop's memory and the military screen at the end."""
+def autopilot_months(save, out, run, memory, count, directive, screens=(), make=None, after=None):
+    """`count` months from `save` to `out`; returns the loop's memory and the military screen at the end.
+    `make` starts the game instead of Game; after(game, screens) is called when the months are over, before the city is saved."""
     argv = ["--save", save, "--dir", run, "--years", str(FOREVER)] + (["--directive", directive] if directive else [])
     game, kept = [], {}
     old = loop.subprocess, loop.c3_call
-    loop.subprocess = types.SimpleNamespace(run=lambda *_, **__: game.append(Game(save, out, run, memory["months"] > 0)))
+    loop.subprocess = types.SimpleNamespace(run=lambda *_, **__: game.append((make or Game)(save, out, run, memory["months"] > 0)))
     loop.c3_call = lambda env, *a: game[0].call(env, *a)
     loop.range = months_of_loop(memory["months"], count, memory["loop"], kept)
     try:
@@ -258,6 +263,8 @@ def autopilot_months(save, out, run, memory, count, directive, screens=()):
                 tb.tb_frame.f_locals[n].close()
         military = game[0].call(None, "look", "military")
         read = {n: game[0].call(None, *(["menu", ""] if n == "menu" else ["look", n])) for n in screens}
+        if after:
+            after(game[0], read)
         if "(ok)" not in game[0].call(None, "quit"):
             raise GameGone("the month was not saved")
         game[0].process.wait(30)
@@ -302,7 +309,7 @@ def files_as_remembered(run, memory):
             f.write(memory["state"])
 
 
-def play(city, state, count=1, directive=None, wait=None, screens=(), turn=None, clock_turn=lambda: None):
+def play(city, state, count=1, directive=None, wait=None, screens=(), turn=None, clock_turn=lambda: None, make=None, after=None):
     """Plays `count` months of the city; returns what to print, and the named `screens` if any. The lock is held only to read and to write."""
     state, city = os.path.abspath(state), os.path.abspath(city)
     run = os.path.join(state, "run")
@@ -313,10 +320,10 @@ def play(city, state, count=1, directive=None, wait=None, screens=(), turn=None,
     except BlockingIOError:
         raise RuntimeError("another opponent.py works in " + state) from None
     with busy:
-        return play_locked(city, state, run, count, directive, wait, screens, turn, clock_turn)
+        return play_locked(city, state, run, count, directive, wait, screens, turn, clock_turn, make, after)
 
 
-def play_locked(city, state, run, count, directive, wait, screens, turn, clock_turn):
+def play_locked(city, state, run, count, directive, wait, screens, turn, clock_turn, make=None, after=None):
     before, out = os.path.join(state, "before.svx"), os.path.join(state, "after.svx")
     start = time.monotonic()
     for attempt in range(TRIES):
@@ -329,7 +336,7 @@ def play_locked(city, state, run, count, directive, wait, screens, turn, clock_t
         files_as_remembered(run, memory)
         with contextlib.suppress(FileNotFoundError):
             os.remove(out)
-        kept, military, looked = autopilot_months(before, out, run, memory, count, directive, screens)
+        kept, military, looked = autopilot_months(before, out, run, memory, count, directive, screens, make, after)
         last = loop.hist_last(run)
         with open(out, "rb") as f:
             data = f.read()
@@ -406,12 +413,25 @@ def go_back(folder, own, clock):
     write_whole(os.path.join(own, "turn"), clock["turn"].encode())
 
 
-def follow(folder, state, directive=None, mind=None):
+def say_idle(folder, view, month, own, mind):
+    """For a duel (duel.py), which waits for him: all is done up to this month and this view, or one order is with the game."""
+    st = mind.state
+    if view and (st["waiting"] or not st["queue"] or not st["screens"]):
+        write_whole(os.path.join(folder, "idle"), json.dumps({"month": month, "view": view, "own": own,
+                    "order": st["waiting"] and st["waiting"]["order"]}).encode())
+
+
+def follow(folder, state, directive=None, mind=None, idle=False):
     """Each save has its own memory, so another game of the player's gets another folder in the state dir."""
     failures = 0
     os.makedirs(state, exist_ok=True)
     write_whole(os.path.join(folder, "state"), state.encode() + b"\n")      # the game keeps copies of what is in there
+    said = None
     while True:
+        view = None
+        if idle:
+            with contextlib.suppress(FileNotFoundError):
+                view = digest(os.path.join(folder, "view"))
         clock = read_clock(folder)
         if clock:
             city, own = os.path.join(folder, clock["save"]), os.path.join(state, clock["save"])
@@ -424,7 +444,7 @@ def follow(folder, state, directive=None, mind=None):
                 if mind:
                     mind.turn_is(own, clock["turn"], lambda: Lock(city))
                 if mind and mind.holds(own):
-                    time.sleep(0.1)
+                    time.sleep(0.01 if idle else 0.1)
                     continue
                 behind = clock["month"] - load_memory(own, None)["months"]
             if behind > 0:
@@ -450,7 +470,12 @@ def follow(folder, state, directive=None, mind=None):
                     time.sleep(failures)
             elif clock["pid"] and not is_alive(clock["pid"], ""):
                 return 0
-        time.sleep(0.1)
+            elif idle and mind and mind.own:
+                now = view, clock["month"], json.dumps(mind.state["waiting"]), len(mind.state["queue"])
+                if now != said:
+                    say_idle(folder, view, clock["month"], own, mind)
+                    said = now
+        time.sleep(0.01 if idle else 0.1)
 
 
 def main():
@@ -460,6 +485,9 @@ def main():
         print(json.dumps(summary))
         return int(bool(summary["wrong"]))
     directive = mind = None
+    idle = "--idle" in a                # for duel.py
+    if idle:
+        a.remove("--idle")
     settings = {}
     if "--mind-settings" in a:
         i = a.index("--mind-settings")
@@ -485,7 +513,7 @@ def main():
         return follow(folder, state, directive)
     mind = opponent_mind.Mind(mind, folder, settings)
     try:
-        return follow(folder, state, None, mind)
+        return follow(folder, state, None, mind, idle)
     finally:
         mind.stop()
 

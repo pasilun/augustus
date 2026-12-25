@@ -5,6 +5,7 @@
 #include "city/population.h"
 #include "city/victory.h"
 #include "core/time.h"
+#include "fork/duel.h"
 #include "fork/expedition.h"
 #include "game/tick.h"
 #include "game/time.h"
@@ -76,8 +77,9 @@ void fork_absence_catch_up(int ticks_away)
     time_millis clock = time_get_millis();
     int start = game_time_total_months();
     running = 1;
-    // when the player has won or lost his city, the rest waits for him
-    for (int tick = 1; tick <= months * TICKS_PER_MONTH && city_victory_state() == VICTORY_STATE_NONE; tick++) {
+    // when the player has won or lost his city, the rest waits for him; in a duel nobody is there and the game goes on
+    for (int tick = 1; tick <= months * TICKS_PER_MONTH &&
+        (city_victory_state() == VICTORY_STATE_NONE || fork_duel_on()); tick++) {
         time_set_millis(clock + tick);
         game_tick_run();
         if (watcher) {

@@ -19,7 +19,7 @@
 #include "fork/opponent_lock.h"
 #include "fork/opponent_mind.h"
 #include "fork/opponent_state.h"
-#include "fork/simulate.h"
+#include "fork/duel.h"
 #include "fork/spy.h"
 #include "game/file.h"
 #include "game/file_io.h"
@@ -93,7 +93,7 @@ void fork_visit_write_clock(void)
     static int month = -1;
     static char file[FORK_OPPONENT_CITY_FILE], turn[FORK_OPPONENT_TURN];
     int now = fork_opponent_city.months - fork_opponent_city.lived; // the program has to play only the others
-    if (!fork_features.opponent || !*fork_opponent_city.file || data.active || fork_simulate_requested() ||
+    if (!fork_features.opponent || !*fork_opponent_city.file || data.active || fork_duel_rests() ||
         (now == month && !strcmp(file, fork_opponent_city.file) && !strcmp(turn, fork_opponent_turn()))) {
         return;
     }

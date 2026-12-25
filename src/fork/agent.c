@@ -5,6 +5,7 @@
 #include "scenario/request.h"
 #include "fork/opponent_mind.h"
 #include "fork/agent.h"
+#include "fork/duel.h"
 
 #include "fork/agent_parse.h"
 #include "fork/city_log.h"
@@ -1034,6 +1035,8 @@ static void answer(const char *tool, const char *arg, char *out, size_t size)
         tool_review(out, size);
     } else if (strcmp(tool, "journal") == 0) {
         tool_journal(arg, out, size);
+    } else if (strcmp(tool, "duel") == 0) {
+        fork_duel_tool(arg, out, size); // 11.6z k7
     } else if (strcmp(tool, "ping") == 0) {
         add(out, size, "ready\n");
     } else if (strcmp(tool, "snapshot") == 0) {
@@ -1155,7 +1158,9 @@ int fork_agent_run(void (*run_month)(void))
 parsed:
         answer(tool, arg, out, sizeof(out));
 reply:
-        agent_truncate(out, sizeof(out), strcmp(tool, "look") == 0 || strcmp(tool, "menu") == 0 ? AGENT_LOOK_MAX : AGENT_RESPONSE_MAX);
+        if (strcmp(tool, "duel") != 0) { // JSON for a program, whole
+            agent_truncate(out, sizeof(out), strcmp(tool, "look") == 0 || strcmp(tool, "menu") == 0 ? AGENT_LOOK_MAX : AGENT_RESPONSE_MAX);
+        }
         if (strcmp(tool, "ping") != 0) { // calls.log: tool, characters in, characters out, month of governorship, game year
             char line[160];
             snprintf(line, sizeof(line), "%s\t%d\t%d\t%d\t%d", tool, (int) strlen(arg), (int) strlen(out), gov_month(),

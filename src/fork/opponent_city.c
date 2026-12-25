@@ -8,6 +8,7 @@
 #include "core/string.h"
 #include "empire/city.h"
 #include "empire/object.h"
+#include "fork/duel.h"
 #include "fork/expedition.h"
 #include "fork/expedition_state.h"
 #include "fork/features.h"
@@ -186,10 +187,10 @@ void fork_opponent_city_on_saving(void)
 
 void fork_opponent_city_on_frame(void)
 {
-    if (!fork_features.opponent || fork_visit_active() || fork_simulate_requested() || !window_is(WINDOW_CITY)) {
+    if (!fork_features.opponent || fork_visit_active() || fork_duel_rests() || !window_is(WINDOW_CITY)) {
         return;
     }
-    if (loaded) {
+    if (loaded && !fork_duel_on()) { // in a duel only the autopilot loads, to take back what it tried
         go_back();
     }
     if (!*fork_opponent_city.file) {

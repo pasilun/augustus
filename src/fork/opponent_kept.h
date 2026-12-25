@@ -20,6 +20,9 @@ int fork_opponent_kept_restore(const char *folder, const char *city, int number)
 /** A game was loaded, or his city has come: the program must not go on from what it remembers */
 void fork_opponent_turn_new(int back);
 
+/** The same text for all processes of a duel, in which no game is loaded (11.6z k7) */
+void fork_opponent_turn_set(const char *text);
+
 const char *fork_opponent_turn(void);
 
 int fork_opponent_turn_back(void);

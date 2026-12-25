@@ -16,6 +16,9 @@ int fork_opponent_lock_take(const char *save, int wait_ms);
 /** Gives back what is held, if anything */
 void fork_opponent_lock_release(void);
 
+/** The clock names this process instead of the game's own, for a duel (11.6z k7) */
+void fork_opponent_clock_watch(int pid);
+
 /**
  * Writes the clock into the folder ("" or with a slash at its end).
  * @param turn Another text each time the player's game was loaded or his opponent came (opponent_kept.h)

@@ -9,6 +9,7 @@
 #include "figure/formation.h"
 #include "figure/formation_legion.h"
 #include "fork/attack.h"
+#include "fork/duel.h"
 #include "fork/expedition.h"
 #include "fork/features.h"
 #include "fork/opponent.h"
@@ -16,7 +17,6 @@
 #include "fork/opponent_kept.h"
 #include "fork/opponent_state.h"
 #include "fork/opponent_trade.h"
-#include "fork/simulate.h"
 #include "fork/spy.h"
 #include "fork/visit.h"
 #include "game/resource.h"
@@ -36,7 +36,7 @@ static const char *KINDS[] = { "", "attack", "squeeze", "blockade", "spy" };
 static int is_on(void)
 {
     return fork_features.opponent && fork_features.opponent_decides && *fork_opponent_city.file &&
-        !fork_visit_active() && !fork_simulate_requested();
+        !fork_visit_active() && !fork_duel_rests();
 }
 
 static int write_json(const char *path, const cJSON *root)
@@ -381,7 +381,7 @@ static int send_spy(char *text, size_t size)
 void fork_opponent_mind_on_frame(void)
 {
     static int frame;
-    if (!window_is(WINDOW_CITY) || !is_on() || (!fork_opponent_mind.n.waiting && frame++ % FRAMES_BETWEEN_LOOKS) ||
+    if (!window_is(WINDOW_CITY) || !is_on() || (!fork_opponent_mind.n.waiting && frame++ % FRAMES_BETWEEN_LOOKS && !fork_duel_on()) ||
         !fork_opponent_mind_read_orders() || fork_opponent_mind.n.tried_month == game_time_total_months()) {
         return;
     }

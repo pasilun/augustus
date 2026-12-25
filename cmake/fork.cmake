@@ -10,6 +10,7 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/attack.c
     ${PROJECT_SOURCE_DIR}/src/fork/attackcheck.c
     ${PROJECT_SOURCE_DIR}/src/fork/defence.c
+    ${PROJECT_SOURCE_DIR}/src/fork/duel.c
     ${PROJECT_SOURCE_DIR}/src/fork/visit.c
     ${PROJECT_SOURCE_DIR}/src/fork/expedition.c
     ${PROJECT_SOURCE_DIR}/src/fork/expedition_state.c
