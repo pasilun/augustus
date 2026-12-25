@@ -6,6 +6,7 @@
   battles.py --case SB/B,B/B       cases: script of the legions / script of the attackers ('-' for none)
   battles.py --case B/B:8,SB/B:4  the number of starts for each case
   battles.py --trace 0 --case ..  start number 0, a line for every day
+  battles.py formation kinds      the flat field tests F1 and F2: 16 against 16, 16 starts, a few seconds each
   battles.py --twice              the same start twice must give the same result
 
 A case is played on open ground in his city (Valentia, infantry) and in the player's (Mediolanum, legionaries), both armies
@@ -51,7 +52,7 @@ def folder(base, ground):
     return d
 
 
-def play(ground, battles, base, at_once, trace=False, notes=None):
+def play(ground, battles, base, at_once, trace=False, notes=None, again=True):
     """All battles on one ground: the game loads the city once and plays each battle in a process of its own."""
     d, results = folder(base, ground), {}
     env = dict(os.environ, HOME=d + "/home", XDG_CONFIG_HOME=d + "/home", XDG_DATA_HOME=d + "/home", SDL_VIDEODRIVER="dummy",
@@ -70,10 +71,17 @@ def play(ground, battles, base, at_once, trace=False, notes=None):
             if notes is not None and line.startswith('{"picture"'):
                 notes.append(line)
             if line.startswith('{"field"'):
-                r = json.loads(line)
+                try:
+                    r = json.loads(line)
+                except ValueError: # seldom two lines run into each other, cause not found: those battles are played again below
+                    print(f"unreadable, played again: {line[:300]}", file=sys.stderr)
+                    continue
                 results.setdefault(r["field"], []).append(r)
         missing = [n for n in names if n not in results]
-        if missing:
+        if missing and again:
+            for name, rs in play(ground, [b for b in battles if f"{b[2]} {b[0]} {b[1]}" in missing], base, at_once, trace, notes, False).items():
+                results[name] = rs
+        elif missing:
             raise RuntimeError(f"no result on {ground} for {missing[:5]}: {out[-600:]}")
     return results
 
@@ -127,6 +135,60 @@ def line(name, rs):
           + f"  days {spread([r['ticks'] // 50 for r in rs])}  buildings {sum(r['buildings_lost'] for r in rs)}")
 
 
+KINDS = ["legionaries", "infantry", "javelins", "horsemen", "archers"]  # numbers 1 to 5 of fork_attack_kind
+POSTURES = collections.OrderedDict([("column stands", "SD"), ("column walks", "D"), ("line stands", "SDW"), ("line walks", "DW")])
+
+
+def wins(rs):  # home, abroad, undecided
+    return [sum(r["won"] == w for r in rs) for w in (1, -1, 0)]
+
+
+def flat(test, starts, jobs, out=None):
+    """One group of 16 against one on the open field of map M (FORK.md "11.6z p5")."""
+    if test == "formation":
+        pairs = [(h, a, H, A) for h, H in POSTURES.items() for a, A in POSTURES.items() if "S" not in H or "S" not in A]
+        scripts = [(H, A + o) for o in ("", "O") for _, _, H, A in pairs]
+    else:
+        scripts = [(f"D{h}", f"D{a}") for h in range(1, 6) for a in range(1, 6)]
+    battles = [(H, A, n) for H, A in scripts for n in range(starts)]
+    with tempfile.TemporaryDirectory(prefix="battles-") as base:
+        got = play("own", battles, base, min(jobs, 6))
+    by = {s: [got[f"{n} {s[0]} {s[1]}"][0] for n in range(starts)] for s in scripts}
+    if out:
+        with open(out, "w") as f:
+            f.writelines(json.dumps(r) + "\n" for rs in by.values() for r in rs)
+    med = lambda rs, k: f"{st.median(r[k] for r in rs):.0f}"
+    if test == "formation":
+        print("won by home/abroad/undecided, middle men left home:abroad, middle days")
+        for h, a, H, A in pairs:
+            cells = []
+            for o in ("", "O"):
+                rs = by[(H, A + o)]
+                cells.append("/".join(map(str, wins(rs))) + f"  {med(rs, 'legions_left')}:{med(rs, 'attackers_left')}  {st.median(r['ticks'] / 50 for r in rs):.0f} d")
+            print(f"| {h} | {a} | {cells[0]} | {cells[1]} |")
+        for o in ("", "O"):
+            print("\nthe last tick before the first blow or missile, all starts" + (", without the line rule" if o else "") + ": [deep, wide, halted, tiles walked in a day, morale]: starts")
+            for name, X in POSTURES.items():
+                for side in (0, 1):
+                    seen = collections.Counter(str(r["posture"][side]) for (H, A), rs in by.items() if A.endswith("O") == bool(o) and (H, A)[side].rstrip("O") == X for r in rs)
+                    print(f"  {name:14s} {'abroad' if side else 'home  '} {dict(seen.most_common(5))}")
+        return
+    print(f"wins of the row in {2 * starts}, both ways added (its wins, the other's, undecided)")
+    for i, row in enumerate(KINDS, 1):
+        cells = []
+        for j in range(1, 6):
+            h, a = wins(by[(f"D{i}", f"D{j}")]), wins(by[(f"D{j}", f"D{i}")])
+            cells.append(f"{h[0]}-{h[1]}-{h[2]} home:abroad" if i == j else f"{h[0] + a[1]}-{h[1] + a[0]}-{h[2] + a[2]}")
+        print(f"| {row} | " + " | ".join(cells) + " |")
+    print("\nhome against abroad: wins home/abroad/undecided, men left, days, morale before; ! where the row does differently at home and abroad by 6 or more")
+    for i, h in enumerate(KINDS, 1):
+        for j, a in enumerate(KINDS, 1):
+            rs, other = by[(f"D{i}", f"D{j}")], by[(f"D{j}", f"D{i}")]
+            mark = "!" if abs(wins(rs)[0] - wins(other)[1]) >= 6 or abs(wins(rs)[1] - wins(other)[0]) >= 6 else " "
+            print(f"{mark} {h:11s} {a:11s} {'/'.join(map(str, wins(rs))):8s} {med(rs, 'legions_left')}:{med(rs, 'attackers_left')}  {st.median(r['ticks'] / 50 for r in rs):.0f} d"
+                  f"  morale {rs[0]['posture'][0][4]}:{rs[0]['posture'][1][4]}  in formation {st.mean(r['standing'][0] for r in rs):.0f}%:{st.mean(r['standing'][1] for r in rs):.0f}%")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cases", nargs="*")
@@ -145,6 +207,10 @@ def main():
         return
     os.environ.setdefault("MALLOC_MMAP_THRESHOLD_", "100000000")  # the ways are looked for in big buffers: a third less time
     os.environ.setdefault("MALLOC_TRIM_THRESHOLD_", "1000000000")
+    if a.cases and a.cases[0] in ("formation", "kinds"):
+        for test in a.cases:
+            flat(test, 16, a.jobs, a.out and f"{a.out}.{test}")
+        return
     names = a.cases or list(CASES)
     pairs = []
     for name in names:

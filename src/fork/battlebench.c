@@ -39,9 +39,12 @@
  *   N  this army comes without throwers     L  and without horsemen (to find out what makes equal armies uneven)
  *   M  this army never breaks (its morale is kept full)     G  this army never counts as standing in formation
  *   D  only the first heavy group of this army is there     W  it stands in the double line, wide side to the enemy
+ *   1 to 5  with D: that group is of legionaries, infantry, javelin throwers, horsemen or archers (numbers of
+ *      fork_attack_kind); throwers walk until the enemy is within their reach, stand there and shoot
+ *   O  attackers without the rule that a group holds its place (11.6z p4)
  * To make the two sides equal one rule at a time (test only):
  *   j  its legionaries throw no javelins
- *   h  attackers in line set off each by his own clock, as in play; without it W gives them one clock before contact
+ *   h  attackers set off each by his own clock, as in play; without it D gives them one clock before contact
  * Orders are only a player's: move, home. All stand in columns.
  */
 
@@ -85,6 +88,12 @@ static struct {
 static int has(int side, char letter)
 {
     return strchr(field.script[side], letter) != 0;
+}
+
+static int chosen_kind(int side)
+{
+    const char *digit = has(side, 'D') ? strpbrk(field.script[side], "12345") : 0;
+    return digit ? *digit - '0' : 0;
 }
 
 static int alive(const unit *w)
@@ -313,6 +322,29 @@ static int line_is_near(int side) // or in the fight
 static void lead_throwers(int side, unit *w)
 {
     const unit *e = nearest(side, w, 1);
+    if (chosen_kind(side)) {
+        const formation *m = formation_get(w->id);
+        int reach = w->kind == FIGURE_FORT_ARCHER ? 11 : 9; // their missiles reach less than 12 and 10 tiles
+        if (!e || fighting(w)) {
+            return;
+        }
+        if (apart(w, e) > reach) {
+            attack(w, nearest(side, w, 0));
+            w->stage = 0;
+        } else if (!w->stage) { // here, where the first man is
+            map_tile tile = { m->x_home, m->y_home, map_grid_offset(m->x_home, m->y_home) };
+            w->stage = 1;
+            w->orders = 0; // the next walk is a new order
+            if (w->legion) {
+                fork_attack_set_his_orders(1);
+                formation_legion_move_to(formation_get(w->id), &tile);
+                fork_attack_set_his_orders(0);
+            } else {
+                w->refused += !fork_attack_order(w->id, tile.x, tile.y);
+            }
+        }
+        return;
+    }
     int x, y, u, v;
     middle(w, &x, &y);
     to_field(x, y, &u, &v);
@@ -505,6 +537,24 @@ static void clear_ground(void) // trees and rocks only: the same ground for both
     map_routing_update_all();
 }
 
+// the group becomes one of another kind, with all that goes by the kind: figures, bonuses, pace, missiles
+static void change_kind(unit *w, int kind)
+{
+    static const figure_type TYPES[] = { 0, FIGURE_FORT_LEGIONARY, FIGURE_FORT_INFANTRY, FIGURE_FORT_JAVELIN, FIGURE_FORT_MOUNTED, FIGURE_FORT_ARCHER };
+    formation *m = formation_get(w->id);
+    w->kind = TYPES[kind];
+    if (!w->legion) {
+        fork_attack_set_kind(w->id, kind);
+        return;
+    }
+    m->figure_type = w->kind;
+    for (int i = 0; i < MAX_FORMATION_FIGURES; i++) {
+        if (m->figures[i]) {
+            figure_get(m->figures[i])->type = w->kind;
+        }
+    }
+}
+
 static void put(unit *w, int u, int v)
 {
     formation *m = formation_get(w->id);
@@ -514,12 +564,18 @@ static void put(unit *w, int u, int v)
     m->layout = layout;
     m->standard_x = m->x_home = m->prev.x_home = x;
     m->standard_y = m->y_home = m->prev.y_home = y;
+    m->destination_x = x; // else the first steps are towards wherever they were going before
+    m->destination_y = y;
+    fork_attack_clear_order(w->id);
     m->is_at_fort = 0;
     m->months_from_home = 0;
     m->months_low_morale = m->months_very_low_morale = 0;
     m->has_military_training = 1; // the same food and training for both
     m->mess_hall_max_morale_modifier = 10;
     formation_change_morale(m, 200);
+    if (chosen_kind(!w->legion) && m->morale > 80) {
+        m->morale = 80; // the most that all kinds can have
+    }
     int number = 0;
     for (int i = 0; i < MAX_FORMATION_FIGURES; i++) {
         if (!m->figures[i]) {
@@ -589,6 +645,9 @@ static void line_up(int side, int shift, int farther)
             continue;
         }
         w->start = alive(w);
+        if (chosen_kind(side)) {
+            change_kind(w, chosen_kind(side));
+        }
         put(w, start_u(side) + towards(side) * -(back + farther), w->v);
     }
 }
@@ -765,10 +824,51 @@ static void print_places(int side, const char *when)
     printf("]}\n");
 }
 
+// for D: how both groups stood on the last tick before the first blow or missile
+static struct {
+    int deep[2], wide[2], halted[2], moved[2], morale[2];
+    int x[2][50], y[2][50]; // where the middle was on the last 50 ticks
+    int over;
+} posture;
+
+static void look_at_postures(void)
+{
+    for (int side = 0; side < 2; side++) {
+        const unit *w = 0;
+        for (int i = 0; i < field.count[side]; i++) {
+            w = field.units[side][i].start ? &field.units[side][i] : w;
+        }
+        const formation *m = w ? formation_get(w->id) : 0;
+        posture.over |= !w || fighting(w) || m->missile_fired;
+        if (posture.over) {
+            return;
+        }
+        int low_u = 999, high_u = -999, low_v = 999, high_v = -999, x, y, now = field.tick % 50;
+        for (int i = 0; i < MAX_FORMATION_FIGURES; i++) {
+            int u, v;
+            if (m->figures[i]) {
+                to_field(figure_get(m->figures[i])->x, figure_get(m->figures[i])->y, &u, &v);
+                low_u = u < low_u ? u : low_u;
+                high_u = u > high_u ? u : high_u;
+                low_v = v < low_v ? v : low_v;
+                high_v = v > high_v ? v : high_v;
+            }
+        }
+        middle(w, &x, &y);
+        posture.deep[side] = high_u - low_u + 1;
+        posture.wide[side] = high_v - low_v + 1;
+        posture.halted[side] = m->is_halted;
+        posture.morale[side] = m->morale;
+        posture.moved[side] = field.tick < 50 ? -1 : calc_maximum_distance(x, y, posture.x[side][now], posture.y[side][now]);
+        posture.x[side][now] = x;
+        posture.y[side][now] = y;
+    }
+}
+
 // the letters in small, before every tick
 static void make_equal(int side)
 {
-    if (side && has(1, 'W') && !has(1, 'h') && !field.contact && blow.men) {
+    if (side && !has(1, 'h') && !field.contact && blow.men) {
         const formation *m = formation_get(field.units[1][0].id);
         for (int i = 0; i < MAX_FORMATION_FIGURES; i++) {
             if (m->figures[i]) {
@@ -902,12 +1002,19 @@ void fork_battlebench_run(const char *text)
     if (has(0, 'D') && has(1, 'D')) {
         find_men();
     }
+    if (has(1, 'O')) {
+        fork_attack_bench_without_line_rule(); // every battle is a process of its own
+    }
+    int only_legionaries = chosen_kind(0) <= 1 && chosen_kind(1) <= 1; // the sums of the blows are for them
     int trace = getenv("FORK_ATTACKCHECK_TRACE") != 0, ended = 0, most = 0, thickest = 0;
     for (field.tick = 0; field.tick < LIMIT && !ended; field.tick++) {
         if (field.tick % LOOK == 0) {
             no_recruits_and_no_beasts(0);
             lead(0);
             lead(1);
+        }
+        if (blow.men) {
+            look_at_postures();
         }
         make_equal(0);
         make_equal(1);
@@ -955,6 +1062,10 @@ void fork_battlebench_run(const char *text)
     printf(",\"attackers\":");
     print_units(1);
     if (blow.men) {
+        printf(",\"posture\":[[%d,%d,%d,%d,%d],[%d,%d,%d,%d,%d]]", posture.deep[0], posture.wide[0], posture.halted[0], posture.moved[0], posture.morale[0],
+            posture.deep[1], posture.wide[1], posture.halted[1], posture.moved[1], posture.morale[1]); // tiles deep and wide, halted, tiles walked in a day, morale
+    }
+    if (blow.men && only_legionaries) {
         printf(",\"duel\":{\"began\":[%d,%d],\"blows\":[%d,%d],\"dealt\":[%d,%d],\"no_effect\":[%d,%d],\"formation_blows\":[%d,%d],\"line_against\":[%d,%d],"
             "\"javelins\":[%d,%d],\"javelin_damage\":[%d,%d],\"chasing\":[%d,%d],\"wrong_sum\":[%d,%d]}", blow.first[0], blow.first[1], blow.blows[0], blow.blows[1],
             blow.dealt[0], blow.dealt[1], blow.nothing[0], blow.nothing[1], blow.bonus[0], blow.bonus[1], blow.guard[0], blow.guard[1], blow.thrown[0], blow.thrown[1],

@@ -4005,7 +4005,7 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
 - **Second:** after the first fight attackers leave their places and chase; a legion stays. `k` stops that.
 - **Worth:** (c) with `f` alone 14/2, `k` alone 10/6, both together 0/16. Neither helps alone: formation is lost as soon as one man moves.
 - **Javelins cost the legion more than they give** in (b): without them (`j`) it loses 0 men, not 8, and strikes 206 blows in formation, not 34. Probable reason, from the code: a man who throws turns, and then nobody counts as in formation.
-- **The same shape:** in play each attacker sets off by his own 50-tick clock and the group splits in two halves. The bench gives them one clock; at the last tiles before contact both stood in 2 x 8 (seen in start 0 only). `h` puts the split back: (a) 9/5/2.
+- **The same shape** (*corrected in p5: the split was a fault of the bench, not seen in play*): in play each attacker sets off by his own 50-tick clock and the group splits in two halves. The bench gives them one clock; at the last tiles before contact both stood in 2 x 8 (seen in start 0 only). `h` puts the split back: (a) 9/5/2.
 - **Not explained:** 7 to 10 hits a side and battle don't add up in the bench's own blow count (of about 270); `G` doesn't take away every formation blow; the run with pictures did not end exactly as the one without; one batch of
   cases gave an unreadable result line, and three of its four cases ran when repeated with `--jobs 2`.
 
@@ -4058,3 +4058,55 @@ Patrik: "same line rules abroad as at home". Only with "opponent" on and only fo
   counting. When the target becomes the far forum the attackers walk there and hold it from day 61 or 62. In start 0 with p2 the target never changed; in the "no" runs without p2 it changed too late or the way took too long.
 - Nobody was held up by striking or holding on the way: groups on the march kept marching, p4 changed nothing until they stood at the place. So no rule was changed.
 - **In the check:** `FORK_ATTACKCHECK_START=<n>` for other random numbers, and with `FORK_ATTACKCHECK_TRACE=1` a line of all groups every second day; one line at the end always.
+
+### 11.6z p5 Flat field tests F1 and F2 (25 December)
+
+`tools/agent/battles.py formation kinds`: 16 against 16 on open ground, map M, 16 starts a case, about 40 s in all. No rule of battle changed.
+
+- **A fault in the bench, repaired first:** groups abroad started with an old destination, and part of the men walked away from the enemy for the first 50 ticks. So the groups that came in two halves (p3) came from the bench; with
+  each man on his own clock (`h`) they now stay together, 8 starts on each map. All bench figures from p1 to p4 where attackers walk have this fault. The duels of p4 come out the same without it: (a) 6/10, (b) 16/0, (c) 2/14. The battles
+  of 96 have not been run again.
+- **Checked in every start, on the last tick before the first blow or missile:** columns 4 x 4 (walking abroad 5 or 6 deep), lines 2 x 8, who stands hasn't moved for a day, who walks went 3 to 4 tiles. One exception: the standing line
+  abroad has the right shape but counted as in formation in only 12 of 32 starts; cause not looked into.
+
+**F1, legionaries.** Won by home/abroad/undecided, median men left home:abroad, median days (a battle is stopped after 48):
+
+| Home | Abroad | Rules as today | Without the line rule abroad (p4) |
+| --- | --- | --- | --- |
+| column stands | column walks | 1/0/15  15:5  48 d | 16/0/0  16:0  12 d |
+| column stands | line walks | 8/0/8  14:6  33 d | 16/0/0  16:0  13 d |
+| column walks | column stands | 0/16/0  0:16  11 d | 14/2/0  3:0  15 d |
+| column walks | column walks | 10/6/0  2:1  15 d | 16/0/0  6:0  13 d |
+| column walks | line stands | 0/10/6  2:7  17 d | 10/6/0  2:1  16 d |
+| column walks | line walks | 14/2/0  6:1  14 d | 16/0/0  8:0  12 d |
+| line stands | column walks | 8/0/8  11:6  33 d | 16/0/0  7:0  16 d |
+| line stands | line walks | 16/0/0  8:1  22 d | 16/0/0  8:0  13 d |
+| line walks | column stands | 0/16/0  0:15  17 d | 12/4/0  4:1  16 d |
+| line walks | column walks | 10/6/0  3:2  16 d | 8/8/0  2:2  15 d |
+| line walks | line stands | 2/14/0  0:7  15 d | 10/6/0  2:2  14 d |
+| line walks | line walks | 6/10/0  2:5  12 d | 8/8/0  2:5  12 d |
+
+- **Who stands hardly loses:** against walkers 89 won, 2 lost, 37 undecided of 128. Without p4 standing was only good at home: 64 of 64 there, 18 of 64 abroad.
+- **p4 brought stand-offs:** undecided 37 of 128 today, 0 without it. Nearly all are attackers who walk against a standing legion (31 of 64). The picture of day 48 shows it: 15 and 4 men, two tiles apart, both
+  sides holding. They were ordered to the middle of the legion, got the nearest free place in front of it, and have thereby "reached their place". Read in the code: a legion's order isn't moved aside like that, so its men walk on
+  into the enemy; that would be why home against a standing column abroad is always decided.
+- **Column or line:** walking against each other the column wins 20 of 32, leaning. Neither is best in every pair.
+
+**F2, all in column, both walk in, morale 80 for all** (the most that every kind can have). Throwers walk until the enemy is 9 (javelins) or 11 tiles (archers) away, stand and shoot; if he gets out of reach they follow. Wins of the row,
+wins of the other, undecided, of 32, home and abroad added; on the diagonal home, abroad, undecided of 16:
+
+| | legionaries | infantry | javelins | horsemen | archers |
+| --- | --- | --- | --- | --- | --- |
+| legionaries | 12-4-0 | 32-0-0 | 23-3-6 | 25-7-0 | 29-1-2 |
+| infantry | 0-32-0 | 16-0-0 | 23-8-1 | 2-30-0 | 27-5-0 |
+| javelins | 3-23-6 | 8-23-1 | 12-4-0 | 0-28-4 | 2-30-0 |
+| horsemen | 7-25-0 | 30-2-0 | 28-0-4 | 8-8-0 | 32-0-0 |
+| archers | 1-29-2 | 5-27-0 | 30-2-0 | 0-32-0 | 6-10-0 |
+
+- **A ladder, no circle:** legionaries beat everyone, then horsemen, infantry, archers, javelins; javelins beat nobody. Price, training time and upkeep are not in it, nor kinds together.
+- **Home does better than abroad in the same pair** (won/lost/undecided at home, then abroad): infantry against infantry 16/0/0, 0/16/0; legionaries against javelins 16/0/0, 7/3/6; infantry against javelins 16/0/0, 7/8/1;
+  legionaries against horsemen 16/0/0, 9/7/0; legionaries and javelins against their own kind 12/4. Likely for infantry: at home it walks half as fast again as a legionary, abroad at his pace (read in `fork_attack_move`; not tried).
+  For legionaries probably the stand-off above. Guesses.
+- **Bench:** `D1` to `D5` choose the kind, `O` switches p4 off for one battle's process (`fork_attack_bench_without_line_rule`, called by nothing in play). Two result lines still run into each other now and then, although each goes out in one piece;
+  p4's repair didn't cure it, cause not found. Such battles are now played again.
+- **Checked:** unit; Valentia, 2 years, setting off, byte-identical; two battles with pictures end as without. **Not checked:** map V, mixed groups, ASan, macOS.

@@ -98,3 +98,12 @@ So standing pays for both sides now. The rows below on attackers who stand (1, 2
   bait. Only the attackers' own standing line on M gave them 1 win and 3 undecided. Both walking in: 6/0/2 and 5/0/3 as before. Horsemen round the back against plain walking in: +15 / +3 men.
 - **The missing strike was not the cause,** as first written here. After the first blow attackers leave their place and chase, each man for himself, and then strike only on the other's tile (C); legions keep
   their place. That this is the reason is a guess: when attackers were allowed to strike in the chase too, they won 16 of 16.
+
+## Flat field: 16 against 16 (11.6z p5, 25 December)
+
+`battles.py formation kinds`; tables in FORK.md "11.6z p5". The bench had a fault until now: attackers who walk went the wrong way for a day at the start. The tables above still have it.
+
+- **Kinds, counted:** legionaries > horsemen > infantry > archers > javelins, everyone in column and walking in. No circle; legionaries beat all (23 to 32 of 32).
+- **Standing, counted:** against walkers 89 won, 2 lost, 37 undecided of 128, column or line. Before p4 standing abroad won only 18 of 64.
+- **Stand-offs, counted:** 31 of the 64 battles in which attackers walk against a standing legion end with nobody attacking any more. Without p4 none.
+- **Home does better than abroad with the same kinds,** most clearly infantry against infantry, 16 to 0. A rule, not a tactic; probably infantry's slower pace abroad (guess).

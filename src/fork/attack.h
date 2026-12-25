@@ -93,6 +93,9 @@ void fork_attack_move(figure *f, int factor);
  * does a group without an order. A new order moves it on. Only with "opponent" on.
  */
 
+/** For the battle bench only (F1 of the flat field tests): this process plays without the rule. Nothing in play calls it */
+void fork_attack_bench_without_line_rule(void);
+
 /** @return 1 if the group holds the place it was ordered to */
 int fork_attack_holds(const formation *m);
 

@@ -33,6 +33,7 @@ static struct {
 static fork_attack_kind kinds[MAX_ORDERS];
 static int player_commands;
 static int his_orders;
+static int no_line_rule; // set by the battle bench only
 
 int fork_attack_order(int formation_id, int x, int y)
 {
@@ -261,9 +262,14 @@ void fork_attack_move(figure *f, int factor)
     }
 }
 
+void fork_attack_bench_without_line_rule(void)
+{
+    no_line_rule = 1;
+}
+
 int fork_attack_holds(const formation *m)
 {
-    return fork_features.opponent && fork_attack_get_kind(m->id) && orders[m->id].active && orders[m->id].held;
+    return fork_features.opponent && !no_line_rule && fork_attack_get_kind(m->id) && orders[m->id].active && orders[m->id].held;
 }
 
 void fork_attack_place(formation *m, int *x, int *y)
@@ -271,7 +277,7 @@ void fork_attack_place(formation *m, int *x, int *y)
     if (fork_attack_holds(m)) {
         return;
     }
-    if (fork_features.opponent && fork_attack_get_kind(m->id) && orders[m->id].go) { // as formation_legion_move_to()
+    if (fork_features.opponent && !no_line_rule && fork_attack_get_kind(m->id) && orders[m->id].go) { // as formation_legion_move_to()
         orders[m->id].go = 0;
         for (int i = 0; i < MAX_FORMATION_FIGURES; i++) {
             figure *f = figure_get(m->figures[i]);
@@ -308,7 +314,7 @@ int fork_attack_stand(figure *f, const formation *m)
 
 void fork_attack_arrive(figure *f)
 {
-    if (fork_features.opponent && kind_of(f)) {
+    if (fork_features.opponent && !no_line_rule && kind_of(f)) {
         f->direction = DIR_FIGURE_AT_DESTINATION;
     }
 }
@@ -356,7 +362,7 @@ void fork_attack_strike_neighbours(figure *f, const formation *m)
     for (int i = 0; i < 8 && f->action_state != FIGURE_ACTION_150_ATTACK; i++) { // as in soldier.c
         figure_combat_attack_figure_at(f, f->grid_offset + map_grid_direction_delta(i));
     }
-    if (kind == FORK_ATTACK_LEGIONARY && f->action_state != FIGURE_ACTION_150_ATTACK &&
+    if (kind == FORK_ATTACK_LEGIONARY && !no_line_rule && f->action_state != FIGURE_ACTION_150_ATTACK &&
         (m->layout == FORMATION_DOUBLE_LINE_1 || m->layout == FORMATION_DOUBLE_LINE_2)) {
         throw_javelin(f, formation_get(m->id));
     }
