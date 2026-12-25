@@ -242,13 +242,13 @@ Two questions, in this order; places and roads stay with the hands; clear limits
   - **What the rival does:** once a game year he sees what a neighbour could see (the player's trade, forts, ratings) and the report on his habits (RIVAL.md), and picks one move from a legal list, or none:
     1. *Trade war:* a trade city buys less of one good from the player for a year.
     2. *Blockade:* one route closed for some months.
-    3. *Raid:* soldiers against the player's city. The player commands his own legions, so the missing army control (11.6x) does not matter here.
+    3. *Raid:* **left out unless Patrik says yes** (24 December: no raids for now). His reason was the missing army control; here he would command his own legions, so it may not apply.
   - Every move is announced some months ahead as one dated message in the message list, saying what comes and from whom. Moves cost the rival something and he can't repeat the same one two years running, so he has to choose. Costs, sizes and months of warning are set in step 1.
   - **Seen in the code, not tried:** the game's scenario events already have a changed amount or price on a route, a route opened or closed, an invasion with a size and a message. Missing: a hook that takes the rival's choice each year while Patrik plays, with an on/off setting.
   - **City (proposal):** a copy of Patrik's own Lugdunum save. 88% of its export income was weapons, its granaries were often bare and it was never attacked, so the rival has something to press.
   - **Not in this test:** the rival's own city, the player striking back, several cities, loyalty. For now the rival's means are a fixed purse, not a real economy; this is a stand-in and breaks "acts with the player's tools" until step 3.
   - **Steps, stop after each:**
-    1. *Does each move bite without ruining the city?* The autopilot plays the save five years with each move alone, and with none. Mark: the hit good or route sells at least 25% less that year, and trade moves cost under 25% of the people. The raid can't be judged this way (the autopilot commands no soldiers): start small, sized against the save's own soldiers.
+    1. *Does each move bite without ruining the city?* The autopilot plays the save five years with each move alone, and with none. Mark: the hit good or route sells at least 25% less that year, and trade moves cost under 25% of the people. If raids are let in, they can't be judged this way (the autopilot commands no soldiers): start small, sized against the save's own soldiers.
     2. *Patrik plays* about five game years, one evening. Marks, his to give: he changed what he built or traded because of the rival at least twice; the moves felt aimed at him, not like random bad luck; he wants to play on. All three: go on. Otherwise cut or tune.
     3. *Only then:* the rival gets a real city run by the autopilot, and the player can strike back with his own blockade and legions.
   - *Not known:* whether thought beats chance. If step 2 is fun, the same save with moves drawn at random shows whether the model is needed at all.
