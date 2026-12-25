@@ -338,12 +338,30 @@ Two questions, in this order; places and roads stay with the hands; clear limits
         5. **Both models know it.** Neutral facts on kinds, stance, training and damage, and an estimate of strength in the spy's letter instead of a head count, in the same words for both.
         6. **Nerve and openings** (Patrik: "his 96 men match mine - so let's ease this up somehow - either by changing balance or promoting risk"). Asked with the real question of Jan 191 from long3, same moment, new rules, one answer each time:
            - 48 answers, four a side for each: today's rules; what each kind of soldier is worth; what raiders break; a deadline after which Caesar picks the better city; fast recruits; all together. **No march in any.** The reason stays "96 match mine".
-           - Cause on our side: both governors are told to be "a proud trader, slow to trust". As "an ambitious old soldier who came here to win a province": equal numbers 0 marches of 5 answers, but spies and trade moves instead of nothing; **64 men at home there: 4 of 4 send all 96**, where the trader sends nobody (0 of 5). The trader marches at 48 (2 of 2 as opponent; 0 of 2 as player, spies first). Citizens who arm at the senate: no march (0 of 4 trader, 0 of 4 soldier).
-           - 21 further calls failed on the usage limit, so these are small numbers. $1.77.
+           - Cause on our side: both governors are told to be "a proud trader, slow to trust". Four answers a side again, marches counted, trader against "an ambitious old soldier who came here to win a province":
+
+             | At his city | Trader | Old soldier |
+             | --- | --- | --- |
+             | 96 men | 0 of 8 | 0 of 8, trade moves and spies instead |
+             | 96 men, and told what each soldier is worth | 0 of 8 | 1 of 8 |
+             | 64 men, the rest away for Caesar | 0 of 8 | 8 of 8 |
+             | 48 men, the rest away for Caesar | 4 of 8 | not asked |
+             | 96 men, and citizens arm at the senate | 0 of 8 | 0 of 8 |
+           - One moment of one game; about $1.70 for this round, $1.01 for the first.
            - So: a bolder character, and openings that come from the game itself: legions away for Caesar, men lost in a raid, broken morale, hungry soldiers. In the first save three of his six legions were away for Caesar. Whether Caesar still calls legions in the long games is to be checked first.
            - All 96 are sent each time: the sender's own city is then open too.
       - *Out:* new unit types, the temple of Mars and more forts, new art, model calls during a battle, walls and towers for his city, more opponents.
-      - *Marks:* (1) equal armies, one side led by the new rules and one by today's: the better led wins at least 7 of 10. (2) 64 trained, well fed legionaries standing beat 96 untrained infantry in more than half, but not all. (3) Equal in all: neither side above 7 of 10. (4) A beaten raid of 16 costs the city under 10% of its people a year later; an army that wins still hurts it. (5) Setting off: byte-identical. (6) Replay from month 63 with free choice, about $4: at least one march by either side, with a reason that names strength and not only numbers. (7) Patrik plays one battle in each city, about 20 minutes: he can say why he won or lost.
+      - *Small runs* (Patrik: "Design smaller runs"). Always the smallest that can answer the question; the long game only at the end of the session, on his yes.
+
+        | Run | Answers | Size | Takes | Costs |
+        | --- | --- | --- | --- | --- |
+        | A. One battle question | who wins, who breaks, what falls | 6 battles at once, no model | seconds; a table about 1 minute | 0 |
+        | B. One decision | would a governor march here? | one saved moment, 2 rule sets, both governors, 3 answers each = 12 calls | about 15 s | about $0.30 |
+        | C. One war | order, march, battle, way home, what he does next | from a saved moment with an opening, stops 3 months after the men are home, at most 12 months | about 2 minutes | about $0.60 |
+        | D. Long game | does it hold for years? | 12 years | 21 minutes | $7 |
+
+        A before B before C. One change at a time. B stops after the first 4 answers if they all agree. C needs a small addition to `duel.py`: start from a kept checkpoint, and stop when the war is over. Kept moments: month 63 of long3 (equal), the same with two legions away for Caesar (opening), the month after the raid (weak). Sizes of C and D from long3: $0.051 and 9 s a month.
+      - *Marks:* (1) equal armies, one side led by the new rules and one by today's: the better led wins at least 7 of 10. (2) 64 trained, well fed legionaries standing beat 96 untrained infantry in more than half, but not all. (3) Equal in all: neither side above 7 of 10. (4) A beaten raid of 16 costs the city under 10% of its people a year later; an army that wins still hurts it. (5) Setting off: byte-identical. (6) Run B, then C, from the opening: a march by free choice, with a reason that names strength and not only numbers; from the equal moment no blind march of all 96. (7) Patrik plays one battle in each city, about 20 minutes: he can say why he won or lost.
       - *Risks:* attackers win too easily once led well (bench after every step, both directions); path rules make raiders get stuck (smallest prototype: the 16 horsemen of (o), same start); the old rules of the game for invasions by others must not change.
       - *Stops:* after 2 and after 3, one short report each. Two steps in a row that miss their mark: stop and rethink.
     - *Planner on (e), 25 December: the test was not fair to him.* The save has room for 96 soldiers but only 35 fit men were at home; three legions were away in one of Caesar's battles. And the player's men fought as Caesar's own soldiers (attack 13, against 10 for a legionary and 8 for infantry). By the game's formula a hit then does 11 against 8. Read in the code, not tried: legionaries who stand still in a column hit for 12 and take 6 from the same enemy, so holding a line should beat marching out.
