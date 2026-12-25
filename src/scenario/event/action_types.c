@@ -683,7 +683,7 @@ int scenario_action_type_trade_route_amount_execute(scenario_action_t *action)
 
     int city_id = empire_city_get_for_trade_route(route_id);
     if (show_message && empire_city_is_trade_route_open(route_id)) {
-        int last_amount = trade_route_limit(route_id, resource, buys);
+        int last_amount = trade_route_own_limit(route_id, resource, buys);
 
         int change = amount - last_amount;
         if (amount > 0 && change > 0) {

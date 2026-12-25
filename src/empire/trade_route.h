@@ -28,6 +28,9 @@ void trade_route_set(int route_id, resource_type resource, int limit, int buying
 
 int trade_route_limit(int route_id, resource_type resource, int buying);
 
+/** The route's own amount, without what the opponent withholds (FORK.md "11.6z i"): for the events that change it */
+int trade_route_own_limit(int route_id, resource_type resource, int buying);
+
 int trade_route_traded(int route_id, resource_type resource, int buying);
 
 int trade_route_get_history_years_stored(void);

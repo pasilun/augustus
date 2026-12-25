@@ -52,11 +52,51 @@ typedef struct {
 
 extern fork_opponent_city_state fork_opponent_city;
 
+#define FORK_OPPONENT_TRADE_NOTICE_MONTHS 2 // from his order and the letter to the start
+#define FORK_OPPONENT_TRADE_SQUEEZE_MONTHS 12
+#define FORK_OPPONENT_TRADE_BLOCKADE_MONTHS 6
+#define FORK_OPPONENT_TRADE_PAUSE_MONTHS 24 // before the same city can be hit again, from order to order
+#define FORK_OPPONENT_TRADE_HITS 4 // a move takes at least 8 months, so 3 fit into the pause
+
+typedef enum {
+    FORK_OPPONENT_TRADE_NONE = 0,
+    FORK_OPPONENT_TRADE_SQUEEZE = 1, // half as much of one good
+    FORK_OPPONENT_TRADE_BLOCKADE = 2 // nothing at all
+} fork_opponent_trade_kind;
+
+/** His move against the player's trade (11.6z i), section "OPTR" */
+typedef struct {
+    int clock; // months since he came
+    int tried; // the move of the setting has been made
+    int kind;
+    int route_id;
+    int resource;
+    int notice; // months until it starts
+    int months_left; // once it has started
+    struct {
+        int route_id;
+        int month; // by the clock
+    } hits[FORK_OPPONENT_TRADE_HITS];
+} fork_opponent_trade_state;
+
+extern fork_opponent_trade_state fork_opponent_trade;
+
+void fork_opponent_trade_begin(int kind, int route_id, int resource);
+
+/** A month has passed. @return 1 if the move is over with it; its kind is still set then */
+int fork_opponent_trade_month(void);
+
+/** @return 1 if this route's city was hit within the last 24 months */
+int fork_opponent_trade_too_soon(int route_id);
+
+/** @return how much of the route's own yearly amount can be traded now */
+int fork_opponent_trade_limit(int route_id, int resource, int limit);
+
 void fork_opponent_city_state_reset(void);
 
 void fork_opponent_state_reset(void);
 
-/** Registers both sections in the save */
+/** Registers the three sections in the save */
 void fork_opponent_state_register(void);
 
 /** A month has passed. @return the phase whose months are over with it, or 0 */

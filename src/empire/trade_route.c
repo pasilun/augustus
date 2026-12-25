@@ -3,6 +3,7 @@
 #include "core/array.h"
 #include "core/log.h"
 #include "empire/city.h"
+#include "fork/opponent_state.h"
 #include "game/save_version.h"
 
 #include <string.h>
@@ -158,6 +159,11 @@ void trade_route_set(int route_id, resource_type resource, int limit, int buying
 
 int trade_route_limit(int route_id, resource_type resource, int buying)
 {
+    return fork_opponent_trade_limit(route_id, resource, trade_route_own_limit(route_id, resource, buying));
+}
+
+int trade_route_own_limit(int route_id, resource_type resource, int buying)
+{
     return buying ? array_item(routes, route_id)->buys.limit[resource] :
         array_item(routes, route_id)->sells.limit[resource];
 }
@@ -179,8 +185,7 @@ int trade_route_history_limit(int route_id, resource_type resource, int buying, 
         return 0;
     }
     if (year == 0) {
-        return buying ? array_item(routes, route_id)->buys.limit[resource] :
-            array_item(routes, route_id)->sells.limit[resource];
+        return trade_route_limit(route_id, resource, buying);
     }
     if (buying) {
         return array_item(trade_history[year - 1], route_id)->buys.limit[resource];
@@ -271,7 +276,7 @@ void trade_route_reset_traded(int route_id)
 int trade_route_limit_reached(int route_id, resource_type resource, int buying)
 {
     route_resource *route = get_route_resource(route_id, buying);
-    return route->traded[resource] >= route->limit[resource];
+    return route->traded[resource] >= fork_opponent_trade_limit(route_id, resource, route->limit[resource]);
 }
 
 static int copy_trade_route_array(trade_route_array *dest, const trade_route_array *src)

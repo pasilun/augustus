@@ -3596,6 +3596,31 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
 - **Unchanged:** the checks of (c), (d), (f, case 111) and (g) pass; Valentia, 2 years on the autopilot: the three logs are byte-identical to the build before; 516 unit checks pass.
 - **Not checked:** ASan, his throwers in the player's city by a count of their hits, the balance of these kinds, play by hand.
 
+### 11.6z i The opponent hurts the player's trade (25 December)
+
+- **Module** `src/fork/opponent_trade.c/.h`: `fork_opponent_trade_move(kind, route, resource)` returns the price paid or a reason (not now, no city, nothing traded, same city within 24 months, no money); `fork_opponent_trade_options()` lists the moves with their prices, for the model later. Nothing in the game decides on one yet.
+- **Squeeze:** half of one good's yearly amount for 12 months, in both directions if the city buys and sells it. **Blockade:** nothing on the route for 6 months. Both start two months after the order and the letter; one at a time; 24 months from order to order for the same city.
+- **The route's own amounts are never changed.** `trade_route_limit()` and `trade_route_limit_reached()` ask `fork_opponent_trade_limit()` what holds now, so all is back by itself afterwards, a change by the game's events is kept, and the map shows the reduced number. The two events that compare with the old amount use the new `trade_route_own_limit()`. The route stays open; no new caravans come during a blockade.
+- **Traders under way** (read in the code): they pay and are counted unit by unit as goods change hands, so one who is there when it starts buys and sells nothing more and leaves with what he has.
+- **Price:** a quarter of the worth of half a year's amount, rounded to 100, at least 500, from his own treasury ("sundries") through `fork_visit_quietly()`.
+- **Section** `OPTR`, version 1, in `opponent_state.c`: 15 int32: months since he came, setting's move made, kind, route, good, months of notice, months left, and the last four orders (route, month). Older saves load without a move.
+- **Try it out:** `"opponent_trade_after_months"` in `features.json`: that many months after he came he squeezes the good that brought most last year; if it can't be done, again next month.
+- **Check:** `FORK_ATTACKCHECK=<own> FORK_ATTACKCHECK_TRADE=<0 none, 1 squeeze, 2 blockade>,<save and load>,<pictures>` with the setting on, in a scratch folder as for 11.6z b; a line for each of 26 months.
+- **Measured, Mediolanum (weapons to Capua, 25 a year) against Valentia (21,123 Dn), one run of each case.** The run without a move opens and closes his city the same way:
+
+| Case, during the move | Units without | Units with | All exports without | with |
+| --- | --- | --- | --- | --- |
+| squeeze, 700 Dn | 25 weapons | 12 | 6,810 Dn | 4,380 Dn |
+| squeeze, saved and loaded before, during, after | 25 weapons | 12 | 6,150 Dn | 3,490 Dn |
+| blockade, 1,000 Dn | 36, all goods | 0 | 3,540 Dn | 170 Dn |
+| blockade, saved and loaded | 33, all goods | 0 | 3,200 Dn | 170 Dn |
+
+- **Exports** are units times the selling price. No other good or city clearly took over: in the saved and loaded squeeze Massilia bought 23 against 16 of one good, in the other run nothing.
+- **A blockade is partly made up afterwards,** as the game counts amounts by the calendar year: in the 18 months after it Capua traded 96 units against 84, saved and loaded 102 against 94. A squeeze can be made up in the same way if it ends in the middle of a year with demand left; in the two runs it wasn't (25 and 25).
+- **Afterwards** all amounts on all routes equal those of the run without a move. The price left his treasury once; one move at a time, the same city again and an empty treasury were refused; the route stayed open.
+- **Unchanged with the setting off:** Valentia, 2 years on the autopilot: the three logs are byte-identical to the build before. The check of (g) passes with it on; 543 unit checks pass.
+- **Not checked:** sea routes and dockers, an event of the game changing the amount during a move (only the rule, in the unit test), a real save of (g) or (h) with an opponent in it (only the unit test), ASan, play by hand.
+
 ### 11.6z e The opponent's defence: tried, no gain, off (25 December)
 
 - **Cause, measured:** in the grown Valentia only 35 of his 96 places hold a man who can fight. 50 soldiers are left; three of the six legions (5 men each, morale 10 to 20) are away in a distant battle. At home: 16 legionaries, 16 infantry and 3 legionaries, about 80 to 120 tiles from where the attackers come in. Without orders they stay in their forts.

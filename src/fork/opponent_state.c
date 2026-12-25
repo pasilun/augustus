@@ -1,11 +1,13 @@
 #include "fork/opponent_state.h"
 
+#include "fork/features.h"
 #include "fork/save_ext.h"
 
 #include <string.h>
 
 fork_opponent_state fork_opponent;
 fork_opponent_city_state fork_opponent_city;
+fork_opponent_trade_state fork_opponent_trade;
 
 void fork_opponent_state_reset(void)
 {
@@ -95,6 +97,102 @@ static void city_load(buffer *buf, int version)
     }
 }
 
+static void trade_reset(void)
+{
+    memset(&fork_opponent_trade, 0, sizeof(fork_opponent_trade));
+}
+
+static size_t trade_size(void)
+{
+    return (7 + 2 * FORK_OPPONENT_TRADE_HITS) * 4;
+}
+
+static void trade_save(buffer *buf)
+{
+    buffer_write_i32(buf, fork_opponent_trade.clock);
+    buffer_write_i32(buf, fork_opponent_trade.tried);
+    buffer_write_i32(buf, fork_opponent_trade.kind);
+    buffer_write_i32(buf, fork_opponent_trade.route_id);
+    buffer_write_i32(buf, fork_opponent_trade.resource);
+    buffer_write_i32(buf, fork_opponent_trade.notice);
+    buffer_write_i32(buf, fork_opponent_trade.months_left);
+    for (int i = 0; i < FORK_OPPONENT_TRADE_HITS; i++) {
+        buffer_write_i32(buf, fork_opponent_trade.hits[i].route_id);
+        buffer_write_i32(buf, fork_opponent_trade.hits[i].month);
+    }
+}
+
+static void trade_load(buffer *buf, int version)
+{
+    (void) version; // only version 1 so far
+    fork_opponent_trade.clock = buffer_read_i32(buf);
+    fork_opponent_trade.tried = buffer_read_i32(buf);
+    fork_opponent_trade.kind = buffer_read_i32(buf);
+    fork_opponent_trade.route_id = buffer_read_i32(buf);
+    fork_opponent_trade.resource = buffer_read_i32(buf);
+    fork_opponent_trade.notice = buffer_read_i32(buf);
+    fork_opponent_trade.months_left = buffer_read_i32(buf);
+    for (int i = 0; i < FORK_OPPONENT_TRADE_HITS; i++) {
+        fork_opponent_trade.hits[i].route_id = buffer_read_i32(buf);
+        fork_opponent_trade.hits[i].month = buffer_read_i32(buf);
+    }
+    if (fork_opponent_trade.kind < FORK_OPPONENT_TRADE_NONE || fork_opponent_trade.kind > FORK_OPPONENT_TRADE_BLOCKADE ||
+        fork_opponent_trade.notice < 0 || fork_opponent_trade.months_left < 0) {
+        trade_reset();
+    }
+}
+
+void fork_opponent_trade_begin(int kind, int route_id, int resource)
+{
+    fork_opponent_trade.kind = kind;
+    fork_opponent_trade.route_id = route_id;
+    fork_opponent_trade.resource = resource;
+    fork_opponent_trade.notice = FORK_OPPONENT_TRADE_NOTICE_MONTHS;
+    fork_opponent_trade.months_left = kind == FORK_OPPONENT_TRADE_SQUEEZE ? FORK_OPPONENT_TRADE_SQUEEZE_MONTHS :
+        FORK_OPPONENT_TRADE_BLOCKADE_MONTHS;
+    for (int i = FORK_OPPONENT_TRADE_HITS - 1; i > 0; i--) {
+        fork_opponent_trade.hits[i] = fork_opponent_trade.hits[i - 1];
+    }
+    fork_opponent_trade.hits[0].route_id = route_id;
+    fork_opponent_trade.hits[0].month = fork_opponent_trade.clock;
+}
+
+int fork_opponent_trade_month(void)
+{
+    fork_opponent_trade.clock++;
+    if (!fork_opponent_trade.kind) {
+        return 0;
+    }
+    if (fork_opponent_trade.notice > 0) {
+        fork_opponent_trade.notice--;
+        return 0;
+    }
+    return --fork_opponent_trade.months_left <= 0;
+}
+
+int fork_opponent_trade_too_soon(int route_id)
+{
+    for (int i = 0; i < FORK_OPPONENT_TRADE_HITS; i++) {
+        if (fork_opponent_trade.hits[i].route_id == route_id &&
+            fork_opponent_trade.clock - fork_opponent_trade.hits[i].month < FORK_OPPONENT_TRADE_PAUSE_MONTHS) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int fork_opponent_trade_limit(int route_id, int resource, int limit)
+{
+    if (!fork_opponent_trade.kind || fork_opponent_trade.route_id != route_id || fork_opponent_trade.notice ||
+        !fork_features.opponent || limit <= 0) {
+        return limit;
+    }
+    if (fork_opponent_trade.kind == FORK_OPPONENT_TRADE_BLOCKADE) {
+        return 0;
+    }
+    return fork_opponent_trade.resource == resource ? limit / 2 : limit;
+}
+
 void fork_opponent_state_register(void)
 {
     static const fork_save_section section = {
@@ -107,6 +205,11 @@ void fork_opponent_state_register(void)
     };
     fork_opponent_city_state_reset();
     fork_save_ext_register(&city_section);
+    static const fork_save_section trade_section = {
+        { 'O', 'P', 'T', 'R' }, 1, trade_size, trade_save, trade_load, trade_reset
+    };
+    trade_reset();
+    fork_save_ext_register(&trade_section);
 }
 
 int fork_opponent_state_month(void)

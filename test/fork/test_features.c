@@ -17,13 +17,15 @@ static int load(const char *text)
 
 static int all_off(void)
 {
-    return !fork_features.opponent && !*fork_features.opponent_save && !fork_features.opponent_attack_after_months;
+    return !fork_features.opponent && !*fork_features.opponent_save && !fork_features.opponent_attack_after_months &&
+        !fork_features.opponent_trade_after_months;
 }
 
 void test_features(void)
 {
-    CHECK(load("{\"opponent\": true, \"opponent_save\": \"/a/his city.svx\", \"opponent_attack_after_months\": 6}") == 1);
-    CHECK(fork_features.opponent && fork_features.opponent_attack_after_months == 6);
+    CHECK(load("{\"opponent\": true, \"opponent_save\": \"/a/his city.svx\", \"opponent_attack_after_months\": 6, \"opponent_trade_after_months\": 4}") == 1);
+    CHECK(fork_features.opponent && fork_features.opponent_attack_after_months == 6 &&
+        fork_features.opponent_trade_after_months == 4);
     CHECK(strcmp(fork_features.opponent_save, "/a/his city.svx") == 0);
     // nothing is left of the last file
     CHECK(fork_features_load("no-such-file.json") == 0 && all_off());

@@ -4,7 +4,8 @@
 /*
  * On/off settings for big features (CLAUDE.md "Pace"): features.json in the config directory, next to keys.json:
  *
- *   {"opponent": true, "opponent_save": "/path/to/his start.svx", "opponent_attack_after_months": 0}
+ *   {"opponent": true, "opponent_save": "/path/to/his start.svx", "opponent_attack_after_months": 0,
+ *    "opponent_trade_after_months": 0}
  *
  * A missing file or key means off. No game code here, so that the unit tests can use it.
  */
@@ -15,6 +16,7 @@ typedef struct {
     int opponent; // a neighbour with a real city (11.6z)
     char opponent_save[FORK_FEATURES_PATH]; // his city's start; only read
     int opponent_attack_after_months; // 0: never. For trying out his attack until something decides on it
+    int opponent_trade_after_months; // 0: never. The same for his move against the player's trade
 } fork_features_settings;
 
 extern fork_features_settings fork_features;

@@ -15,6 +15,7 @@
 #include "fork/opponent.h"
 #include "fork/opponent_state.h"
 #include "fork/opponent_city.h"
+#include "fork/opponent_trade.h"
 #include "fork/features.h"
 #include "fork/simulate.h"
 #include "fork/visit.h"
@@ -43,6 +44,8 @@
 #include "empire/city.h"
 #include "empire/empire.h"
 #include "empire/object.h"
+#include "empire/trade_prices.h"
+#include "empire/trade_route.h"
 #include "graphics/screen.h"
 #include "input/mouse.h"
 #include "window/advisors.h"
@@ -1733,6 +1736,160 @@ static void check_loop(void)
     exit(failures != 0);
 }
 
+static int his_treasury, take_from_him;
+static int read_his_treasury(void)
+{
+    his_treasury = city_finance_treasury();
+    return 0;
+}
+
+static int empty_his_treasury(void)
+{
+    city_finance_treasury_add(-city_finance_treasury());
+    return ++take_from_him;
+}
+
+static const city_message *last_letter(void)
+{
+    const city_message *letter = 0;
+    for (int i = 0; i < city_message_count(); i++) {
+        const city_message *m = city_message_get(i);
+        if (m->message_type == MESSAGE_CUSTOM_MESSAGE && (!letter || m->sequence > letter->sequence)) {
+            letter = m;
+        }
+    }
+    return letter;
+}
+
+static void show_letter(void)
+{
+    const city_message *letter = last_letter();
+    window_city_show();
+    if (letter) {
+        window_message_dialog_show_custom_message(letter->param1, letter->year, letter->month);
+        screenshot();
+    }
+    window_city_show();
+}
+
+static void trade_save_and_load(void)
+{
+    fork_opponent_trade_state before = fork_opponent_trade;
+    game_file_write_saved_game("trade.svx");
+    fork_new_game(); // forget it, so that it can only come from the file
+    int ok = !fork_opponent_trade.clock && game_file_load_saved_game("trade.svx") == FILE_LOAD_SUCCESS;
+    window_city_show();
+    check("the move is saved and loaded", ok && !memcmp(&before, &fork_opponent_trade, sizeof(before)), before.kind);
+}
+
+// one line: what was traded on each route since the last call, as "route.resource.buying": units, and the amounts
+static void print_trade(int month)
+{
+    static int last[50][RESOURCE_MAX][2];
+    int limits = 0, income = 0;
+    printf("{\"month\":%d,\"date\":%d,\"trade\":{", month, game_time_total_months());
+    const char *comma = "";
+    for (int route = 1; route < trade_route_count() && route < 50; route++) {
+        for (int r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+            for (int buying = 0; buying < 2; buying++) {
+                int now = trade_route_traded(route, r, buying), was = last[route][r][buying];
+                int units = now < was ? now : now - was; // a new year starts at 0
+                last[route][r][buying] = now;
+                limits = limits * 31 + trade_route_limit(route, r, buying);
+                if (units) {
+                    printf("%s\"%d.%d.%d\":%d", comma, route, r, buying, units);
+                    comma = ",";
+                    income += buying ? units * trade_price_sell(r, 1) : 0;
+                }
+            }
+        }
+    }
+    printf("},\"exports\":%d,\"limits\":%d,\"treasury\":%d,\"people\":%d}\n", income, limits, city_finance_treasury(),
+        city_population());
+}
+
+// FORK_ATTACKCHECK_TRADE=<0 none, 1 squeeze, 2 blockade>,<save and load>,<pictures>, with "opponent" on (11.6z i)
+static void check_trade(const char *mode)
+{
+    int kind = 0, saving = 0, pictures = 0, route = 0, resource = 0;
+    sscanf(mode, "%d,%d,%d", &kind, &saving, &pictures);
+    int earned = fork_opponent_trade_best_export(&route, &resource);
+    check("he has a city, and the player sells something", fork_opponent_city_id() && earned, earned);
+    if (failures) {
+        exit(1);
+    }
+    static fork_opponent_trade_option options[200];
+    int count = fork_opponent_trade_options(options, 200), price = 0;
+    for (int i = 0; i < count; i++) {
+        price = options[i].kind == kind && options[i].route_id == route &&
+            (kind == FORK_OPPONENT_TRADE_BLOCKADE || options[i].resource == resource) ? options[i].price : price;
+    }
+    fork_visit_quietly(0, read_his_treasury);
+    int before = his_treasury, limit = trade_route_limit(route, resource, 1);
+    printf("{\"options\":%d,\"route\":%d,\"resource\":%d,\"amount\":%d,\"price\":%d,\"his_treasury\":%d}\n", count, route,
+        resource, limit, price, before);
+    if (kind) {
+        int paid = fork_opponent_trade_move(kind, route, resource);
+        check("he pays the listed price", paid == price && price >= 500, paid);
+        check("one move at a time", fork_opponent_trade_move(kind, route, resource) == FORK_OPPONENT_TRADE_NOT_NOW &&
+            !fork_opponent_trade_options(options, 200), 0);
+    } else {
+        fork_visit_quietly(0, read_his_treasury); // the same loading as a move
+    }
+    fork_visit_quietly(0, read_his_treasury);
+    check("it left his treasury once", before - his_treasury == (kind ? price : 0), before - his_treasury);
+    if (pictures) {
+        show_letter();
+    }
+    int months = kind == FORK_OPPONENT_TRADE_BLOCKADE ? 6 : 12;
+    print_trade(0);
+    random_fix_stdlib_seed(1);
+    random_generate_pool();
+    for (int month = 1; month <= 26; month++) {
+        fork_background_run_month(0);
+        print_trade(month);
+        if (!kind && fork_features.opponent_trade_after_months && !fork_opponent_trade.tried) {
+            fork_opponent_trade_on_frame();
+            if (fork_opponent_trade.tried) {
+                check("the setting's move comes in its month", month == fork_features.opponent_trade_after_months &&
+                    fork_opponent_trade.kind == FORK_OPPONENT_TRADE_SQUEEZE, month);
+            }
+        }
+        if (kind && month == 2) {
+            int now = trade_route_limit(route, resource, 1);
+            check("the amount is reduced", now == (kind == FORK_OPPONENT_TRADE_SQUEEZE ? limit / 2 : 0), now);
+            check("the route is still open", empire_city_is_trade_route_open(route), 0);
+        }
+        if (pictures && month == 4) {
+            select_city(empire_city_get_for_trade_route(route));
+            press(570, 79); // or by the first line of the list, if the city is off the map's visible part
+            screenshot();
+            window_city_show();
+        }
+        if (kind && month == months + 2) {
+            check("the move is over", !fork_opponent_trade.kind, trade_route_limit(route, resource, 1));
+            check("not the same city again", fork_opponent_trade_move(FORK_OPPONENT_TRADE_BLOCKADE, route, 0) ==
+                FORK_OPPONENT_TRADE_TOO_SOON, 0);
+            if (pictures) {
+                show_letter();
+            }
+        }
+        if (saving && (month == 1 || month == 5 || month == months + 3)) {
+            trade_save_and_load();
+        }
+    }
+    if (kind) {
+        fork_visit_quietly(0, empty_his_treasury);
+        count = fork_opponent_trade_options(options, 200);
+        int asked = count ? fork_opponent_trade_move(options[count - 1].kind, options[count - 1].route_id,
+            options[count - 1].resource) : 0;
+        check("without money he is refused", asked == FORK_OPPONENT_TRADE_NO_MONEY && !fork_opponent_trade.kind, asked);
+    }
+    printf("{\"done\":true,\"failures\":%d}\n", failures);
+    fflush(stdout);
+    exit(failures != 0);
+}
+
 void fork_attackcheck_on_frame(void)
 {
     static int frame;
@@ -1758,6 +1915,13 @@ void fork_attackcheck_on_frame(void)
     if (loop && *loop && frame > 5) {
         if (frame > 8) {
             check_loop();
+        }
+        return;
+    }
+    const char *trade = getenv("FORK_ATTACKCHECK_TRADE");
+    if (trade && *trade && frame > 5) {
+        if (frame > 8) {
+            check_trade(trade);
         }
         return;
     }
@@ -1792,7 +1956,8 @@ void fork_attackcheck_on_frame(void)
             exit(1);
         }
         window_city_show();
-        if ((his_save && *his_save) || (months && *months) || getenv("FORK_ATTACKCHECK_PANEL") || getenv("FORK_ATTACKCHECK_LOOP")) {
+        if ((his_save && *his_save) || (months && *months) || getenv("FORK_ATTACKCHECK_PANEL") || getenv("FORK_ATTACKCHECK_LOOP") ||
+            getenv("FORK_ATTACKCHECK_TRADE")) {
             return;
         }
         scenario_invasion_start_from_action(INVASION_TYPE_CAESAR, 48, 0, FORMATION_ATTACK_BEST_BUILDINGS,

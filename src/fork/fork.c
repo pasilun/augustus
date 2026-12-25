@@ -11,6 +11,7 @@
 #include "fork/opponent.h"
 #include "fork/opponent_city.h"
 #include "fork/opponent_state.h"
+#include "fork/opponent_trade.h"
 #include "fork/playlog.h"
 #include "fork/simulate.h"
 #include "city/finance.h"
@@ -55,6 +56,7 @@ void fork_on_month_end(void)
         fork_expedition_on_month_end();
         fork_opponent_on_month_end();
         fork_opponent_city_on_month_end();
+        fork_opponent_trade_on_month_end();
     }
     if (fork_simulate_requested() || fork_visit_active()) {
         return; // a background city is played as Caesar III alone: no citizens or holdings in it
@@ -79,6 +81,7 @@ void fork_on_frame(void)
     }
     fork_visit_on_frame();
     fork_opponent_city_on_frame();
+    fork_opponent_trade_on_frame();
     fork_opponent_on_frame(); // before the player's legions open his city
     fork_expedition_on_frame();
     fork_screencheck_on_frame();

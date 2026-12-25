@@ -67,7 +67,7 @@ static void process_demand_change(demand_change_t *demand_change)
     int resource = demand_change->resource;
     int city_id = empire_city_get_for_trade_route(route);
 
-    int last_amount = trade_route_limit(route, resource, buys);
+    int last_amount = trade_route_own_limit(route, resource, buys);
     int amount = demand_change->amount;
     if (amount == DEMAND_CHANGE_LEGACY_IS_RISE) {
         amount = trade_route_legacy_increase_limit(route, resource, buys);

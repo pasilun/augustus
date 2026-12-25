@@ -32,6 +32,10 @@ int fork_features_load(const char *path)
     if (cJSON_IsNumber(months) && months->valueint > 0) {
         fork_features.opponent_attack_after_months = months->valueint;
     }
+    months = cJSON_GetObjectItemCaseSensitive(root, "opponent_trade_after_months");
+    if (cJSON_IsNumber(months) && months->valueint > 0) {
+        fork_features.opponent_trade_after_months = months->valueint;
+    }
     cJSON_Delete(root);
     return 1;
 }

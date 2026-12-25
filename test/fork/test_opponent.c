@@ -1,5 +1,6 @@
 #include "test.h"
 
+#include "fork/features.h"
 #include "fork/opponent_state.h"
 #include "fork/save_ext.h"
 
@@ -15,6 +16,51 @@ static void start(void)
     fork_opponent.count = 2;
     fork_opponent.legions[0] = (fork_opponent_legion) { 11, 40, 1, 1, 80, 16, 9, 2 };
     fork_opponent.legions[1] = (fork_opponent_legion) { 14, 0, 2, 0, 35, 8, 0, 1 };
+}
+
+static void test_trade(void)
+{
+    fork_features.opponent = 1;
+    fork_opponent_trade.clock = 30;
+    CHECK(!fork_opponent_trade_too_soon(5) && fork_opponent_trade_limit(5, 3, 25) == 25);
+    fork_opponent_trade_begin(FORK_OPPONENT_TRADE_SQUEEZE, 5, 3);
+    CHECK(fork_opponent_trade_limit(5, 3, 25) == 25); // not started
+    CHECK(!fork_opponent_trade_month() && !fork_opponent_trade_month());
+    CHECK(fork_opponent_trade_limit(5, 3, 25) == 12 && fork_opponent_trade_limit(5, 4, 25) == 25);
+    CHECK(fork_opponent_trade_limit(6, 3, 25) == 25);
+    CHECK(fork_opponent_trade_limit(5, 3, 40) == 20); // an event of the game has raised it
+    fork_features.opponent = 0;
+    CHECK(fork_opponent_trade_limit(5, 3, 25) == 25);
+    fork_features.opponent = 1;
+    fork_opponent_trade_state before = fork_opponent_trade;
+    uint8_t *bytes = 0;
+    size_t length = 0;
+    CHECK(fork_save_ext_capture(&bytes, &length));
+    memset(&fork_opponent_trade, 0, sizeof(fork_opponent_trade));
+    CHECK(fork_save_ext_restore(bytes, length) == 1);
+    CHECK(memcmp(&before, &fork_opponent_trade, sizeof(before)) == 0);
+    free(bytes);
+    for (int i = 0; i < 11; i++) {
+        CHECK(!fork_opponent_trade_month());
+    }
+    CHECK(fork_opponent_trade_month());
+    fork_opponent_trade.kind = FORK_OPPONENT_TRADE_NONE; // as opponent_trade.c does after its letter
+    CHECK(fork_opponent_trade_limit(5, 3, 40) == 40);
+    CHECK(fork_opponent_trade_too_soon(5) && !fork_opponent_trade_too_soon(6));
+    fork_opponent_trade_begin(FORK_OPPONENT_TRADE_BLOCKADE, 6, 0);
+    fork_opponent_trade_month();
+    fork_opponent_trade_month();
+    CHECK(fork_opponent_trade_limit(6, 3, 25) == 0 && fork_opponent_trade_limit(5, 3, 25) == 25);
+    for (int i = 0; i < 8; i++) {
+        fork_opponent_trade_month();
+    }
+    CHECK(!fork_opponent_trade_too_soon(5) && fork_opponent_trade_too_soon(6)); // 24 months after the first order
+    // a save from before the section
+    FILE *fp = tmpfile();
+    fork_save_ext_read(fp);
+    fclose(fp);
+    CHECK(!fork_opponent_trade.kind && !fork_opponent_trade.clock && !fork_opponent_trade_too_soon(5));
+    fork_features.opponent = 0;
 }
 
 void test_opponent(void)
@@ -72,6 +118,7 @@ void test_opponent(void)
     fork_opponent.months_left = 1;
     CHECK(fork_opponent_state_month() == FORK_OPPONENT_HOMEWARD && fork_opponent.phase == FORK_OPPONENT_RETURNED);
     CHECK(fork_opponent_state_month() == 0); // waits for his city
+    test_trade();
     fork_opponent_state_reset();
     fork_save_ext_unregister_all();
 }

@@ -14,6 +14,7 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/expedition_state.c
     ${PROJECT_SOURCE_DIR}/src/fork/opponent.c
     ${PROJECT_SOURCE_DIR}/src/fork/opponent_city.c
+    ${PROJECT_SOURCE_DIR}/src/fork/opponent_trade.c
     ${PROJECT_SOURCE_DIR}/src/fork/features.c
     ${PROJECT_SOURCE_DIR}/src/fork/opponent_state.c
     ${PROJECT_SOURCE_DIR}/src/fork/simulate.c
