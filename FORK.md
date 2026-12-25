@@ -3944,7 +3944,7 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
 - **Result:** the table is in `tools/agent/COMBAT.md`, "What pays on our bench".
 - **Equal armies are not even** (mark 3's baseline). Legions / attackers / undecided of 8, on V and M: both walk in with throwers behind 6/0/2 and 5/0/3; throwers in the line too 6/2/0 and 6/2/0; heavy troops only 8/0/0 and
   8/0/0; legions stand 8/0/0 and 8/0/0; attackers stand 8/0/0 and 4/1/3. Not from morale (switched off: 8/0/0 twice) nor from standing in formation (off: the same).
-  Cause: `legionary_attack_adjacent_enemy` exists only for legions; with the same for attackers (letter J, test only) 0/8/0 on both maps.
+  A test letter (J, removed) let attackers strike a neighbour at any time, also on the march and in a chase: 0/8/0 on both maps. That was read as "the missing rule is the cause"; p2 shows it isn't, see there.
 - **Not shown, the script or the case is to blame:** throwers stepping back (too seldom reached; attackers' order changed nothing), attackers' horsemen going round from a standing line (never set off), going home
   from a standing line (seldom), attackers' standing line (they leave it at the first blow). The bait only meets the bench's own simple opponent, and "one group at a time" waits 200 ticks between groups.
 - **Two maps, 8 starts, one threshold, about 60 comparisons:** one or two of the small gains may be chance. The rows for throwers in front have 4 starts, from before attackers who are refused a tile tried a nearer one;
@@ -3952,3 +3952,30 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
 - **Not tried:** unlike armies, battles among the houses (the figures for buildings mean little on open ground), walls and towers, today's `defence.c` as an opponent, orders while paused.
 - **Checked:** `bench.py unit --force`; without the switch Valentia, 2 years on the autopilot: history, decisions and actions byte-identical to the build before; 96 against 48 still takes the city on both
   routes (28 and 46 lost). **Not checked:** ASan, macOS.
+
+### 11.6z p2 Attackers strike a neighbour as at home (25 December)
+
+- **Rule:** legionaries, infantry and horsemen with a kind strike whoever is beside them while they stand; javelin throwers and archers don't. At home that is state 84, "at the standard"; abroad it is
+  `FIGURE_ACTION_151_ENEMY_INITIAL` and on his own tile of the group (group's goal + place in the column), with or without an order. The group need not be halted, as at home. Not on the march, not in a chase.
+- **Hook:** `figuretype/enemy.c`, `enemy_initial()`: `fork_attack_strike_neighbours()` (`attack.c`). Only with "opponent" on and only for groups with a kind.
+- **Small test** (64 battles, 25 s; legions / attackers / undecided on V and M). Change = attackers' men left minus legions', new rule minus old, same starts:
+
+| Case | Starts | V | M | Change V / M |
+| --- | --- | --- | --- | --- |
+| both walk in | 8 | 6/0/2 | 5/0/3 | -2 / -1 |
+| heavy troops only | 4 | 4/0/0 | 4/0/0 | +2 / +7 (M: the bench's orders changed too) |
+| legions stand, attackers walk in | 4 | 4/0/0 | 4/0/0 | +5 / -2 |
+| attackers' own standing line, legions walk in | 4 | 4/0/0 | 0/1/3 | +6 / +9 |
+| horsemen round the back | 4 | 4/0/0 | 4/0/0 | +14 / +8 |
+| one end first | 4 | 4/0/0 | 4/0/0 | +5 / -1 |
+| bait | 4 | 4/0/0 | 4/0/0 | +5 / +2 |
+
+- **So the rule hardly changes anything**; four starts show only big differences. Attackers' own line against a standing one was not played: both would wait.
+- **Why (counted in 8 battles):** 119 such strikes by attackers, 466 by legions. After the first blow an attacker no longer stands: he chases (`FIGURE_ACTION_154_ENEMY_FIGHTING`), and a chasing man strikes only
+  on the other's tile. That this decides the battles is a guess.
+- **Other differences between home and abroad, read, not changed:** the chase itself (each man goes for a soldier nobody else is after, legions keep their place); infantry walks at 1 instead of 1.5; an
+  attacking group stands in formation only within 2 tiles of an ordered place; when a group breaks, attackers' others lose 10 morale and the legions gain 5, but a broken legion costs its others 5 and gives the attackers 10;
+  halted attacking horsemen, javelins and archers in column take 1 from a missile, at home only legionaries do.
+- **Pictures:** `battles.py --pictures DIR --case SB/B --trace 0` plays the battle twice, then with a picture 40 ticks before contact, at contact, at the thickest and at the end (1024x768); the result is the same with pictures.
+- **Checked:** `bench.py unit --force`; setting off, Valentia, 2 years: three logs byte-identical. 96 against 48 takes his city (route 0, 36 lost, 28 before). Raids of 48 against 96, route 0, one run each: his
+  city 12 raiders lost and 8 loads (before 14 and 6), the player's 36 lost and 0 loads (before 33 and 0). **Not checked:** ASan, macOS, route 1.

@@ -96,4 +96,10 @@ void fork_attack_update_movement(formation *m);
 /** The formation is gone: its order and kind are forgotten */
 void fork_attack_forget(int formation_id);
 
+/**
+ * A soldier with a kind who stands strikes whoever is beside him, as a legionary, infantryman or horseman does at his
+ * standard (11.6z p2). He stands when he is in his place in the group and not on the way or in a chase; a group needs no order for it
+ */
+void fork_attack_strike_neighbours(figure *f, const formation *m);
+
 #endif // FORK_ATTACK_H

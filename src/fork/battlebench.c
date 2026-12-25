@@ -3,12 +3,12 @@
 #include "building/building.h"
 #include "core/calc.h"
 #include "core/random.h"
-#include "figure/combat.h"
 #include "figure/figure.h"
 #include "figure/formation.h"
 #include "figure/formation_legion.h"
 #include "figure/route.h"
 #include "fork/attack.h"
+#include "fork/screencheck.h"
 #include "fork/simulate.h"
 #include "map/figure.h"
 #include "map/grid.h"
@@ -34,7 +34,6 @@
  *   C  stand, and charge when the enemy is CHARGE_FROM tiles away
  *   N  this army comes without throwers     L  and without horsemen (to find out what makes equal armies uneven)
  *   M  this army never breaks (its morale is kept full)     G  this army never counts as standing in formation
- *   J  the men of this attacking army strike whoever stands beside them, as men of a legion do (not a rule of the game)
  * Orders are only a player's: move, home. All stand in columns.
  */
 
@@ -617,12 +616,6 @@ static void follow(void)
                 m->months_low_morale = m->months_very_low_morale = 0;
                 formation_change_morale(m, 200);
             }
-            for (int n = 0; has(side, 'J') && n < MAX_FORMATION_FIGURES; n++) {
-                figure *f = figure_get(m->figures[n]);
-                for (int d = 0; m->figures[n] && !figure_is_dead(f) && !broken(w) && d < 8; d++) {
-                    figure_combat_attack_figure_at(f, f->grid_offset + map_grid_direction_delta(d));
-                }
-            }
             field.blows[side] += fighting(w);
             field.alone[side] += fighting(w) ? alive(w) - fighting(w) : 0;
             for (int n = 0; n < MAX_FORMATION_FIGURES; n++) {
@@ -643,6 +636,51 @@ static int buildings_standing(void)
     for (int i = 1; i < building_count(); i++) {
         const building *b = building_get(i);
         count += b->state == BUILDING_STATE_IN_USE && b->type != BUILDING_BURNING_RUIN;
+    }
+    return count;
+}
+
+// FORK_ATTACKCHECK_PICTURES=<tick>,<tick>,...: a picture after each of these ticks, both armies around its middle
+static void take_picture(int tick)
+{
+    const char *wanted = getenv("FORK_ATTACKCHECK_PICTURES");
+    int found = 0;
+    for (const char *at = wanted; at && *at && !found; at = strchr(at, ',') ? strchr(at, ',') + 1 : 0) {
+        found = atoi(at) == tick;
+    }
+    if (!found) {
+        return;
+    }
+    int sum_x = 0, sum_y = 0, sides = 0;
+    for (int side = 0; side < 2; side++) {
+        int x = 0, y = 0, men = 0;
+        for (int i = 0; i < field.count[side]; i++) {
+            int unit_x, unit_y, count = stands(&field.units[side][i]) ? alive(&field.units[side][i]) : 0;
+            middle(&field.units[side][i], &unit_x, &unit_y);
+            x += unit_x * count;
+            y += unit_y * count;
+            men += count;
+        }
+        if (men) {
+            sum_x += x / men;
+            sum_y += y / men;
+            sides++;
+        }
+    }
+    if (sides) {
+        fork_attackcheck_picture(map_grid_offset(sum_x / sides, sum_y / sides));
+        printf("{\"picture\":%d,\"day\":%.1f,\"legions\":%d,\"attackers\":%d,\"standing\":[%d,%d]}\n", tick, tick / 50.0, left(0, 0), left(1, 0),
+            left(0, 1), left(1, 1));
+    }
+}
+
+static int fighters(void)
+{
+    int count = 0;
+    for (int side = 0; side < 2; side++) {
+        for (int i = 0; i < field.count[side]; i++) {
+            count += fighting(&field.units[side][i]);
+        }
     }
     return count;
 }
@@ -697,7 +735,7 @@ void fork_battlebench_run(const char *text)
     line_up(1, (number / 2) % 5 - 2, (number / 2) % 4);
     no_recruits_and_no_beasts(1);
     formation_calculate_figures();
-    int trace = getenv("FORK_ATTACKCHECK_TRACE") != 0, ended = 0;
+    int trace = getenv("FORK_ATTACKCHECK_TRACE") != 0, ended = 0, most = 0, thickest = 0;
     for (field.tick = 0; field.tick < LIMIT && !ended; field.tick++) {
         if (field.tick % LOOK == 0) {
             no_recruits_and_no_beasts(0);
@@ -707,6 +745,11 @@ void fork_battlebench_run(const char *text)
         fork_background_tick();
         follow();
         ended = !left(0, 1) || !left(1, 1);
+        if (fighters() > most) {
+            most = fighters();
+            thickest = field.tick;
+        }
+        take_picture(field.tick);
         if (trace && field.tick % 52 == 0) {
             printf("{\"tick\":%d", field.tick);
             for (int side = 0; side < 2; side++) {
@@ -725,9 +768,9 @@ void fork_battlebench_run(const char *text)
         }
     }
     int ours = left(0, 1), theirs = left(1, 1);
-    printf("{\"field\":\"%s\",\"won\":%d,\"ticks\":%d,\"contact\":%d,\"legions_left\":%d,\"attackers_left\":%d,\"around\":[%d,%d],"
+    printf("{\"field\":\"%s\",\"won\":%d,\"ticks\":%d,\"contact\":%d,\"thickest\":%d,\"legions_left\":%d,\"attackers_left\":%d,\"around\":[%d,%d],"
         "\"stepped_back\":[%d,%d],\"baited\":[%d,%d],\"buildings_lost\":%d,\"standing\":[%d,%d],\"doubled\":[%d,%d],\"idle\":[%d,%d],\"ground\":[%d,%d,%d,%d],\"legions\":", text,
-        ours && !theirs ? 1 : theirs && !ours ? -1 : 0, field.tick, field.contact, left(0, 0), left(1, 0), field.around[0], field.around[1],
+        ours && !theirs ? 1 : theirs && !ours ? -1 : 0, field.tick, field.contact, thickest, left(0, 0), left(1, 0), field.around[0], field.around[1],
         field.stepped_back[0], field.stepped_back[1], field.baited[0], field.baited[1], buildings - buildings_standing(),
         field.blows[0] ? field.standing[0] * 100 / field.blows[0] : 0, field.blows[1] ? field.standing[1] * 100 / field.blows[1] : 0,
         field.blows[0] ? field.doubled[0] * 100 / field.blows[0] : 0, field.blows[1] ? field.doubled[1] * 100 / field.blows[1] : 0,

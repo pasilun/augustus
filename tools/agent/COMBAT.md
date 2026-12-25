@@ -65,6 +65,8 @@ Nothing here has been played on our bench yet. Augustus differs from the origina
 `tools/agent/battles.py`: 96 against 96 of the same kinds on open ground, 8 starts on each of two maps (V: infantry, Valentia; M: legionaries, Mediolanum). A figure is men
 left more than the enemy, with the move against without it. "Shown" needs at least 5 men and 2.5 times the error of the mean.
 
+The attackers' figures are from the old rule, before attackers struck a neighbour (p2, FORK.md); a small test after it is below the table.
+
 | Move | Legions (V / M) | Attackers (V / M) |
 | --- | --- | --- |
 | **Equal armies, both walk in** | legions win 6 and 5 of 8, the rest undecided; never the attackers | |
@@ -83,6 +85,7 @@ left more than the enemy, with the move against without it. "Shown" needs at lea
 - **Bait, own pace and one at a time help the attackers for one reason (a guess from the figures):** the script's line goes after the enemy when nobody is near it, and then stands in formation for 13 to
   34% of the fight instead of 56 to 71%. A captain has to keep his line where it is.
 - **No attack here wins, whatever the move** (at most 6 of 8 on one map, B/S). The reason is in the next point, not in the tactics.
-- **The two sides don't fight by the same rules (C, and tried):** a legionary, infantryman or horseman of a legion who stands strikes whoever is beside him; an attacker does so only when he steps onto
-  the other's tile. So the attackers fight two at once about twice as often (50 and 46% of the time against 18 and 23%, heavy troops only). With the attackers striking too (letter J), the attackers win
-  16 of 16 instead of 0 of 16; J goes further than the legions' rule (it also works on the march), so the true size lies between.
+- **After the new rule (p2: attackers who stand strike a neighbour, as at home):** legions still win every case but one, 4 starts each: 8 of 8 against walking in, horsemen round the back, one end first and
+  bait. Only the attackers' own standing line on M gave them 1 win and 3 undecided. Both walking in: 6/0/2 and 5/0/3 as before. Horsemen round the back against plain walking in: +15 / +3 men.
+- **The missing strike was not the cause,** as first written here. After the first blow attackers leave their place and chase, each man for himself, and then strike only on the other's tile (C); legions keep
+  their place. That this is the reason is a guess: when attackers were allowed to strike in the chase too, they won 16 of 16.

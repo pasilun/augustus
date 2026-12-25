@@ -3,10 +3,12 @@
 #include "city/warning.h"
 #include "core/calc.h"
 #include "core/config.h"
+#include "figure/combat.h"
 #include "figure/formation.h"
 #include "figure/formation_enemy.h"
 #include "figure/movement.h"
 #include "figuretype/soldier.h"
+#include "fork/features.h"
 #include "map/figure.h"
 #include "map/grid.h"
 #include "map/routing.h"
@@ -248,6 +250,19 @@ void fork_attack_move(figure *f, int factor)
         default:
             figure_movement_move_ticks(f, speed);
             break;
+    }
+}
+
+void fork_attack_strike_neighbours(figure *f, const formation *m)
+{
+    fork_attack_kind kind = kind_of(f);
+    if (!fork_features.opponent || f->is_ghost || f->action_state != FIGURE_ACTION_151_ENEMY_INITIAL ||
+        (kind != FORK_ATTACK_LEGIONARY && kind != FORK_ATTACK_INFANTRY && kind != FORK_ATTACK_MOUNTED) ||
+        f->x != m->destination_x + f->formation_position_x.enemy || f->y != m->destination_y + f->formation_position_y.enemy) {
+        return; // on the march, or not in his place
+    }
+    for (int i = 0; i < 8 && f->action_state != FIGURE_ACTION_150_ATTACK; i++) { // as in soldier.c
+        figure_combat_attack_figure_at(f, f->grid_offset + map_grid_direction_delta(i));
     }
 }
 

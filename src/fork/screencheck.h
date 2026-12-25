@@ -15,4 +15,7 @@ void fork_screencheck_on_frame(void);
 /** FORK_ATTACKCHECK=<save>: clicks a group of attackers and sends it, takes a picture and quits (11.6z b) */
 void fork_attackcheck_on_frame(void);
 
+/** A picture of the city around the tile, without a message, in the current folder; takes a second as its name is the time */
+void fork_attackcheck_picture(int grid_offset);
+
 #endif // FORK_SCREENCHECK_H

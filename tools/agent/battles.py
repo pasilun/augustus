@@ -4,6 +4,7 @@
   battles.py                      the whole table, 8 starts each (about 4 minutes; one line of moves 20 to 40 s)
   battles.py --starts 4 baseline line
   battles.py --case SB/B,B/B       cases: script of the legions / script of the attackers ('-' for none)
+  battles.py --case B/B:8,SB/B:4  the number of starts for each case
   battles.py --trace 0 --case ..  start number 0, a line for every day
   battles.py --twice              the same start twice must give the same result
 
@@ -21,7 +22,7 @@ HEAVY = {"his": 2, "own": 1}  # the attackers' heavy kind: the same as the legio
 # name: (what is compared, [(with the move, without it, whose move)]); legions first, then attackers
 CASES = collections.OrderedDict([
     ("baseline", ("equal armies, no move compared", [("-", "-", 0), ("B", "B", 0), ("SB", "B", 0), ("B", "SB", 0), ("N", "N", 0), ("NL", "NL", 0),
-                                                        ("SNL", "NL", 0), ("NL", "SNL", 0), ("NL", "NLJ", 0), ("B", "BJ", 0)])),
+                                                        ("SNL", "NL", 0), ("NL", "SNL", 0)])),
     ("line", ("1 standing line against walking in", [("SB/B", "B/B", 0), ("B/SB", "B/B", 1)])),
     ("behind", ("2 throwers behind the line against in it", [("SB/B", "S/B", 0), ("B/SB", "B/S", 1), ("SB/B", "SB/-", 1), ("B/SB", "-/SB", 0)])),
     ("front", ("2 throwers in front against behind", [("SF/B", "SB/B", 0), ("B/SF", "B/SB", 1)])),
@@ -50,7 +51,7 @@ def folder(base, ground):
     return d
 
 
-def play(ground, battles, base, at_once, trace=False):
+def play(ground, battles, base, at_once, trace=False, notes=None):
     """All battles on one ground: the game loads the city once and plays each battle in a process of its own."""
     d, results = folder(base, ground), {}
     env = dict(os.environ, HOME=d + "/home", XDG_CONFIG_HOME=d + "/home", XDG_DATA_HOME=d + "/home", SDL_VIDEODRIVER="dummy",
@@ -66,6 +67,8 @@ def play(ground, battles, base, at_once, trace=False):
         for line in out.splitlines():
             if trace and line.startswith('{"tick"'):
                 print(line)
+            if notes is not None and line.startswith('{"picture"'):
+                notes.append(line)
             if line.startswith('{"field"'):
                 r = json.loads(line)
                 results.setdefault(r["field"], []).append(r)
@@ -73,6 +76,28 @@ def play(ground, battles, base, at_once, trace=False):
         if missing:
             raise RuntimeError(f"no result on {ground} for {missing[:5]}: {out[-600:]}")
     return results
+
+
+def pictures(base, ground, legions, attackers, start, where):
+    """The battle is played twice: once to learn its moments, then with a picture 40 ticks before contact, at contact, at the
+    thickest of the fight and at the end."""
+    battle = [(legions, attackers, start)]
+    name = f"{start} {legions} {attackers}"
+    r = play(ground, battle, base, 1)[name][0]
+    moments = [("1-before", r["contact"] - 40), ("2-contact", r["contact"]), ("3-thickest", r["thickest"]), ("4-end", r["ticks"] - 1)]
+    os.environ["FORK_ATTACKCHECK_PICTURES"] = ",".join(str(t) for _, t in moments)
+    d, notes = folder(base, ground), []
+    again = play(ground, battle, base, 1, notes=notes)[name][0]
+    del os.environ["FORK_ATTACKCHECK_PICTURES"]
+    print("the same battle with pictures:", again == r)
+    files = sorted(os.path.join(at, f) for at, _, fs in os.walk(d) for f in fs if f.startswith("city 2") and f.endswith(".png"))
+    if len(files) != 4 or len(notes) != 4:
+        raise RuntimeError(f"{len(files)} pictures, {len(notes)} notes")
+    os.makedirs(where, exist_ok=True)
+    for (moment, _), file, note in zip(moments, files, notes):
+        to = os.path.join(where, f"{legions}-{attackers}-{ground}-{start}-{moment}.png")
+        shutil.move(file, to)
+        print(to, note)
 
 
 def side_of(r, side):  # men left of that side minus the other's: the measure that sees more than won or lost
@@ -109,7 +134,13 @@ def main():
     ap.add_argument("--twice", action="store_true")
     ap.add_argument("--jobs", type=int, default=6)
     ap.add_argument("--out", help="write every battle here as JSON lines")
+    ap.add_argument("--pictures", metavar="DIR", help="with one --case and --trace N as its start: four pictures (--ground own or his)")
+    ap.add_argument("--ground", default="own", choices=list(SAVES))
     a = ap.parse_args()
+    if a.pictures:
+        with tempfile.TemporaryDirectory(prefix="battles-") as base:
+            pictures(base, a.ground, *a.case.split("/"), a.trace or 0, os.path.expanduser(a.pictures))
+        return
     os.environ.setdefault("MALLOC_MMAP_THRESHOLD_", "100000000")  # the ways are looked for in big buffers: a third less time
     os.environ.setdefault("MALLOC_TRIM_THRESHOLD_", "1000000000")
     names = a.cases or list(CASES)
@@ -121,10 +152,11 @@ def main():
             else:
                 pairs.append((name, tuple(move.split("/")), tuple(without.split("/")), side))
     if a.case:
-        pairs = [("case", tuple(c.split("/")), None, 0) for c in a.case.split(",")]
+        pairs = [("case", tuple(c.split(":")[0].split("/")), None, 0) for c in a.case.split(",")]
+    own_starts = {tuple(c.split(":")[0].split("/")): range(int(c.split(":")[1])) for c in (a.case or "").split(",") if ":" in c}
     starts = [a.trace] if a.trace is not None else list(range(a.starts))
     scripts = list(dict.fromkeys(s for _, m, w, _ in pairs for s in (m, w) if s))
-    battles = [(*s, n) for s in scripts for n in starts] * (2 if a.twice else 1)
+    battles = [(*s, n) for s in scripts for n in own_starts.get(s, starts)] * (2 if a.twice else 1)
     with tempfile.TemporaryDirectory(prefix="battles-") as base, ThreadPoolExecutor(2) as pool:
         played = dict(zip(SAVES, pool.map(lambda g: play(g, battles, base, max(1, min(a.jobs, 6) // 2), a.trace is not None), SAVES)))
     if a.out:
@@ -140,7 +172,7 @@ def main():
     print("won: legions/attackers/undecided; lost: legions : attackers, middle (range) of 96 men")
     for s in scripts:
         for g in SAVES:
-            line(f"{g} {s[0]}/{s[1]}", [by[(g, *s, n)] for n in starts])
+            line(f"{g} {s[0]}/{s[1]}", [by[(g, *s, n)] for n in own_starts.get(s, starts)])
     print("\nthe side with the move, men left more than the other: with it against without, same starts")
     for name, move, without, side in pairs:
         if not without:

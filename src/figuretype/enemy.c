@@ -51,6 +51,7 @@ static void enemy_initial(figure *f, formation *m)
             }
         }
     }
+    fork_attack_strike_neighbours(f, m); // fork: 11.6z p2
     int fork_delay = 0, range = 10; // fork: 11.6z h
     const figure_type fork_missile = fork_attack_missile(f, &fork_delay, &range);
     if (fork_missile || f->type == FIGURE_ENEMY43_SPEAR || f->type == FIGURE_ENEMY46_CAMEL ||

@@ -571,6 +571,11 @@ static void picture(int grid_offset)
     sleep(1); // the file's name is the time
 }
 
+void fork_attackcheck_picture(int grid_offset)
+{
+    picture(grid_offset);
+}
+
 // FORK_ATTACKCHECK_PICTURES=1: the attackers on the march, just before contact, the thickest of the fight, the end
 static void take_pictures(int tick)
 {
