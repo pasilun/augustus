@@ -4,12 +4,13 @@
   opponent.py follow <visit folder> <state dir>    plays his city up to the month in <visit folder>/clock, until the game is gone
       --mind claude|fake  he also decides for himself (opponent_mind.py, FORK.md "11.6z k3"); --mind-settings FILE: JSON with
                           the settings to change, e.g. {"small_limit": 4.0, "yearly_limit": 4.5}
+  opponent.py ledger <his-city.svx.ledger>         does every change of his treasury follow from the one before (11.6z k6)?
 Prints one JSON line a month. The clock is one JSON line, written under another name and renamed:
   {"month": 7, "save": "his-city.svx", "pid": 1234}   month: the player's game months since the opponent came; save and pid are optional
 The lock is <save>.lock, one JSON line {"pid": 1234, "name": "augustus"}, or empty when nobody holds it. It is only read and
 changed under flock(), so two programs can't both take over a dead owner's lock.
 The autopilot's loop (ap/loop.py) is not changed: it is stopped after one month, its memory kept in <state dir>/memory.pickle."""
-import contextlib, fcntl, hashlib, json, os, pickle, shutil, signal, subprocess, sys, time, types
+import contextlib, fcntl, hashlib, json, os, pickle, shutil, signal, subprocess, sys, time, types, zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
@@ -88,6 +89,45 @@ class Lock:
 def digest(path):
     with open(path, "rb") as f:
         return hashlib.sha256(f.read()).hexdigest()
+
+
+def checksum(path):
+    with open(path, "rb") as f:
+        return zlib.crc32(f.read())
+
+
+def treasury_of(save):
+    """As the game wrote it beside his city, None if it hasn't yet."""
+    try:
+        with open(save + ".legions") as f:
+            return json.load(f)["treasury"]
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def add_up(path):
+    """The ledger: each line has to begin where the one before ended, in money and in the file's checksum, and a copy put back
+    has to be the one that was kept. Returns the summary; "wrong" lists the lines that don't."""
+    with open(path) as f:
+        rows = [json.loads(x) for x in f]
+    sums, wrong, kept, last = {}, [], {}, None
+    for i, r in enumerate(rows, 1):
+        if last and (r["before"], r["from"]) != (last["after"], last["to"]):
+            wrong.append("line %d: begins with %s, not %s" % (i, (r["before"], r["from"]), (last["after"], last["to"])))
+        cause = r["cause"].split()
+        if cause[0] == "copy" and cause[2] == "kept":
+            kept[cause[1]] = (r["after"], r["to"])
+        elif cause[0] == "copy" and kept.get(cause[1]) != (r["after"], r["to"]):
+            wrong.append("line %d: copy %s is not what was kept" % (i, cause[1]))
+        name = "copy " + cause[2] if cause[0] == "copy" else "played" if r["who"] == "program" else r["cause"]
+        count, total = sums.get(name, (0, 0))
+        sums[name] = (count + 1, total + r["after"] - r["before"])
+        last = r
+    start, end = (rows[0]["before"], rows[-1]["after"]) if rows else (0, 0)
+    if start + sum(t for _, t in sums.values()) != end:
+        wrong.append("start and all causes don't make the end")
+    return {"lines": len(rows), "start": start, "end": end, "causes": {k: {"times": c, "dn": t} for k, (c, t) in sums.items()},
+            "wrong": wrong}
 
 
 def write_whole(path, data):
@@ -304,10 +344,14 @@ def play_locked(city, state, run, count, directive, wait, screens, turn, clock_t
                 raise WentBack
             if digest(city) != read:
                 continue                    # the game has changed his city: this month again, from there
+            line = {"who": "program", "month": new["months"], "cause": "%d played" % count, "before": treasury_of(city),
+                    "after": treasury_of(out), "from": checksum(city), "to": zlib.crc32(data)}
             write_whole(city, data)
             with contextlib.suppress(FileNotFoundError), open(out + ".legions", "rb") as f:
                 write_whole(city + ".legions", f.read())
             os.rename(path + ".next", path)
+            with open(city + ".ledger", "a") as f:
+                f.write(json.dumps(line, separators=(",", ":")) + "\n")
         return {"months": new["months"], "date": last.get("date"), "people": last.get("people"), "level": last.get("level"),
                 "treasury": last.get("treasury"), "again": attempt, "seconds": round(time.monotonic() - start, 2),
                 "military": military.strip().splitlines(), **({"screens": looked} if screens else {})}
@@ -411,6 +455,10 @@ def follow(folder, state, directive=None, mind=None):
 
 def main():
     a = sys.argv[1:]
+    if len(a) == 2 and a[0] == "ledger":
+        summary = add_up(a[1])
+        print(json.dumps(summary))
+        return int(bool(summary["wrong"]))
     directive = mind = None
     settings = {}
     if "--mind-settings" in a:

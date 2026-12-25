@@ -17,6 +17,7 @@
 #include "fork/opponent.h"
 #include "fork/opponent_state.h"
 #include "fork/opponent_city.h"
+#include "fork/opponent_ledger.h"
 #include "fork/opponent_mind.h"
 #include "fork/opponent_trade.h"
 #include "fork/features.h"
@@ -36,6 +37,7 @@
 #include "city/figures.h"
 #include "city/military.h"
 #include "game/time.h"
+#include "city/data_private.h"
 #include "city/finance.h"
 #include "city/gods.h"
 #include "city/population.h"
@@ -2492,27 +2494,52 @@ static int mind_file(const char *folder, const char *name, char *text, size_t si
     return (int) length;
 }
 
-// the view may hold no number of the player's city that no neighbour could know
-static int view_tells(void)
+static int own_men(void)
 {
-    static char text[60000];
     fork_spy_facts facts;
-    char number[30];
-    int told = 0;
-    mind_file("visit", "view", text, sizeof(text));
-    char *end = strstr(text, "\"moves\"");
     fork_spy_look(&facts);
-    int hidden[] = { facts.men_home, facts.treasury, facts.people, facts.men_home + facts.men_away };
-    if (end) {
-        *end = 0;
-    }
-    for (int i = 0; i < 4; i++) {
-        snprintf(number, sizeof(number), "%d", hidden[i]);
-        for (char *at = text; hidden[i] > 100 && (at = strstr(at, number)); at++) {
-            told += (at == text || at[-1] < '0' || at[-1] > '9') && (at[strlen(number)] < '0' || at[strlen(number)] > '9');
+    return facts.men_home + facts.men_away;
+}
+
+static void shift_hidden(int by) // what only a spy could see
+{
+    city_finance_treasury_add(by);
+    city_data.population.population += by;
+    city_data.resource.food_supply_months += by;
+    for (int i = 1; i < formation_count(); i++) {
+        formation *m = formation_get(i);
+        if (m->in_use && m->is_legion) {
+            m->in_distant_battle = !m->in_distant_battle;
+            m->morale += by > 0 ? 1 : -1;
         }
     }
-    return told + (strstr(text, "ready to fight") != 0) + (strstr(text, "treasury") != 0) + (strstr(text, "spy_report") != 0);
+}
+
+// The view may hold nothing hidden of the player's city: it stays the same, letter by letter, when all of that is another. Digits
+// aren't compared, as an army that was seen may by right have as many men as there are. @return 1 if it tells, -1 if a spy's
+// report wouldn't have changed either, then this shows nothing
+static int view_tells(void)
+{
+    static char report[2][sizeof(fork_opponent_mind.report)];
+    int tells = 0;
+    for (int tries = 0; tries < 5; tries++) { // his own means may change meanwhile, by the program
+        char *before = fork_opponent_mind_view_text();
+        fork_spy_his_report(0, report[0], sizeof(report[0]));
+        shift_hidden(3777);
+        char *shifted = fork_opponent_mind_view_text();
+        fork_spy_his_report(0, report[1], sizeof(report[1]));
+        shift_hidden(-3777);
+        char *after = fork_opponent_mind_view_text();
+        int quiet = !strcmp(before, after);
+        tells = !strcmp(report[0], report[1]) ? -1 : strcmp(before, shifted) != 0 || strstr(before, "\"spy_report\"");
+        free(before);
+        free(shifted);
+        free(after);
+        if (quiet) {
+            break;
+        }
+    }
+    return tells;
 }
 
 static void check_mind(const char *settings)
@@ -2582,15 +2609,20 @@ static void check_mind(const char *settings)
             }
             mind_look();
             int price = move == FORK_OPPONENT_MOVE_ATTACK ? 0 : fork_opponent_mind.n.price;
-            int right = him.treasury == treasury - (fork_opponent_mind.n.done ? price : 0) && (him.legions_away > away) ==
+            static const char *causes[] = { "", "attack", "squeeze", "blockade", "spy" };
+            char city[FILE_NAME_MAX];
+            int paid = 0; // by the ledger: between two looks at his city the program may have played a month
+            int written = fork_opponent_ledger_last(fork_visit_path(fork_opponent_city.file, city), causes[move], &paid);
+            paid = fork_opponent_mind.n.done ? paid : 0;
+            int right = (!fork_opponent_mind.n.done || (written && paid == price)) && (him.legions_away > away) ==
                 (fork_opponent_mind.n.done && move == FORK_OPPONENT_MOVE_ATTACK);
             wrong_books += !right;
             orders++;
             twice += fork_opponent_mind.n.order == last;
             last = fork_opponent_mind.n.order;
             counts[move][fork_opponent_mind.n.done]++;
-            printf("{\"order\":%d,\"move\":%d,\"done\":%d,\"text\":\"%s\",\"paid\":%d,\"books\":%d}\n", last, move,
-                fork_opponent_mind.n.done, fork_opponent_mind.answer, treasury - him.treasury, right);
+            printf("{\"order\":%d,\"move\":%d,\"done\":%d,\"text\":\"%s\",\"paid\":%d,\"looks\":%d,\"books\":%d}\n", last, move,
+                fork_opponent_mind.n.done, fork_opponent_mind.answer, paid, treasury - him.treasury, right);
             if (month % 4 == 0 || orders == 2) { // saved and loaded in the same month: nothing lost, nothing twice
                 before_same = fork_opponent_mind;
                 game_file_write_saved_game("mind-same.svx");
@@ -2598,8 +2630,8 @@ static void check_mind(const char *settings)
                 window_city_show();
                 fork_opponent_city_on_frame();
                 mind_look();
-                check("saved and loaded: orders, events and his money are the same", !memcmp(&before_same, &fork_opponent_mind, sizeof(then)) &&
-                    him.treasury == treasury - (fork_opponent_mind.n.done ? price : 0), fork_opponent_mind.n.order);
+                check("saved and loaded: orders and events are the same (his money: the ledger)",
+                    !memcmp(&before_same, &fork_opponent_mind, sizeof(then)), fork_opponent_mind.n.order);
             }
         }
         for (int i = 0; i < fork_opponent_mind.n.event_count; i++) {
@@ -2612,14 +2644,14 @@ static void check_mind(const char *settings)
             }
         }
         if (!*fork_opponent_mind.report && view_tells()) {
-            char text[1200];
+            char *text = fork_opponent_mind_view_text();
             tells++;
-            mind_file("visit", "view", text, sizeof(text));
             printf("{\"tells\":%s}\n", text);
+            free(text);
         }
         mind_look();
-        printf("{\"month\":%d,\"clock\":%d,\"his_month\":%d,\"people\":%d,\"treasury\":%d,\"men\":%d,\"away\":%d}\n", month,
-            fork_opponent_city.months, him.month, him.people, him.treasury, him.men, him.legions_away);
+        printf("{\"month\":%d,\"clock\":%d,\"his_month\":%d,\"people\":%d,\"treasury\":%d,\"men\":%d,\"away\":%d,\"own_men\":%d}\n", month,
+            fork_opponent_city.months, him.month, him.people, him.treasury, him.men, him.legions_away, own_men());
         if (back && !went_back && month == back) {
             usleep(1500000); // he is up to date, and nothing more is on its way
             mind_look();

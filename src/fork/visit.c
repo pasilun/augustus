@@ -15,6 +15,7 @@
 #include "fork/opponent.h"
 #include "fork/opponent_city.h"
 #include "fork/opponent_kept.h"
+#include "fork/opponent_ledger.h"
 #include "fork/opponent_lock.h"
 #include "fork/opponent_mind.h"
 #include "fork/opponent_state.h"
@@ -40,6 +41,8 @@
 #define VISIT_WAIT_MS 50 // a frame: the player's legions ask again in the next one
 
 static struct {
+    int his_treasury; // when his city was opened
+    int his_month; // as the clock then
     int active;
     int own_io; // the visit itself reads or writes a city
     int sending; // groups are arriving in the city on the screen
@@ -132,9 +135,11 @@ static int write_city(const char *name)
 static int write_his_city(void)
 {
     char path[FILE_NAME_MAX];
+    unsigned int from = fork_features.opponent ? fork_opponent_ledger_checksum(path_of(data.his_city, path)) : 0;
     int ok = write_city(data.his_city);
     if (ok && fork_features.opponent) {
         fork_opponent_mind_write_means(path_of(data.his_city, path));
+        fork_opponent_ledger_add(path, data.his_month, data.his_treasury, city_finance_treasury(), from);
     }
     return ok;
 }
@@ -286,6 +291,7 @@ static int open_his_city(const char *his_save, int wait_ms)
     }
     memset(&data, 0, sizeof(data));
     memcpy(data.his_city, his_city, sizeof(his_city));
+    data.his_month = fork_opponent_city.months - fork_opponent_city.lived;
     data.game_speed = setting_game_speed();
     data.water_start = city_labor_water_start();
     city_finance_tourism_counts(data.tourism_counts, 0);
@@ -299,6 +305,7 @@ static int open_his_city(const char *his_save, int wait_ms)
         load_own_city();
         return 0;
     }
+    data.his_treasury = city_finance_treasury();
     if (!away) {
         fork_expedition_take_back_rest(); // the player loaded an earlier game: this one knows of no attack
     }
@@ -431,6 +438,7 @@ int fork_visit_home(void)
     int ticks_away = fork_absence_now() - data.came, lived = game_time_total_months() - data.came_month;
     remove_soldiers();
     fork_attack_clear_all();
+    fork_opponent_ledger_cause("battle"); // and the months it took
     int came_men = data.came_men, his_men = data.his_men, his_left = count_his_men();
     if (!write_his_city()) {
         log_error("Visit: unable to keep the damage in the opponent's city", 0, 0);

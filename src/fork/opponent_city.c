@@ -13,6 +13,7 @@
 #include "fork/features.h"
 #include "fork/opponent.h"
 #include "fork/opponent_kept.h"
+#include "fork/opponent_ledger.h"
 #include "fork/opponent_lock.h"
 #include "fork/opponent_mind.h"
 #include "fork/opponent_state.h"
@@ -100,6 +101,7 @@ static void start(void)
     fork_visit_new_city_file(fork_opponent_city.file, sizeof(fork_opponent_city.file));
     fork_opponent_city.city_id = city_id;
     fork_opponent_turn_new(0);
+    fork_opponent_ledger_cause("he comes");
     // the player's own city is written with this and read again
     if (!*fork_features.opponent_save || fork_visit_quietly(fork_features.opponent_save, keep_city) <= 0) {
         failed = 1;
@@ -124,6 +126,16 @@ static int take_lock(char *folder)
     return taken;
 }
 
+// a copy taken or put back
+static void note_copy(const char *what, int number, int before, unsigned int from)
+{
+    char path[FILE_NAME_MAX], cause[60];
+    snprintf(cause, sizeof(cause), "copy %d %s", number, what);
+    fork_opponent_ledger_cause(cause);
+    fork_visit_path(fork_opponent_city.file, path);
+    fork_opponent_ledger_add(path, fork_opponent_city.months - fork_opponent_city.lived, before, fork_opponent_ledger_treasury(path), from);
+}
+
 static void go_back(void)
 {
     loaded = 0;
@@ -132,7 +144,13 @@ static void go_back(void)
     }
     char folder[FILE_NAME_MAX];
     int kept = fork_opponent_city.kept, taken = take_lock(folder);
+    char path[FILE_NAME_MAX];
+    int before = fork_opponent_ledger_treasury(fork_visit_path(fork_opponent_city.file, path));
+    unsigned int from = fork_opponent_ledger_checksum(path);
     int back = fork_opponent_kept_restore(folder, fork_opponent_city.file, kept);
+    if (back) {
+        note_copy("back", back, before, from);
+    }
     fork_opponent_turn_new(back);
     if (!back) {
         log_info("Opponent: no copy of his city was kept with this game, it stays as it is", 0, 0);
@@ -156,6 +174,10 @@ void fork_opponent_city_on_saving(void)
     fork_opponent_city.kept = fork_opponent_kept_keep(folder, fork_opponent_city.file);
     if (!fork_opponent_city.kept) {
         log_error("Opponent: no copy of his city could be kept with this game", 0, 0);
+    } else {
+        char path[FILE_NAME_MAX];
+        fork_visit_path(fork_opponent_city.file, path);
+        note_copy("kept", fork_opponent_city.kept, fork_opponent_ledger_treasury(path), fork_opponent_ledger_checksum(path));
     }
     if (taken) {
         fork_opponent_lock_release();

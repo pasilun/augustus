@@ -1,5 +1,7 @@
 #include "fork/opponent_trade.h"
 
+#include "fork/opponent_ledger.h"
+
 #include "city/finance.h"
 #include "core/encoding.h"
 #include "empire/city.h"
@@ -130,6 +132,7 @@ int fork_opponent_trade_move(int kind, int route_id, int resource)
         return FORK_OPPONENT_TRADE_NO_TRADE;
     }
     price_to_pay = price;
+    fork_opponent_ledger_cause(kind == FORK_OPPONENT_TRADE_SQUEEZE ? "squeeze" : "blockade");
     int paid = fork_visit_quietly(0, pay);
     if (paid <= 0) {
         return paid < 0 ? FORK_OPPONENT_TRADE_NO_CITY : FORK_OPPONENT_TRADE_NO_MONEY;

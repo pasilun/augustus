@@ -12,6 +12,9 @@ void fork_opponent_mind_write_means(const char *save);
 
 void fork_opponent_mind_write_view(void);
 
+/** The view as it would be written now, for the check; to be freed */
+char *fork_opponent_mind_view_text(void);
+
 /** Takes up a new order, if there is one. @return 1 if an order waits to be carried out */
 int fork_opponent_mind_read_orders(void);
 

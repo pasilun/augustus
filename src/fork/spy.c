@@ -16,6 +16,7 @@
 #include "fork/expedition.h"
 #include "fork/features.h"
 #include "fork/opponent_city.h"
+#include "fork/opponent_ledger.h"
 #include "fork/opponent_state.h"
 #include "fork/simulate.h"
 #include "fork/visit.h"
@@ -283,6 +284,7 @@ int fork_spy_his_pay(int *caught)
         return FORK_SPY_NOT_NOW;
     }
     *caught = is_caught();
+    fork_opponent_ledger_cause("spy");
     int paid = fork_visit_quietly(0, pay);
     return paid > 0 ? 1 : paid < 0 ? FORK_SPY_NO_CITY : FORK_SPY_NO_MONEY;
 }

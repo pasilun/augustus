@@ -6,6 +6,7 @@
 #include "fork/expedition.h"
 #include "fork/expedition_state.h"
 #include "fork/opponent_city.h"
+#include "fork/opponent_ledger.h"
 #include "fork/opponent_state.h"
 #include "fork/spy.h"
 #include "fork/visit.h"
@@ -62,6 +63,7 @@ static int attack(const char *his_save)
     if (fork_opponent.phase || fork_visit_active()) {
         return FORK_OPPONENT_NOT_NOW;
     }
+    fork_opponent_ledger_cause("attack");
     int sent = fork_visit_quietly(his_save, send_off);
     if (sent == FORK_VISIT_BUSY) {
         return FORK_OPPONENT_NOT_NOW;
@@ -308,6 +310,7 @@ void fork_opponent_on_frame(void)
         return;
     }
     moving.state = fork_opponent;
+    fork_opponent_ledger_cause("army home");
     int taken = fork_visit_quietly(0, take_back);
     if (taken == FORK_VISIT_BUSY) {
         return; // they wait before their own city until next month

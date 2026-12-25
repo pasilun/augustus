@@ -220,13 +220,10 @@ static void add_moves(cJSON *root)
     cJSON_Delete(means);
 }
 
-void fork_opponent_mind_write_view(void)
+static cJSON *make_view(void)
 {
-    if (!is_on()) {
-        return;
-    }
     static const char *months[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
-    char text[1000], path[FILE_NAME_MAX];
+    char text[1000];
     int year = game_time_year();
     cJSON *root = cJSON_CreateObject();
     cJSON_AddNumberToObject(root, "month", fork_opponent_city.months - fork_opponent_city.lived); // as the clock
@@ -245,6 +242,24 @@ void fork_opponent_mind_write_view(void)
     } else {
         cJSON_AddNullToObject(root, "answer");
     }
+    return root;
+}
+
+char *fork_opponent_mind_view_text(void)
+{
+    cJSON *root = make_view();
+    char *text = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    return text;
+}
+
+void fork_opponent_mind_write_view(void)
+{
+    if (!is_on()) {
+        return;
+    }
+    char path[FILE_NAME_MAX];
+    cJSON *root = make_view();
     if (!write_json(fork_visit_path("view", path), root)) {
         log_error("Opponent: unable to write", path, 0);
     }
@@ -403,8 +418,11 @@ void fork_opponent_mind_on_month_end(void)
         return;
     }
     if (fork_opponent_mind.n.spy_months && !--fork_opponent_mind.n.spy_months) {
-        int told = fork_spy_his_report(fork_opponent_mind.n.spy_caught, fork_opponent_mind.report,
-            sizeof(fork_opponent_mind.report));
+        char report[sizeof(fork_opponent_mind.report)];
+        int told = fork_spy_his_report(fork_opponent_mind.n.spy_caught, report, sizeof(report));
+        if (told) { // a spy who is caught doesn't take the last one's report away: its event is still in the view
+            memcpy(fork_opponent_mind.report, report, sizeof(report));
+        }
         fork_opponent_event_add(told ? FORK_OPPONENT_EVENT_SPY_REPORT : FORK_OPPONENT_EVENT_OWN_SPY_CAUGHT, 0, 0, 0, 0);
     }
     fork_visit_write_clock(); // and the view before it

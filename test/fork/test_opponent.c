@@ -3,6 +3,7 @@
 #include "core/random.h"
 #include "fork/features.h"
 #include "fork/opponent_kept.h"
+#include "fork/opponent_ledger.h"
 #include "fork/opponent_lock.h"
 #include "fork/opponent_state.h"
 #include "fork/save_ext.h"
@@ -197,6 +198,26 @@ static void put_in(const char *folder, const char *name, const char *text)
     put_file(path, text);
 }
 
+static void test_ledger(void)
+{
+    char folder[] = "/tmp/fork-ledger-XXXXXX", path[200];
+    int paid = 0;
+    CHECK(mkdtemp(folder) != 0);
+    snprintf(path, sizeof(path), "%s/a.svx", folder);
+    CHECK(fork_opponent_ledger_checksum(path) == 0 && fork_opponent_ledger_treasury(path) == 0);
+    CHECK(!fork_opponent_ledger_last(path, "spy", &paid) && paid == 0);
+    put_in(folder, "a.svx", "123456789");
+    CHECK(fork_opponent_ledger_checksum(path) == 0xcbf43926u); // the known one of CRC-32, as Python's
+    put_in(folder, "a.svx.legions", "{\"treasury\":-250,\"legions\":[]}");
+    CHECK(fork_opponent_ledger_treasury(path) == -250);
+    fork_opponent_ledger_cause("spy");
+    fork_opponent_ledger_add(path, 3, 1000, 700, 5);
+    fork_opponent_ledger_cause("copy 1 kept");
+    fork_opponent_ledger_add(path, 3, 700, 700, 5);
+    CHECK(fork_opponent_ledger_last(path, "spy", &paid) && paid == 300);
+    CHECK(!fork_opponent_ledger_last(path, "squeeze", &paid));
+}
+
 static void test_kept(void)
 {
     char folder[] = "/tmp/fork-kept-XXXXXX", inside[60], path[200];
@@ -270,6 +291,7 @@ static void test_events(void)
 
 void test_opponent(void)
 {
+    test_ledger();
     test_kept();
     test_lock();
     fork_save_ext_unregister_all();

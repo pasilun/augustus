@@ -20,6 +20,7 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/features.c
     ${PROJECT_SOURCE_DIR}/src/fork/opponent_lock.c
     ${PROJECT_SOURCE_DIR}/src/fork/opponent_kept.c
+    ${PROJECT_SOURCE_DIR}/src/fork/opponent_ledger.c
     ${PROJECT_SOURCE_DIR}/src/fork/opponent_mind.c
     ${PROJECT_SOURCE_DIR}/src/fork/opponent_state.c
     ${PROJECT_SOURCE_DIR}/src/fork/simulate.c
@@ -97,6 +98,7 @@ macro(fork_setup_targets)
         ${PROJECT_SOURCE_DIR}/src/fork/save_ext.c
         ${PROJECT_SOURCE_DIR}/src/fork/opponent_lock.c
         ${PROJECT_SOURCE_DIR}/src/fork/opponent_kept.c
+        ${PROJECT_SOURCE_DIR}/src/fork/opponent_ledger.c
         ${PROJECT_SOURCE_DIR}/src/fork/opponent_state.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_opponent.c
         ${PROJECT_SOURCE_DIR}/src/fork/features.c

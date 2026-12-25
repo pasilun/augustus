@@ -3785,3 +3785,30 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
 - **Failed lines, not run again:** the first run compared with the wrong copy (a fault of the check, put right). It also reported a hidden number in the view in 2 of the 3 months before the first report. The cause was not found; the second run and two short ones had none. In the second run, with ten games at once, two orders and one save and load didn't match his treasury, and one order in the real run; probably the program played a month between the two looks, not proven. All 9 matched in the first run.
 - **Real model,** 6 months, $0.16: a spy, a yearly plan of 10 orders, a blockade; both moves carried out.
 - **Not checked:** a refused order and the three months' waiting in the game, an old save with `OPPC` version 2, `--again`, a copy that is gone (only the unit test), macOS, ASan, play by hand.
+
+### 11.6z k6 The view hides what it should, and his money adds up (25 December)
+
+- **"Hidden number", cause:** no number leaked. `fork_spy_his_report()` (`spy.c:294`) empties the text of the last report when a later spy is caught, while that report's event stays in the view. The check asked "is there no report yet?" by that text, then found the word "spy_report" and called it a leak. Seen in a run of 24 months: flagged from the month a spy was caught until the next report. No number could have matched there: the check only looked for numbers over 100, and the player never had more than 93 men.
+- **A small fault behind it, put right** (`fork_opponent_mind_on_month_end`): a caught spy no longer wipes the last report. The program had already read it, so no question went without it unless the program was away that month.
+- **What is in `view`, and who could know it** (read in `opponent_mind.c`):
+
+| Field | From | Known to |
+| --- | --- | --- |
+| month, turn, date | the clock, process number and time, the player's calendar | everybody; `turn` never reaches a question |
+| neighbour: 4 ratings | the player's advisor | a guess of ours: talk in Rome; the exact figures are generous |
+| neighbour: forts yes or no, two goods sold most | the player's city | neighbour, trader |
+| army_seen: men | the men sent, exact | a neighbour who counts; can equal all the player's men |
+| battle_over | his own losses, the fallen on his field; away: only his own men's return | himself |
+| spy_caught, trade_begun, trade_ended | his own spy, his bribe; a spy he caught | himself |
+| spy_report | rounded people and treasury, exact soldiers and defences | only his spy |
+| moves: attack | his own legions, `<save>.legions` | himself |
+| moves: squeeze, blockade | open routes, goods, price from the route's yearly amounts | trader |
+| answer | what became of his order; "the rival no longer trades there" | himself, trader |
+
+  A question adds only his own city's screens, notes, moves, plan, settings and `treasury_fell` from his own books. So there is no leak.
+- **The check now** changes the player's treasury, people, food, morale and which legions are away, and asks whether the view stays the same letter by letter; a spy's report must change, or the check fails. Towers and gatehouses aren't changed by it; the reading above covers them.
+- **The money, cause:** nothing was lost or paid twice. The check looked at his treasury before and after an order (`attackcheck.c`, `check_mind`), without the lock between the looks, and the program wrote a month in between. Shown with 0.4 s a month and four games at once: 5 of 12 orders "cost" another sum by the two looks (748, 746 or 69 Dn), and all 12 took the right price by the ledger.
+- **Ledger:** `visit/<his save>.ledger`, always with "opponent" on, one line for each write of his city: who, month (the clock's), cause, treasury before and after, checksum (CRC-32) before and after. Written under his lock by the game (`src/fork/opponent_ledger.c/.h`) and by `opponent.py`; copies kept and put back are lines too. `python3 tools/agent/opponent.py ledger FILE` checks that each line begins where the last ended and that a copy put back is the one kept. The check takes an order's price from it. If a program is killed between the city and its line, the next line shows a gap.
+- **Measured, Mediolanum against Valentia, fake model, 24 months, back to 18, 6 more:** one game alone 49 lines, three at once 48, 49 and 49: no gap, start and causes give the end (21,123 to 20,954 Dn), 31 orders of 31 right. The game alone ran before the fix of the report and failed only the hidden-number check; the three after it had no failed line. In the four fast ones 8 months had to be played again because the game had changed his city; their ledgers add up too.
+- **Off:** Valentia, 2 years on the autopilot: the three logs are byte-identical to the build before. 722 unit checks pass, and the Python tests.
+- **Not checked:** the real model, a program killed on the way, macOS, ASan, play by hand.
