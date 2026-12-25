@@ -57,7 +57,10 @@ int fork_attack_map_click(int formation_id, int x, int y);
 typedef enum {
     FORK_ATTACK_NONE = 0,
     FORK_ATTACK_LEGIONARY = 1,
-    FORK_ATTACK_INFANTRY = 2, // javelin, mounted and archers come here
+    FORK_ATTACK_INFANTRY = 2, // the numbers are in saves
+    FORK_ATTACK_JAVELIN = 3,
+    FORK_ATTACK_MOUNTED = 4,
+    FORK_ATTACK_ARCHER = 5,
     FORK_ATTACK_KINDS
 } fork_attack_kind;
 
@@ -66,11 +69,26 @@ void fork_attack_set_kind(int formation_id, fork_attack_kind kind);
 void fork_attack_restore_kind(int formation_id, fork_attack_kind kind);
 fork_attack_kind fork_attack_get_kind(int formation_id);
 
+/** @return the kind that soldiers of this fort type attack as */
+fork_attack_kind fork_attack_kind_of_fort(figure_type type);
+
 /** @return the type whose rules the formation fights by: the fort type of its kind, else its own type */
 figure_type fork_attack_fights_as(const formation *m);
 
 /** @return the figures the soldier fights with: those of his kind, else those of his own type */
 const figure_properties *fork_attack_properties(const figure *f);
+
+/** @return the missile the soldier throws or shoots when he stands, with its delay and range, or FIGURE_NONE */
+figure_type fork_attack_missile(const figure *f, int *delay, int *range);
+
+/** @return the strength of a missile: that of the fort type's own if a soldier with a kind sent it */
+int fork_attack_missile_strength(const figure *missile);
+
+/** The soldier moves as fast as his fort type; infantry goes at the legionary's pace. All others move as before */
+void fork_attack_move(figure *f, int factor);
+
+/** @return 1 if the soldier was drawn as one of his fort type; dir is the one on the screen */
+int fork_attack_draw(figure *f, int dir);
 
 /** Sets whether a group with a kind stands or charges, by the legions' rules; nothing for others */
 void fork_attack_update_movement(formation *m);

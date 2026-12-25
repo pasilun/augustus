@@ -191,8 +191,7 @@ void fork_expedition_group(int index, fork_visit_group *group)
     memset(group, 0, sizeof(*group));
     const formation *m = legion_at(index);
     if (m) {
-        // for now javelin throwers, horsemen and archers fight as infantry; the next step gives them their own kind
-        group->kind = m->figure_type == FIGURE_FORT_LEGIONARY ? FORK_ATTACK_LEGIONARY : FORK_ATTACK_INFANTRY;
+        group->kind = fork_attack_kind_of_fort(m->figure_type);
         group->soldiers = fork_expedition.legions[index].men;
         group->trained = m->has_military_training;
         group->morale = m->morale;

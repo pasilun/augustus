@@ -73,7 +73,7 @@ void figure_create_missile(int figure_id, int x, int y, int x_dst, int y_dst, fi
 
 static int is_citizen(figure *f)
 {
-    const figure_properties *target_props = fork_attack_properties(f);
+    const figure_properties *target_props = figure_properties_for_type(f->type);
     const figure_category category = target_props->category;
     if (f->action_state != FIGURE_ACTION_149_CORPSE) {
         if (category & FIGURE_CATEGORY_CITIZEN || category & FIGURE_CATEGORY_CRIMINAL) {
@@ -132,7 +132,7 @@ static void missile_hit_target(figure *f, int target_id, figure_type legionary_t
     const figure_properties *target_props = fork_attack_properties(target);
     int max_damage = target_props->max_damage;
     int damage_inflicted =
-        figure_properties_for_type(f->type)->missile_attack_value -
+        fork_attack_missile_strength(f) - // fork: 11.6z h
         target_props->missile_defense_value;
     formation *m = formation_get(target->formation_id);
     // Archer and javelin defense bonus

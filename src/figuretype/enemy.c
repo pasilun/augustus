@@ -15,6 +15,7 @@
 #include "figure/properties.h"
 #include "figure/route.h"
 #include "figuretype/missile.h"
+#include "fork/attack.h"
 #include "fork/opponent.h"
 #include "fork/visit.h"
 #include "map/figure.h"
@@ -50,15 +51,17 @@ static void enemy_initial(figure *f, formation *m)
             }
         }
     }
-    if (f->type == FIGURE_ENEMY43_SPEAR || f->type == FIGURE_ENEMY46_CAMEL ||
+    int fork_delay = 0, range = 10; // fork: 11.6z h
+    const figure_type fork_missile = fork_attack_missile(f, &fork_delay, &range);
+    if (fork_missile || f->type == FIGURE_ENEMY43_SPEAR || f->type == FIGURE_ENEMY46_CAMEL ||
         f->type == FIGURE_ENEMY51_SPEAR || f->type == FIGURE_ENEMY52_MOUNTED_ARCHER ||
         f->type == FIGURE_ENEMY_CATAPULT) {
         // missile throwers
         f->wait_ticks_missile++;
         map_point tile = { 0, 0 };
-        if (f->wait_ticks_missile > figure_properties_for_type(f->type)->missile_delay) {
+        if (f->wait_ticks_missile > (fork_missile ? fork_delay : figure_properties_for_type(f->type)->missile_delay)) {
             f->wait_ticks_missile = 0;
-            if (figure_combat_get_missile_target_for_enemy(f, 10, city_figures_soldiers() < 4, &tile)) {
+            if (figure_combat_get_missile_target_for_enemy(f, range, city_figures_soldiers() < 4, &tile)) {
                 f->attack_image_offset = 1;
                 f->direction = calc_missile_shooter_direction(f->x, f->y, tile.x, tile.y);
             } else {
@@ -80,6 +83,9 @@ static void enemy_initial(figure *f, formation *m)
                 default:
                     missile_type = FIGURE_SPEAR;
                     break;
+            }
+            if (fork_missile) {
+                missile_type = fork_missile;
             }
             if (f->attack_image_offset == 1) {
                 if (tile.x == -1 || tile.y == -1) {
@@ -113,7 +119,7 @@ static void enemy_marching(figure *f, const formation *m)
         f->destination_building_id = m->destination_building_id;
         figure_route_remove(f);
     }
-    figure_movement_move_ticks(f, f->speed_multiplier);
+    fork_attack_move(f, 1); // fork: 11.6z h
     if (f->direction == DIR_FIGURE_AT_DESTINATION ||
         f->direction == DIR_FIGURE_REROUTE ||
         f->direction == DIR_FIGURE_LOST) {
@@ -127,7 +133,7 @@ static void enemy_fighting(figure *f, const formation *m)
         f->action_state = FIGURE_ACTION_151_ENEMY_INITIAL;
     }
     if (f->type != FIGURE_ENEMY46_CAMEL && f->type != FIGURE_ENEMY47_ELEPHANT) {
-        if (f->type == FIGURE_ENEMY48_CHARIOT || f->type == FIGURE_ENEMY52_MOUNTED_ARCHER) {
+        if (fork_attack_fights_as(m) == FIGURE_FORT_MOUNTED || f->type == FIGURE_ENEMY48_CHARIOT || f->type == FIGURE_ENEMY52_MOUNTED_ARCHER) {
             if (city_sound_update_march_horse()) {
                 sound_effect_play(SOUND_EFFECT_HORSE_MOVING);
             }
@@ -155,7 +161,7 @@ static void enemy_fighting(figure *f, const formation *m)
         }
     }
     if (target_id > 0) {
-        figure_movement_move_ticks(f, f->speed_multiplier);
+        fork_attack_move(f, 1); // fork: 11.6z h
         if (f->direction == DIR_FIGURE_AT_DESTINATION) {
             figure *target = figure_get(f->target_figure_id);
             f->destination_x = target->x;
@@ -188,7 +194,7 @@ static void enemy_action(figure *f, formation *m)
         case FIGURE_ACTION_148_FLEEING:
             f->destination_x = f->source_x;
             f->destination_y = f->source_y;
-            figure_movement_move_ticks(f, f->speed_multiplier * (config_get(CONFIG_GP_CH_ENEMIES_RETREAT_FAST) ? 2 : 1));
+            fork_attack_move(f, config_get(CONFIG_GP_CH_ENEMIES_RETREAT_FAST) ? 2 : 1); // fork: 11.6z h
             if (f->direction == DIR_FIGURE_AT_DESTINATION ||
                 f->direction == DIR_FIGURE_REROUTE ||
                 f->direction == DIR_FIGURE_LOST) {
@@ -660,7 +666,11 @@ void figure_enemy_caesar_legionary_action(figure *f)
     f->speed_multiplier = 1;
     enemy_action(f, m);
 
-    int dir = get_direction(f);
+    int unused, throws = fork_attack_missile(f, &unused, &unused) != FIGURE_NONE;
+    int dir = throws ? get_missile_direction(f, m) : get_direction(f);
+    if (fork_attack_draw(f, dir)) { // fork: 11.6z h
+        return;
+    }
 
     switch (f->action_state) {
         case FIGURE_ACTION_150_ATTACK:

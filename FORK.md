@@ -3557,6 +3557,45 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
 - **Off:** the checks of (c), (d) and (f, case 111) pass; Valentia, 2 years on the autopilot: the three logs are byte-identical to the build before.
 - **Not checked:** the hotkeys, trade and request blocks by click, Caesar asking for legions at the same time, a map without Tarraco, a save and load with the new section in the real game (only in the unit test), ASan, play by hand.
 
+### 11.6z h Javelin throwers, horsemen and archers attack as what they are (25 December)
+
+- **Kinds** 3 to 5 in `attack.h` (the numbers are in the `OPPO` section), for both sides; `fork_attack_kind_of_fort()` picks the kind in `expedition.c`. This replaces the limit in (d) and (f). All are still figure type `FIGURE_ENEMY_CAESAR_LEGIONARY`, so orders, selecting, counting and fleeing needed no change.
+- **Fight** with the fort type's figures and morale limit; horsemen get the charge bonus. **Speed** as in `soldier.c`: javelin 2, horse 3, archer 1.25. Infantry still goes at the legionary's pace (1, in a fort 1.5).
+- **Throwing** while they stand, by the enemies' own code in `enemy_initial`: the fort type's delay and range (javelin 100 ticks, 10 tiles; archer 50, 12). The missiles are the enemies' spear and arrow, as only these hit a city's people, with the strength of the fort's own (20 and 10). Like the enemies', they hit any citizen in their way.
+- **Legionaries throw nothing:** in a fort they do so only in a double line, and attackers stand in a column.
+- **Looks:** the forts' own pictures. `FIGURE_ENEMY_CAESAR_JAVELIN` and `_MOUNTED` have no action and no picture group. So these three look like the defender's own; legionaries and infantry still look like Caesar's.
+- **Mistake from (e) put right:** `is_citizen()` in `missile.c` took soldiers with a kind for citizens, so missiles aimed at the city could hit them: the first archers shot each other.
+- **Hooks:** `figuretype/enemy.c` (missile, speed, picture), `figuretype/soldier.c` (`figure_soldier_update_image_as`), `figuretype/missile.c`.
+- **Checks**, in a scratch folder as for 11.6z b: `FORK_ATTACKCHECK_KINDS=1` with `FORK_ATTACKCHECK_HIS`; `FORK_ATTACKCHECK_LOOP=1` with the setting on.
+- **Each kind alone, 16 men sent to 8 tiles from a fort, nobody leading the defence, one run:**
+
+| Kind | Tiles in 100 ticks | Hits before any hand-to-hand fight | Damage | Killed |
+| --- | --- | --- | --- | --- |
+| legionary, infantry | 8.5 | 0 | 0 | 0 |
+| javelin | 18.3 | 29 | 505 | 4 |
+| mounted | 22.7 | 0 | 0 | 0 |
+| archer | 10.1 | 425 | 3,580 | 31 |
+
+- **The whole loop,** Mediolanum against Valentia, sent and called home by clicks, his attack after 3 months, one real save and load while both armies were out. In the first run his forts were filled by the test (96 men), in the second they are as in the save (50). Each soldier was followed by his number; every stage added up (start + recruits - fallen at home - lost away = now).
+
+| Stage (run 1 / run 2) | Player: all | of them out | recruits so far | fallen at home | lost away | Opponent: all | of them out | fallen at home | lost away |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| start | 87 / 87 | 0 | 0 | 0 | 0 | 96 / 50 | 0 | 0 | 0 |
+| the player's legions leave | 87 / 87 | 64 / 64 | 0 | 0 | 0 | 96 / 50 | 0 | 0 | 0 |
+| his army leaves | 91 / 91 | 64 / 64 | 4 / 4 | 0 | 0 | 96 / 50 | 48 / 35 | 0 | 0 |
+| both have arrived | 96 / 96 | 64 / 64 | 9 / 9 | 0 | 0 | 96 / 50 | 48 / 35 | 0 | 0 |
+| the men are called home | 53 / 80 | 21 / 48 | 9 / 9 | 0 | 43 / 16 | 85 / 50 | 48 / 35 | 11 / 0 | 0 |
+| saved and loaded | 54 / 80 | 21 / 48 | 10 / 9 | 0 | 43 / 16 | 85 / 50 | 48 / 35 | 11 / 0 | 0 |
+| his attack is over | 46 / 73 | 21 / 48 | 11 / 9 | 9 / 7 | 43 / 16 | 85 / 15 | 5 / 0 | 11 / 0 | 0 / 35 |
+| both armies are home | 51 / 73 | 0 | 16 / 9 | 9 / 7 | 43 / 16 | 42 / 15 | 0 | 11 / 0 | 43 / 35 |
+| a year later | 72 / 89 | 0 | 38 / 25 | 9 / 7 | 44 / 16 | 42 / 15 | 0 | 11 / 0 | 43 / 35 |
+
+- **Open:** in run 1 "lost away" grows by one in the year after. That is a soldier of a legion that never left: he stood at his standard and was gone without a fight, eight months after both armies were home; earlier runs of the same case lost two. Cause not found. It adds up only because the check counts everyone who disappears.
+- **Not the same twice:** the same case gave 41 and 43 lost away in different runs.
+- In the loop's battle in his city nobody was hit from afar: the script sends the groups through the city and at the forts, not to stand and shoot.
+- **Unchanged:** the checks of (c), (d), (f, case 111) and (g) pass; Valentia, 2 years on the autopilot: the three logs are byte-identical to the build before; 516 unit checks pass.
+- **Not checked:** ASan, his throwers in the player's city by a count of their hits, the balance of these kinds, play by hand.
+
 ### 11.6z e The opponent's defence: tried, no gain, off (25 December)
 
 - **Cause, measured:** in the grown Valentia only 35 of his 96 places hold a man who can fight. 50 soldiers are left; three of the six legions (5 men each, morale 10 to 20) are away in a distant battle. At home: 16 legionaries, 16 infantry and 3 legionaries, about 80 to 120 tiles from where the attackers come in. Without orders they stay in their forts.

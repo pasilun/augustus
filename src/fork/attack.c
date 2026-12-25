@@ -5,6 +5,8 @@
 #include "core/config.h"
 #include "figure/formation.h"
 #include "figure/formation_enemy.h"
+#include "figure/movement.h"
+#include "figuretype/soldier.h"
 #include "map/figure.h"
 #include "map/grid.h"
 #include "map/routing.h"
@@ -164,6 +166,22 @@ fork_attack_kind fork_attack_get_kind(int formation_id)
     return formation_id > 0 && formation_id < MAX_ORDERS ? kinds[formation_id] : FORK_ATTACK_NONE;
 }
 
+fork_attack_kind fork_attack_kind_of_fort(figure_type type)
+{
+    switch (type) {
+        case FIGURE_FORT_LEGIONARY:
+            return FORK_ATTACK_LEGIONARY;
+        case FIGURE_FORT_JAVELIN:
+            return FORK_ATTACK_JAVELIN;
+        case FIGURE_FORT_MOUNTED:
+            return FORK_ATTACK_MOUNTED;
+        case FIGURE_FORT_ARCHER:
+            return FORK_ATTACK_ARCHER;
+        default:
+            return FORK_ATTACK_INFANTRY;
+    }
+}
+
 figure_type fork_attack_fights_as(const formation *m)
 {
     switch (m->is_legion ? FORK_ATTACK_NONE : fork_attack_get_kind(m->id)) {
@@ -171,6 +189,12 @@ figure_type fork_attack_fights_as(const formation *m)
             return FIGURE_FORT_LEGIONARY;
         case FORK_ATTACK_INFANTRY:
             return FIGURE_FORT_INFANTRY;
+        case FORK_ATTACK_JAVELIN:
+            return FIGURE_FORT_JAVELIN;
+        case FORK_ATTACK_MOUNTED:
+            return FIGURE_FORT_MOUNTED;
+        case FORK_ATTACK_ARCHER:
+            return FIGURE_FORT_ARCHER;
         default:
             return m->figure_type;
     }
@@ -180,6 +204,61 @@ const figure_properties *fork_attack_properties(const figure *f)
 {
     return figure_properties_for_type(f->type == FIGURE_ENEMY_CAESAR_LEGIONARY && fork_attack_get_kind(f->formation_id) ?
         fork_attack_fights_as(formation_get(f->formation_id)) : f->type);
+}
+
+static fork_attack_kind kind_of(const figure *f)
+{
+    return f->type == FIGURE_ENEMY_CAESAR_LEGIONARY ? fork_attack_get_kind(f->formation_id) : FORK_ATTACK_NONE;
+}
+
+// spear and arrow are the missiles that hit the city's people; range as in soldier.c
+figure_type fork_attack_missile(const figure *f, int *delay, int *range)
+{
+    fork_attack_kind kind = kind_of(f);
+    if (kind != FORK_ATTACK_JAVELIN && kind != FORK_ATTACK_ARCHER) {
+        return FIGURE_NONE;
+    }
+    *delay = fork_attack_properties(f)->missile_delay;
+    *range = kind == FORK_ATTACK_ARCHER ? 12 : 10;
+    return kind == FORK_ATTACK_ARCHER ? FIGURE_ARROW : FIGURE_SPEAR;
+}
+
+int fork_attack_missile_strength(const figure *missile)
+{
+    figure_type type = missile->type;
+    if ((type == FIGURE_SPEAR || type == FIGURE_ARROW) && kind_of(figure_get(missile->building_id))) {
+        type = type == FIGURE_SPEAR ? FIGURE_JAVELIN : FIGURE_FRIENDLY_ARROW;
+    }
+    return figure_properties_for_type(type)->missile_attack_value;
+}
+
+void fork_attack_move(figure *f, int factor)
+{
+    int speed = f->speed_multiplier * factor;
+    switch (kind_of(f)) { // as in soldier.c
+        case FORK_ATTACK_JAVELIN:
+            figure_movement_move_ticks(f, 2 * speed);
+            break;
+        case FORK_ATTACK_MOUNTED:
+            figure_movement_move_ticks(f, 3 * speed);
+            break;
+        case FORK_ATTACK_ARCHER:
+            figure_movement_move_ticks_with_percentage(f, speed, 25 * factor);
+            break;
+        default:
+            figure_movement_move_ticks(f, speed);
+            break;
+    }
+}
+
+int fork_attack_draw(figure *f, int dir)
+{
+    fork_attack_kind kind = kind_of(f);
+    if (kind != FORK_ATTACK_JAVELIN && kind != FORK_ATTACK_MOUNTED && kind != FORK_ATTACK_ARCHER) {
+        return 0;
+    }
+    figure_soldier_update_image_as(f, fork_attack_fights_as(formation_get(f->formation_id)), dir);
+    return 1;
 }
 
 void fork_attack_update_movement(formation *m)

@@ -327,6 +327,22 @@ static void update_image(figure *f, const formation *m)
     }
 }
 
+void figure_soldier_update_image_as(figure *f, figure_type type, int dir)
+{
+    int action_state = f->action_state;
+    if (action_state == FIGURE_ACTION_151_ENEMY_INITIAL || action_state == FIGURE_ACTION_152_ENEMY_WAITING) {
+        f->action_state = FIGURE_ACTION_84_SOLDIER_AT_STANDARD; // he stands
+    }
+    if (type == FIGURE_FORT_JAVELIN) {
+        update_image_javelin(f, dir);
+    } else if (type == FIGURE_FORT_MOUNTED) {
+        update_image_mounted(f, dir);
+    } else if (type == FIGURE_FORT_ARCHER) {
+        update_image_archer(f, dir);
+    }
+    f->action_state = action_state;
+}
+
 static int soldier_percentage_speed(figure_type type)
 {
     if (city_games_naval_battle_active()) {
