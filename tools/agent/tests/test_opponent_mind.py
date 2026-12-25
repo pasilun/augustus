@@ -78,6 +78,16 @@ class Test(unittest.TestCase):
         self.run_month(m, 2, events=ev + [{"n": 4, "kind": "spy_report", "text": "Its soldiers are away."}])
         self.assertIn("Its soldiers are away.", t.asked[-1][1])
 
+    def test_raid(self):
+        raid = {"n": 1, "kind": "raid", "months": 3, "legions": [{"id": 7, "kind": "archers", "men": 16}]}
+        t = Told({"reason": "r", "notes": "n"}, '{"move": 1, "legions": [7], "reason": "r", "notes": "n"}'); m = self.mind(t)
+        self.run_month(m, 1, moves=[raid], events=[{"n": 1, "kind": "raided", "goods": [{"good": "Wine", "loads": 5}, {"good": "Oil", "loads": 1}]}])
+        self.run_month(m, 2, moves=[raid])
+        self.assertEqual({k: self.orders()[k] for k in ("kind", "legions")}, {"kind": "raid", "legions": [7]})
+        self.assertIn("carried off: 5 loads of wine, 1 load of oil.", om.event_text({"kind": "raided", "goods": [{"good": "Wine", "loads": 5}, {"good": "Oil", "loads": 1}]}))
+        self.assertIn("carry: nothing.", om.event_text({"kind": "raid_took", "goods": []}))
+        self.assertIn("Raid the rival's warehouses", om.move_text(om.known_move(raid)))
+
     def test_events(self):
         t = Told(); m = self.mind(t)
         self.run_month(m, 0)

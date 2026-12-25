@@ -25,7 +25,10 @@ typedef enum {
 int fork_opponent_attack(const char *his_save, int legions);
 
 /** The same with these of his legions, by their number in his city; those not at home stay out of it */
-int fork_opponent_attack_with(const int *ids, int count);
+int fork_opponent_attack_with(const int *ids, int count, int raiding);
+
+/** As fork_opponent_attack, but they are sent to raid a warehouse (raid.h) */
+int fork_opponent_raid(const char *his_save, int legions);
 
 /** @return 1 from the departure until his city has its legions back: only its file in the visit folder knows of it */
 int fork_opponent_away(void);

@@ -21,7 +21,7 @@ int fork_duel_rests(void);
 /** The process that the opponent's program is to watch: the duel's, as the game is started anew for each month. 0 if none */
 int fork_duel_pid(void);
 
-/** The agent's tool "duel": frame | battle | state | send <formation ids> | home | spy. Answers with one JSON line */
+/** The agent's tool "duel": frame | battle | state | send <formation ids> | raid <formation ids> | home | spy. Answers with one JSON line */
 void fork_duel_tool(const char *arg, char *out, size_t size);
 
 #endif // FORK_DUEL_H

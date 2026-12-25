@@ -1,6 +1,8 @@
 #ifndef FORK_CONQUEST_H
 #define FORK_CONQUEST_H
 
+#include "figure/figure.h"
+
 /*
  * A city can be taken, by the same rule for both sides (11.6z l), only with "opponent" on in features.json: attackers
  * stand at the senate (without one the forum, else the middle of the houses) for 16 days, at least 8 of them, while the fit
@@ -18,6 +20,19 @@ int fork_conquest_won(void);
 
 /** Orders each group of the attackers to the place, except those that soldiers of the city are near enough to fight */
 void fork_conquest_lead(void);
+
+/** @return 1 if this is a living soldier of the army that attacks the open city */
+int fork_conquest_is_attacker(const figure *f);
+
+/** @return how many tiles lie between a tile and a square place, 1 for beside it */
+int fork_conquest_tiles_between(int x, int y, int place_x, int place_y, int size);
+
+/**
+ * Orders a group to within 3 tiles of a square place, unless it has such an order.
+ * @param x,y A tile where another group found room is tried first; 0 for none. The tile of this order comes back
+ * @return 0 if there is no way or no room; it keeps the order it had
+ */
+int fork_conquest_order_near(int formation_id, int place_x, int place_y, int size, int *x, int *y);
 
 /** The opponent's city has been taken by the player: its governor does nothing any more */
 int fork_conquest_over(void);

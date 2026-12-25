@@ -32,7 +32,7 @@
 #define FRAMES_BETWEEN_LOOKS 20
 #define MAX_OPTIONS 200
 
-static const char *KINDS[] = { "", "attack", "squeeze", "blockade", "spy" };
+static const char *KINDS[] = { "", "attack", "squeeze", "blockade", "spy", "raid" };
 
 static int is_on(void)
 {
@@ -153,6 +153,22 @@ static void add_hurt(cJSON *json, const int *v)
     }
 }
 
+static void add_goods(cJSON *json, const int *v)
+{
+    cJSON *goods = cJSON_AddArrayToObject(json, "goods");
+    for (int n = 0; n < 2 * FORK_OPPONENT_EVENT_VALUES; n++) {
+        int part = v[n / 2] >> (n % 2 ? 16 : 0) & 0xffff, resource = part >> 8;
+        if (resource > RESOURCE_NONE && resource < RESOURCE_MAX) {
+            char name[100];
+            encoding_to_utf8(resource_get_data(resource)->text, name, sizeof(name), 0);
+            cJSON *good = cJSON_CreateObject();
+            cJSON_AddStringToObject(good, "good", name);
+            cJSON_AddNumberToObject(good, "loads", part & 0xff);
+            cJSON_AddItemToArray(goods, good);
+        }
+    }
+}
+
 static cJSON *event_json(const fork_opponent_event *event)
 {
     const int *v = event->values;
@@ -191,6 +207,14 @@ static cJSON *event_json(const fork_opponent_event *event)
         case FORK_OPPONENT_EVENT_TRADE_FREE:
             kind = event->kind == FORK_OPPONENT_EVENT_TRADE_HURT ? "trade_hurt" : "trade_free";
             add_hurt(json, v);
+            break;
+        case FORK_OPPONENT_EVENT_RAIDED:
+        case FORK_OPPONENT_EVENT_RAID_TOOK:
+        case FORK_OPPONENT_EVENT_RAID_STORED:
+        case FORK_OPPONENT_EVENT_RAID_NO_ROOM:
+            kind = event->kind == FORK_OPPONENT_EVENT_RAIDED ? "raided" : event->kind == FORK_OPPONENT_EVENT_RAID_TOOK ? "raid_took" :
+                event->kind == FORK_OPPONENT_EVENT_RAID_STORED ? "raid_stored" : "raid_no_room";
+            add_goods(json, v);
             break;
         case FORK_OPPONENT_EVENT_SPY_REPORT:
             kind = "spy_report";
@@ -239,9 +263,11 @@ static void add_moves(cJSON *root)
     cJSON *means = fork_opponent_mind_read_means();
     int treasury = number_of(means, "treasury");
     if (cJSON_GetArraySize(cJSON_GetObjectItemCaseSensitive(means, "legions")) && !fork_opponent_away()) {
-        cJSON *move = add_move(moves, FORK_OPPONENT_MOVE_ATTACK, 0);
-        cJSON_AddNumberToObject(move, "months", FORK_OPPONENT_MARCH_MONTHS);
-        cJSON_AddItemToObject(move, "legions", cJSON_DetachItemFromObjectCaseSensitive(means, "legions"));
+        for (int raid = 0; raid <= 1; raid++) {
+            cJSON *move = add_move(moves, raid ? FORK_OPPONENT_MOVE_RAID : FORK_OPPONENT_MOVE_ATTACK, 0);
+            cJSON_AddNumberToObject(move, "months", FORK_OPPONENT_MARCH_MONTHS);
+            cJSON_AddItemToObject(move, "legions", cJSON_Duplicate(cJSON_GetObjectItemCaseSensitive(means, "legions"), 1));
+        }
     }
     static fork_opponent_trade_option options[MAX_OPTIONS];
     int count = fork_opponent_trade_options(options, MAX_OPTIONS);
@@ -322,7 +348,7 @@ int fork_opponent_mind_read_orders(void)
     char path[FILE_NAME_MAX];
     cJSON *root = read_json(fork_visit_path("orders", path));
     int order = number_of(root, "order"), move = 0;
-    for (int i = 1; i <= FORK_OPPONENT_MOVE_SPY; i++) {
+    for (int i = 1; i <= FORK_OPPONENT_MOVE_RAID; i++) {
         move = strcmp(text_of(root, "kind"), KINDS[i]) ? move : i;
     }
     // one from before a game was loaded, or for another game's opponent, is none
@@ -360,13 +386,13 @@ static void answer(int done, const char *text)
         fork_opponent_mind.n.order);
 }
 
-static int attack(char *text, size_t size)
+static int attack(int raiding, char *text, size_t size)
 {
     if (fork_opponent_away()) {
         snprintf(text, size, "Your last army is not home yet.");
         return 0;
     }
-    int sent = fork_opponent_attack_with(fork_opponent_mind.n.legions, fork_opponent_mind.n.legion_count);
+    int sent = fork_opponent_attack_with(fork_opponent_mind.n.legions, fork_opponent_mind.n.legion_count, raiding);
     if (sent == FORK_OPPONENT_NO_LEGIONS) {
         snprintf(text, size, "None of these legions is in its fort with men in it.");
     } else if (sent > 0) {
@@ -434,7 +460,10 @@ void fork_opponent_mind_on_frame(void)
     int done = 0; // -1: his city can't be opened
     switch (fork_opponent_mind.n.move) {
         case FORK_OPPONENT_MOVE_ATTACK:
-            done = attack(text, sizeof(text));
+            done = attack(0, text, sizeof(text));
+            break;
+        case FORK_OPPONENT_MOVE_RAID:
+            done = attack(1, text, sizeof(text));
             break;
         case FORK_OPPONENT_MOVE_SQUEEZE:
             done = hurt_trade(FORK_OPPONENT_TRADE_SQUEEZE, text, sizeof(text));

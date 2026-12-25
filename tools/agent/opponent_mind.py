@@ -26,10 +26,13 @@ HOW THINGS ARE
 - A day counts when at least 8 attackers stand within 3 tiles of the senate and the soldiers of the city who are fit to fight within 12 tiles of it are fewer than a quarter of them. If the defenders there are at least as many as the attackers, the count starts anew. In a city without a senate it is the forum nearest the middle that still stands, else the middle of the houses.
 - Towers don't count as defenders. Soldiers who are away, or stand in a fort far from the senate, don't defend it. Soldiers with low morale are not fit to fight.
 - Beyond the border lies the rival's city. He can send legions and spies to you, as you can to him, and he is under the same rules.
-- Legions you send arrive after some months and fight there; what is left of them comes home, which takes as long again. Unless they hold the senate, they turn back after a few months or when two thirds have fallen. They are missing at home meanwhile. The fallen are replaced by new recruits slowly, one at a time, over months.
+- Legions are sent either to attack the city or to raid its warehouses. Raiders go to one warehouse with goods in it. When at least 8 of them have stood within 6 tiles of it for 8 days, they load one load for every two men standing there, the most valuable goods first, and go home at once. What comes home goes into their own warehouses as far as there is room; the rest is lost. Raiders don't count towards taking the city, and men sent to attack it take no goods.
+- When raiders are at a warehouse or near it, the soldiers of the city who are fit to fight march there, but only if they are at least as many as those raiders. The way takes days, so stores far from the forts are open to raids. Men who are away don't defend at home.
+- Legions you send arrive after some months and fight there; what is left of them comes home, which takes as long again. Unless they hold the senate, they turn back after a few months, when a raid is done, or when two thirds have fallen. They are missing at home meanwhile. The fallen are replaced by new recruits slowly, one at a time, over months.
 - A trade city takes money to buy and sell only half of one good with the rival for 12 months (squeeze), or to stop all trade with him for 6 months (blockade). It begins two months later, and he is told. The price goes by what that trade is worth, at least 500 Dn, and doubles with each such move of yours in the last 36 months; only one can run at a time. He can do the same to you.
 - A spy costs money and tells you what is really in the rival's city. One in four is caught, and then the rival knows who sent him.
 - Your steward runs your city's daily business."""
+ARMY = ("attack", "raid")     # the moves that name legions
 SOLDIERS_SEEN = re.compile(r"stands? (not one|one|\d+) soldiers? ready to fight|stands (not one) soldier\.")   # fork/spy.c, for both sides
 
 
@@ -70,6 +73,12 @@ def event_text(e):
             return "The rival's gold in %s is spent; its merchants trade with you as before%s." % (city, "" if e.get("what") == "blockade" else ", also in " + good)
         what = "stop all trade with you" if e.get("what") == "blockade" else "trade only half as much of one good with you, %s," % good
         return "The rival has bribed the merchants of %s. From %s they will %s for %s months." % (city, clean(e.get("from", "soon"), 20), what, n("months"))
+    if kind in ("raided", "raid_took", "raid_stored", "raid_no_room"):
+        goods = ", ".join("%d %s of %s" % (g["loads"], "load" if g["loads"] == 1 else "loads", clean(g.get("good", "goods"), 30).lower())
+                          for g in e.get("goods", []) if number(g.get("loads"))) or "nothing"
+        return {"raided": "The rival's men robbed your warehouses and carried off: %s.", "raid_took": "Your raiders are on their way home. They carry: %s.",
+                "raid_stored": "Your raiders are home. In your warehouses from the raid: %s.",
+                "raid_no_room": "There was no room in your warehouses for the rest of what they brought, and it is lost: %s."}[kind] % goods
     if kind == "spy_report":
         return "Your spy reports: " + clean(e.get("text", ""))
     if kind == "treasury_fell":         # not from the game: seen in his own books
@@ -96,11 +105,11 @@ def read_view(folder, event_text=event_text, known_move=None):
 
 
 def known_move(m):
-    if number(m.get("n")) is None or m["n"] < 1 or m.get("kind") not in ("attack", "squeeze", "blockade", "spy"):
+    if number(m.get("n")) is None or m["n"] < 1 or m.get("kind") not in ("attack", "raid", "squeeze", "blockade", "spy"):
         return None
     out = {"n": m["n"], **{k: clean(m[k], 40) if isinstance(m[k], str) else m[k] for k in MOVE_FIELDS
                            if isinstance(m.get(k), (str, int))}}
-    if m["kind"] == "attack":
+    if m["kind"] in ARMY:
         out["legions"] = [{"id": l["id"], "kind": clean(l.get("kind", "soldiers"), 30), "men": l["men"]} for l in m.get("legions", [])
                           if number(l.get("id")) is not None and (number(l.get("men")) or 0) > 0]
         if not out["legions"]:
@@ -109,8 +118,9 @@ def known_move(m):
 
 
 def move_text(m):
-    if m["kind"] == "attack":
-        return "%d. Attack the rival's city; they arrive after %s months. Name the legions that go: %s." % (m["n"], m.get("months", 3),
+    if m["kind"] in ARMY:
+        return "%d. %s; they arrive after %s months. Name the legions that go: %s." % (m["n"],
+            "Attack the rival's city" if m["kind"] == "attack" else "Raid the rival's warehouses", m.get("months", 3),
             "; ".join("legion %d, %d fit %s" % (l["id"], l["men"], l["kind"]) for l in m["legions"]))
     what = {"squeeze": "Squeeze the rival's trade in %s with %s" % (m.get("good", "a good"), m.get("city", "a trade city")),
             "blockade": "Blockade all trade between the rival and %s" % m.get("city", "a trade city"), "spy": "Send a spy to the rival's city"}
@@ -174,7 +184,7 @@ OPEN TO YOU NOW
 0. No move. As good an answer as any other.
 %s
 
-Answer with {"move": number, "legions": [numbers, only for an attack], "reason": "one sentence", "notes": "your own notes for next time, at most %d words; they replace the old ones"}""" % (
+Answer with {"move": number, "legions": [numbers, only for an attack or a raid], "reason": "one sentence", "notes": "your own notes for next time, at most %d words; they replace the old ones"}""" % (
         view["date"], rules, own_city(screens, view["date"], True), (view["neighbour"] or "(nothing)") + spied_text(state, view),
         "\n".join("- " + event_text(e) for e in events) or "(none)", state["notes"] or "(none yet)", past_text(state["past"]), moves,
         NOTE_WORDS)
@@ -263,7 +273,7 @@ def check_small(text, moves):
     if not move:
         raise ValueError("move %d is not open to you" % d["move"])
     move = dict(move)
-    if move["kind"] == "attack":
+    if move["kind"] in ARMY:
         ids, his = d.get("legions"), {l["id"]: l for l in move["legions"]}
         if not isinstance(ids, list) or not ids or any(number(i) not in his for i in ids) or len(set(ids)) != len(ids):
             raise ValueError('"legions" must name one or more of the legions listed, each once')
@@ -369,7 +379,7 @@ class Fake:
                     m = first
                     break
             d["move"] = m["n"] if m else 0
-            if m and m["kind"] == "attack":
+            if m and m["kind"] in ARMY:
                 d["legions"] = [l["id"] for l in m["legions"]]
         return {"text": json.dumps(d), "cost": cost}
 
@@ -601,9 +611,9 @@ class Mind:
         same = lambda x: all(x.get(k) == m.get(k) for k in ("kind", "city", "good", "route", "resource"))
         now = next((x for x in self.view["moves"] if same(x)), None)
         ids = [l["id"] for l in m.get("legions", [])]
-        if now and m["kind"] == "attack" and not set(ids) <= {l["id"] for l in now["legions"]}:
+        if now and m["kind"] in ARMY and not set(ids) <= {l["id"] for l in now["legions"]}:
             now = None
-        what = {"attack": "attack with legions " + ", ".join(map(str, ids)), "squeeze": "squeeze on %s at %s" % (m.get("good"), m.get("city")),
+        what = {"attack": "attack with legions " + ", ".join(map(str, ids)), "raid": "raid with legions " + ", ".join(map(str, ids)), "squeeze": "squeeze on %s at %s" % (m.get("good"), m.get("city")),
                 "blockade": "blockade at %s" % m.get("city"), "spy": "a spy", "home": "call the men home"}[m["kind"]]
         st["past"] = (st["past"] + [{"date": call["date"], "what": what, "result": "Under way." if now else "It was too late for it."}])[-30:]
         if now:

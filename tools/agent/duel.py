@@ -37,7 +37,7 @@ def event_text(e):
 def known_move(m):
     if m.get("kind") == "home" and om.number(m.get("n")):
         return {"n": m["n"], "kind": "home"}
-    return om.known_move(m) if m.get("kind") in ("attack", "squeeze", "blockade", "spy") else None
+    return om.known_move(m) if m.get("kind") in ("attack", "raid", "squeeze", "blockade", "spy") else None
 
 
 def move_text(m):
@@ -214,6 +214,10 @@ class Duel:
                 self.line("return", side="opponent", men=before["men"], home_before=waiting_home, home_after=men,
                           adds_up=men == waiting_home + before["men"])
         self.st["his"] = {**his, "home": men, "treasury": money}
+        for side, now in r["raids"].items():    # loads, all raids together
+            if now != self.st.get("raids", {}).get(side, dict.fromkeys(now, 0)):
+                self.line("raid", side=side, **now, adds_up=now["home"] + now["carried"] <= now["taken"] and now["stored"] <= now["home"])
+        self.st["raids"] = r["raids"]
         return r
 
     # --- the opponent's program
@@ -254,7 +258,7 @@ class Duel:
             if not answer or answer["order"] != order["order"]:
                 return r                        # his city could not be opened: the game tries again next month
             money2, men2 = self.his_means(r)
-            paid, went = order.get("price", 0) if answer["ok"] else 0, r["his"]["sent"] if order["kind"] == "attack" and answer["ok"] else 0
+            paid, went = order.get("price", 0) if answer["ok"] else 0, r["his"]["sent"] if order["kind"] in om.ARMY and answer["ok"] else 0
             self.line("move", side="opponent", kind=order["kind"], ok=answer["ok"], text=answer["text"], paid=paid, men=went,
                       adds_up=money is not None and money - paid == money2 and men - went == men2)
         return r
@@ -268,7 +272,7 @@ class Duel:
     def moves_now(self, r):
         moves = []
         if r["legions"] and not r["expedition"]["phase"]:
-            moves.append({"kind": "attack", "months": 3, "legions": r["legions"]})
+            moves += [{"kind": k, "months": 3, "legions": r["legions"]} for k in om.ARMY]
         moves += r["trade_moves"]
         if r["spy_open"]:
             moves.append({"kind": "spy", "price": 300})
@@ -306,9 +310,9 @@ class Duel:
                 home, text, moves = True, "They are called home.", []
             else:
                 money = r["treasury"]
-                if order["kind"] == "attack":
+                if order["kind"] in om.ARMY:
                     asked = sum(l["men"] for l in r["legions"] if l["id"] in order["legions"])
-                    r = self.tool(game, "send " + " ".join(map(str, order["legions"])))
+                    r = self.tool(game, ("send " if order["kind"] == "attack" else "raid ") + " ".join(map(str, order["legions"])))
                     ok, text = r["result"] > 0, "%d men are on the march." % r["result"]
                     more = {"men": r["result"], "adds_up": r["result"] == asked}
                     self.st["trip"] = r["result"]
@@ -377,12 +381,16 @@ class Duel:
         settings = {"small_limit": 1e9, "yearly_limit": 1e9, "total_limit": a.max_usd,
                     "total_files": [os.path.join(self.program, "costs.jsonl"), os.path.join(self.player, "costs.jsonl")]}
         if a.mind == "fake":
-            settings.update(fake_cost=a.fake_cost, fake_quiet=a.fake_quiet, fake_never=["attack"] if a.fake_peace else [],
+            settings.update(fake_cost=a.fake_cost, fake_quiet=a.fake_quiet, fake_never=list(om.ARMY) if a.fake_peace else [],
                             **({"fake_limit": a.fake_limit} if a.fake_limit else {}))
         his = {**settings, "model": models["opponent"], "fake_seed": a.seed, "fake_order": ["attack", "squeeze", "spy", "blockade"]}
+        if a.fake_order:
+            his["fake_order"] = a.fake_order.split(",")
         with open(os.path.join(self.dir, "his-settings.json"), "w") as f:
             json.dump(his, f)
         mine = {**settings, "model": models["player"], "fake_seed": a.seed + 1000, "fake_order": ["spy", "squeeze", "attack", "blockade"], "events": ["letter_now", "battle", "treasury_fell"]}
+        if a.fake_order:
+            mine["fake_order"] = a.fake_order.split(",")
         self.mind = PlayerMind(a.mind, self.player, mine)
         PlayerGame.folder = self.game
         self.start_follow()
@@ -468,12 +476,14 @@ def summary(folder):
     out.append("Longest quiet stretch: %d months = %.0f real minutes, from %s" % (quiet, quiet * MINUTES_A_YEAR / 12,
                                                                                date_of(*divmod(heard[gap - 1], 12))))
     for side in ("player", "opponent"):
-        sent = [m for m in moves if m["side"] == side and m["kind"] == "attack" and m["ok"]]
+        sent = [m for m in moves if m["side"] == side and m["kind"] in om.ARMY and m["ok"]]
         between = [b["at"] - a["at"] for a, b in zip(sent, sent[1:])]
         fights = of("battle", side)
-        out.append("Attacks of the %s: %d, months between: %s; sent/left: %s" % (side, len(sent), between or "-",
+        raids = (of("raid", side) or [{"taken": 0, "stored": 0}])[-1]
+        out.append("Attacks and raids of the %s: %d (raids %d: %d loads taken, %d stored), months between: %s; sent/left: %s" % (side, len(sent),
+            sum(m["kind"] == "raid" for m in sent), raids["taken"], raids["stored"], between or "-",
             ", ".join("%s/%s" % (b["sent"], b["left"]) for b in fights) or "-"))
-        reasons = [q for q in of("question", side) if q["answer"] == "attack"]
+        reasons = [q for q in of("question", side) if q["answer"] in om.ARMY]
         out += ["  %s: %s" % (q["date"], cut(q["reason"], 150)) for q in reasons[:3]]
     for side in ("player", "opponent"):
         out.append("Trade moves of the %s: %s" % (side, ", ".join("%s %s" % (m["date"], m["kind"]) for m in moves
@@ -512,7 +522,8 @@ def main():
     p.add_argument("--max-usd", type=float, default=5.0); p.add_argument("--fake-cost", type=float, default=0.0)
     p.add_argument("--fake-quiet", type=float, default=0.6, help="share of the fake answers without a move")
     p.add_argument("--fake-limit", type=int, default=0, help="each side's fake model fails after so many answers")
-    p.add_argument("--fake-peace", action="store_true", help="the fake models never attack")
+    p.add_argument("--fake-order", help="the first moves of both fake models, e.g. raid,attack")
+    p.add_argument("--fake-peace", action="store_true", help="the fake models never attack or raid")
     p.add_argument("--mind-player", metavar="MODEL", help="default claude-opus-5-6"); p.add_argument("--mind-opponent", metavar="MODEL")
     p.add_argument("--again", action="store_true"); p.add_argument("--sum", metavar="DIR")
     a = p.parse_args()

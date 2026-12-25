@@ -8,6 +8,7 @@
 #include "fork/attack.h"
 #include "fork/duel.h"
 #include "fork/opponent_state.h"
+#include "fork/raid.h"
 #include "fork/visit.h"
 #include "game/time.h"
 #include "map/grid.h"
@@ -24,6 +25,7 @@
 #define MORALE_FIT 50 // and stays there until it has this much
 
 static int active = 1; // on for visits (planner, 25 December; FORK.md "11.6z e")
+static int everywhere; // the player's city too, as in a duel
 static int last_day = -1;
 static struct {
     int chosen;
@@ -36,6 +38,11 @@ static struct {
 void fork_defence_set_active(int on)
 {
     active = on;
+}
+
+void fork_defence_set_everywhere(int on)
+{
+    everywhere = on;
 }
 
 static int is_attacker(const formation *m)
@@ -235,16 +242,60 @@ static void give_orders(void)
     }
 }
 
+// against raiders nobody stands in the way to the middle of the city: they don't want to go there
+static int wait_at_home(void)
+{
+    line.chosen = 0;
+    for (int i = 1; i < formation_count(); i++) {
+        formation *m = formation_get(i);
+        if (m->in_use && m->is_legion && m->num_figures > 0 && !m->in_distant_battle && !m->is_at_fort) {
+            formation_legion_return_home(m);
+        }
+    }
+    return 1;
+}
+
+// Raiders are at a warehouse or near it (11.6z o): all who are fit go for them, if they are at least as many. Once on
+// their way they go on, however many fall. @return 0 if the orders against an attack hold
+static int answer_raid(void)
+{
+    static int answering;
+    int raiders = 0, x = 0, y = 0, fit = 0;
+    if (!fork_raid_at_store(&raiders, &x, &y)) {
+        answering = 0;
+        return fork_raid_is_raid() && wait_at_home();
+    }
+    for (int i = 1; i < formation_count(); i++) {
+        fit += fork_defence_is_fit(formation_get(i)) ? formation_get(i)->num_figures : 0;
+    }
+    if (!fit || (!answering && fit < raiders)) {
+        return fork_raid_is_raid() && wait_at_home();
+    }
+    answering = 1;
+    line.chosen = 0;
+    for (int i = 1; i < formation_count(); i++) {
+        formation *m = formation_get(i);
+        if (fork_defence_is_fit(m)) {
+            send(m, x, y);
+        } else if (m->in_use && m->is_legion && m->num_figures > 0 && !m->in_distant_battle && !m->is_at_fort) {
+            formation_legion_return_home(m);
+        }
+    }
+    return 1;
+}
+
 void fork_defence_update(void)
 {
     // in a duel nobody clicks: the player's soldiers defend his city by the same rules, and go back to their forts after it
     int visit = fork_visit_active() && fork_attack_player_commands();
-    int duel = fork_duel_on() && !fork_visit_active() && fork_opponent.phase >= FORK_OPPONENT_HERE;
+    int duel = (fork_duel_on() || everywhere) && !fork_visit_active() && fork_opponent.phase >= FORK_OPPONENT_HERE;
     if (!active || !(visit || duel) || game_time_day() == last_day) {
         return;
     }
     last_day = game_time_day();
     fork_attack_set_his_orders(1);
-    give_orders();
+    if (!answer_raid()) {
+        give_orders();
+    }
     fork_attack_set_his_orders(0);
 }

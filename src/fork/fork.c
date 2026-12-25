@@ -7,6 +7,7 @@
 #include "fork/ai.h"
 #include "fork/conquest.h"
 #include "fork/conquest_state.h"
+#include "fork/raid_state.h"
 #include "fork/expedition.h"
 #include "fork/expedition_state.h"
 #include "fork/features.h"
@@ -41,6 +42,7 @@ void fork_init(void)
     fork_expedition_state_register();
     fork_opponent_state_register();
     fork_conquest_state_register();
+    fork_raid_state_register();
     if (fork_features_load(dir_get_file_at_location("features.json", PATH_LOCATION_CONFIG)) < 0) {
         log_error("Features: features.json isn't valid JSON, everything in it is off", 0, 0);
     }

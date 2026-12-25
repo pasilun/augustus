@@ -21,6 +21,7 @@
 #include "fork/opponent_lock.h"
 #include "fork/opponent_mind.h"
 #include "fork/opponent_state.h"
+#include "fork/raid.h"
 #include "fork/duel.h"
 #include "fork/spy.h"
 #include "game/file.h"
@@ -351,6 +352,7 @@ static int start(const char *his_save, const int *soldiers, const fork_visit_gro
     for (int i = 0; i < count; i++) {
         asked += groups[i].soldiers;
     }
+    int raiding = fork_raid_leaving_home();
     if (data.active || asked <= 0 || !open_his_city(his_save, VISIT_WAIT_MS)) {
         return 0;
     }
@@ -369,6 +371,7 @@ static int start(const char *his_save, const int *soldiers, const fork_visit_gro
         return 0;
     }
     fork_conquest_state_let_go();
+    fork_raid_begin_visit(raiding);
     data.came = fork_absence_now();
     data.came_men = came;
     data.his_men = count_his_men();
@@ -442,6 +445,7 @@ int fork_visit_home(void)
     int survivors = fork_visit_soldiers() + count_survivors(groups);
     int ticks_away = fork_absence_now() - data.came, lived = game_time_total_months() - data.came_month;
     int won = fork_conquest_end_visit();
+    fork_raid_end_visit();
     remove_soldiers();
     fork_attack_clear_all();
     fork_opponent_ledger_cause("battle"); // and the months it took
@@ -452,6 +456,7 @@ int fork_visit_home(void)
     if (!load_own_city()) {
         return -1;
     }
+    fork_raid_after_visit(survivors);
     fork_opponent_event_add(FORK_OPPONENT_EVENT_BATTLE_HOME, survivors * 3 <= came_men,
         his_men > his_left ? his_men - his_left : 0, his_left, came_men - survivors);
     fork_opponent_city.lived += lived; // the clock counts on while the months are caught up

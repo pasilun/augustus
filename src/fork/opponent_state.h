@@ -153,7 +153,12 @@ typedef enum {
     FORK_OPPONENT_EVENT_TRADE_ENDED = 7,
     FORK_OPPONENT_EVENT_SPY_REPORT = 8, // the text is in report, for the last one only
     FORK_OPPONENT_EVENT_TRADE_HURT = 9, // by the player: kind, route, resource, the month it starts
-    FORK_OPPONENT_EVENT_TRADE_FREE = 10 // the same is over
+    FORK_OPPONENT_EVENT_TRADE_FREE = 10, // the same is over
+    // Goods, two in each value: resource * 256 + loads, the second one times 65536 (11.6z o)
+    FORK_OPPONENT_EVENT_RAIDED = 11, // taken from his warehouses by the player
+    FORK_OPPONENT_EVENT_RAID_TOOK = 12, // what his own raiders carry home, or nothing
+    FORK_OPPONENT_EVENT_RAID_STORED = 13, // home and in his warehouses
+    FORK_OPPONENT_EVENT_RAID_NO_ROOM = 14 // home, and lost
 } fork_opponent_event_kind;
 
 #define FORK_OPPONENT_EVENTS 20
@@ -195,7 +200,8 @@ typedef enum {
     FORK_OPPONENT_MOVE_ATTACK = 1,
     FORK_OPPONENT_MOVE_SQUEEZE = 2,
     FORK_OPPONENT_MOVE_BLOCKADE = 3,
-    FORK_OPPONENT_MOVE_SPY = 4
+    FORK_OPPONENT_MOVE_SPY = 4,
+    FORK_OPPONENT_MOVE_RAID = 5
 } fork_opponent_move;
 
 extern fork_opponent_mind_state fork_opponent_mind;

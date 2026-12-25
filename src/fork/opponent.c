@@ -10,6 +10,7 @@
 #include "fork/opponent_city.h"
 #include "fork/opponent_ledger.h"
 #include "fork/opponent_state.h"
+#include "fork/raid.h"
 #include "fork/spy.h"
 #include "fork/visit.h"
 #include "graphics/window.h"
@@ -25,6 +26,8 @@ static struct {
     int count;
     int ids[FORK_OPPONENT_MAX_LEGIONS];
     fork_opponent_state state;
+    int goods[RESOURCE_MAX]; // that come home with them, and what finds no room there
+    int lost[RESOURCE_MAX];
 } moving;
 
 static int count_men(void)
@@ -60,12 +63,12 @@ static int send_off(void)
     return sent;
 }
 
-static int attack(const char *his_save)
+static int attack(const char *his_save, int raiding)
 {
     if (fork_opponent.phase || fork_visit_active() || fork_conquest_over()) {
         return FORK_OPPONENT_NOT_NOW;
     }
-    fork_opponent_ledger_cause("attack");
+    fork_opponent_ledger_cause(raiding ? "raid" : "attack");
     int sent = fork_visit_quietly(his_save, send_off);
     if (sent == FORK_VISIT_BUSY) {
         return FORK_OPPONENT_NOT_NOW;
@@ -74,6 +77,7 @@ static int attack(const char *his_save)
         return sent < 0 ? FORK_OPPONENT_NO_CITY : FORK_OPPONENT_NO_LEGIONS;
     }
     fork_opponent = moving.state;
+    fork_raid_state_send(FORK_RAID_OPPONENT, raiding);
     fork_opponent.phase = FORK_OPPONENT_OUT;
     fork_opponent.months_left = FORK_OPPONENT_MARCH_MONTHS;
     fork_expedition.his_save[0] = 0; // the player's legions, if on their way, find his city as it is now
@@ -88,15 +92,21 @@ static int attack(const char *his_save)
 int fork_opponent_attack(const char *his_save, int legions)
 {
     moving.wanted = legions;
-    return legions > 0 ? attack(his_save) : FORK_OPPONENT_NOT_NOW;
+    return legions > 0 ? attack(his_save, 0) : FORK_OPPONENT_NOT_NOW;
 }
 
-int fork_opponent_attack_with(const int *ids, int count)
+int fork_opponent_raid(const char *his_save, int legions)
+{
+    moving.wanted = legions;
+    return legions > 0 ? attack(his_save, 1) : FORK_OPPONENT_NOT_NOW;
+}
+
+int fork_opponent_attack_with(const int *ids, int count, int raiding)
 {
     moving.wanted = 0;
     moving.count = count < FORK_OPPONENT_MAX_LEGIONS ? count : FORK_OPPONENT_MAX_LEGIONS;
     memcpy(moving.ids, ids, moving.count * sizeof(int));
-    return count > 0 ? attack(0) : FORK_OPPONENT_NO_LEGIONS;
+    return count > 0 ? attack(0, raiding) : FORK_OPPONENT_NO_LEGIONS;
 }
 
 static void march_home(void)
@@ -153,6 +163,7 @@ static void arrive(void)
     }
     fork_opponent.phase = FORK_OPPONENT_HERE;
     fork_conquest_state_let_go();
+    fork_raid_state_let_go();
     fork_opponent_mind.n.rival_men = count_rival_men();
     fork_opponent.months_left = FORK_OPPONENT_STAY_MONTHS;
     char text[300];
@@ -167,11 +178,26 @@ static void leave(void)
 {
     fork_opponent.leaving = 1;
     fork_opponent.months_left = FORK_OPPONENT_LEAVE_MONTHS;
-    char text[300];
+    char text[700];
     snprintf(text, sizeof(text), "The governor of %s calls his soldiers back. %d of them are still standing, and "
         "they are leaving your city.", fork_opponent_city_name(), count_men());
     char title[120];
     snprintf(title, sizeof(title), "%s withdraws", fork_opponent_city_name());
+    if (fork_raid_is_raid()) {
+        for (int i = 0; i < fork_opponent.count; i++) {
+            fork_attack_clear_order(fork_opponent.legions[i].formation_id);
+        }
+    }
+    if (fork_raid_over() == FORK_RAID_LOADED) {
+        char goods[300];
+        fork_raid_goods_text(fork_raid.armies[FORK_RAID_OPPONENT].goods, goods, sizeof(goods));
+        snprintf(title, sizeof(title), "Your stores are robbed");
+        snprintf(text, sizeof(text), "For %d days the men of the governor of %s have held one of your warehouses. They have loaded "
+            "%s, and are leaving your city.", FORK_RAID_DAYS, fork_opponent_city_name(), goods);
+    } else if (fork_raid_over()) {
+        snprintf(text, sizeof(text), "The men of the governor of %s find nothing in your warehouses to carry off, and are leaving "
+            "your city.", fork_opponent_city_name());
+    }
     fork_expedition_post(title, text);
 }
 
@@ -242,6 +268,7 @@ static void battle_over(void)
     }
     fork_expedition_post("The attack is over", text);
     int fallen = fork_opponent_mind.n.rival_men - count_rival_men();
+    fork_raid_his_way_home(men);
     fork_opponent_event_add(FORK_OPPONENT_EVENT_BATTLE_AWAY, men * 3 > sent, sent - men, men,
         !men ? -1 : fallen > 0 ? fallen : 0); // nobody came home to tell
     march_home();
@@ -257,7 +284,7 @@ void fork_opponent_update(void)
         battle_over();
         return;
     }
-    if (!fork_opponent.leaving && fork_opponent_state_beaten() && !fork_conquest_holds()) {
+    if (!fork_opponent.leaving && (fork_raid_over() || (fork_opponent_state_beaten() && !fork_conquest_holds()))) {
         leave();
     }
     for (int i = 0; fork_opponent.leaving && i < fork_opponent.count; i++) {
@@ -317,6 +344,7 @@ static int take_back(void)
         fork_expedition_take_back(legion->his_formation_id, legion->men, legion->morale);
     }
     fork_expedition_take_back_rest();
+    fork_raid_unload(moving.goods, moving.lost);
     return 1;
 }
 
@@ -326,6 +354,7 @@ void fork_opponent_on_frame(void)
         return;
     }
     moving.state = fork_opponent;
+    memcpy(moving.goods, fork_raid.armies[FORK_RAID_OPPONENT].goods, sizeof(moving.goods));
     fork_opponent_ledger_cause("army home");
     int taken = fork_visit_quietly(0, take_back);
     if (taken == FORK_VISIT_BUSY) {
@@ -335,6 +364,7 @@ void fork_opponent_on_frame(void)
         log_error("Opponent: his city could not take back its legions", 0, 0);
     }
     if (!fork_visit_active()) {
+        fork_raid_came_home(FORK_RAID_OPPONENT, taken > 0 ? moving.lost : moving.goods);
         fork_opponent_state_reset();
     }
 }

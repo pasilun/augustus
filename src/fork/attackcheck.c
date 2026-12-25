@@ -24,6 +24,7 @@
 #include "fork/opponent_mind.h"
 #include "fork/opponent_trade.h"
 #include "fork/features.h"
+#include "fork/raid.h"
 #include "fork/simulate.h"
 #include "fork/spy.h"
 #include "fork/visit.h"
@@ -37,6 +38,7 @@
 #include "widget/city/city.h"
 #include "window/city.h"
 #include "building/building.h"
+#include "building/warehouse.h"
 #include "city/figures.h"
 #include "city/military.h"
 #include "game/time.h"
@@ -1288,6 +1290,11 @@ static void press_panel_button(void)
     press(screen_width() / 2 - 130, screen_height() - 36);
 }
 
+static void press_purpose(int raid) // in the list over the panel's button
+{
+    press(screen_width() / 2 - 385 + 50, screen_height() - 49 - (20 * 2 + 24) + 17 + 20 * raid);
+}
+
 static void screenshot(void)
 {
     mouse_set_position(5, 5);
@@ -1397,9 +1404,13 @@ static void check_panel(void)
     city_military_update_totals();
     screenshot();
     press_panel_button();
-    check("the button asks first", window_is(WINDOW_POPUP_DIALOG) && !fork_expedition.phase, men);
+    check("the button opens a list: attack or raid", window_is(WINDOW_SELECT_LIST) && !fork_expedition.phase, men);
+    screenshot();
+    press_purpose(getenv("FORK_ATTACKCHECK_PANEL")[0] == '2');
+    check("the choice asks first", window_is(WINDOW_POPUP_DIALOG) && !fork_expedition.phase, men);
     screenshot();
     press_ok();
+    check("they go for what was chosen", fork_raid.armies[FORK_RAID_PLAYER].raiding == (getenv("FORK_ATTACKCHECK_PANEL")[0] == '2'), 0);
     check("after yes they leave", fork_expedition.phase == FORK_EXPEDITION_OUT && window_is(WINDOW_EMPIRE), men);
     check("they no longer count as marked for Caesar", city_military_empire_service_legions() == 0, city_military_empire_service_legions());
     screenshot(); // on the march
@@ -1712,6 +1723,7 @@ static void check_loop(void)
     loop_stage("start", 0, 0);
     check("his city is selected by a click", select_city(id), id);
     press_panel_button();
+    press_purpose(0);
     press_ok();
     check("sent by clicks", fork_expedition.phase == FORK_EXPEDITION_OUT && sent > 0, sent);
     window_city_show();
@@ -2550,7 +2562,7 @@ static void check_mind(const char *settings)
     int months = atoi(settings), back = strchr(settings, ',') ? atoi(strchr(settings, ',') + 1) : 0;
     const char *third = strrchr(settings, ',');
     double wait = third && third != strchr(settings, ',') ? atof(third + 1) : 1.5;
-    int counts[5][2] = { { 0 } }, orders = 0, tells = 0, letters = city_message_count(), saved_events = 0, wrong_books = 0;
+    int counts[6][2] = { { 0 } }, orders = 0, tells = 0, letters = city_message_count(), saved_events = 0, wrong_books = 0;
     int limit = months, went_back = 0, last = fork_opponent_mind.n.answered, events = 0, twice = 0;
     static fork_opponent_mind_state then, before_same;
     static char memory[4000000], kept[4000000];
@@ -2611,14 +2623,14 @@ static void check_mind(const char *settings)
                 break; // his city was in use: next month
             }
             mind_look();
-            int price = move == FORK_OPPONENT_MOVE_ATTACK ? 0 : fork_opponent_mind.n.price;
-            static const char *causes[] = { "", "attack", "squeeze", "blockade", "spy" };
+            int price = move == FORK_OPPONENT_MOVE_ATTACK || move == FORK_OPPONENT_MOVE_RAID ? 0 : fork_opponent_mind.n.price;
+            static const char *causes[] = { "", "attack", "squeeze", "blockade", "spy", "raid" };
             char city[FILE_NAME_MAX];
             int paid = 0; // by the ledger: between two looks at his city the program may have played a month
             int written = fork_opponent_ledger_last(fork_visit_path(fork_opponent_city.file, city), causes[move], &paid);
             paid = fork_opponent_mind.n.done ? paid : 0;
             int right = (!fork_opponent_mind.n.done || (written && paid == price)) && (him.legions_away > away) ==
-                (fork_opponent_mind.n.done && move == FORK_OPPONENT_MOVE_ATTACK);
+                (fork_opponent_mind.n.done && (move == FORK_OPPONENT_MOVE_ATTACK || move == FORK_OPPONENT_MOVE_RAID));
             wrong_books += !right;
             orders++;
             twice += fork_opponent_mind.n.order == last;
@@ -2691,8 +2703,8 @@ static void check_mind(const char *settings)
             fork_opponent_city.kept = 0;
         }
     }
-    static const char *names[] = { "none", "attack", "squeeze", "blockade", "spy" };
-    for (int i = 1; i < 5; i++) {
+    static const char *names[] = { "none", "attack", "squeeze", "blockade", "spy", "raid" };
+    for (int i = 1; i < 6; i++) {
         printf("{\"kind\":\"%s\",\"done\":%d,\"refused\":%d}\n", names[i], counts[i][1], counts[i][0]);
     }
     mind_look();
@@ -3233,7 +3245,308 @@ static void conquest_his(const char *his_save, const char *mode)
         city_population());
 }
 
+// ---- raids on warehouses (11.6z o) ----
+
+static void stock_of(int store, int *goods) // of one warehouse, or of all with 0
+{
+    memset(goods, 0, RESOURCE_MAX * sizeof(int));
+    for (int i = 1; i < building_count(); i++) {
+        building *b = building_get(i);
+        for (int r = RESOURCE_MIN; b->type == BUILDING_WAREHOUSE && b->state == BUILDING_STATE_IN_USE && (!store || i == store) && r < RESOURCE_MAX; r++) {
+            goods[r] += building_warehouse_get_amount(b, r);
+        }
+    }
+}
+
+static int worth_of(const int *goods)
+{
+    int worth = 0;
+    for (int r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        worth += goods[r] * trade_price_base_sell(r);
+    }
+    return worth;
+}
+
+static int differ(const int *before, const int *after, const int *goods) // is after = before + goods?
+{
+    int wrong = 0;
+    for (int r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        wrong += before[r] + goods[r] != after[r];
+    }
+    return wrong;
+}
+
+static void print_raid_goods(const char *what, const int *goods)
+{
+    char text[300];
+    fork_raid_goods_text(goods, text, sizeof(text));
+    printf("{\"%s\":\"%s\",\"loads\":%d,\"worth\":%d}\n", what, text, fork_raid_state_sum(goods), worth_of(goods));
+}
+
+static void print_stores(void)
+{
+    for (int i = 1; i < building_count(); i++) {
+        const building *b = building_get(i);
+        int goods[RESOURCE_MAX], far = 999;
+        stock_of(i, goods);
+        if (b->type != BUILDING_WAREHOUSE || !fork_raid_state_sum(goods)) {
+            continue;
+        }
+        for (int j = 1; j < formation_count(); j++) {
+            const formation *m = formation_get(j);
+            int distance = m->in_use && m->is_legion ? calc_maximum_distance(b->x, b->y, m->x, m->y) : far;
+            far = distance < far ? distance : far;
+        }
+        printf("{\"store\":%d,\"loads\":%d,\"worth\":%d,\"tiles_to_fort\":%d}\n", i, fork_raid_state_sum(goods), worth_of(goods), far);
+    }
+}
+
+static int answered; // days on which legions were out of their forts while raiders were at the store
+
+static void print_raid_day(void)
+{
+    static int last = -1;
+    int day = game_time_total_months() * 16 + game_time_day(), men = 0, x = 0, y = 0;
+    if (day == last) {
+        return;
+    }
+    last = day;
+    int near = fork_raid_at_store(&men, &x, &y), out = 0;
+    static char text[3000];
+    size_t used = 0;
+    *text = 0;
+    for (int i = 1; i < formation_count() && used < sizeof(text) - 100; i++) {
+        const formation *m = formation_get(i);
+        if (m->in_use && m->num_figures > 0 && (fork_attack_get_kind(i) || (m->is_legion && !m->in_distant_battle))) {
+            used += snprintf(text + used, sizeof(text) - used, " %s%d:%dm(%d,%d)>(%d,%d)%s", m->is_legion ? "D" : "a", i, m->num_figures, m->x_home,
+                m->y_home, m->is_legion ? m->standard_x : m->destination_x, m->is_legion ? m->standard_y : m->destination_y, m->is_legion && m->is_at_fort ? "fort" : "");
+            out += m->is_legion && !m->is_at_fort;
+        }
+    }
+    answered += near && out;
+    if (getenv("FORK_ATTACKCHECK_TRACE")) {
+        printf("{\"day\":%d,\"store\":%d,\"held\":%d,\"near\":%d,\"who\":\"%s\"}\n", day % 1600, fork_raid.store, fork_raid_state_days(fork_raid.store), near ? men : 0, text);
+    }
+}
+
+// one tick of a raid by the rule; route 1: the first month to the nearest fort, 2: to the middle. Compares the store as it loads
+static void raid_tick(int tick, int route, int side, int *took)
+{
+    int before[RESOURCE_MAX], after[RESOURCE_MAX], store = fork_raid.store;
+    if (tick % 50 == 0 && side == FORK_RAID_PLAYER) {
+        fork_conquest_lead(); // as in a duel
+    }
+    if (route && tick >= 100 && tick < 800 && tick % 5 == 0) {
+        order_all(route == 1);
+    }
+    stock_of(store, before);
+    int over = fork_raid.over;
+    fork_background_tick();
+    window_city_show();
+    follow_battle(tick);
+    print_raid_day();
+    if (!over && fork_raid.over == FORK_RAID_LOADED) {
+        stock_of(store, after);
+        memcpy(took, fork_raid.armies[side].goods, RESOURCE_MAX * sizeof(int));
+        print_raid_goods("loaded", took);
+        printf("{\"left_in_it\":%d,\"tick\":%d}\n", fork_raid_state_sum(after), tick);
+        check("the goods missing in the store are those carried off", store && !differ(after, before, took), fork_raid_state_sum(took));
+    }
+}
+
+static int his_stock[RESOURCE_MAX];
+static int read_his_stock(void)
+{
+    stock_of(0, his_stock);
+    return 0;
+}
+
+static void raid_letters(void)
+{
+    for (int i = 0; i < city_message_count(); i++) {
+        const city_message *m = city_message_get(i);
+        custom_message_t *c = m->message_type == MESSAGE_CUSTOM_MESSAGE ? custom_messages_get(m->param1) : 0;
+        if (c) {
+            printf("{\"letter\":\"%s\",\"text\":\"%s\"}\n", (const char *) custom_messages_get_title(c), (const char *) custom_messages_get_text(c));
+        }
+    }
+}
+
+static void raid_result(const char *side, int route, int came, int left, int months, const int *took)
+{
+    printf("{\"raid\":{\"side\":\"%s\",\"route\":%d,\"came\":%d,\"raiders_lost\":%d,\"defenders_lost\":%d,\"months\":%d,\"loads\":%d,\"worth\":%d,"
+        "\"days_answered\":%d,\"end\":%d}}\n", side, route, came, came - left, battle_data.defenders_lost, months, fork_raid_state_sum(took), worth_of(took), answered,
+        fork_raid.over);
+}
+
+// the player's 48 raid his city, with so many of his men at home, and come home
+static void raid_ours(int route, int defenders)
+{
+    fill_forts();
+    int marked = 0, took[RESOURCE_MAX] = { 0 }, lost[RESOURCE_MAX] = { 0 };
+    for (int i = 1; i < formation_count(); i++) {
+        formation *m = formation_get(i);
+        m->empire_service = m->in_use && m->is_legion && marked++ < 3;
+    }
+    live_frame();
+    int sent = fork_expedition_start_raid(0);
+    check("48 men set out to raid", sent == 48, sent);
+    game_file_write_saved_game("raid.svx");
+    game_file_load_saved_game("raid.svx");
+    window_city_show();
+    check("a saved game knows what they are sent for", fork_raid.armies[FORK_RAID_PLAYER].raiding, 0);
+    for (int tick = 0; tick < 4 * 800 && !fork_visit_active(); tick++) {
+        fork_background_tick();
+        live_frame();
+    }
+    int came = fork_visit_soldiers(), start = game_time_total_months();
+    check("they are in his city", fork_visit_active() && fork_raid_is_raid(), came);
+    garrison(defenders);
+    city_god_spirit_of_mars_mark_used();
+    print_stores();
+    for (int tick = 0; !fork_raid_over() && fork_visit_soldiers() * 3 > came && game_time_total_months() - start < 4; tick++) {
+        raid_tick(tick, route, FORK_RAID_PLAYER, took);
+    }
+    int left = fork_visit_soldiers();
+    raid_result("ours", route, came, left, game_time_total_months() - start, took);
+    fork_visit_home();
+    window_city_show();
+    int carried[RESOURCE_MAX];
+    memcpy(carried, fork_raid.armies[FORK_RAID_PLAYER].goods, sizeof(carried));
+    check("what they carry home is what they took, as far as the men can", fork_raid_state_sum(carried) <= fork_raid_state_sum(took) &&
+        (left < came / 2 || fork_raid_state_sum(carried) == fork_raid_state_sum(took)), fork_raid_state_sum(carried));
+    print_raid_goods("on the way", carried);
+    int before[RESOURCE_MAX] = { 0 }, after[RESOURCE_MAX];
+    for (int tick = 0; tick < 5 * 800 && fork_expedition.phase; tick++) {
+        stock_of(0, before);
+        fork_background_tick();
+        live_frame();
+    }
+    stock_of(0, after);
+    const fork_raid_army *army = &fork_raid.armies[FORK_RAID_PLAYER];
+    int arrived[RESOURCE_MAX];
+    for (int r = 0; r < RESOURCE_MAX; r++) {
+        arrived[r] = after[r] - before[r];
+        lost[r] = carried[r] - arrived[r];
+    }
+    print_raid_goods("stored", arrived);
+    print_raid_goods("no room", lost);
+    check("home: stored and lost for room are what they carried", army->home == fork_raid_state_sum(carried) &&
+        army->stored == fork_raid_state_sum(arrived), army->home - army->stored);
+    raid_letters();
+    char *view = fork_opponent_mind_view_text();
+    printf("{\"his_view\":%.1500s}\n", strstr(view, "\"events\"") ? strstr(view, "\"events\"") - 0 : view);
+    check("he hears of it", !fork_raid_state_sum(took) || strstr(view, "\"raided\"") != 0, 0);
+    free(view);
+}
+
+// his 48 raid the player's city, where 96 are at home and nobody commands them (or no answer), and come home
+static void raid_his(const char *his_save, int route, int answer)
+{
+    int took[RESOURCE_MAX] = { 0 }, carried[RESOURCE_MAX] = { 0 };
+    game_file_write_saved_game("raid-own.svx");
+    game_file_load_saved_game(his_save);
+    fill_forts();
+    fork_background_tick();
+    game_file_write_saved_game("his-filled.svx");
+    game_file_load_saved_game("raid-own.svx");
+    window_city_show();
+    fill_forts();
+    city_god_spirit_of_mars_mark_used();
+    fork_defence_set_everywhere(answer);
+    int sent = fork_opponent_raid("his-filled.svx", 3);
+    check("he sends 48 to raid", sent == 48 && fork_raid.armies[FORK_RAID_OPPONENT].raiding, sent);
+    int start = 0, saved = 0, left = 0;
+    for (int tick = 0; tick < 4 * 800 && fork_opponent.phase == FORK_OPPONENT_OUT; tick++) {
+        fork_background_tick();
+        window_city_show();
+    }
+    check("they are here", fork_opponent.phase == FORK_OPPONENT_HERE, fork_opponent.phase);
+    garrison(96);
+    print_stores();
+    start = game_time_total_months();
+    for (int tick = 0; fork_opponent.phase == FORK_OPPONENT_HERE; tick++) {
+        raid_tick(tick, route, FORK_RAID_OPPONENT, took);
+        if (!saved && fork_raid_state_days(fork_raid.store) == 4) {
+            saved = 1;
+            game_file_write_saved_game("raid.svx");
+            game_file_load_saved_game("raid.svx");
+            window_city_show();
+            check("saved and loaded in the middle of the count", fork_raid_state_days(fork_raid.store) == 4 && fork_raid_is_raid(), 4);
+        }
+    }
+    for (int i = 0; i < fork_opponent.count; i++) {
+        left += fork_opponent.legions[i].men;
+    }
+    raid_result("his", route, sent, left, game_time_total_months() - start, took);
+    memcpy(carried, fork_raid.armies[FORK_RAID_OPPONENT].goods, sizeof(carried));
+    print_raid_goods("on the way", carried);
+    for (int tick = 0; tick < 5 * 800 && fork_opponent.phase == FORK_OPPONENT_HOMEWARD; tick++) {
+        fork_background_tick();
+        window_city_show();
+    }
+    int before[RESOURCE_MAX], arrived[RESOURCE_MAX];
+    fork_visit_quietly(0, read_his_stock);
+    memcpy(before, his_stock, sizeof(before));
+    window_city_show();
+    fork_opponent_on_frame();
+    fork_visit_quietly(0, read_his_stock);
+    for (int r = 0; r < RESOURCE_MAX; r++) {
+        arrived[r] = his_stock[r] - before[r];
+    }
+    const fork_raid_army *army = &fork_raid.armies[FORK_RAID_OPPONENT];
+    print_raid_goods("stored", arrived);
+    check("home: stored and lost for room are what they carried", !fork_opponent.phase && army->home == fork_raid_state_sum(carried) &&
+        army->stored == fork_raid_state_sum(arrived), army->home - army->stored);
+    raid_letters();
+    char *view = fork_opponent_mind_view_text();
+    printf("{\"his_view\":%.1500s}\n", strstr(view, "\"events\"") ? strstr(view, "\"events\"") : view);
+    free(view);
+}
+
+// a battle the player commands himself, sent to attack: a warehouse his men hold is robbed all the same
+static void raid_by_hand(const char *his_save)
+{
+    fork_raid_state_send(FORK_RAID_PLAYER, 0);
+    check("the soldiers came", go(his_save, 48) == 48 && !fork_raid_is_raid(), fork_visit_soldiers());
+    garrison(0);
+    int best = 0, most = 0, goods[RESOURCE_MAX], before[RESOURCE_MAX] = { 0 }, after[RESOURCE_MAX];
+    for (int i = 1; i < building_count(); i++) {
+        stock_of(i, goods);
+        if (worth_of(goods) > most) {
+            most = worth_of(goods);
+            best = i;
+        }
+    }
+    int letters = city_message_count(), offset = building_warehouse_get_main_grid_offset(building_get(best));
+    for (int tick = 0; tick < 3200 && !fork_raid.armies[FORK_RAID_PLAYER].taken; tick++) {
+        int x = 0, y = 0;
+        for (int i = 1; tick % 50 == 0 && i < formation_count(); i++) {
+            if (fork_attack_get_kind(i)) {
+                fork_conquest_order_near(i, map_grid_offset_to_x(offset), map_grid_offset_to_y(offset), 3, &x, &y);
+            }
+        }
+        stock_of(0, before);
+        fork_background_tick();
+        window_city_show();
+    }
+    stock_of(0, after); // of all his warehouses: more than one may be in reach
+    memcpy(goods, fork_raid.armies[FORK_RAID_PLAYER].goods, sizeof(goods));
+    print_raid_goods("loaded", goods);
+    for (int r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        if (before[r] - after[r] != goods[r]) {
+            printf("{\"differs\":%d,\"before\":%d,\"after\":%d,\"carried\":%d}\n", r, before[r], after[r], goods[r]);
+        }
+    }
+    check("held for 8 days and robbed, the goods missing are those they carry", fork_raid_state_sum(goods) > 0 && !differ(after, before, goods),
+        fork_raid_state_sum(goods));
+    check("a letter says so and they are not sent home", city_message_count() > letters && !fork_raid_over(), city_message_count() - letters);
+    raid_letters();
+    fork_visit_home();
+}
+
 // FORK_ATTACKCHECK_CONQUEST=goods | ours,<route>,<defenders or -1> | his,<4 digits, see conquest_his> | battle,<attackers>,<defenders or -1>,<route> (11.6z l)
+// raidhand | raidours,<route>,<his men at home> | raidhis,<route>,<1: the player's legions answer> (11.6z o)
 static void check_conquest(const char *his_save, const char *mode)
 {
     int attackers = 48, defenders = -1, route = 0;
@@ -3244,6 +3557,12 @@ static void check_conquest(const char *his_save, const char *mode)
         conquest_ours(route, defenders);
     } else if (!strncmp(mode, "his,", 4) && strlen(mode) == 8) {
         conquest_his(his_save, mode + 4);
+    } else if (!strcmp(mode, "raidhand")) {
+        raid_by_hand(his_save);
+    } else if (sscanf(mode, "raidours,%d,%d", &route, &defenders) == 2) { // <route>,<his men at home>
+        raid_ours(route, defenders);
+    } else if (sscanf(mode, "raidhis,%d,%d", &route, &defenders) == 2) { // <route>,<the legions at home answer>
+        raid_his(his_save, route, defenders);
     } else if (sscanf(mode, "battle,%d,%d,%d", &attackers, &defenders, &route) == 3) {
         conquest_battle(his_save, attackers, defenders, route);
     }

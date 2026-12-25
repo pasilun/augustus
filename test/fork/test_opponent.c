@@ -7,6 +7,7 @@
 #include "fork/opponent_lock.h"
 #include "fork/conquest_state.h"
 #include "fork/opponent_state.h"
+#include "fork/raid_state.h"
 #include "fork/save_ext.h"
 
 #include <signal.h>
@@ -106,6 +107,60 @@ static void test_trade(void)
     fork_save_ext_read(fp);
     fclose(fp);
     CHECK(!fork_player_trade.move.kind && !fork_trade_marked.kind);
+}
+
+static void test_raid(void)
+{
+    fork_raid_state_register();
+    // the count: eight days with eight men, not one after the other, but nobody there starts it anew
+    CHECK(fork_raid_state_day(5, 7) == 0 && !fork_raid.hold_count);
+    CHECK(fork_raid_state_day(5, 8) == 1 && fork_raid_state_day(5, 8) == 0 && fork_raid_state_day(5, 3) == 0);
+    CHECK(fork_raid_state_days(5) == 2 && fork_raid_state_day(9, 20) == 1);
+    CHECK(fork_raid_state_day(5, 0) == 0 && !fork_raid_state_days(5) && fork_raid_state_days(9) == 1);
+    for (int day = 2; day < FORK_RAID_DAYS; day++) {
+        CHECK(fork_raid_state_day(9, 8) == 0 && fork_raid_state_days(9) == day);
+    }
+
+    // loads
+    CHECK(fork_raid_state_loads(17, 40, 0) == 8 && fork_raid_state_loads(40, 40, 15) == 5 && fork_raid_state_loads(9, 9, 9) == 0);
+    int there[RESOURCE_MAX] = { 0 }, prices[RESOURCE_MAX] = { 0 }, picked[RESOURCE_MAX];
+    there[RESOURCE_WHEAT] = 20;
+    there[RESOURCE_WINE] = 5;
+    there[RESOURCE_OIL] = 4;
+    prices[RESOURCE_WHEAT] = 22;
+    prices[RESOURCE_WINE] = 160;
+    prices[RESOURCE_OIL] = 140;
+    CHECK(fork_raid_state_pick(there, prices, 8, picked) == 8 && picked[RESOURCE_WINE] == 5 && picked[RESOURCE_OIL] == 3 && !picked[RESOURCE_WHEAT]);
+    CHECK(fork_raid_state_pick(there, prices, 100, picked) == 29 && fork_raid_state_sum(picked) == 29);
+    CHECK(fork_raid_state_pick(there, prices, 0, picked) == 0);
+    fork_raid_state_keep(there, prices, 13);
+    CHECK(there[RESOURCE_WINE] == 5 && there[RESOURCE_OIL] == 1 && !there[RESOURCE_WHEAT]);
+    fork_raid_state_keep(there, prices, 0);
+    CHECK(!fork_raid_state_sum(there));
+
+    // the section keeps everything
+    fork_raid_state_send(FORK_RAID_OPPONENT, 1);
+    fork_raid.armies[FORK_RAID_OPPONENT].goods[RESOURCE_WINE] = 7;
+    fork_raid.armies[FORK_RAID_PLAYER].taken = 30;
+    fork_raid.store = 9;
+    fork_raid.told = 9;
+    fork_raid_state before = fork_raid;
+    uint8_t *bytes;
+    size_t length;
+    CHECK(fork_save_ext_capture(&bytes, &length));
+    fork_save_ext_reset_all();
+    CHECK(!fork_raid.store && !fork_raid.armies[FORK_RAID_OPPONENT].raiding);
+    fork_save_ext_restore(bytes, length);
+    free(bytes);
+    CHECK(fork_raid.hold_count == 1 && memcmp(before.armies, fork_raid.armies, sizeof(before.armies)) == 0 && fork_raid.store == 9 && fork_raid.told == 9);
+    CHECK(fork_raid_state_day(9, 8) == 2 && !fork_raid.hold_count);
+
+    // a save from before the section: armies on the way are sent to attack and carry nothing
+    fork_raid_state_send(FORK_RAID_PLAYER, 1);
+    FILE *fp = tmpfile();
+    fork_save_ext_read(fp);
+    fclose(fp);
+    CHECK(!fork_raid.armies[FORK_RAID_PLAYER].raiding && !fork_raid_state_sum(fork_raid.armies[FORK_RAID_OPPONENT].goods));
 }
 
 static void test_conquest(void)
@@ -403,6 +458,7 @@ void test_opponent(void)
     test_trade();
     test_spy();
     test_conquest();
+    test_raid();
     fork_opponent_state_reset();
     fork_save_ext_unregister_all();
 }

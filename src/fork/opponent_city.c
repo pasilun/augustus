@@ -457,10 +457,16 @@ static void spy_click(const generic_button *button)
     window_popup_dialog_show_confirmation(string_from_ascii("Send a spy?"), string_from_ascii(text), 0, confirm_spy);
 }
 
+static int raiding; // chosen in the list
+
 static void confirm_send(int accepted, int checked)
 {
     if (accepted) {
-        fork_expedition_start(0);
+        if (raiding) {
+            fork_expedition_start_raid(0);
+        } else {
+            fork_expedition_start(0);
+        }
         city_military_update_totals(); // they don't count for Caesar any more
     }
 }
@@ -472,6 +478,17 @@ static void confirm_home(int accepted, int checked)
     }
 }
 
+static void purpose_chosen(int index)
+{
+    static char text[200]; // the window keeps the pointer
+    int men = fork_expedition_marked_soldiers();
+    raiding = index;
+    snprintf(text, sizeof(text), "%d %s against your rival's %s. The march takes %d months each way.", men,
+        plural(men, "soldier marches", "soldiers march"), raiding ? "warehouses" : "city", FORK_EXPEDITION_MARCH_MONTHS);
+    window_popup_dialog_show_confirmation(string_from_ascii(raiding ? "Raid his stores?" : "Attack his city?"),
+        string_from_ascii(text), 0, confirm_send);
+}
+
 static void button_click(const generic_button *button)
 {
     static char text[200]; // the window keeps the pointer
@@ -481,10 +498,9 @@ static void button_click(const generic_button *button)
         window_popup_dialog_show_confirmation(string_from_ascii("Call your men home?"), string_from_ascii(text), 0,
             confirm_home);
     } else {
-        int men = fork_expedition_marked_soldiers();
-        snprintf(text, sizeof(text), "%d %s against your rival's city. The march takes %d months each way.", men,
-            plural(men, "soldier marches", "soldiers march"), FORK_EXPEDITION_MARCH_MONTHS);
-        window_popup_dialog_show_confirmation(string_from_ascii("Send your legions?"), string_from_ascii(text), 0,
-            confirm_send);
+        static const uint8_t *items[2];
+        items[0] = string_from_ascii("Attack his city");
+        items[1] = string_from_ascii("Raid his stores");
+        window_select_list_show_text(trade_list.x, trade_list.y, button, items, 2, purpose_chosen);
     }
 }

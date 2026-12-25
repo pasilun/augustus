@@ -3905,3 +3905,27 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
 - **Off:** Valentia, 2 years on the autopilot: history, decisions and actions byte-identical to the build before; 774 unit checks and `bench.py unit --force` pass.
 - **Run:** (c) 49, (h) 39 and 5, (i) 14 and k4's 16 checks to the end, none wrong; (g) and (j) had no failed line when stopped for time. Two fake duels of 12 years without attacks side by side, no crash; with an attack the city was taken after 8 months, end and summary right. The pause at the third unanswered question, `--again` from month 6, no month missing or twice. The real model, 3 months, Opus as the player and Sonnet 5.6 as the opponent: $0.22, 6 questions, all legal, two spies.
 - **Not checked:** (g) and (j) to the end, a real usage limit, the real model in or before an attack with the goal, a city of his with a senate, his army on its way when his city falls, ASan, macOS, play by hand.
+
+### 11.6z o Raids on warehouses, both sides (25 December)
+
+- **What:** an army goes to attack or to raid (`raid_state.c`, section `RAID` version 1; a save without it loads as attack). Raiders pick the warehouse with the highest (worth they can carry + 1) x (tiles to the nearest fort, at most 40, + 1), and choose again if it falls or is emptied. 8 men there for 8 days load one load for every two men, dearest first, and go home. What finds no room at home is lost and named in the letter.
+- **"There" is within 6 tiles.** With 3, a group of 16 often found no open ground near enough, and three groups never did.
+- **Attackers walk through the warehouse they raid** instead of breaking it (by hand: any warehouse). Before this, the target kept changing as raiders reached it and no raid took anything.
+- **Answer** (`defence.c`): when nobody commands the legions, the fit ones march once raiders are within 12 tiles, if they are at least as many. Until then they stay at their forts: the usual line towards the middle of the city is not formed against raiders, since it stood in their way.
+- **Moves:** "raid" beside "attack" for both models; for the player a list in the window on the empire map; `raid <ids>` in duel.py, `--fake-order raid,raid` for fake minds.
+- **Hook:** `figure/movement.c`, `advance_route_tile()`: `fork_raid_spares()`.
+- **Raids of 48, one run per case** (`FORK_ATTACKCHECK_CONQUEST=raidours,<route>,<men at home>`, `raidhis,<route>,<answer>`):
+
+| Case | Raiders lost | Defenders lost | Loads | Worth, Dn |
+| --- | --- | --- | --- | --- |
+| his city, 96 at home, route 0 | 0 | 0 | 11 | 1,525 |
+| his city, 96 at home, route 1 | 1 | 0 | 14 | 1,900 |
+| player's city, answer on, route 0 | 31 | 13 | 6 | 1,200 |
+| player's city, answer on, route 1 | 34 | 7 | 0 | 0 |
+| player's city, no answer, route 0 | 0 | 0 | 16 | 3,200 |
+| player's city, no answer, route 1 | 1 | 0 | 5 | 1,000 |
+
+- **Checked:** where goods were taken, goods missing = goods carried = goods stored; 96 against 48 still takes the city, both routes; Valentia, 2 years with the setting off, byte-identical; `bench.py unit --force`; a fake duel of 25 months with two raids a side (player 15 loads taken and 15 stored, opponent 15 taken, 13 home and stored; his load fell from 8 to 6 between loading and leaving, when men fell). `adds_up` on a raid line only tests that no more comes home than was taken.
+- **Fails:** `raidhand` (a battle commanded by hand): 9 loads of stone carried, 8 missing in his warehouses. A delivery in the same tick would explain it; not shown.
+- **Fails before this change too:** the loop check ("called home by clicks" and the save on the way), and the panel check with `opponent_attack_after_months` 10 (he comes after 9). With the default setting the panel check passes, for attack and for raid.
+- **Not checked:** that a letter names loads lost with fallen men; goods lost for lack of room in a battle check; pictures of the new list; ASan; macOS; the real models; play by hand.

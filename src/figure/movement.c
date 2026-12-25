@@ -7,6 +7,7 @@
 #include "core/config.h"
 #include "figure/combat.h"
 #include "figure/route.h"
+#include "fork/raid.h"
 #include "figure/service.h"
 #include "game/time.h"
 #include "map/bridge.h"
@@ -239,7 +240,7 @@ static void advance_route_tile(figure *f, int roaming_enabled)
                     max_damage = GATEHOUSE_HP;
                     break;
             }
-            if (cause_damage) {
+            if (cause_damage && !fork_raid_spares(b)) { // fork: 11.6z o, they want what is in it
                 f->attack_direction = f->direction;
                 f->direction = DIR_FIGURE_ATTACK;
                 if (!(game_time_tick() & 3)) {

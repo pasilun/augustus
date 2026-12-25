@@ -20,4 +20,7 @@ int fork_defence_is_fit(const formation *m);
 /** The middle of the inhabited houses. @return how many there are, 0 for none */
 int fork_defence_middle_of_city(int *x, int *y);
 
+/** For checks: his attack on the player's city is answered as in a duel, when nobody commands */
+void fork_defence_set_everywhere(int on);
+
 #endif // FORK_DEFENCE_H

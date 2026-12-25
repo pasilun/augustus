@@ -9,8 +9,10 @@
 #include "figure/route.h"
 #include "fork/conquest.h"
 #include "fork/duel.h"
+#include "fork/features.h"
 #include "fork/expedition_state.h"
 #include "fork/opponent_state.h"
+#include "fork/raid.h"
 #include "game/time.h"
 #include "graphics/window.h"
 #include "map/figure.h"
@@ -99,7 +101,7 @@ int fork_expedition_marked_soldiers(void)
     return men;
 }
 
-int fork_expedition_start(const char *his_save)
+static int start(const char *his_save, int raiding)
 {
     if (fork_expedition.phase || fork_visit_active() || fork_conquest_over() || (his_save && strlen(his_save) >= FORK_EXPEDITION_PATH)) {
         return 0;
@@ -118,15 +120,27 @@ int fork_expedition_start(const char *his_save)
     if (his_save) {
         snprintf(fork_expedition.his_save, FORK_EXPEDITION_PATH, "%s", his_save);
     }
+    fork_raid_state_send(FORK_RAID_PLAYER, raiding);
     fork_expedition.phase = FORK_EXPEDITION_OUT;
     fork_expedition.months_left = FORK_EXPEDITION_MARCH_MONTHS;
     char text[300];
-    snprintf(text, sizeof(text), "%d of your soldiers have left their forts and march on your rival's city. They "
-        "will stand before it in %d months. Until they return, your own city must do without them.", sent,
+    snprintf(text, sizeof(text), "%d of your soldiers have left their forts and march on your rival's %s. They "
+        "will stand before his city in %d months. Until they return, your own city must do without them.", sent,
+        raiding ? "warehouses" : "city",
         FORK_EXPEDITION_MARCH_MONTHS);
     fork_expedition_post("Your legions march", text);
     fork_opponent_event_add(FORK_OPPONENT_EVENT_ARMY_SEEN, sent, 0, 0, 0);
     return sent;
+}
+
+int fork_expedition_start(const char *his_save)
+{
+    return start(his_save, 0);
+}
+
+int fork_expedition_start_raid(const char *his_save)
+{
+    return fork_features.opponent ? start(his_save, 1) : 0;
 }
 
 static void march_home(void)
@@ -151,9 +165,24 @@ static void come_home(void)
         }
     }
     fork_expedition_state_reset();
-    char text[200];
+    int lost[RESOURCE_MAX];
+    const fork_raid_army *army = &fork_raid.armies[FORK_RAID_PLAYER];
+    int loads = fork_raid_state_sum(army->goods);
+    char goods[300], text[1000];
+    fork_raid_goods_text(army->goods, goods, sizeof(goods));
+    fork_raid_unload(army->goods, lost);
+    fork_raid_came_home(FORK_RAID_PLAYER, lost);
     snprintf(text, sizeof(text), "Of the %d soldiers you sent against your rival's city, %d have come home and are on "
         "their way to their forts.", sent, men);
+    if (loads) {
+        size_t length = strlen(text);
+        snprintf(text + length, sizeof(text) - length, " They have brought %s from your rival's warehouses.", goods);
+        if (fork_raid_state_sum(lost)) {
+            fork_raid_goods_text(lost, goods, sizeof(goods));
+            length = strlen(text);
+            snprintf(text + length, sizeof(text) - length, " Your own have no room for %s: that is lost.", goods);
+        }
+    }
     fork_expedition_post("Your legions return", text);
 }
 
@@ -300,10 +329,17 @@ void fork_expedition_on_battle_over(const fork_visit_group *groups, int count)
     }
     formation_calculate_figures();
     int men = count_men();
-    char text[300];
+    const fork_raid_army *army = &fork_raid.armies[FORK_RAID_PLAYER];
+    char text[700];
     if (men > 0) {
         snprintf(text, sizeof(text), "The battle in your rival's city is over. %d of your soldiers fell, and %d march "
             "home. Expect them in %d months.", arrived - men, men, FORK_EXPEDITION_MARCH_MONTHS);
+        if (army->raiding || fork_raid_state_sum(army->goods)) {
+            char goods[300];
+            size_t length = strlen(text);
+            fork_raid_goods_text(army->goods, goods, sizeof(goods));
+            snprintf(text + length, sizeof(text) - length, " From his warehouses they carry %s.", goods);
+        }
     } else {
         snprintf(text, sizeof(text), "All %d soldiers you sent against your rival's city have fallen. Their forts stand "
             "empty.", arrived);

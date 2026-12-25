@@ -21,6 +21,7 @@
 #include "fork/opponent_mind.h"
 #include "fork/opponent_state.h"
 #include "fork/opponent_trade.h"
+#include "fork/raid.h"
 #include "fork/simulate.h"
 #include "fork/spy.h"
 #include "fork/visit.h"
@@ -77,7 +78,7 @@ static int fight(void)
     int month = game_time_total_months();
     while (fork_visit_active() && game_time_total_months() == month) {
         int men = fork_visit_soldiers();
-        if (fork_conquest_won() || (!fork_conquest_holds() &&
+        if (fork_conquest_won() || fork_raid_over() || (!fork_conquest_holds() &&
             (men * 3 <= battle.came || game_time_total_months() - battle.month >= BATTLE_MONTHS))) {
             fork_visit_home();
             break;
@@ -193,6 +194,20 @@ static void add_his(cJSON *root)
     cJSON_AddNumberToObject(his, "trade", fork_opponent_trade.kind);
 }
 
+// loads in all raids up to now, for the duel's own books
+static void add_raids(cJSON *root)
+{
+    cJSON *raids = cJSON_AddObjectToObject(root, "raids");
+    for (int side = 0; side < FORK_RAID_SIDES; side++) {
+        const fork_raid_army *army = &fork_raid.armies[side];
+        cJSON *json = cJSON_AddObjectToObject(raids, side == FORK_RAID_PLAYER ? "player" : "opponent");
+        cJSON_AddNumberToObject(json, "taken", army->taken);
+        cJSON_AddNumberToObject(json, "carried", fork_raid_state_sum(army->goods));
+        cJSON_AddNumberToObject(json, "home", army->home);
+        cJSON_AddNumberToObject(json, "stored", army->stored);
+    }
+}
+
 static void report(char *out, size_t size, int result)
 {
     int men = 0, sent = 0;
@@ -225,6 +240,7 @@ static void report(char *out, size_t size, int result)
         add_legions(root);
         add_letters(root);
         add_his(root);
+        add_raids(root);
     }
     char *json = cJSON_PrintUnformatted(root);
     snprintf(out, size, "%s\n", json ? json : "{}");
@@ -233,7 +249,7 @@ static void report(char *out, size_t size, int result)
 }
 
 // the marks at the military advisor are set for this order and then put back, as Caesar's requests go by them too
-static int send(const char *ids)
+static int send(const char *ids, int raiding)
 {
     int marked[1000] = { 0 }, asked = 0, count = formation_count() < 1000 ? formation_count() : 1000;
     if (fork_expedition.phase) {
@@ -253,7 +269,7 @@ static int send(const char *ids)
             asked++;
         }
     }
-    int sent = asked ? fork_expedition_start(0) : 0;
+    int sent = !asked ? 0 : raiding ? fork_expedition_start_raid(0) : fork_expedition_start(0);
     for (int i = 1; i < count; i++) {
         formation_get(i)->empire_service = marked[i];
     }
@@ -286,7 +302,9 @@ void fork_duel_tool(const char *arg, char *out, size_t size)
         result = fork_player_trade_order(strcmp(kind, "squeeze") ? FORK_OPPONENT_TRADE_BLOCKADE : FORK_OPPONENT_TRADE_SQUEEZE,
             route, resource);
     } else if (!strncmp(arg, "send ", 5)) {
-        result = send(arg + 5);
+        result = send(arg + 5, 0);
+    } else if (!strncmp(arg, "raid ", 5)) {
+        result = send(arg + 5, 1);
     }
     if (!fork_visit_active()) {
         battle.came = 0;

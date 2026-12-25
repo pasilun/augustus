@@ -16,6 +16,9 @@
  */
 int fork_expedition_start(const char *his_save);
 
+/** The same for a raid on his warehouses (raid.h) */
+int fork_expedition_start_raid(const char *his_save);
+
 /** @return the number of soldiers fork_expedition_start would send */
 int fork_expedition_marked_soldiers(void);
 

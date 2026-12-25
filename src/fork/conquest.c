@@ -15,6 +15,7 @@
 #include "fork/opponent.h"
 #include "fork/opponent_city.h"
 #include "fork/opponent_state.h"
+#include "fork/raid.h"
 #include "fork/visit.h"
 #include "game/time.h"
 #include "map/grid.h"
@@ -36,10 +37,10 @@ static int led; // his groups have orders from here
 
 static int is_fighting(void) // is there an attack that may take the open city?
 {
-    return fork_visit_active() || (fork_opponent.phase == FORK_OPPONENT_HERE && !fork_opponent.leaving);
+    return !fork_raid_is_raid() && (fork_visit_active() || (fork_opponent.phase == FORK_OPPONENT_HERE && !fork_opponent.leaving));
 }
 
-static int is_attacker(const figure *f)
+int fork_conquest_is_attacker(const figure *f)
 {
     return f->state == FIGURE_STATE_ALIVE && !figure_is_dead(f) && !f->is_ghost && (fork_visit_active() ?
         f->type == FIGURE_ENEMY_CAESAR_LEGIONARY && fork_attack_get_kind(f->formation_id) : fork_opponent_is_his(f));
@@ -92,40 +93,56 @@ static int count_there(void)
     int men = 0;
     for (unsigned int i = 1; fork_conquest.place && i < figure_count(); i++) {
         const figure *f = figure_get(i);
-        men += is_attacker(f) && fork_conquest_state_distance(f->x, f->y) <= NEAR;
+        men += fork_conquest_is_attacker(f) && fork_conquest_state_distance(f->x, f->y) <= NEAR;
     }
     return men;
 }
 
-static int has_order_there(int formation_id)
+int fork_conquest_tiles_between(int x, int y, int place_x, int place_y, int size)
 {
-    int x, y;
-    return fork_attack_get_order(formation_id, &x, &y) && fork_conquest_state_distance(x, y) <= NEAR;
+    int dx = x < place_x ? place_x - x : x >= place_x + size ? x - (place_x + size - 1) : 0;
+    int dy = y < place_y ? place_y - y : y >= place_y + size ? y - (place_y + size - 1) : 0;
+    return dx > dy ? dx : dy;
 }
 
-static void order_there(int formation_id, int *x, int *y)
+int fork_conquest_order_near(int formation_id, int place_x, int place_y, int size, int *x, int *y)
 {
-    if (has_order_there(formation_id) || (*x && fork_attack_order(formation_id, *x, *y) && has_order_there(formation_id))) {
-        return;
+    int old_x, old_y, had = fork_attack_get_order(formation_id, &old_x, &old_y);
+    if (had && fork_conquest_tiles_between(old_x, old_y, place_x, place_y, size) <= NEAR) {
+        return 1;
     }
-    for (int side = 1; side <= NEAR; side++) {
-        int last = fork_conquest.size - 1 + side;
+    for (int side = *x ? 0 : 1; side <= NEAR; side++) { // 0: the tile that is tried first
+        int last = side ? size - 1 + side : 0;
         for (int dy = -side; dy <= last; dy++) {
-            for (int dx = -side; dx <= last; dx += dy == -side || dy == last ? 1 : last + side) {
-                if (fork_attack_order(formation_id, fork_conquest.x + dx, fork_conquest.y + dy) &&
-                    has_order_there(formation_id)) {
-                    fork_attack_get_order(formation_id, x, y); // room for the others as well
-                    return;
+            for (int dx = -side; dx <= last; dx += !side || dy == -side || dy == last ? 1 : last + side) {
+                int to_x, to_y;
+                if (fork_attack_order(formation_id, side ? place_x + dx : *x, side ? place_y + dy : *y) &&
+                    fork_attack_get_order(formation_id, &to_x, &to_y) &&
+                    fork_conquest_tiles_between(to_x, to_y, place_x, place_y, size) <= NEAR) {
+                    *x = to_x; // room for the others as well
+                    *y = to_y;
+                    return 1;
                 }
             }
         }
     }
-    fork_attack_clear_order(formation_id); // no room yet: they burn and fight on as the game's attackers do
+    fork_attack_clear_order(formation_id);
+    if (had) {
+        fork_attack_order(formation_id, old_x, old_y);
+    }
+    return 0;
+}
+
+static void order_there(int formation_id, int *x, int *y)
+{
+    if (!fork_conquest_order_near(formation_id, fork_conquest.x, fork_conquest.y, fork_conquest.size, x, y)) {
+        fork_attack_clear_order(formation_id); // no room yet: they burn and fight on as the game's attackers do
+    }
 }
 
 void fork_conquest_lead(void)
 {
-    if (!fork_features.opponent || !is_fighting()) {
+    if (!fork_features.opponent || fork_raid_lead() || !is_fighting()) {
         return;
     }
     if (!fork_conquest.days) {
@@ -200,6 +217,7 @@ void fork_conquest_update(void)
         city_victory_lose_city(); // the day after the letter, so that it is read first
         return;
     }
+    fork_raid_update();
     if (!is_fighting() || fork_conquest_won()) {
         fork_conquest.days = fork_conquest_won() ? fork_conquest.days : 0;
         if (!fork_visit_active()) {
