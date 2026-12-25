@@ -4008,3 +4008,39 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
 - **The same shape:** in play each attacker sets off by his own 50-tick clock and the group splits in two halves. The bench gives them one clock; at the last tiles before contact both stood in 2 x 8 (seen in start 0 only). `h` puts the split back: (a) 9/5/2.
 - **Not explained:** 7 to 10 hits a side and battle don't add up in the bench's own blow count (of about 270); `G` doesn't take away every formation blow; the run with pictures did not end exactly as the one without; one batch of
   cases gave an unreadable result line, and three of its four cases ran when repeated with `--jobs 2`.
+
+### 11.6z p4 A group that has reached its place holds it, as at home (25 December)
+
+Patrik: "same line rules abroad as at home". Only with "opponent" on and only for attacking groups with a kind.
+
+- **Rule** (`attack.c`): once the first man is within 2 tiles of the ordered tile the group holds. Nobody chases; each man goes back to his place when the fight is over (`fork_attack_stand`, the conditions of
+  `FIGURE_ACTION_84_SOLDIER_AT_STANDARD`), and strikes from where he is until then. A new order moves it on. On the way, or without an order, it fights as before.
+- **In formation when a legion would be.** Why standing attackers were not in case (c) of p3, from the men's tiles and directions: 8 of 16 were not idle. Who was found to be in place when his 50-tick clock ran out kept the
+  direction he had walked in. Neither the test of 2 tiles nor the group's direction was the cause there. Now he is idle on arrival. The test of 2 tiles also no longer ends the holding when the first man falls (read in the code, not seen).
+- **Legionaries' javelins** by the rule at home (double line, 6 tiles, delay and moment of the throw as in `soldier.c`). There is no picture of the throw for a blue legionary.
+- **In play attacking groups always stand in column** (`invasion.c`, Caesar's row; nothing changes it). So javelins and case (c) in double line need formation buttons; holding, and the column's bonus (+4 attack, +5 defence), work now.
+- **Hooks:** `figuretype/enemy.c` (`fork_attack_stand`, `fork_attack_arrive`, `fork_attack_holds`), `figure/formation_enemy.c` (`fork_attack_place` in `follow_order`).
+
+| 16 against 16, double line, map M, 16 starts | Before: won/lost, lost legion : attackers | After |
+| --- | --- | --- |
+| (a) both walk | 9/7, 13 : 15 | 10/6, 14 : 14 |
+| (b) the legion stands | 16/0, 8 : 16 | 16/0, 8 : 16 |
+| (c) the attackers stand | 12/4, 12 : 14 | **2/14, 16 : 10** |
+
+| 96 against 96, 4 starts, columns | Before: won/lost/undecided, median lost | After |
+| --- | --- | --- |
+| both walk in, V | 3/0/1, 62 : 85 | 2/1/1, 72 : 78 |
+| both walk in, M | 1/0/3, 72 : 72 | 1/0/3, 68 : 70 |
+| legions stand, V | 4/0/0, 34 : 85 | 2/0/2, 46 : 74 |
+| legions stand, M | 4/0/0, 22 : 92 | 4/0/0, 28 : 81 |
+| attackers stand, V | 4/0/0, 49 : 82 | **0/4/0, 88 : 64** |
+| attackers stand, M | 0/1/3, 80 : 80 | **0/2/2, 91 : 32** |
+
+- **Conquest and raids, one run each, before and after:** 96 against 48, route 0: taken both times, lost 36 and 34. Route 1: not taken both times, the same to the last man, as no group ever reached its place. The build before p1
+  still took it on route 1, so the loss is older; p2 is the only change of rules between. One run, so chance is possible. Raids of 48 against 96, route 0: in his city 8 and 7 loads home, 12 raiders lost both times,
+  3 and 9 defenders; in the player's 0 loads, 38 and 35 raiders lost. Route 1: the same before and after.
+- **Shot at from outside:** a group that holds doesn't go for throwers out of reach. A group with an order didn't before either, and legions at home don't (read in the code, not measured).
+- **Bench:** the letters `f` and `k` are gone, the rule replaces them. The 7 to 10 hits that didn't add up (p3) were no hits: a fallen man's damage goes to 0 when he is cleared away. The unreadable result line: battles share a
+  pipe, and the C library ignored the size asked for the buffer, so lines could be cut between two processes (read, not reproduced); each result now goes out in one piece.
+- **Checked:** unit; Valentia, 2 years, setting off, byte-identical; one battle by eye, attackers blue; the run with pictures ended as the one without.
+- **Not checked:** an order given to a group that already holds, by hand; ASan; macOS; play. One conquest run stopped at "assets folder not found" while an autopilot started beside it, and passed when repeated; cause not found.

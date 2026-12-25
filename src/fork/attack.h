@@ -87,6 +87,24 @@ int fork_attack_missile_strength(const figure *missile);
 /** The soldier moves as fast as his fort type; infantry goes at the legionary's pace. All others move as before */
 void fork_attack_move(figure *f, int factor);
 
+/*
+ * A group with a kind that has come to the place it was ordered to holds it, by the rules of a legion at its standard
+ * (11.6z p4): nobody chases, each man goes back to his place when the fight is over. Until then it fights as before, and so
+ * does a group without an order. A new order moves it on. Only with "opponent" on.
+ */
+
+/** @return 1 if the group holds the place it was ordered to */
+int fork_attack_holds(const formation *m);
+
+/** Where the group goes: in x and y the place of its order; it stops on the way to shoot */
+void fork_attack_place(formation *m, int *x, int *y);
+
+/** @return 1 if the man belongs to a group that holds its place; he then stays, or goes back to his own place in it */
+int fork_attack_stand(figure *f, const formation *m);
+
+/** A man with a kind is in his place: he is idle, as a soldier who comes to his standard */
+void fork_attack_arrive(figure *f);
+
 /** @return 1 if the soldier was drawn as one of his fort type; dir is the one on the screen */
 int fork_attack_draw(figure *f, int dir);
 
@@ -98,7 +116,8 @@ void fork_attack_forget(int formation_id);
 
 /**
  * A soldier with a kind who stands strikes whoever is beside him, as a legionary, infantryman or horseman does at his
- * standard (11.6z p2). He stands when he is in his place in the group and not on the way or in a chase; a group needs no order for it
+ * standard (11.6z p2). He stands when he is in his place in the group and not on the way or in a chase; a group needs no order for it.
+ * In a group that holds its place he strikes from where he is, and legionaries in a double line throw javelins (p4)
  */
 void fork_attack_strike_neighbours(figure *f, const formation *m);
 

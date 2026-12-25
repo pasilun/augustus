@@ -30,7 +30,7 @@ static void enemy_initial(figure *f, formation *m)
     f->image_offset = 0;
     figure_route_remove(f);
     f->wait_ticks--;
-    if (f->wait_ticks <= 0) {
+    if (!fork_attack_stand(f, m) && f->wait_ticks <= 0) { // fork: 11.6z p4
         if (f->is_ghost && f->index_in_formation == 0 && (unsigned int) m->figures[0] == f->id) {
             if (m->layout == FORMATION_ENEMY_MOB) {
                 sound_speech_play_file("wavs/drums.wav");
@@ -115,6 +115,7 @@ static void enemy_marching(figure *f, const formation *m)
         f->destination_y = m->destination_y + f->formation_position_y.enemy;
         if (calc_general_direction(f->x, f->y, f->destination_x, f->destination_y) == DIR_FIGURE_AT_DESTINATION) {
             f->action_state = FIGURE_ACTION_151_ENEMY_INITIAL;
+            fork_attack_arrive(f); // fork: 11.6z p4
             return;
         }
         f->destination_building_id = m->destination_building_id;
@@ -130,7 +131,7 @@ static void enemy_marching(figure *f, const formation *m)
 
 static void enemy_fighting(figure *f, const formation *m)
 {
-    if (!m->recent_fight) {
+    if (!m->recent_fight || fork_attack_holds(m)) { // fork: 11.6z p4
         f->action_state = FIGURE_ACTION_151_ENEMY_INITIAL;
     }
     if (f->type != FIGURE_ENEMY46_CAMEL && f->type != FIGURE_ENEMY47_ELEPHANT) {

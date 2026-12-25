@@ -636,10 +636,7 @@ static int follow_order(formation *m)
     if (m->wait_ticks > 32) {
         mars_kill_enemies();
     }
-    if (m->missile_fired) { // stand still to shoot
-        x = m->x_home;
-        y = m->y_home;
-    }
+    fork_attack_place(m, &x, &y); // fork: 11.6z p4, stand still to shoot, or in the place he holds
     formation_set_destination_building(m, x, y, 0);
     return 1;
 }

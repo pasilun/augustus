@@ -649,7 +649,8 @@ static void check_field(const char *his_save, const char *text)
         pid_t child = fork();
         if (!child) {
             alarm(60);
-            setvbuf(stdout, 0, _IOFBF, 1 << 20); // the lines of one battle stay together
+            static char lines[1 << 20]; // without a buffer of our own the C library keeps its small one, and lines were cut in two
+            setvbuf(stdout, lines, _IOFBF, sizeof(lines)); // the lines of one battle stay together
             fork_battlebench_run(battle);
             fflush(stdout);
             _exit(0);

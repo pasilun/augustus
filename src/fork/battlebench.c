@@ -40,8 +40,7 @@
  *   M  this army never breaks (its morale is kept full)     G  this army never counts as standing in formation
  *   D  only the first heavy group of this army is there     W  it stands in the double line, wide side to the enemy
  * To make the two sides equal one rule at a time (test only):
- *   j  its legionaries throw no javelins    f  attackers count as standing in formation whenever a legion would
- *   k  attackers don't chase after the first blow: they keep their place and strike beside them, as a legion does
+ *   j  its legionaries throw no javelins
  *   h  attackers in line set off each by his own clock, as in play; without it W gives them one clock before contact
  * Orders are only a player's: move, home. All stand in columns.
  */
@@ -742,8 +741,12 @@ static void count_blows(int trace)
             if (trace) {
                 printf("{\"tick\":%d,\"other_damage\":%d,\"to\":\"%c%d\"}\n", field.tick, more, men[i].side ? 'A' : 'L', men[i].slot);
             }
-        } else if (more < 0) {
+        } else if (more < 0 && men[i].state != FIGURE_ACTION_149_CORPSE) { // one who lay dead is cleared away
             blow.late[men[i].side]++; // the sum above is wrong for this one
+            if (trace) {
+                printf("{\"tick\":%d,\"wrong\":%d,\"to\":\"%c%d\",\"was\":[%d,%d],\"now\":[%d,%d]}\n", field.tick, more, men[i].side ? 'A' : 'L', men[i].slot,
+                    men[i].state, men[i].damage, f->action_state, f->damage);
+            }
         }
     }
 }
@@ -756,7 +759,7 @@ static void print_places(int side, const char *when)
         int u, v;
         to_field(f->x, f->y, &u, &v);
         if (men[i].side == side) {
-            printf("%s[%d,%d,%d]", n++ ? "," : "", u, v, f->action_state);
+            printf("%s[%d,%d,%d,%d]", n++ ? "," : "", u, v, f->action_state, f->direction);
         }
     }
     printf("]}\n");
@@ -776,7 +779,6 @@ static void make_equal(int side)
     }
     for (int i = 0; i < blow.men; i++) {
         figure *f = figure_get(men[i].id);
-        formation *m = formation_get(f->formation_id);
         if (men[i].side != side || figure_is_dead(f)) {
             continue;
         }
@@ -784,24 +786,6 @@ static void make_equal(int side)
             f->wait_ticks_missile = 0;
             if (f->action_state != FIGURE_ACTION_150_ATTACK) {
                 f->attack_image_offset = 0; // what is left of a blow otherwise goes on into a throw
-            }
-        }
-        if (has(side, 'f')) {
-            if (side && f->action_state == FIGURE_ACTION_151_ENEMY_INITIAL && !f->is_ghost) {
-                f->direction = DIR_8_NONE; // one who stands, as a soldier at his standard
-            }
-            formation_update_halted_state(m);
-        }
-        if (has(side, 'k') && side && f->action_state != FIGURE_ACTION_150_ATTACK && m->recent_fight) {
-            if (f->action_state == FIGURE_ACTION_154_ENEMY_FIGHTING) {
-                f->action_state = FIGURE_ACTION_151_ENEMY_INITIAL;
-                f->target_figure_id = 0;
-            }
-            if (f->action_state == FIGURE_ACTION_151_ENEMY_INITIAL) {
-                f->wait_ticks = 2;
-                for (int d = 0; d < 8 && f->action_state != FIGURE_ACTION_150_ATTACK; d++) {
-                    figure_combat_attack_figure_at(f, f->grid_offset + map_grid_direction_delta(d));
-                }
             }
         }
     }
@@ -959,6 +943,7 @@ void fork_battlebench_run(const char *text)
         }
     }
     int ours = left(0, 1), theirs = left(1, 1);
+    fflush(stdout); // the result goes out in one piece, though other battles write to the same pipe
     printf("{\"field\":\"%s\",\"won\":%d,\"ticks\":%d,\"contact\":%d,\"thickest\":%d,\"legions_left\":%d,\"attackers_left\":%d,\"around\":[%d,%d],"
         "\"stepped_back\":[%d,%d],\"baited\":[%d,%d],\"buildings_lost\":%d,\"standing\":[%d,%d],\"doubled\":[%d,%d],\"idle\":[%d,%d],\"ground\":[%d,%d,%d,%d],\"legions\":", text,
         ours && !theirs ? 1 : theirs && !ours ? -1 : 0, field.tick, field.contact, thickest, left(0, 0), left(1, 0), field.around[0], field.around[1],

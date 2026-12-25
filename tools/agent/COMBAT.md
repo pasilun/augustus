@@ -65,12 +65,21 @@ Nothing here has been played on our bench yet. Augustus differs from the origina
 `tools/agent/battles.py`: 96 against 96 of the same kinds on open ground, 8 starts on each of two maps (V: infantry, Valentia; M: legionaries, Mediolanum). A figure is men
 left more than the enemy, with the move against without it. "Shown" needs at least 5 men and 2.5 times the error of the mean.
 
-The attackers' figures are from the old rule, before attackers struck a neighbour (p2, FORK.md); a small test after it is below the table.
+**Every figure in this table is from older rules** (before p2 and p4, FORK.md). Since p4 a group abroad holds the place it was ordered to, as a legion does. Measured again with it, 4 starts a map, men left more than the enemy
+are not worked out, only who won (legions/attackers/undecided, V and M):
+
+| New rules (p4) | V | M |
+| --- | --- | --- |
+| both walk in | 2/1/1 | 1/0/3 |
+| legions stand, attackers walk in | 2/0/2 | 4/0/0 |
+| **attackers stand, legions walk in** | **0/4/0** | **0/2/2** |
+
+So standing pays for both sides now. The rows below on attackers who stand (1, 2, 3, 4, "No attack here wins") no longer hold; the others have not been measured again.
 
 | Move | Legions (V / M) | Attackers (V / M) |
 | --- | --- | --- |
 | **Equal armies, both walk in** | legions win 6 and 5 of 8, the rest undecided; never the attackers | |
-| 1 Standing line against walking in | **+36 / +57, pays** | -14 / +7, no: they don't hold a line (in formation 0 to 3% of the fight) |
+| 1 Standing line against walking in | **+36 / +57, pays** | old rules: -14 / +7, no: they don't hold a line (in formation 0 to 3% of the fight) |
 | 2 Throwers behind, against in the line | **+24 / +16 when the line stands, pays**; walking +5 / +1, not shown | -6 / -16, -3 / -12: not shown |
 | 2 Throwers in front (4 starts) | -38 / -22, costs | -10 / -52, costs |
 | 3 Throwers step back | -4 / +1, not shown: they were seldom reached | not shown: the order changed nothing |

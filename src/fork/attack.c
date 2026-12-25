@@ -7,10 +7,12 @@
 #include "figure/formation.h"
 #include "figure/formation_enemy.h"
 #include "figure/movement.h"
+#include "figuretype/missile.h"
 #include "figuretype/soldier.h"
 #include "fork/features.h"
 #include "map/figure.h"
 #include "map/grid.h"
+#include "map/point.h"
 #include "map/routing.h"
 #include "sound/speech.h"
 #include "window/city.h"
@@ -24,6 +26,8 @@ static struct {
     int active;
     int x;
     int y;
+    int held; // the group has come to this place
+    int go; // it held another place, and is to leave it
 } orders[MAX_ORDERS];
 
 static fork_attack_kind kinds[MAX_ORDERS];
@@ -45,6 +49,10 @@ int fork_attack_order(int formation_id, int x, int y)
         calc_maximum_distance(x, y, x_tile, y_tile) > MAX_TILES_ASIDE ||
         !map_routing_noncitizen_can_travel_over_land(m->x_home, m->y_home, x_tile, y_tile, 8, 0, 0)) {
         return 0;
+    }
+    if (!orders[formation_id].active || orders[formation_id].x != x_tile || orders[formation_id].y != y_tile) {
+        orders[formation_id].go |= orders[formation_id].held;
+        orders[formation_id].held = 0;
     }
     orders[formation_id].active = 1;
     orders[formation_id].x = x_tile;
@@ -253,16 +261,104 @@ void fork_attack_move(figure *f, int factor)
     }
 }
 
+int fork_attack_holds(const formation *m)
+{
+    return fork_features.opponent && fork_attack_get_kind(m->id) && orders[m->id].active && orders[m->id].held;
+}
+
+void fork_attack_place(formation *m, int *x, int *y)
+{
+    if (fork_attack_holds(m)) {
+        return;
+    }
+    if (fork_features.opponent && fork_attack_get_kind(m->id) && orders[m->id].go) { // as formation_legion_move_to()
+        orders[m->id].go = 0;
+        for (int i = 0; i < MAX_FORMATION_FIGURES; i++) {
+            figure *f = figure_get(m->figures[i]);
+            if (m->figures[i] && !f->is_ghost &&
+                (f->action_state == FIGURE_ACTION_151_ENEMY_INITIAL || f->action_state == FIGURE_ACTION_154_ENEMY_FIGHTING)) {
+                f->action_state = FIGURE_ACTION_153_ENEMY_MARCHING;
+                f->wait_ticks = 0;
+                f->attack_image_offset = 0;
+            }
+        }
+        m->missile_fired = 0;
+    }
+    if (m->missile_fired) {
+        *x = m->x_home;
+        *y = m->y_home;
+    }
+}
+
+int fork_attack_stand(figure *f, const formation *m)
+{
+    if (f->is_ghost || !fork_attack_holds(m)) {
+        return 0;
+    }
+    f->destination_x = m->destination_x + f->formation_position_x.enemy;
+    f->destination_y = m->destination_y + f->formation_position_y.enemy;
+    if ((f->x != f->destination_x || f->y != f->destination_y) && m->missile_fired <= 0 && m->recent_fight <= 0 &&
+        m->missile_attack_timeout <= 0 && (f->direction != DIR_FIGURE_LOST || f->wait_ticks <= 0)) {
+        f->action_state = FIGURE_ACTION_153_ENEMY_MARCHING;
+        f->wait_ticks = 0;
+        f->attack_image_offset = 0;
+    }
+    return 1;
+}
+
+void fork_attack_arrive(figure *f)
+{
+    if (fork_features.opponent && kind_of(f)) {
+        f->direction = DIR_FIGURE_AT_DESTINATION;
+    }
+}
+
+// as soldier_launch_missile() in soldier.c does for a legionary
+static void throw_javelin(figure *f, formation *m)
+{
+    map_point tile = { -1, -1 };
+    f->wait_ticks_missile++;
+    if (f->wait_ticks_missile > fork_attack_properties(f)->missile_delay) {
+        f->wait_ticks_missile = 0;
+        f->attack_image_offset = 0;
+        if (figure_combat_get_missile_target_for_enemy(f, 6, 0, &tile)) {
+            f->attack_image_offset = 1;
+            f->direction = calc_missile_shooter_direction(f->x, f->y, tile.x, tile.y);
+        }
+    }
+    if (!f->attack_image_offset) {
+        return;
+    }
+    if (f->attack_image_offset == 19) {
+        if (figure_combat_get_missile_target_for_enemy(f, 6, 0, &tile)) {
+            f->direction = calc_missile_shooter_direction(f->x, f->y, tile.x, tile.y);
+        } else {
+            map_point_get_last_result(&tile);
+        }
+        figure_create_missile(f->id, f->x, f->y, tile.x, tile.y, FIGURE_SPEAR);
+        formation_record_missile_fired(m);
+    }
+    f->attack_image_offset++;
+    if (f->attack_image_offset > 100) {
+        f->attack_image_offset = 0;
+    }
+}
+
 void fork_attack_strike_neighbours(figure *f, const formation *m)
 {
     fork_attack_kind kind = kind_of(f);
     if (!fork_features.opponent || f->is_ghost || f->action_state != FIGURE_ACTION_151_ENEMY_INITIAL ||
         (kind != FORK_ATTACK_LEGIONARY && kind != FORK_ATTACK_INFANTRY && kind != FORK_ATTACK_MOUNTED) ||
-        f->x != m->destination_x + f->formation_position_x.enemy || f->y != m->destination_y + f->formation_position_y.enemy) {
+        (!fork_attack_holds(m) &&
+        (f->x != m->destination_x + f->formation_position_x.enemy || f->y != m->destination_y + f->formation_position_y.enemy))) {
         return; // on the march, or not in his place
     }
     for (int i = 0; i < 8 && f->action_state != FIGURE_ACTION_150_ATTACK; i++) { // as in soldier.c
         figure_combat_attack_figure_at(f, f->grid_offset + map_grid_direction_delta(i));
+    }
+    if (kind == FORK_ATTACK_LEGIONARY && f->action_state != FIGURE_ACTION_150_ATTACK &&
+        (m->layout == FORMATION_DOUBLE_LINE_1 || m->layout == FORMATION_DOUBLE_LINE_2)) {
+        throw_javelin(f, formation_get(m->id));
     }
 }
 
@@ -288,7 +384,11 @@ void fork_attack_update_movement(formation *m)
     }
     formation_update_movement_all_states(m);
     // only a group that has come to its place stands in formation, not one that waits at the edge of the map
-    if (!fork_attack_get_order(m->id, &x, &y) || calc_maximum_distance(m->x_home, m->y_home, x, y) > 2) {
+    int there = fork_attack_get_order(m->id, &x, &y) && calc_maximum_distance(m->x_home, m->y_home, x, y) <= 2;
+    if (there && !figure_get(m->figures[0])->is_ghost) {
+        orders[m->id].held = 1;
+    }
+    if (!there && !fork_attack_holds(m)) {
         m->is_halted = 0;
     }
 }
