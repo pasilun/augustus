@@ -3989,3 +3989,22 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
   after a change of climate it is made anew. No file is written. If memory fails they stay red. Only with "opponent" on; without pictures (`FORK_LOGIC_ONLY`) nothing is copied.
 - **Hooks:** `core/image.c` and `assets/image.c` (`fork_attack_blue_copy` before `create_image_atlas`), `widget/city/figure.c` (`fork_attack_blue_draw`).
 - **Checked:** the whole sheet and a battle by eye; the battle of p2 (start 0) ends the same, 75 to 1. **Not checked:** zoomed out, a window resize, a change of climate, SDL3, macOS.
+
+**One legion against another** (`battles.py --ground own --case DW/DW`; letters in `battlebench.c`): 16 legionaries a side, morale 100, double line, map M, 16 starts. Bench only, no rule in play changed.
+
+| Case | Won/lost/undecided for the legion | Lost, legion : attackers (median) | Days |
+| --- | --- | --- | --- |
+| (a) both walk | 9/7/0 | 13 : 15 | 13 |
+| (b) the legion stands | 16/0/0 | 8 : 16 | 14 |
+| (c) the attackers stand | 12/4/0 | 12 : 14 | 14 |
+| (c) with `f` and `k` | 0/16/0 | 16 : 3 | 14 |
+
+- **(a) is even, (b) and (c) are not mirror images.** Who stands strikes first on both sides (12 ticks ahead), with the same attack 10 and defence 2.
+- **First difference before contact:** a standing legion throws javelins (about 11 hits of 20 a battle); attacking legionaries have none.
+- **First difference in the blows:** the standing legion counts as in formation (+4 attack, so 12 a blow); the standing attackers don't (8). `f` gives it to them. Why they lack it was not pinned down.
+- **Second:** after the first fight attackers leave their places and chase; a legion stays. `k` stops that.
+- **Worth:** (c) with `f` alone 14/2, `k` alone 10/6, both together 0/16. Neither helps alone: formation is lost as soon as one man moves.
+- **Javelins cost the legion more than they give** in (b): without them (`j`) it loses 0 men, not 8, and strikes 206 blows in formation, not 34. Probable reason, from the code: a man who throws turns, and then nobody counts as in formation.
+- **The same shape:** in play each attacker sets off by his own 50-tick clock and the group splits in two halves. The bench gives them one clock; at the last tiles before contact both stood in 2 x 8 (seen in start 0 only). `h` puts the split back: (a) 9/5/2.
+- **Not explained:** 7 to 10 hits a side and battle don't add up in the bench's own blow count (of about 270); `G` doesn't take away every formation blow; the run with pictures did not end exactly as the one without; one batch of
+  cases gave an unreadable result line, and three of its four cases ran when repeated with `--jobs 2`.

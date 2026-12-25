@@ -65,7 +65,7 @@ def play(ground, battles, base, at_once, trace=False, notes=None):
         env["FORK_ATTACKCHECK_FIELD"] = ";".join([f"{HEAVY[ground]} {at_once}"] + names)
         out = subprocess.run([os.path.join(ROOT, "build", "augustus"), d], env=env, cwd=d, capture_output=True, text=True, timeout=600).stdout
         for line in out.splitlines():
-            if trace and line.startswith('{"tick"'):
+            if trace and line.startswith(('{"tick"', '{"places"')):
                 print(line)
             if notes is not None and line.startswith('{"picture"'):
                 notes.append(line)
@@ -116,13 +116,15 @@ def spread(values):
 
 
 def line(name, rs):
-    lost = [[96 - r[k] for r in rs] for k in ("legions_left", "attackers_left")]
+    men = [sum(u["men"] for u in rs[0][k]) for k in ("legions", "attackers")]
+    lost = [[men[i] - r[k] for r in rs] for i, k in enumerate(("legions_left", "attackers_left"))]
     broken = [sum(u["broken"] for r in rs for u in r[k]) / len(rs) for k in ("legions", "attackers")]
     wins = [sum(r["won"] == w for r in rs) for w in (1, -1, 0)]
-    print(f"{name:22s} won {wins[0]}/{wins[1]}/{wins[2]}  lost {spread(lost[0])} : {spread(lost[1])}  broken {broken[0]:.1f}:{broken[1]:.1f}"
+    print(f"{name:16s} of {men[0]}:{men[1]}  won {wins[0]}/{wins[1]}/{wins[2]}  lost {spread(lost[0])} : {spread(lost[1])}  broken {broken[0]:.1f}:{broken[1]:.1f}"
           f"  in formation {st.mean(r['standing'][0] for r in rs):.0f}%:{st.mean(r['standing'][1] for r in rs):.0f}%"
           f"  against two {st.mean(r['doubled'][0] for r in rs):.0f}%:{st.mean(r['doubled'][1] for r in rs):.0f}%"
-          f"  days {spread([r['ticks'] // 50 for r in rs])}  buildings {sum(r['buildings_lost'] for r in rs)}")
+          + ("" if "duel" not in rs[0] else "  " + "  ".join(f"{k} {st.mean(r['duel'][k][0] for r in rs):.0f}:{st.mean(r['duel'][k][1] for r in rs):.0f}" for k in rs[0]["duel"]))
+          + f"  days {spread([r['ticks'] // 50 for r in rs])}  buildings {sum(r['buildings_lost'] for r in rs)}")
 
 
 def main():
@@ -169,7 +171,7 @@ def main():
         print(f"the same start twice: {sum(rs[0] == rs[1] for rs in both)} of {len(both)} the same")
         return
     by = {(g, l, t, n): played[g][f"{n} {l} {t}"][0] for g in SAVES for l, t, n in battles}
-    print("won: legions/attackers/undecided; lost: legions : attackers, middle (range) of 96 men")
+    print("won: legions/attackers/undecided; lost: legions : attackers, middle (range) men")
     for s in scripts:
         for g in SAVES:
             line(f"{g} {s[0]}/{s[1]}", [by[(g, *s, n)] for n in own_starts.get(s, starts)])

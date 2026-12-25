@@ -1,11 +1,15 @@
 #include "fork/battlebench.h"
 
 #include "building/building.h"
+#include "city/view.h"
 #include "core/calc.h"
 #include "core/random.h"
 #include "figure/figure.h"
 #include "figure/formation.h"
+#include "figure/formation_layout.h"
 #include "figure/formation_legion.h"
+#include "figure/combat.h"
+#include "figure/properties.h"
 #include "figure/route.h"
 #include "fork/attack.h"
 #include "fork/screencheck.h"
@@ -34,6 +38,11 @@
  *   C  stand, and charge when the enemy is CHARGE_FROM tiles away
  *   N  this army comes without throwers     L  and without horsemen (to find out what makes equal armies uneven)
  *   M  this army never breaks (its morale is kept full)     G  this army never counts as standing in formation
+ *   D  only the first heavy group of this army is there     W  it stands in the double line, wide side to the enemy
+ * To make the two sides equal one rule at a time (test only):
+ *   j  its legionaries throw no javelins    f  attackers count as standing in formation whenever a legion would
+ *   k  attackers don't chase after the first blow: they keep their place and strike beside them, as a legion does
+ *   h  attackers in line set off each by his own clock, as in play; without it W gives them one clock before contact
  * Orders are only a player's: move, home. All stand in columns.
  */
 
@@ -500,9 +509,10 @@ static void clear_ground(void) // trees and rocks only: the same ground for both
 static void put(unit *w, int u, int v)
 {
     formation *m = formation_get(w->id);
+    int layout = has(!w->legion, 'W') ? (field.along_x ? FORMATION_DOUBLE_LINE_2 : FORMATION_DOUBLE_LINE_1) : FORMATION_COLUMN;
     int x, y;
     to_map(u, v, &x, &y);
-    m->layout = FORMATION_COLUMN;
+    m->layout = layout;
     m->standard_x = m->x_home = m->prev.x_home = x;
     m->standard_y = m->y_home = m->prev.y_home = y;
     m->is_at_fort = 0;
@@ -519,8 +529,8 @@ static void put(unit *w, int u, int v)
         figure *f = figure_get(m->figures[i]);
         map_figure_delete(f);
         figure_route_remove(f);
-        f->x = f->previous_tile_x = f->destination_x = x + number % 4 - 1;
-        f->y = f->previous_tile_y = f->destination_y = y + number / 4 - 1;
+        f->x = f->previous_tile_x = f->destination_x = x + (layout ? formation_layout_position_x(layout, i) : number % 4 - 1);
+        f->y = f->previous_tile_y = f->destination_y = y + (layout ? formation_layout_position_y(layout, i) : number / 4 - 1);
         number++;
         f->grid_offset = map_grid_offset(f->x, f->y);
         f->cross_country_x = 15 * f->x;
@@ -570,7 +580,7 @@ static void line_up(int side, int shift, int farther)
             w->v = rides(w) ? 10 : HEAVY[heavy++ % 5];
         }
         w->v += shift;
-        if ((throws(w) && has(side, 'N')) || (rides(w) && has(side, 'L'))) {
+        if ((has(side, 'D') && (throws(w) || rides(w) || heavy > 1)) || (throws(w) && has(side, 'N')) || (rides(w) && has(side, 'L'))) {
             const formation *m = formation_get(w->id);
             for (int n = 0; n < MAX_FORMATION_FIGURES; n++) {
                 if (m->figures[n]) {
@@ -630,6 +640,173 @@ static void follow(void)
     }
 }
 
+// ---- blow by blow, for one group against one (letter D) ----
+
+static struct man {
+    int id, side, slot;
+    int state, offset, opponent, damage, x, y;
+} men[2 * MAX_FORMATION_FIGURES];
+
+static struct {
+    int men;
+    int first[2]; // fights this side began: who begins strikes 12 ticks earlier
+    int blows[2], dealt[2], nothing[2], late[2]; // blows, their damage, those of no effect, blows that shared a victim
+    int thrown[2], by_javelin[2]; // javelins that hit, and their damage
+    int bonus[2], guard[2]; // blows with the bonus for standing in formation; blows against a man with the line's defence
+    int chasing[2]; // men's ticks in a chase
+} blow;
+
+static void find_men(void)
+{
+    for (int side = 0; side < 2; side++) {
+        for (int i = 0; i < field.count[side]; i++) {
+            const formation *m = formation_get(field.units[side][i].id);
+            for (int n = 0; n < MAX_FORMATION_FIGURES && blow.men < 2 * MAX_FORMATION_FIGURES; n++) {
+                if (m->figures[n]) {
+                    men[blow.men].id = m->figures[n];
+                    men[blow.men].slot = n;
+                    men[blow.men++].side = side;
+                }
+            }
+        }
+    }
+}
+
+static void remember_men(void)
+{
+    for (int i = 0; i < blow.men; i++) {
+        const figure *f = figure_get(men[i].id);
+        men[i].state = f->action_state;
+        men[i].offset = f->attack_image_offset;
+        men[i].opponent = f->opponent_id;
+        men[i].damage = f->damage;
+    }
+}
+
+static int same_way(int a, int b)
+{
+    int d = (a - b + 8) % 8;
+    return d <= 1 || d == 7;
+}
+
+// the same sum as hit_opponent() in combat.c for legionaries; what the blows don't explain is put down to javelins
+static void count_blows(int trace)
+{
+    int expected[2 * MAX_FORMATION_FIGURES] = { 0 };
+    for (int i = 0; i < blow.men; i++) {
+        const struct man *a = &men[i];
+        const figure *f = figure_get(a->id);
+        blow.chasing[a->side] += f->action_state == FIGURE_ACTION_154_ENEMY_FIGHTING;
+        if (f->action_state == FIGURE_ACTION_150_ATTACK && a->state != FIGURE_ACTION_150_ATTACK && f->attack_image_offset >= 12) {
+            blow.first[a->side]++;
+            if (trace) {
+                printf("{\"tick\":%d,\"begins\":\"%c%d\",\"with\":%d,\"was\":%d,\"at\":[%d,%d]}\n", field.tick, a->side ? 'A' : 'L', a->slot, f->opponent_id,
+                    a->state, f->x, f->y);
+            }
+        }
+        if (a->state != FIGURE_ACTION_150_ATTACK || a->offset != 23 || f->attack_image_offset != 12) {
+            continue;
+        }
+        int victim = -1;
+        for (int j = 0; j < blow.men; j++) {
+            victim = men[j].id == (int) f->opponent_id ? j : victim;
+        }
+        if (victim < 0) {
+            continue;
+        }
+        const figure *o = figure_get(men[victim].id);
+        const formation *m = formation_get(f->formation_id), *om = formation_get(o->formation_id);
+        int attack = fork_attack_properties(f)->attack_value, defence = fork_attack_properties(o)->defense_value;
+        int bonus = m->is_halted && same_way(f->attack_direction, m->direction) ? 4 : 0;
+        int guard = !om->is_halted ? 0 : !same_way(o->attack_direction, om->direction) ? -4 : om->layout == FORMATION_COLUMN ? 5 : 2;
+        int net = attack + bonus - defence - guard;
+        net = net < 0 ? 0 : net;
+        expected[victim] += net;
+        blow.blows[a->side]++;
+        blow.dealt[a->side] += net;
+        blow.nothing[a->side] += !net;
+        blow.bonus[a->side] += bonus > 0;
+        blow.guard[a->side] += guard;
+        if (trace) {
+            printf("{\"tick\":%d,\"blow\":\"%c%d>%c%d\",\"attack\":%d,\"formation\":%d,\"defence\":%d,\"line\":%d,\"net\":%d,\"damage\":%d,\"morale\":[%d,%d],\"halted\":[%d,%d]}\n",
+                field.tick, a->side ? 'A' : 'L', a->slot, men[victim].side ? 'A' : 'L', men[victim].slot, attack, bonus, defence, guard, net, o->damage,
+                m->morale, om->morale, m->is_halted, om->is_halted);
+        }
+    }
+    for (int i = 0; i < blow.men; i++) {
+        const figure *f = figure_get(men[i].id);
+        int more = f->damage - men[i].damage - expected[i];
+        if (more > 0 && men[i].state != FIGURE_ACTION_149_CORPSE) {
+            blow.thrown[!men[i].side]++;
+            blow.by_javelin[!men[i].side] += more;
+            if (trace) {
+                printf("{\"tick\":%d,\"other_damage\":%d,\"to\":\"%c%d\"}\n", field.tick, more, men[i].side ? 'A' : 'L', men[i].slot);
+            }
+        } else if (more < 0) {
+            blow.late[men[i].side]++; // the sum above is wrong for this one
+        }
+    }
+}
+
+static void print_places(int side, const char *when)
+{
+    printf("{\"places\":\"%s\",\"tick\":%d,\"side\":\"%c\",\"men\":[", when, field.tick, side ? 'A' : 'L');
+    for (int i = 0, n = 0; i < blow.men; i++) {
+        const figure *f = figure_get(men[i].id);
+        int u, v;
+        to_field(f->x, f->y, &u, &v);
+        if (men[i].side == side) {
+            printf("%s[%d,%d,%d]", n++ ? "," : "", u, v, f->action_state);
+        }
+    }
+    printf("]}\n");
+}
+
+// the letters in small, before every tick
+static void make_equal(int side)
+{
+    if (side && has(1, 'W') && !has(1, 'h') && !field.contact && blow.men) {
+        const formation *m = formation_get(field.units[1][0].id);
+        for (int i = 0; i < MAX_FORMATION_FIGURES; i++) {
+            if (m->figures[i]) {
+                figure *f = figure_get(m->figures[i]); // who finds no way tries again at once, not 50 ticks later
+                f->wait_ticks = f->action_state == FIGURE_ACTION_151_ENEMY_INITIAL ? 0 : figure_get(m->figures[0])->wait_ticks;
+            }
+        }
+    }
+    for (int i = 0; i < blow.men; i++) {
+        figure *f = figure_get(men[i].id);
+        formation *m = formation_get(f->formation_id);
+        if (men[i].side != side || figure_is_dead(f)) {
+            continue;
+        }
+        if (has(side, 'j')) {
+            f->wait_ticks_missile = 0;
+            if (f->action_state != FIGURE_ACTION_150_ATTACK) {
+                f->attack_image_offset = 0; // what is left of a blow otherwise goes on into a throw
+            }
+        }
+        if (has(side, 'f')) {
+            if (side && f->action_state == FIGURE_ACTION_151_ENEMY_INITIAL && !f->is_ghost) {
+                f->direction = DIR_8_NONE; // one who stands, as a soldier at his standard
+            }
+            formation_update_halted_state(m);
+        }
+        if (has(side, 'k') && side && f->action_state != FIGURE_ACTION_150_ATTACK && m->recent_fight) {
+            if (f->action_state == FIGURE_ACTION_154_ENEMY_FIGHTING) {
+                f->action_state = FIGURE_ACTION_151_ENEMY_INITIAL;
+                f->target_figure_id = 0;
+            }
+            if (f->action_state == FIGURE_ACTION_151_ENEMY_INITIAL) {
+                f->wait_ticks = 2;
+                for (int d = 0; d < 8 && f->action_state != FIGURE_ACTION_150_ATTACK; d++) {
+                    figure_combat_attack_figure_at(f, f->grid_offset + map_grid_direction_delta(d));
+                }
+            }
+        }
+    }
+}
+
 static int buildings_standing(void)
 {
     int count = 0;
@@ -668,7 +845,10 @@ static void take_picture(int tick)
         }
     }
     if (sides) {
+        int scale = city_view_get_scale();
+        city_view_set_scale(blow.men ? 50 : scale); // few men: as near as the game goes
         fork_attackcheck_picture(map_grid_offset(sum_x / sides, sum_y / sides));
+        city_view_set_scale(scale);
         printf("{\"picture\":%d,\"day\":%.1f,\"legions\":%d,\"attackers\":%d,\"standing\":[%d,%d]}\n", tick, tick / 50.0, left(0, 0), left(1, 0),
             left(0, 1), left(1, 1));
     }
@@ -735,6 +915,9 @@ void fork_battlebench_run(const char *text)
     line_up(1, (number / 2) % 5 - 2, (number / 2) % 4);
     no_recruits_and_no_beasts(1);
     formation_calculate_figures();
+    if (has(0, 'D') && has(1, 'D')) {
+        find_men();
+    }
     int trace = getenv("FORK_ATTACKCHECK_TRACE") != 0, ended = 0, most = 0, thickest = 0;
     for (field.tick = 0; field.tick < LIMIT && !ended; field.tick++) {
         if (field.tick % LOOK == 0) {
@@ -742,7 +925,15 @@ void fork_battlebench_run(const char *text)
             lead(0);
             lead(1);
         }
+        make_equal(0);
+        make_equal(1);
+        remember_men();
         fork_background_tick();
+        count_blows(trace);
+        if (trace && blow.men && (field.tick == 0 || field.tick == 100 || (!field.contact && (fighting(&field.units[0][0]) || field.tick % 10 == 0)))) {
+            print_places(0, field.tick ? "before" : "start");
+            print_places(1, field.tick ? "before" : "start");
+        }
         follow();
         ended = !left(0, 1) || !left(1, 1);
         if (fighters() > most) {
@@ -778,5 +969,11 @@ void fork_battlebench_run(const char *text)
     print_units(0);
     printf(",\"attackers\":");
     print_units(1);
+    if (blow.men) {
+        printf(",\"duel\":{\"began\":[%d,%d],\"blows\":[%d,%d],\"dealt\":[%d,%d],\"no_effect\":[%d,%d],\"formation_blows\":[%d,%d],\"line_against\":[%d,%d],"
+            "\"javelins\":[%d,%d],\"javelin_damage\":[%d,%d],\"chasing\":[%d,%d],\"wrong_sum\":[%d,%d]}", blow.first[0], blow.first[1], blow.blows[0], blow.blows[1],
+            blow.dealt[0], blow.dealt[1], blow.nothing[0], blow.nothing[1], blow.bonus[0], blow.bonus[1], blow.guard[0], blow.guard[1], blow.thrown[0], blow.thrown[1],
+            blow.by_javelin[0], blow.by_javelin[1], blow.chasing[0], blow.chasing[1], blow.late[0], blow.late[1]);
+    }
     printf("}\n");
 }
