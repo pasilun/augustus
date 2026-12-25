@@ -3930,3 +3930,25 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
 - **`raidhand`** (a battle commanded by hand) looked one load of stone out: 9 carried, 8 missing. The raiders emptied the store (9 to 0), and in the same tick a docker waiting at the door unloaded his one load into it. Not a bug; the check now reads the stock just before and after the loading, and any other change must match what carts and dockers unloaded.
 - **Fail before this change too, both in the checks and not in the game:** the loop check calls home by clicks after all 7 of its 7 men have fallen, so nobody is left to march home. The panel check with `opponent_attack_after_months` 10 counts months itself, only while the player is at home, and gets 9; the game's own counter stood at 10 when he attacked, as set. With the default setting the panel check passes, for attack and for raid.
 - **Not checked:** that a letter names loads lost with fallen men; goods lost for lack of room in a battle check; pictures of the new list; ASan; macOS; the real models; play by hand.
+
+### 11.6z p1 A battle bench, and which moves pay (25 December)
+
+- **Use:** `python3 tools/agent/battles.py [line behind ...] [--starts 8] [--case SB/B,B/B] [--trace 0] [--twice] [--out FILE]`. One line a case, then with against without each move. A case is two
+  scripts, legions / attackers, as letters (list in `src/fork/battlebench.c`). About 0.3 s a battle, six at once; the whole table is about 640 battles in 3 minutes, not the minute hoped for.
+- **How:** `FORK_ATTACKCHECK_FIELD=<heavy kind> <at once>;<start> <script> <script>;...` in `attackcheck.c`. The city is loaded once, then each battle runs in a process of its own (`fork()`), in a
+  temporary folder. The roomiest ground is chosen, trees and rocks on it are cleared, six groups of 16 a side stand 26 tiles apart, all with the same training, food and morale. No recruits, no animals,
+  no spirit of Mars. Without the switch nothing of this runs.
+- **Starts differ** in the end each army has, up to 3 tiles of distance, up to 2 tiles sideways and the random numbers. The same start twice: 32 of 32 the same.
+- **Won** = the other side has nobody left who stands (fallen, broken or gone home); undecided after three months (2,400 ticks).
+- **Orders:** move and home only, a look every 13 ticks. Each line of `--out` has orders, refusals and tiles walked for each group, and whether the move took place.
+- **Result:** the table is in `tools/agent/COMBAT.md`, "What pays on our bench".
+- **Equal armies are not even** (mark 3's baseline). Legions / attackers / undecided of 8, on V and M: both walk in with throwers behind 6/0/2 and 5/0/3; throwers in the line too 6/2/0 and 6/2/0; heavy troops only 8/0/0 and
+  8/0/0; legions stand 8/0/0 and 8/0/0; attackers stand 8/0/0 and 4/1/3. Not from morale (switched off: 8/0/0 twice) nor from standing in formation (off: the same).
+  Cause: `legionary_attack_adjacent_enemy` exists only for legions; with the same for attackers (letter J, test only) 0/8/0 on both maps.
+- **Not shown, the script or the case is to blame:** throwers stepping back (too seldom reached; attackers' order changed nothing), attackers' horsemen going round from a standing line (never set off), going home
+  from a standing line (seldom), attackers' standing line (they leave it at the first blow). The bait only meets the bench's own simple opponent, and "one group at a time" waits 200 ticks between groups.
+- **Two maps, 8 starts, one threshold, about 60 comparisons:** one or two of the small gains may be chance. The rows for throwers in front have 4 starts, from before attackers who are refused a tile tried a nearer one;
+  so do some of the baseline rows on M.
+- **Not tried:** unlike armies, battles among the houses (the figures for buildings mean little on open ground), walls and towers, today's `defence.c` as an opponent, orders while paused.
+- **Checked:** `bench.py unit --force`; without the switch Valentia, 2 years on the autopilot: history, decisions and actions byte-identical to the build before; 96 against 48 still takes the city on both
+  routes (28 and 46 lost). **Not checked:** ASan, macOS.

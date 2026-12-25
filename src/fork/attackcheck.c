@@ -10,6 +10,7 @@
 #include "figure/formation_legion.h"
 #include "fork/absence.h"
 #include "fork/attack.h"
+#include "fork/battlebench.h"
 #include "city/victory.h"
 #include "fork/conquest.h"
 #include "fork/conquest_state.h"
@@ -70,6 +71,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/types.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -614,6 +617,44 @@ static void take_pictures(int tick)
         where = at;
         picture(where);
     }
+}
+
+// FORK_ATTACKCHECK_FIELD=<attackers' heavy kind> <battles at once>;<battle>;<battle>..., see battlebench.h: his six full legions against six groups of 16
+static void check_field(const char *his_save, const char *text)
+{
+    int heavy = FORK_ATTACK_INFANTRY, kinds[FORK_ATTACK_KINDS] = { 0 };
+    sscanf(text, "%d", &heavy);
+    fork_defence_set_active(0);
+    kinds[FORK_ATTACK_JAVELIN] = kinds[FORK_ATTACK_MOUNTED] = kinds[FORK_ATTACK_ARCHER] = 16;
+    kinds[heavy] = 48;
+    check("the soldiers came", fork_visit_go(his_save, kinds) == 96, fork_visit_soldiers());
+    fill_forts();
+    city_god_spirit_of_mars_mark_used();
+    // every battle in a process of its own, from the same moment: the city is loaded only once
+    char *list = strdup(text), *rest = list;
+    int limit = 1, running = 0;
+    sscanf(strsep(&rest, ";"), "%*d %d", &limit);
+    limit = limit < 1 ? 1 : limit > 6 ? 6 : limit;
+    fflush(stdout);
+    for (char *battle; (battle = strsep(&rest, ";"));) {
+        if (running == limit) {
+            wait(0);
+            running--;
+        }
+        pid_t child = fork();
+        if (!child) {
+            alarm(60);
+            setvbuf(stdout, 0, _IOFBF, 1 << 20); // the lines of one battle stay together
+            fork_battlebench_run(battle);
+            fflush(stdout);
+            _exit(0);
+        }
+        running += child > 0;
+    }
+    while (wait(0) > 0) {
+    }
+    free(list);
+    exit(0);
 }
 
 // FORK_ATTACKCHECK_BATTLE=<soldiers>,<route>,<led>,<full forts>,<months, else 3> in his city; route 0 is the middle for a month and
@@ -3723,6 +3764,11 @@ void fork_attackcheck_on_frame(void)
     const char *opponent = getenv("FORK_ATTACKCHECK_OPPONENT");
     if (his_save && *his_save && opponent && *opponent && frame > 5) {
         check_opponent(save, his_save, opponent);
+        return;
+    }
+    const char *battlefield = getenv("FORK_ATTACKCHECK_FIELD");
+    if (his_save && *his_save && battlefield && *battlefield && frame > 5) {
+        check_field(his_save, battlefield);
         return;
     }
     const char *battle = getenv("FORK_ATTACKCHECK_BATTLE");

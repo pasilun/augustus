@@ -9,6 +9,7 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/absence.c
     ${PROJECT_SOURCE_DIR}/src/fork/attack.c
     ${PROJECT_SOURCE_DIR}/src/fork/attackcheck.c
+    ${PROJECT_SOURCE_DIR}/src/fork/battlebench.c
     ${PROJECT_SOURCE_DIR}/src/fork/defence.c
     ${PROJECT_SOURCE_DIR}/src/fork/conquest.c
     ${PROJECT_SOURCE_DIR}/src/fork/conquest_state.c

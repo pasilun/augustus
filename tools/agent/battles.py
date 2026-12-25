@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""A table of battles in the real game, headless (FORK.md "11.6z p1").
+
+  battles.py                      the whole table, 8 starts each (about 4 minutes; one line of moves 20 to 40 s)
+  battles.py --starts 4 baseline line
+  battles.py --case SB/B,B/B       cases: script of the legions / script of the attackers ('-' for none)
+  battles.py --trace 0 --case ..  start number 0, a line for every day
+  battles.py --twice              the same start twice must give the same result
+
+A case is played on open ground in his city (Valentia, infantry) and in the player's (Mediolanum, legionaries), both armies
+six full groups of the same kinds. The letters are explained in src/fork/battlebench.c.
+"""
+import argparse, collections, json, os, shutil, statistics as st, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DATA = os.environ.get("C3_DATA") or ("/home/claude/c3game" if os.path.isdir("/home/claude/c3game") else os.path.expanduser("~/c3game"))
+SAVES = {"his": "Valentia 20-12-26 13-34.svx", "own": "Mediolanum 09-12-26 18-22.svx"}
+HEAVY = {"his": 2, "own": 1}  # the attackers' heavy kind: the same as the legions there
+
+# name: (what is compared, [(with the move, without it, whose move)]); legions first, then attackers
+CASES = collections.OrderedDict([
+    ("baseline", ("equal armies, no move compared", [("-", "-", 0), ("B", "B", 0), ("SB", "B", 0), ("B", "SB", 0), ("N", "N", 0), ("NL", "NL", 0),
+                                                        ("SNL", "NL", 0), ("NL", "SNL", 0), ("NL", "NLJ", 0), ("B", "BJ", 0)])),
+    ("line", ("1 standing line against walking in", [("SB/B", "B/B", 0), ("B/SB", "B/B", 1)])),
+    ("behind", ("2 throwers behind the line against in it", [("SB/B", "S/B", 0), ("B/SB", "B/S", 1), ("SB/B", "SB/-", 1), ("B/SB", "-/SB", 0)])),
+    ("front", ("2 throwers in front against behind", [("SF/B", "SB/B", 0), ("B/SF", "B/SB", 1)])),
+    ("back", ("3 throwers step back", [("SBK/B", "SB/B", 0), ("B/SBK", "B/SB", 1), ("SB/BK", "SB/B", 1)])),
+    ("round", ("4 and 10 horsemen round the back", [("SBH/B", "SB/B", 0), ("BH/SB", "B/SB", 0), ("B/SBH", "B/SB", 1), ("SB/BH", "SB/B", 1)])),
+    ("oneend", ("5 one end first", [("BE/SB", "B/SB", 0), ("BE/B", "B/B", 0), ("SB/BE", "SB/B", 1), ("B/BE", "B/B", 1)])),
+    ("home", ("6 home before it breaks", [("SBR/B", "SB/B", 0), ("BR/B", "B/B", 0), ("B/BR", "B/B", 1), ("B/SBR", "B/SB", 1), ("SB/BR", "SB/B", 1)])),
+    ("bait", ("7 bait", [("SBT/B", "SB/B", 0), ("B/SBT", "B/SB", 1), ("SB/BT", "SB/B", 1)])),
+    ("together", ("8 together against one at a time", [("B/SB", "BP/SB", 0), ("SB/B", "SB/BP", 1), ("B/SB", "BA/SB", 0), ("SB/B", "SB/BA", 1)])),
+    ("charge", ("9 stand, then charge from 13 tiles", [("BC/B", "SB/B", 0), ("BC/B", "B/B", 0), ("B/BC", "B/SB", 1), ("B/BC", "B/B", 1)])),
+])
+
+
+def folder(base, ground):
+    d = os.path.join(base, ground)
+    if not os.path.isdir(d):
+        os.makedirs(os.path.join(d, "home"))
+        for name in os.listdir(DATA):
+            if not name.endswith((".svx", ".sav", ".jsonl", ".ini", ".png", ".bmp")):
+                os.symlink(os.path.join(DATA, name), os.path.join(d, name))
+        shutil.copy(os.path.join(DATA, SAVES["own"]), os.path.join(d, "own.svx"))
+        for g in SAVES:
+            shutil.copy(os.path.join(DATA, SAVES[g]), os.path.join(d, f"{g}-ground.svx"))
+        with open(os.path.join(d, "features.json"), "w") as f:
+            json.dump({"opponent": True, "opponent_save": os.path.join(d, "his-ground.svx")}, f)
+    return d
+
+
+def play(ground, battles, base, at_once, trace=False):
+    """All battles on one ground: the game loads the city once and plays each battle in a process of its own."""
+    d, results = folder(base, ground), {}
+    env = dict(os.environ, HOME=d + "/home", XDG_CONFIG_HOME=d + "/home", XDG_DATA_HOME=d + "/home", SDL_VIDEODRIVER="dummy",
+               SDL_RENDER_DRIVER="software", SDL_AUDIODRIVER="dummy", FORK_AI_PROVIDER="mock", FORK_PLAYLOG="0",
+               FORK_ATTACKCHECK="own.svx", FORK_ATTACKCHECK_HIS=f"{ground}-ground.svx", FORK_ATTACKCHECK_SECONDS="600")
+    env.pop("FORK_ATTACKCHECK_TRACE", None)
+    if trace:
+        env["FORK_ATTACKCHECK_TRACE"] = "1"
+    for i in range(0, len(battles), 400):
+        names = [f"{start} {legions} {attackers}" for legions, attackers, start in battles[i:i + 400]]
+        env["FORK_ATTACKCHECK_FIELD"] = ";".join([f"{HEAVY[ground]} {at_once}"] + names)
+        out = subprocess.run([os.path.join(ROOT, "build", "augustus"), d], env=env, cwd=d, capture_output=True, text=True, timeout=600).stdout
+        for line in out.splitlines():
+            if trace and line.startswith('{"tick"'):
+                print(line)
+            if line.startswith('{"field"'):
+                r = json.loads(line)
+                results.setdefault(r["field"], []).append(r)
+        missing = [n for n in names if n not in results]
+        if missing:
+            raise RuntimeError(f"no result on {ground} for {missing[:5]}: {out[-600:]}")
+    return results
+
+
+def side_of(r, side):  # men left of that side minus the other's: the measure that sees more than won or lost
+    d = r["legions_left"] - r["attackers_left"]
+    return -d if side else d
+
+
+def happened(r, script, side):  # did the ordered move take place at all?
+    marks = {"K": r["stepped_back"][side], "H": r["around"][side], "T": r["baited"][side],
+             "R": sum(1 for u in r["attackers" if side else "legions"] if u["home"])}
+    return all(marks[letter] for letter in script if letter in marks)
+
+
+def spread(values):
+    return f"{st.median(values):.0f} ({min(values)}-{max(values)})"
+
+
+def line(name, rs):
+    lost = [[96 - r[k] for r in rs] for k in ("legions_left", "attackers_left")]
+    broken = [sum(u["broken"] for r in rs for u in r[k]) / len(rs) for k in ("legions", "attackers")]
+    wins = [sum(r["won"] == w for r in rs) for w in (1, -1, 0)]
+    print(f"{name:22s} won {wins[0]}/{wins[1]}/{wins[2]}  lost {spread(lost[0])} : {spread(lost[1])}  broken {broken[0]:.1f}:{broken[1]:.1f}"
+          f"  in formation {st.mean(r['standing'][0] for r in rs):.0f}%:{st.mean(r['standing'][1] for r in rs):.0f}%"
+          f"  against two {st.mean(r['doubled'][0] for r in rs):.0f}%:{st.mean(r['doubled'][1] for r in rs):.0f}%"
+          f"  days {spread([r['ticks'] // 50 for r in rs])}  buildings {sum(r['buildings_lost'] for r in rs)}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cases", nargs="*")
+    ap.add_argument("--starts", type=int, default=8)
+    ap.add_argument("--case")
+    ap.add_argument("--trace", type=int)
+    ap.add_argument("--twice", action="store_true")
+    ap.add_argument("--jobs", type=int, default=6)
+    ap.add_argument("--out", help="write every battle here as JSON lines")
+    a = ap.parse_args()
+    os.environ.setdefault("MALLOC_MMAP_THRESHOLD_", "100000000")  # the ways are looked for in big buffers: a third less time
+    os.environ.setdefault("MALLOC_TRIM_THRESHOLD_", "1000000000")
+    names = a.cases or list(CASES)
+    pairs = []
+    for name in names:
+        for move, without, side in CASES[name][1]:
+            if name == "baseline":
+                pairs.append((name, (move, without), None, side))
+            else:
+                pairs.append((name, tuple(move.split("/")), tuple(without.split("/")), side))
+    if a.case:
+        pairs = [("case", tuple(c.split("/")), None, 0) for c in a.case.split(",")]
+    starts = [a.trace] if a.trace is not None else list(range(a.starts))
+    scripts = list(dict.fromkeys(s for _, m, w, _ in pairs for s in (m, w) if s))
+    battles = [(*s, n) for s in scripts for n in starts] * (2 if a.twice else 1)
+    with tempfile.TemporaryDirectory(prefix="battles-") as base, ThreadPoolExecutor(2) as pool:
+        played = dict(zip(SAVES, pool.map(lambda g: play(g, battles, base, max(1, min(a.jobs, 6) // 2), a.trace is not None), SAVES)))
+    if a.out:
+        with open(a.out, "w") as f:
+            for g in SAVES:
+                for rs in played[g].values():
+                    f.writelines(json.dumps(dict(r, city=g)) + "\n" for r in rs)
+    if a.twice:
+        both = [rs for g in SAVES for rs in played[g].values()]
+        print(f"the same start twice: {sum(rs[0] == rs[1] for rs in both)} of {len(both)} the same")
+        return
+    by = {(g, l, t, n): played[g][f"{n} {l} {t}"][0] for g in SAVES for l, t, n in battles}
+    print("won: legions/attackers/undecided; lost: legions : attackers, middle (range) of 96 men")
+    for s in scripts:
+        for g in SAVES:
+            line(f"{g} {s[0]}/{s[1]}", [by[(g, *s, n)] for n in starts])
+    print("\nthe side with the move, men left more than the other: with it against without, same starts")
+    for name, move, without, side in pairs:
+        if not without:
+            continue
+        for g in SAVES:
+            diffs = [side_of(by[(g, *move, n)], side) - side_of(by[(g, *without, n)], side) for n in starts]
+            wins = [sum(by[(g, *s, n)]["won"] == (-1 if side else 1) for n in starts) for s in (move, without)]
+            mean, error = st.mean(diffs), st.stdev(diffs) / len(diffs) ** 0.5 if len(diffs) > 1 else 0
+            same = lambda a, b: all(a[k] == b[k] for k in ("ticks", "legions_left", "attackers_left"))  # an order that changed nothing
+            done = sum(happened(by[(g, *move, n)], move[side], side) and not same(by[(g, *move, n)], by[(g, *without, n)]) for n in starts)
+            word = "NOT SHOWN, it hardly ever came to it" if done * 2 < len(starts) else "GAIN" if mean > 2.5 * error and mean >= 5 else "LOSS" if -mean > 2.5 * error and mean <= -5 else "no difference shown"
+            print(f"{name:9s} {'attack' if side else 'defend'} {g} {'/'.join(move):10s} against {'/'.join(without):8s} "
+                  f"{mean:+6.1f} men +-{error:4.1f}  wins {wins[0]} against {wins[1]} of {len(starts)}  took place in {done}  {word}")
+
+
+if __name__ == "__main__":
+    main()

@@ -59,3 +59,30 @@ Nothing here has been played on our bench yet. Augustus differs from the origina
 - One leak: the warning that an army marches gives its exact number, to both sides, without a spy. From that one can work out what is left at home.
 - In the test where he marched, the report of absent troops was written into the question by hand; no spy had brought it.
 - In the long game no legion was ever away on either side (272 of 272): the autopilot has no code to send troops to Caesar. So there was nothing for a spy to find.
+
+## What pays on our bench (11.6z p1, 25 December)
+
+`tools/agent/battles.py`: 96 against 96 of the same kinds on open ground, 8 starts on each of two maps (V: infantry, Valentia; M: legionaries, Mediolanum). A figure is men
+left more than the enemy, with the move against without it. "Shown" needs at least 5 men and 2.5 times the error of the mean.
+
+| Move | Legions (V / M) | Attackers (V / M) |
+| --- | --- | --- |
+| **Equal armies, both walk in** | legions win 6 and 5 of 8, the rest undecided; never the attackers | |
+| 1 Standing line against walking in | **+36 / +57, pays** | -14 / +7, no: they don't hold a line (in formation 0 to 3% of the fight) |
+| 2 Throwers behind, against in the line | **+24 / +16 when the line stands, pays**; walking +5 / +1, not shown | -6 / -16, -3 / -12: not shown |
+| 2 Throwers in front (4 starts) | -38 / -22, costs | -10 / -52, costs |
+| 3 Throwers step back | -4 / +1, not shown: they were seldom reached | not shown: the order changed nothing |
+| 4, 10 Horsemen round the back | line stands -3 / +3; line walks +3 / +6: not shown | walking in **+9** / -3: mixed. From a standing line it never came to it |
+| 5 One end first | walking in **+15** / +20, against a standing enemy **+7** / +19: pays on V, M same way but too uneven | +2 / +7, -1 / -1: not shown |
+| 6 Home before it breaks | standing: seldom came to it; walking +2 / -6: not shown | against a standing line **+14 / +7, saves men, wins nothing** |
+| 7 Bait | -29 / -46, costs: the horsemen are missing from the line | **+17 / +27** against a line that leaves its place, see below |
+| 8 Together, against one group at a time | **+10** / +5, pays on V | -31 / -4: together was not better |
+| 8 Horsemen wait for the line, against own pace | -3 / -20, costs on M | -14 / -29, costs |
+| 9 Charge from 13 tiles | against standing -35 / -57, costs; against walking in +1 / 0, no gain | +6 / -7, -8 / 0: no gain |
+
+- **Bait, own pace and one at a time help the attackers for one reason (a guess from the figures):** the script's line goes after the enemy when nobody is near it, and then stands in formation for 13 to
+  34% of the fight instead of 56 to 71%. A captain has to keep his line where it is.
+- **No attack here wins, whatever the move** (at most 6 of 8 on one map, B/S). The reason is in the next point, not in the tactics.
+- **The two sides don't fight by the same rules (C, and tried):** a legionary, infantryman or horseman of a legion who stands strikes whoever is beside him; an attacker does so only when he steps onto
+  the other's tile. So the attackers fight two at once about twice as often (50 and 46% of the time against 18 and 23%, heavy troops only). With the attackers striking too (letter J), the attackers win
+  16 of 16 instead of 0 of 16; J goes further than the legions' rule (it also works on the march), so the true size lies between.

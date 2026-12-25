@@ -1,0 +1,739 @@
+#include "fork/battlebench.h"
+
+#include "building/building.h"
+#include "core/calc.h"
+#include "core/random.h"
+#include "figure/combat.h"
+#include "figure/figure.h"
+#include "figure/formation.h"
+#include "figure/formation_legion.h"
+#include "figure/route.h"
+#include "fork/attack.h"
+#include "fork/simulate.h"
+#include "map/figure.h"
+#include "map/grid.h"
+#include "map/routing_terrain.h"
+#include "map/terrain.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/*
+ * The letters of a script. Without any: every heavy legion and the horsemen walk into the nearest enemy, each its own, and
+ * the throwers walk with them.
+ *   S  stand in a line and wait; go for the enemy only when the fight has begun and none is near
+ *   B  throwers behind the line        F  throwers in front of it
+ *   K  throwers step back before contact, and shoot again from there
+ *   H  horsemen wait at the side until the enemy's heavy troops fight, ride round and hit from behind
+ *   E  one end first: all heavy troops on one enemy group, then the next
+ *   R  a legion goes home before its morale breaks (attackers: back to where they came from)
+ *   T  the horsemen show themselves to the group at one end and ride away
+ *   P  one group at a time (200 ticks between them) instead of together
+ *   A  everybody at his own pace: without it the horsemen stay beside the line until it is near the enemy
+ *   C  stand, and charge when the enemy is CHARGE_FROM tiles away
+ *   N  this army comes without throwers     L  and without horsemen (to find out what makes equal armies uneven)
+ *   M  this army never breaks (its morale is kept full)     G  this army never counts as standing in formation
+ *   J  the men of this attacking army strike whoever stands beside them, as men of a legion do (not a rule of the game)
+ * Orders are only a player's: move, home. All stand in columns.
+ */
+
+#define MAX_UNITS 8
+#define LOOK 13 // ticks; a day has 50, so about four looks a day
+#define LIMIT 2400 // three months
+#define APART 26 // tiles between the two armies at the start
+#define LINE 4 // the standing line is this far in front of its start, so that the men face the enemy
+#define HALF_WIDTH 20
+#define LENGTH 46
+#define BEHIND 6
+#define CHARGE_FROM 13
+#define REST_AT 36 // the death that costs most takes 16, and at 20 a legion breaks
+
+typedef struct {
+    int id;
+    int legion;
+    figure_type kind;
+    int start;
+    int u, v; // where it stands at first, seen from its own side
+    int stage;
+    int target;
+    int gone_home;
+    int orders, refused;
+    int from_x, from_y, walked; // the trace: did it go where it was told?
+    int asked_x, asked_y;
+} unit;
+
+static struct {
+    int x, y, along_x, sign; // the middle of the legions' start, and the direction to the attackers
+    unit units[2][MAX_UNITS];
+    int count[2];
+    const char *script[2];
+    int contact;
+    int tick;
+    int doubled[2], alone[2]; // men who fight two at once; men whose group fights while they don't
+    int blows[2], standing[2]; // men in a fight, each tick, and those of them whose group counts as standing in formation
+    int around[2], stepped_back[2], baited[2];
+} field;
+
+static int has(int side, char letter)
+{
+    return strchr(field.script[side], letter) != 0;
+}
+
+static int alive(const unit *w)
+{
+    const formation *m = formation_get(w->id);
+    int count = 0;
+    for (int i = 0; m->in_use && i < MAX_FORMATION_FIGURES; i++) {
+        const figure *f = figure_get(m->figures[i]);
+        count += m->figures[i] && f->state == FIGURE_STATE_ALIVE && !figure_is_dead(f) && f->formation_id == w->id;
+    }
+    return count;
+}
+
+static int broken(const unit *w)
+{
+    return formation_has_low_morale(formation_get(w->id));
+}
+
+static int stands(const unit *w)
+{
+    return !w->gone_home && !broken(w) && alive(w) > 0;
+}
+
+static int fighting(const unit *w)
+{
+    const formation *m = formation_get(w->id);
+    int count = 0;
+    for (int i = 0; i < MAX_FORMATION_FIGURES; i++) {
+        count += m->figures[i] && figure_get(m->figures[i])->action_state == FIGURE_ACTION_150_ATTACK;
+    }
+    return count;
+}
+
+static int throws(const unit *w)
+{
+    return w->kind == FIGURE_FORT_JAVELIN || w->kind == FIGURE_FORT_ARCHER;
+}
+
+static int rides(const unit *w)
+{
+    return w->kind == FIGURE_FORT_MOUNTED;
+}
+
+static void middle(const unit *w, int *x, int *y) // of its men, as a player sees it
+{
+    const formation *m = formation_get(w->id);
+    int count = 0;
+    *x = *y = 0;
+    for (int i = 0; i < MAX_FORMATION_FIGURES; i++) {
+        const figure *f = figure_get(m->figures[i]);
+        if (m->figures[i] && !figure_is_dead(f)) {
+            *x += f->x;
+            *y += f->y;
+            count++;
+        }
+    }
+    if (count) {
+        *x = (*x + count / 2) / count;
+        *y = (*y + count / 2) / count;
+    }
+}
+
+// field to map: u from the legions' start towards the attackers, v to the side
+static void to_map(int u, int v, int *x, int *y)
+{
+    *x = field.x + (field.along_x ? u * field.sign : v);
+    *y = field.y + (field.along_x ? v : u * field.sign);
+}
+
+static void to_field(int x, int y, int *u, int *v)
+{
+    *u = (field.along_x ? x - field.x : y - field.y) * field.sign;
+    *v = field.along_x ? y - field.y : x - field.x;
+}
+
+static int apart(const unit *a, const unit *b)
+{
+    int ax, ay, bx, by;
+    middle(a, &ax, &ay);
+    middle(b, &bx, &by);
+    return calc_maximum_distance(ax, ay, bx, by);
+}
+
+static void go(unit *w, int x, int y)
+{
+    const formation *m = formation_get(w->id);
+    if (w->orders && calc_maximum_distance(w->asked_x, w->asked_y, x, y) <= 1) {
+        return; // it has this order
+    }
+    int here_x, here_y;
+    middle(w, &here_x, &here_y);
+    int done = 0;
+    if (w->legion) {
+        map_tile tile = { x, y, map_grid_offset(x, y) };
+        fork_attack_set_his_orders(1);
+        formation_legion_move_to(formation_get(w->id), &tile);
+        fork_attack_set_his_orders(0);
+        done = m->standard_x == x && m->standard_y == y && !m->is_at_fort;
+    } else {
+        for (int back = 0; back <= 9 && !done; back += 3) { // others stand there: a little nearer
+            int far = calc_maximum_distance(here_x, here_y, x, y);
+            int part = far > back ? far - back : 0;
+            done = far && fork_attack_order(w->id, here_x + (x - here_x) * part / far, here_y + (y - here_y) * part / far);
+        }
+    }
+    w->refused += !done;
+    if (done) {
+        w->orders++;
+        w->asked_x = x;
+        w->asked_y = y;
+        w->from_x = here_x;
+        w->from_y = here_y;
+    }
+}
+
+static void go_on_field(unit *w, int u, int v)
+{
+    int x, y;
+    to_map(u, v, &x, &y);
+    go(w, x, y);
+}
+
+// the nearest enemy group; one that a friend goes for already counts as 8 tiles farther
+static unit *nearest(int side, const unit *w, int shared)
+{
+    unit *best = 0;
+    int best_distance = 0;
+    for (int i = 0; i < field.count[!side]; i++) {
+        unit *e = &field.units[!side][i];
+        if (!stands(e)) {
+            continue;
+        }
+        int distance = apart(w, e);
+        for (int j = 0; !shared && j < field.count[side]; j++) {
+            const unit *friend = &field.units[side][j];
+            distance += friend != w && stands(friend) && !throws(friend) && friend->target == e->id ? 8 : 0;
+        }
+        if (!best || distance < best_distance) {
+            best = e;
+            best_distance = distance;
+        }
+    }
+    return best;
+}
+
+static unit *at_the_end(int side) // the enemy group farthest to one side, heavy ones first
+{
+    unit *best = 0;
+    int best_v = 0;
+    for (int heavy = 1; heavy >= 0 && !best; heavy--) {
+        for (int i = 0; i < field.count[!side]; i++) {
+            unit *e = &field.units[!side][i];
+            int x, y, u, v;
+            if (!stands(e) || (heavy && (throws(e) || rides(e)))) {
+                continue;
+            }
+            middle(e, &x, &y);
+            to_field(x, y, &u, &v);
+            if (!best || v > best_v) {
+                best = e;
+                best_v = v;
+            }
+        }
+    }
+    return best;
+}
+
+static void attack(unit *w, unit *e)
+{
+    int x, y;
+    if (e) {
+        w->target = e->id;
+        middle(e, &x, &y);
+        go(w, x, y);
+    }
+}
+
+static int towards(int side) // the way to the enemy along u
+{
+    return side ? -1 : 1;
+}
+
+static int start_u(int side)
+{
+    return side ? APART : 0;
+}
+
+static int line_u(int side)
+{
+    int sum = 0, count = 0;
+    for (int i = 0; i < field.count[side]; i++) {
+        const unit *w = &field.units[side][i];
+        int x, y, u, v;
+        if (!throws(w) && !rides(w) && stands(w)) {
+            middle(w, &x, &y);
+            to_field(x, y, &u, &v);
+            sum += u;
+            count++;
+        }
+    }
+    return count ? sum / count : start_u(side);
+}
+
+static int heavy_stand(int side)
+{
+    int count = 0;
+    for (int i = 0; i < field.count[side]; i++) {
+        const unit *w = &field.units[side][i];
+        count += !throws(w) && !rides(w) && stands(w);
+    }
+    return count;
+}
+
+static int line_is_near(int side) // or in the fight
+{
+    for (int i = 0; i < field.count[side]; i++) {
+        const unit *w = &field.units[side][i];
+        const unit *e = nearest(side, w, 1);
+        if (!throws(w) && !rides(w) && stands(w) && (fighting(w) || (e && apart(w, e) <= 7))) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void lead_throwers(int side, unit *w)
+{
+    const unit *e = nearest(side, w, 1);
+    int x, y, u, v;
+    middle(w, &x, &y);
+    to_field(x, y, &u, &v);
+    if (!e || fighting(w)) {
+        return;
+    }
+    if (has(side, 'K') && apart(w, e) <= 5) {
+        int back = u - towards(side) * 9, limit = side ? APART + 12 : -12;
+        back = side ? (back > limit ? limit : back) : (back < limit ? limit : back);
+        int aside = back == limit && abs(u - limit) < 4 ? (v > 0 ? -14 : 14) : v; // no room left: along the edge
+        go_on_field(w, back, aside);
+        field.stepped_back[side]++;
+    } else if (has(side, 'B')) {
+        int want = line_u(side) - towards(side) * BEHIND;
+        if (apart(w, e) > 9 && (abs(u - want) > 3 || abs(v - w->v) > 4)) {
+            go_on_field(w, want, w->v);
+        }
+    } else if (has(side, 'F') || has(side, 'S')) {
+        go_on_field(w, start_u(side) + towards(side) * (LINE + (has(side, 'F') ? BEHIND : 0)), w->v);
+    } else {
+        attack(w, nearest(side, w, 0));
+    }
+}
+
+static int enemy_line_fights(int side)
+{
+    int count = 0;
+    for (int i = 0; i < field.count[!side]; i++) {
+        const unit *e = &field.units[!side][i];
+        count += stands(e) && !throws(e) && fighting(e) >= 4;
+    }
+    return count;
+}
+
+// @return 1 if the horsemen are led here
+static int lead_horsemen(int side, unit *w)
+{
+    int x, y, u, v;
+    middle(w, &x, &y);
+    to_field(x, y, &u, &v);
+    if (has(side, 'T')) {
+        unit *e = at_the_end(side);
+        if (w->stage == 0 && e) {
+            attack(w, e);
+            if (apart(w, e) <= 7) {
+                w->stage = 1;
+                field.baited[side]++;
+            }
+            return 1;
+        }
+        if (w->stage == 1) { // away to the far side, for 200 ticks
+            w->stage = field.tick;
+        }
+        if (field.tick - w->stage < 200) {
+            go_on_field(w, start_u(side) - towards(side) * 6, HALF_WIDTH - 3);
+            return 1;
+        }
+        return 0;
+    }
+    if (!has(side, 'H') || w->stage == 3) {
+        return 0;
+    }
+    if (w->stage == 0) {
+        go_on_field(w, start_u(side), HALF_WIDTH - 3);
+        w->stage = enemy_line_fights(side) ? 1 : 0;
+    }
+    int beyond = line_u(!side) + towards(side) * 8;
+    if (w->stage == 1) { // past them at the side
+        go_on_field(w, beyond, HALF_WIDTH - 3);
+        w->stage = (beyond - u) * towards(side) <= 3 ? 2 : 1;
+    }
+    if (w->stage == 2) {
+        go_on_field(w, beyond, 6);
+        if (v <= 9) {
+            w->stage = 3;
+            field.around[side]++;
+        }
+    }
+    return w->stage != 3;
+}
+
+static void lead(int side)
+{
+    unit *one = has(side, 'E') ? at_the_end(side) : 0;
+    for (int i = 0; i < field.count[side]; i++) {
+        unit *w = &field.units[side][i];
+        const formation *m = formation_get(w->id);
+        if (!stands(w)) {
+            continue;
+        }
+        if (has(side, 'R') && m->morale <= REST_AT) {
+            if (w->legion) {
+                fork_attack_set_his_orders(1);
+                formation_legion_return_home(formation_get(w->id));
+                fork_attack_set_his_orders(0);
+            } else {
+                go_on_field(w, APART + 12, w->v);
+            }
+            w->gone_home = field.tick;
+            continue;
+        }
+        if (has(side, 'P') && field.tick < i * 200) {
+            continue;
+        }
+        if (throws(w)) {
+            lead_throwers(side, w);
+            continue;
+        }
+        if (rides(w) && lead_horsemen(side, w)) {
+            continue;
+        }
+        unit *e = one ? one : nearest(side, w, rides(w) && has(side, 'H'));
+        if (!e || fighting(w) > alive(w) / 2) {
+            continue; // they are busy
+        }
+        int distance = apart(w, e);
+        if (rides(w) && !has(side, 'A') && !has(side, 'S') && !has(side, 'C') && !fighting(w) && heavy_stand(side)) {
+            int x, y, u, v, line = line_u(side);
+            middle(w, &x, &y);
+            to_field(x, y, &u, &v);
+            int ahead = (u - line) * towards(side);
+            if (!line_is_near(side)) { // no order while it is ahead: it stops where it was last told to go
+                go_on_field(w, line + towards(side) * (ahead > 2 ? 0 : 2), w->v);
+                continue;
+            }
+        }
+        if (has(side, 'S') || has(side, 'C')) {
+            int charge = has(side, 'C') && distance <= CHARGE_FROM;
+            int idle = field.contact && field.tick > field.contact + 100 && !fighting(w) && distance > 5;
+            if (!charge && !idle && !w->target && !(rides(w) && has(side, 'H'))) {
+                go_on_field(w, start_u(side) + towards(side) * LINE, w->v);
+                continue;
+            }
+            if (has(side, 'S') && fighting(w)) {
+                continue; // it holds
+            }
+        }
+        attack(w, e);
+    }
+}
+
+// ---- the ground and the armies ----
+
+static int trouble(int x, int y) // for a tile of the ground: how much must go
+{
+    int offset = map_grid_offset(x, y);
+    return map_terrain_is(offset, TERRAIN_WATER | TERRAIN_BUILDING | TERRAIN_WALL_OR_GATEHOUSE | TERRAIN_AQUEDUCT |
+        TERRAIN_ELEVATION | TERRAIN_ACCESS_RAMP) ? 20 : map_terrain_is(offset, TERRAIN_NOT_CLEAR) != 0;
+}
+
+static int choose_ground(void)
+{
+    int best = -1;
+    for (int along_x = 0; along_x < 2; along_x++) {
+        int width = along_x ? LENGTH : 2 * HALF_WIDTH, height = along_x ? 2 * HALF_WIDTH : LENGTH;
+        for (int y = 2; y < 160; y += 3) {
+            for (int x = 2; x < 160; x += 3) {
+                if (!map_grid_is_inside(x, y, 1) || !map_grid_is_inside(x + width, y + height, 1)) {
+                    continue;
+                }
+                int score = 0;
+                for (int yy = y; yy < y + height && (best < 0 || score < best); yy++) {
+                    for (int xx = x; xx < x + width; xx++) {
+                        score += trouble(xx, yy);
+                    }
+                }
+                if (best < 0 || score < best) {
+                    best = score;
+                    field.along_x = along_x;
+                    field.x = x + (along_x ? 10 : HALF_WIDTH);
+                    field.y = y + (along_x ? HALF_WIDTH : 10);
+                }
+            }
+        }
+    }
+    return best;
+}
+
+static void clear_ground(void) // trees and rocks only: the same ground for both, and room for every column
+{
+    for (int u = -10; u < LENGTH - 10; u++) {
+        for (int v = -HALF_WIDTH; v < HALF_WIDTH; v++) {
+            int x, y;
+            to_map(u, v, &x, &y);
+            if (trouble(x, y) < 20) {
+                map_terrain_remove(map_grid_offset(x, y), TERRAIN_TREE | TERRAIN_ROCK | TERRAIN_SHRUB | TERRAIN_GARDEN | TERRAIN_RUBBLE);
+            }
+        }
+    }
+    map_routing_update_all();
+}
+
+static void put(unit *w, int u, int v)
+{
+    formation *m = formation_get(w->id);
+    int x, y;
+    to_map(u, v, &x, &y);
+    m->layout = FORMATION_COLUMN;
+    m->standard_x = m->x_home = m->prev.x_home = x;
+    m->standard_y = m->y_home = m->prev.y_home = y;
+    m->is_at_fort = 0;
+    m->months_from_home = 0;
+    m->months_low_morale = m->months_very_low_morale = 0;
+    m->has_military_training = 1; // the same food and training for both
+    m->mess_hall_max_morale_modifier = 10;
+    formation_change_morale(m, 200);
+    int number = 0;
+    for (int i = 0; i < MAX_FORMATION_FIGURES; i++) {
+        if (!m->figures[i]) {
+            continue;
+        }
+        figure *f = figure_get(m->figures[i]);
+        map_figure_delete(f);
+        figure_route_remove(f);
+        f->x = f->previous_tile_x = f->destination_x = x + number % 4 - 1;
+        f->y = f->previous_tile_y = f->destination_y = y + number / 4 - 1;
+        number++;
+        f->grid_offset = map_grid_offset(f->x, f->y);
+        f->cross_country_x = 15 * f->x;
+        f->cross_country_y = 15 * f->y;
+        f->progress_on_tile = 15;
+        f->is_ghost = 0;
+        f->wait_ticks = 0;
+        f->damage = 0;
+        f->formation_at_rest = 0;
+        f->alternative_location_index = 0;
+        f->direction = DIR_8_NONE;
+        f->action_state = w->legion ? FIGURE_ACTION_84_SOLDIER_AT_STANDARD : FIGURE_ACTION_151_ENEMY_INITIAL;
+        map_figure_add(f);
+    }
+}
+
+static void no_recruits_and_no_beasts(int beasts)
+{
+    for (int i = 1; i < building_count(); i++) {
+        building *b = building_get(i);
+        if (b->state == BUILDING_STATE_IN_USE && b->type == BUILDING_BARRACKS) {
+            b->num_workers = 0;
+            b->figure_spawn_delay = 0;
+        }
+    }
+    for (unsigned int i = 1; beasts && i < figure_count(); i++) {
+        figure *f = figure_get(i);
+        if (f->state == FIGURE_STATE_ALIVE && figure_is_herd(f)) {
+            f->state = FIGURE_STATE_DEAD;
+        }
+    }
+}
+
+static void line_up(int side, int shift, int farther)
+{
+    static const int HEAVY[] = { 0, -5, 5, -10, 15 };
+    int heavy = 0, thrower = 0;
+    for (int i = 0; i < field.count[side]; i++) {
+        unit *w = &field.units[side][i];
+        int back = 0;
+        if (throws(w)) {
+            back = has(side, 'B') || has(side, 'K') ? BEHIND : 0;
+            w->v = back || has(side, 'F') ? (thrower ? 3 : -3) : (thrower ? 15 : -10);
+            back = has(side, 'F') ? -BEHIND : back;
+            thrower++;
+        } else {
+            w->v = rides(w) ? 10 : HEAVY[heavy++ % 5];
+        }
+        w->v += shift;
+        if ((throws(w) && has(side, 'N')) || (rides(w) && has(side, 'L'))) {
+            const formation *m = formation_get(w->id);
+            for (int n = 0; n < MAX_FORMATION_FIGURES; n++) {
+                if (m->figures[n]) {
+                    figure_delete(figure_get(m->figures[n]));
+                }
+            }
+            continue;
+        }
+        w->start = alive(w);
+        put(w, start_u(side) + towards(side) * -(back + farther), w->v);
+    }
+}
+
+static int left(int side, int standing)
+{
+    int men = 0;
+    for (int i = 0; i < field.count[side]; i++) {
+        men += standing && !stands(&field.units[side][i]) ? 0 : alive(&field.units[side][i]);
+    }
+    return men;
+}
+
+static void follow(void)
+{
+    for (int side = 0; side < 2; side++) {
+        for (int i = 0; i < field.count[side]; i++) {
+            unit *w = &field.units[side][i];
+            int x, y;
+            if (!alive(w)) {
+                continue;
+            }
+            middle(w, &x, &y);
+            if (w->orders && calc_maximum_distance(x, y, w->from_x, w->from_y) >= 2) {
+                w->walked += calc_maximum_distance(x, y, w->from_x, w->from_y);
+                w->from_x = x;
+                w->from_y = y;
+            }
+            formation *m = formation_get(w->id);
+            if (has(side, 'G')) {
+                m->is_halted = 0;
+            }
+            if (has(side, 'M')) {
+                m->months_low_morale = m->months_very_low_morale = 0;
+                formation_change_morale(m, 200);
+            }
+            for (int n = 0; has(side, 'J') && n < MAX_FORMATION_FIGURES; n++) {
+                figure *f = figure_get(m->figures[n]);
+                for (int d = 0; m->figures[n] && !figure_is_dead(f) && !broken(w) && d < 8; d++) {
+                    figure_combat_attack_figure_at(f, f->grid_offset + map_grid_direction_delta(d));
+                }
+            }
+            field.blows[side] += fighting(w);
+            field.alone[side] += fighting(w) ? alive(w) - fighting(w) : 0;
+            for (int n = 0; n < MAX_FORMATION_FIGURES; n++) {
+                const figure *f = figure_get(m->figures[n]);
+                field.doubled[side] += m->figures[n] && f->action_state == FIGURE_ACTION_150_ATTACK && f->num_attackers >= 2;
+            }
+            field.standing[side] += m->is_halted ? fighting(w) : 0;
+            if (!field.contact && fighting(w)) {
+                field.contact = field.tick;
+            }
+        }
+    }
+}
+
+static int buildings_standing(void)
+{
+    int count = 0;
+    for (int i = 1; i < building_count(); i++) {
+        const building *b = building_get(i);
+        count += b->state == BUILDING_STATE_IN_USE && b->type != BUILDING_BURNING_RUIN;
+    }
+    return count;
+}
+
+static void print_units(int side)
+{
+    printf("[");
+    for (int i = 0; i < field.count[side]; i++) {
+        const unit *w = &field.units[side][i];
+        printf("%s{\"kind\":%d,\"men\":%d,\"left\":%d,\"morale\":%d,\"broken\":%d,\"home\":%d,\"orders\":%d,\"refused\":%d,\"walked\":%d}",
+            i ? "," : "", w->kind, w->start, alive(w), formation_get(w->id)->morale, broken(w) && alive(w) > 0, w->gone_home,
+            w->orders, w->refused, w->walked);
+    }
+    printf("]");
+}
+
+void fork_battlebench_run(const char *text)
+{
+    static char legions[20], attackers[20];
+    int number = 0;
+    if (sscanf(text, "%d %19s %19s", &number, legions, attackers) != 3) {
+        printf("{\"error\":\"field\"}\n");
+        return;
+    }
+    memset(&field, 0, sizeof(field));
+    field.script[0] = legions;
+    field.script[1] = attackers;
+    for (int i = 1; i < formation_count(); i++) {
+        const formation *m = formation_get(i);
+        int legion = m->in_use && m->is_legion, side = !legion;
+        if (m->num_figures > 0 && (legion || (m->in_use && fork_attack_get_kind(i))) && field.count[side] < MAX_UNITS) {
+            unit *w = &field.units[side][field.count[side]++];
+            w->id = i;
+            w->legion = legion;
+            w->kind = fork_attack_fights_as(m);
+        }
+    }
+    int buildings = buildings_standing(), score = choose_ground();
+    // the starts differ in: which army stands at which end, how far they are apart, a shift to the side, the random numbers
+    field.sign = 1;
+    if (number & 1) {
+        field.sign = -1;
+        field.x += field.along_x ? LENGTH - 20 : 0;
+        field.y += field.along_x ? 0 : LENGTH - 20;
+    }
+    clear_ground();
+    random_fix_stdlib_seed((unsigned int) number + 1);
+    for (int i = 0; i < number * 37; i++) {
+        random_generate_next();
+    }
+    line_up(0, 0, 0);
+    line_up(1, (number / 2) % 5 - 2, (number / 2) % 4);
+    no_recruits_and_no_beasts(1);
+    formation_calculate_figures();
+    int trace = getenv("FORK_ATTACKCHECK_TRACE") != 0, ended = 0;
+    for (field.tick = 0; field.tick < LIMIT && !ended; field.tick++) {
+        if (field.tick % LOOK == 0) {
+            no_recruits_and_no_beasts(0);
+            lead(0);
+            lead(1);
+        }
+        fork_background_tick();
+        follow();
+        ended = !left(0, 1) || !left(1, 1);
+        if (trace && field.tick % 52 == 0) {
+            printf("{\"tick\":%d", field.tick);
+            for (int side = 0; side < 2; side++) {
+                printf(",\"%s\":\"", side ? "attackers" : "legions");
+                for (int i = 0; i < field.count[side]; i++) {
+                    const unit *w = &field.units[side][i];
+                    int x, y, u, v;
+                    middle(w, &x, &y);
+                    to_field(x, y, &u, &v);
+                    printf("%d:%dm@%d,%d f%d mor%d%s%s ", w->kind, alive(w), u, v, fighting(w), formation_get(w->id)->morale,
+                        formation_get(w->id)->is_halted ? " halted" : "", stands(w) ? "" : " out");
+                }
+                printf("\"");
+            }
+            printf("}\n");
+        }
+    }
+    int ours = left(0, 1), theirs = left(1, 1);
+    printf("{\"field\":\"%s\",\"won\":%d,\"ticks\":%d,\"contact\":%d,\"legions_left\":%d,\"attackers_left\":%d,\"around\":[%d,%d],"
+        "\"stepped_back\":[%d,%d],\"baited\":[%d,%d],\"buildings_lost\":%d,\"standing\":[%d,%d],\"doubled\":[%d,%d],\"idle\":[%d,%d],\"ground\":[%d,%d,%d,%d],\"legions\":", text,
+        ours && !theirs ? 1 : theirs && !ours ? -1 : 0, field.tick, field.contact, left(0, 0), left(1, 0), field.around[0], field.around[1],
+        field.stepped_back[0], field.stepped_back[1], field.baited[0], field.baited[1], buildings - buildings_standing(),
+        field.blows[0] ? field.standing[0] * 100 / field.blows[0] : 0, field.blows[1] ? field.standing[1] * 100 / field.blows[1] : 0,
+        field.blows[0] ? field.doubled[0] * 100 / field.blows[0] : 0, field.blows[1] ? field.doubled[1] * 100 / field.blows[1] : 0,
+        field.blows[0] ? field.alone[0] * 100 / field.blows[0] : 0, field.blows[1] ? field.alone[1] * 100 / field.blows[1] : 0, field.x, field.y, field.along_x, score);
+    print_units(0);
+    printf(",\"attackers\":");
+    print_units(1);
+    printf("}\n");
+}
