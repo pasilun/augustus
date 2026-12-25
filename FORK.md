@@ -4036,11 +4036,25 @@ Patrik: "same line rules abroad as at home". Only with "opponent" on and only fo
 | attackers stand, V | 4/0/0, 49 : 82 | **0/4/0, 88 : 64** |
 | attackers stand, M | 0/1/3, 80 : 80 | **0/2/2, 91 : 32** |
 
-- **Conquest and raids, one run each, before and after:** 96 against 48, route 0: taken both times, lost 36 and 34. Route 1: not taken both times, the same to the last man, as no group ever reached its place. The build before p1
-  still took it on route 1, so the loss is older; p2 is the only change of rules between. One run, so chance is possible. Raids of 48 against 96, route 0: in his city 8 and 7 loads home, 12 raiders lost both times,
+- **Conquest and raids, one run each, before and after:** 96 against 48, route 0: taken both times, lost 36 and 34. Route 1: not taken both times, the same to the last man, as no group ever reached its place. See the runs below: that is the luck of the start.
+  Raids of 48 against 96, route 0: in his city 8 and 7 loads home, 12 raiders lost both times,
   3 and 9 defenders; in the player's 0 loads, 38 and 35 raiders lost. Route 1: the same before and after.
 - **Shot at from outside:** a group that holds doesn't go for throwers out of reach. A group with an order didn't before either, and legions at home don't (read in the code, not measured).
 - **Bench:** the letters `f` and `k` are gone, the rule replaces them. The 7 to 10 hits that didn't add up (p3) were no hits: a fallen man's damage goes to 0 when he is cleared away. The unreadable result line: battles share a
   pipe, and the C library ignored the size asked for the buffer, so lines could be cut between two processes (read, not reproduced); each result now goes out in one piece.
 - **Checked:** unit; Valentia, 2 years, setting off, byte-identical; one battle by eye, attackers blue; the run with pictures ended as the one without.
 - **Not checked:** an order given to a group that already holds, by hand; ASan; macOS; play. One conquest run stopped at "assets folder not found" while an autopilot started beside it, and passed when repeated; cause not found.
+
+**Is 96 against 48 on route 1 lost because of p2 or p4? No** (same evening). Five starts that differ only in their random numbers, the rules switched off in a scratch build:
+
+| Rules | Route 1, starts 0 to 4 | Attackers : defenders left | Route 0, start 0 |
+| --- | --- | --- | --- |
+| neither p2 nor p4 | **taken**, no, no, **taken**, no | 50:2, 61:7, 60:8, 52:4, 58:8 | taken, day 56, 68:2 |
+| p2 | no, **taken**, **taken**, **taken**, **taken** | 60:12, 62:15, 62:12, 61:12, 62:12 | taken, day 60, 60:2 |
+| p2 and p4 | the same as p2 | the same as p2 | taken, day 60, 62:2 |
+
+- Start 0 is the run that was compared before. Taken on day 76 or 77; the others were stopped by the check on day 63, four months after the start, with 58 to 61 attackers alive: out of time, not beaten.
+- **What decides it, from the trace:** the city has two forums, 28 tiles apart. The first fight is at the near one, where the defenders stand; as long as it is the target, a dozen fit defenders within 12 tiles keep the days from
+  counting. When the target becomes the far forum the attackers walk there and hold it from day 61 or 62. In start 0 with p2 the target never changed; in the "no" runs without p2 it changed too late or the way took too long.
+- Nobody was held up by striking or holding on the way: groups on the march kept marching, p4 changed nothing until they stood at the place. So no rule was changed.
+- **In the check:** `FORK_ATTACKCHECK_START=<n>` for other random numbers, and with `FORK_ATTACKCHECK_TRACE=1` a line of all groups every second day; one line at the end always.

@@ -3002,10 +3002,36 @@ static void print_day(void)
 }
 
 // The player's men in his city until it is taken or they go home, by the rules of a duel. @return the days it was held at most
+// where each group of attackers is: men, men on the way, waiting, fighting, chasing or fleeing, their order, the distance to the place to be held
+static void print_groups(int day)
+{
+    printf("{\"groups_on_day\":%d,\"defenders\":%d,\"groups\":[", day, city_figures_soldiers());
+    for (int i = 1, n = 0; i < formation_count(); i++) {
+        const formation *m = formation_get(i);
+        if (!m->in_use || m->is_legion || !fork_attack_get_kind(i) || m->num_figures <= 0) {
+            continue;
+        }
+        int doing[5] = { 0 }, x = 0, y = 0, ordered = fork_attack_get_order(i, &x, &y);
+        for (int k = 0; k < MAX_FORMATION_FIGURES; k++) {
+            int state = m->figures[k] ? figure_get(m->figures[k])->action_state : 0;
+            doing[0] += state == FIGURE_ACTION_153_ENEMY_MARCHING;
+            doing[1] += state == FIGURE_ACTION_151_ENEMY_INITIAL;
+            doing[2] += state == FIGURE_ACTION_150_ATTACK;
+            doing[3] += state == FIGURE_ACTION_154_ENEMY_FIGHTING;
+            doing[4] += state == FIGURE_ACTION_148_FLEEING;
+        }
+        printf("%s{\"id\":%d,\"kind\":%d,\"men\":%d,\"morale\":%d,\"at\":[%d,%d],\"order\":[%d,%d,%d],\"holds\":%d,\"march_wait_fight_chase_flee\":[%d,%d,%d,%d,%d],\"to_place\":%d}",
+            n++ ? "," : "", i, fork_attack_get_kind(i), m->num_figures, m->morale, m->x_home, m->y_home, ordered, x, y, fork_attack_holds(m),
+            doing[0], doing[1], doing[2], doing[3], doing[4], fork_conquest_state_distance(m->x_home, m->y_home));
+    }
+    printf("]}\n");
+}
+
 static int conquer(int route, int came, int pictures)
 {
+    int nearest = 999, tick;
     int most = 0, start = game_time_total_months(), days = 0, first = -1;
-    for (int tick = 0; fork_visit_active() && !fork_conquest_won(); tick++) {
+    for (tick = 0; fork_visit_active() && !fork_conquest_won(); tick++) {
         int men = fork_visit_soldiers();
         if (!men || (!fork_conquest_holds() && (men * 3 <= came || game_time_total_months() - start >= 4))) {
             break;
@@ -3016,6 +3042,14 @@ static int conquer(int route, int came, int pictures)
             fork_conquest_lead();
         }
         fork_background_tick();
+        for (unsigned int i = 1; tick % 50 == 0 && tick >= 800 && i < figure_count(); i++) {
+            const figure *f = figure_get(i);
+            int distance = fork_conquest_is_attacker(f) ? fork_conquest_state_distance(f->x, f->y) : 999;
+            nearest = distance < nearest ? distance : nearest;
+        }
+        if (getenv("FORK_ATTACKCHECK_TRACE") && tick % 100 == 0) {
+            print_groups(tick / 50);
+        }
         window_city_show();
         print_day();
         if (getenv("FORK_ATTACKCHECK_TRACE") && tick % 400 == 0) {
@@ -3034,6 +3068,8 @@ static int conquer(int route, int came, int pictures)
             }
         }
     }
+    print_groups(tick / 50);
+    printf("{\"nearest_to_the_place\":%d,\"day\":%d}\n", nearest, tick / 50); // after the first month
     return most;
 }
 
@@ -3066,6 +3102,13 @@ static int print_goods(void)
 static void conquest_battle(const char *his_save, int attackers, int defenders, int route)
 {
     check("the soldiers came", go(his_save, attackers) == attackers, fork_visit_soldiers());
+    int number = getenv("FORK_ATTACKCHECK_START") ? atoi(getenv("FORK_ATTACKCHECK_START")) : 0; // other random numbers: another course
+    if (number) {
+        random_fix_stdlib_seed((unsigned int) number);
+    }
+    for (int i = 0; i < number * 37; i++) {
+        random_generate_next();
+    }
     garrison(defenders);
     if (defenders >= 0) {
         city_god_spirit_of_mars_mark_used();
