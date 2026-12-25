@@ -26,18 +26,22 @@ void test_opponent(void)
     // the section keeps everything
     start();
     fork_opponent_state before = fork_opponent;
+    fork_opponent_city = (fork_opponent_city_state) { 7, 30, 1, "his-city-2.svx" };
+    fork_opponent_city_state city_before = fork_opponent_city;
     uint8_t *bytes = 0;
     size_t length = 0;
     CHECK(fork_save_ext_capture(&bytes, &length));
     fork_opponent_state_reset();
     CHECK(fork_save_ext_restore(bytes, length) == 1);
     CHECK(memcmp(&before, &fork_opponent, sizeof(before)) == 0);
+    CHECK(memcmp(&city_before, &fork_opponent_city, sizeof(city_before)) == 0);
     free(bytes);
 
     // a save from before the section: no attack, not the last game's
     FILE *fp = tmpfile();
     CHECK(fork_save_ext_read(fp) == 0);
     CHECK(fork_opponent.phase == FORK_OPPONENT_NONE && fork_opponent.count == 0);
+    CHECK(!*fork_opponent_city.file && !fork_opponent_city.city_id);
     fclose(fp);
 
     // more legions than there is room for: nothing is read

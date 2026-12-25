@@ -17,6 +17,7 @@
 #include "core/calc.h"
 #include "core/image.h"
 #include "figure/roamer_preview.h"
+#include "fork/visit.h"
 #include "game/resource.h"
 #include "graphics/window.h"
 #include "map/aqueduct.h"
@@ -54,7 +55,7 @@ static struct {
 
 int game_can_undo(void)
 {
-    return data.ready && data.available;
+    return data.ready && data.available && !fork_visit_active(); // fork: 11.6z g
 }
 
 void game_undo_disable(void)

@@ -40,9 +40,23 @@ typedef struct {
 
 extern fork_opponent_state fork_opponent;
 
+#define FORK_OPPONENT_CITY_FILE 32
+
+/** Which opponent belongs to the player's game (11.6z g), section "OPPC"; without one, all is empty */
+typedef struct {
+    int city_id; // his city on the player's empire map
+    int months; // since he came
+    int attacked; // the attack of the setting has been sent
+    char file[FORK_OPPONENT_CITY_FILE]; // his city as it is now, in the visit folder; empty: no opponent
+} fork_opponent_city_state;
+
+extern fork_opponent_city_state fork_opponent_city;
+
+void fork_opponent_city_state_reset(void);
+
 void fork_opponent_state_reset(void);
 
-/** Registers the section in the save */
+/** Registers both sections in the save */
 void fork_opponent_state_register(void);
 
 /** A month has passed. @return the phase whose months are over with it, or 0 */

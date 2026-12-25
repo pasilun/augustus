@@ -5,6 +5,7 @@
 #include "core/calc.h"
 #include "core/image_group.h"
 #include "empire/city.h"
+#include "fork/visit.h"
 #include "graphics/arrow_button.h"
 #include "graphics/generic_button.h"
 #include "graphics/graphics.h"
@@ -320,6 +321,9 @@ static void get_tooltip(tooltip_context *c)
 
 void window_resource_settings_show(resource_type resource)
 {
+    if (fork_visit_active()) { // fork: 11.6z g
+        return;
+    }
     window_type window = {
         WINDOW_RESOURCE_SETTINGS,
         draw_background,

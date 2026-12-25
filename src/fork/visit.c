@@ -11,6 +11,7 @@
 #include "fork/attack.h"
 #include "fork/expedition.h"
 #include "fork/opponent.h"
+#include "fork/opponent_state.h"
 #include "game/file.h"
 #include "game/file_io.h"
 #include "game/settings.h"
@@ -33,6 +34,7 @@ static struct {
     int sending; // groups are arriving in the city on the screen
     int stuck; // the player's city could not be loaded: don't try again every frame
     int game_speed;
+    char his_city[FORK_OPPONENT_CITY_FILE]; // his file, as his own save knows of no opponent
     // the player's, not part of a save: kept here while the other city uses the same variables
     int water_start;
     int tourism_counts[CITY_FINANCE_TOURISM_TYPES];
@@ -49,6 +51,15 @@ static const char *path_of(const char *name, char *path)
     snprintf(path, FILE_NAME_MAX, "%s" FOLDER "/%s",
         platform_file_manager_get_directory_for_location(PATH_LOCATION_SAVEGAME, 0), name);
     return path;
+}
+
+void fork_visit_new_city_file(char *name, size_t size)
+{
+    char path[FILE_NAME_MAX];
+    snprintf(name, size, "%s", HIS_CITY);
+    for (int i = 2; file_exists(path_of(name, path), NOT_LOCALIZED); i++) {
+        snprintf(name, size, "his-city-%d.svx", i); // the first is another game's
+    }
 }
 
 static int write_city(const char *name)
@@ -183,14 +194,16 @@ int fork_visit_sends_soldiers(void)
 // the player's city goes to its file and the opponent's is loaded. @return 0 if the player is still in his own
 static int open_his_city(const char *his_save)
 {
-    char path[FILE_NAME_MAX];
+    char path[FILE_NAME_MAX], his_city[FORK_OPPONENT_CITY_FILE];
+    snprintf(his_city, sizeof(his_city), "%s", *fork_opponent_city.file ? fork_opponent_city.file : HIS_CITY);
     int away = fork_opponent_away();
     if (his_save && !away) {
         snprintf(path, sizeof(path), "%s", his_save);
     } else { // while his legions are away, only this file knows it
-        path_of(HIS_CITY, path);
+        path_of(his_city, path);
     }
     memset(&data, 0, sizeof(data));
+    memcpy(data.his_city, his_city, sizeof(his_city));
     data.game_speed = setting_game_speed();
     data.water_start = city_labor_water_start();
     city_finance_tourism_counts(data.tourism_counts, 0);
@@ -215,7 +228,7 @@ int fork_visit_quietly(const char *his_save, int (*action)(void))
         return -1;
     }
     int result = action();
-    if (result > 0 && !write_city(HIS_CITY)) {
+    if (result > 0 && !write_city(data.his_city)) {
         log_error("Visit: unable to save the opponent's city", 0, 0);
         result = -1;
     }
@@ -317,7 +330,7 @@ int fork_visit_home(void)
     int survivors = fork_visit_soldiers() + count_survivors(groups);
     remove_soldiers();
     fork_attack_clear_all();
-    if (!write_city(HIS_CITY)) {
+    if (!write_city(data.his_city)) {
         log_error("Visit: unable to keep the damage in the opponent's city", 0, 0);
     }
     if (!load_own_city()) {

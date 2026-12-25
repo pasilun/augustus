@@ -17,6 +17,8 @@
 #include "empire/trade_route.h"
 #include "empire/trade_prices.h"
 #include "empire/type.h"
+#include "fork/opponent_city.h"
+#include "fork/visit.h"
 #include "game/system.h"
 #include "game/time.h"
 #include "game/tutorial.h"
@@ -1862,6 +1864,9 @@ static void draw_sidebar_city_item(const grid_box_item *item)
 
 static void draw_city_info(const empire_object *object)
 {
+    if (fork_opponent_city_draw_panel(data.selected_city, data.x_min, data.x_max, data.y_max)) { // fork: 11.6z g
+        return;
+    }
     int x_offset = (data.x_min + data.x_max - 240) / 2;
     int y_offset = data.y_max - 88;
     const empire_city *city = empire_city_get(data.selected_city);
@@ -2923,7 +2928,10 @@ static void handle_input(const mouse *m, const hotkeys *h)
 
     }
     data.selected_button = NO_POSITION;
-    if (!data.sidebar.trade_year) { // only allow trade route opening if the trade year is current
+    if (fork_opponent_city_handle_mouse(m, data.selected_city, data.x_min, data.x_max, data.y_max)) { // fork: 11.6z g
+        return;
+    }
+    if (!data.sidebar.trade_year && !fork_visit_active()) { // fork: 11.6z g // only allow trade route opening if the trade year is current
         for (int i = 0; i < trade_open_button_count; i++) {
             const trade_open_button *btn = &trade_open_buttons[i];
 

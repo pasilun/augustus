@@ -14,6 +14,8 @@
 #include "fork/fork.h"
 #include "fork/opponent.h"
 #include "fork/opponent_state.h"
+#include "fork/opponent_city.h"
+#include "fork/features.h"
 #include "fork/simulate.h"
 #include "fork/visit.h"
 #include "game/file.h"
@@ -34,6 +36,19 @@
 #include "city/ratings.h"
 #include "core/file.h"
 #include "core/random.h"
+#include "building/construction.h"
+#include "city/labor.h"
+#include "city/message.h"
+#include "core/image.h"
+#include "empire/city.h"
+#include "empire/empire.h"
+#include "empire/object.h"
+#include "graphics/screen.h"
+#include "input/mouse.h"
+#include "window/advisors.h"
+#include "window/building_info.h"
+#include "window/empire.h"
+#include "window/message_dialog.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -1151,6 +1166,228 @@ static void check_opponent(const char *save, const char *his_save, const char *m
     exit(failures != 0);
 }
 
+// a press and release of the real mouse on whatever window is open
+static void press(int x, int y)
+{
+    mouse_set_inside_window(1);
+    mouse_set_window_focus(1);
+    mouse_set_position(x, y);
+    window_draw(0);
+    mouse_set_left_down(1);
+    window_draw(0);
+    mouse_set_left_down(0);
+    window_draw(0);
+}
+
+static void press_ok(void) // in the game's yes/no window
+{
+    press((screen_width() - 640) / 2 + 80 + 192 + 20, (screen_height() - 480) / 2 + 90 + 100 + 13);
+}
+
+static void press_panel_button(void)
+{
+    press(screen_width() / 2, screen_height() - 36);
+}
+
+static void screenshot(void)
+{
+    mouse_set_position(5, 5);
+    city_warning_clear_all();
+    window_draw(1);
+    graphics_save_screenshot(SCREENSHOT_DISPLAY);
+    sleep(1); // the file's name is the time
+}
+
+// opens the empire map and clicks the city on it
+static int select_city(int city_id)
+{
+    const empire_object *object = empire_object_get(empire_city_get(city_id)->empire_object_id);
+    window_empire_show();
+    window_draw(1);
+    empire_clear_selected_object();
+    empire_set_coordinates(0, object->x - 300, object->y - 250);
+    window_draw(1);
+    for (int y = 30; y < screen_height() - 150; y += 8) {
+        for (int x = 30; x < screen_width() - 30; x += 8) {
+            if (empire_get_hovered_object(x - 16, y - 16) == object->id + 1) {
+                press(x, y);
+                if ((int) empire_selected_object() == object->id + 1) {
+                    return 1;
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+// what the player could have changed
+static int rule_sum(void)
+{
+    int sum = city_finance_tax_percentage() * 1000003 + city_labor_wages() * 7919 + city_finance_treasury() * 31;
+    for (int i = 1; i < building_count(); i++) {
+        const building *b = building_get(i);
+        sum = sum * 33 + b->state * 7 + b->type;
+    }
+    for (int i = 0; i < 9; i++) {
+        sum = sum * 33 + city_labor_category(i)->priority;
+    }
+    return sum;
+}
+
+// tax arrows, wage arrows and a labour category on the advisors' pages; few, as each click draws the window for real
+static void press_controls(void)
+{
+    static const int places[][2] = { { 188, 87 }, { 188, 87 }, { 388, 365 }, { 388, 365 }, { 300, 92 } };
+    window_id id = window_get_id();
+    for (int i = 0; i < 5 && window_is(id); i++) {
+        press((screen_width() - 640) / 2 + places[i][0], (screen_height() - 480) / 2 + places[i][1]);
+    }
+}
+
+// down the middle and the left of the window
+static void press_building(void)
+{
+    window_id id = window_get_id();
+    for (int y = 60; y < screen_height() - 40 && window_is(id); y += 16) {
+        press((screen_width() - 160) / 2, y);
+    }
+}
+
+static void panel_months(int *months, int *attacked, int until_visit)
+{
+    for (int tick = 0; tick < 20000; tick++) {
+        int month = game_time_total_months();
+        fork_background_tick();
+        window_city_show();
+        fork_opponent_city_on_frame();
+        fork_opponent_on_frame();
+        fork_expedition_on_frame();
+        *months += !fork_visit_active() && game_time_total_months() != month;
+        if (fork_opponent_away() && !*attacked) {
+            *attacked = *months;
+        }
+        if (until_visit ? fork_visit_active() : fork_opponent_away()) {
+            return;
+        }
+    }
+}
+
+// FORK_ATTACKCHECK_PANEL=1, with "opponent" on in features.json: sends and calls home by clicks on the empire map
+static void check_panel(void)
+{
+    check("the setting is on and he has a city on the map", fork_features.opponent && fork_opponent_city_id() > 0,
+        fork_opponent_city_id());
+    if (failures) {
+        exit(1);
+    }
+    printf("{\"his_city\":\"%s\",\"file\":\"%s\"}\n", fork_opponent_city_name(), fork_opponent_city.file);
+    int id = fork_opponent_city_id(), marked = 0, months = fork_opponent_city.months, attacked = 0;
+    for (int i = 1; i < formation_count(); i++) {
+        formation_get(i)->empire_service = 0;
+    }
+    check("his city is selected by a click", select_city(id), id);
+    press_panel_button();
+    check("no legion marked: no button", window_is(WINDOW_EMPIRE) && !fork_expedition.phase, 0);
+    for (int i = 1; i < formation_count(); i++) {
+        if (formation_get(i)->in_use && formation_get(i)->is_legion && marked < 3 && expedition_alive(i)) {
+            formation_toggle_empire_service(i);
+            marked++;
+        }
+    }
+    int men = fork_expedition_marked_soldiers();
+    city_military_update_totals();
+    screenshot();
+    press_panel_button();
+    check("the button asks first", window_is(WINDOW_POPUP_DIALOG) && !fork_expedition.phase, men);
+    screenshot();
+    press_ok();
+    check("after yes they leave", fork_expedition.phase == FORK_EXPEDITION_OUT && window_is(WINDOW_EMPIRE), men);
+    check("they no longer count as marked for Caesar", city_military_empire_service_legions() == 0, city_military_empire_service_legions());
+    screenshot(); // on the march
+    const city_message *letter = 0;
+    for (int i = 0; i < city_message_count(); i++) {
+        if (city_message_get(i)->message_type == MESSAGE_CUSTOM_MESSAGE) {
+            const city_message *other = city_message_get(i);
+            int newer = !letter || other->sequence > letter->sequence;
+            letter = newer ? other : letter;
+        }
+    }
+    check("a letter tells of it", letter != 0, 0);
+    if (letter) {
+        window_city_show();
+        window_message_dialog_show_custom_message(letter->param1, letter->year, letter->month);
+        screenshot();
+    }
+    window_city_show();
+    panel_months(&months, &attacked, 1);
+    check("the battle opens", fork_visit_active() && fork_visit_soldiers() > 0, fork_visit_soldiers());
+    int before = rule_sum();
+    building_construction_set_type(BUILDING_HOUSE_VACANT_LOT, 0);
+    check("no building is picked", building_construction_type() == BUILDING_NONE, building_construction_type());
+    building_construction_set_type(BUILDING_CLEAR_LAND, 0);
+    check("nor clearing land", building_construction_type() == BUILDING_NONE, building_construction_type());
+    static const advisor_type advisors[] = { ADVISOR_LABOR, ADVISOR_FINANCIAL };
+    for (int i = 0; i < 2; i++) {
+        window_advisors_show_advisor(advisors[i]);
+        window_draw(1);
+        press_controls();
+        check("an advisor's page is open and clicks change nothing", window_is(WINDOW_ADVISORS) && rule_sum() == before,
+            advisors[i]);
+        window_city_show();
+    }
+    for (int n = 0; n < 3 * building_count(); n++) {
+        static int looked[3];
+        int i = n / 3, kind = n % 3;
+        static const building_type types[] = { BUILDING_WAREHOUSE, BUILDING_FORT_AUXILIA_INFANTRY, BUILDING_PREFECTURE };
+        const building *b = building_get(i);
+        if (b->state == BUILDING_STATE_IN_USE && b->type == types[kind] && !looked[kind]++) {
+            window_building_info_show(b->grid_offset);
+            window_draw(1);
+            press_building();
+            check("clicks in a building's window change nothing", rule_sum() == before, b->type);
+            window_city_show();
+        }
+    }
+    int ours = 0;
+    for (int i = 0; i < empire_object_count() && !ours; i++) {
+        int city = empire_object_get(i)->type == EMPIRE_OBJECT_CITY ? empire_city_get_for_object(i) : 0;
+        ours = city && empire_city_get(city)->type == EMPIRE_CITY_OURS ? city : 0;
+    }
+    int here = fork_visit_soldiers();
+    check("the city is selected on his map", select_city(ours), ours);
+    screenshot();
+    press_panel_button();
+    check("the button asks first", window_is(WINDOW_POPUP_DIALOG) && fork_visit_active(), here);
+    screenshot();
+    press_ok();
+    check("after yes the player is home and the men are on their way", !fork_visit_active() &&
+        (window_is(WINDOW_CITY) || window_is(WINDOW_MESSAGE_DIALOG)) && fork_expedition.phase == FORK_EXPEDITION_HOMEWARD, fork_expedition.months_left);
+    select_city(id);
+    screenshot();
+    window_city_show();
+    // the same clicks do change something at home
+    before = rule_sum();
+    window_advisors_show_advisor(ADVISOR_FINANCIAL);
+    window_draw(1);
+    press_controls();
+    check("at home the same clicks do rule", rule_sum() != before, 0);
+    building_construction_set_type(BUILDING_CLEAR_LAND, 0);
+    check("at home clearing land is picked", building_construction_type() == BUILDING_CLEAR_LAND, 0);
+    building_construction_clear_type();
+    window_city_show();
+    if (fork_features.opponent_attack_after_months) {
+        if (!fork_opponent_away() && !fork_opponent_city.attacked) {
+            panel_months(&months, &attacked, 0);
+        }
+        attacked = attacked ? attacked : months;
+        check("his attack comes after the setting's months", fork_opponent_city.attacked &&
+            attacked == fork_features.opponent_attack_after_months, attacked);
+    }
+    printf("{\"done\":true,\"failures\":%d}\n", failures);
+    fflush(stdout);
+    exit(failures != 0);
+}
+
 void fork_attackcheck_on_frame(void)
 {
     static int frame;
@@ -1163,6 +1400,13 @@ void fork_attackcheck_on_frame(void)
     frame++;
     if (months && *months && frame > 5) {
         check_playing_on(his_save, atoi(months));
+        return;
+    }
+    const char *panel = getenv("FORK_ATTACKCHECK_PANEL");
+    if (panel && *panel && frame > 5) {
+        if (frame > 8) {
+            check_panel();
+        }
         return;
     }
     const char *expedition = getenv("FORK_ATTACKCHECK_EXPEDITION");
@@ -1191,7 +1435,7 @@ void fork_attackcheck_on_frame(void)
             exit(1);
         }
         window_city_show();
-        if ((his_save && *his_save) || (months && *months)) {
+        if ((his_save && *his_save) || (months && *months) || getenv("FORK_ATTACKCHECK_PANEL")) {
             return;
         }
         scenario_invasion_start_from_action(INVASION_TYPE_CAESAR, 48, 0, FORMATION_ATTACK_BEST_BUILDINGS,

@@ -15,6 +15,7 @@
 #include "core/lang.h"
 #include "core/string.h"
 #include "figure/formation_legion.h"
+#include "fork/visit.h"
 #include "game/resource.h"
 #include "game/settings.h"
 #include "game/state.h"
@@ -782,6 +783,9 @@ static void confirm_send_goods(int accepted, int checked)
 
 static void button_handle_request(const generic_button *button)
 {
+    if (fork_visit_active()) { // fork: 11.6z g
+        return;
+    }
     int index = button->parameter1;
     if (data.active_requests > data.visible_requests && index == (int) data.visible_requests - 1) {
         window_advisors_show_advisor(ADVISOR_IMPERIAL);

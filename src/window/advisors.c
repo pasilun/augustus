@@ -15,6 +15,7 @@
 #include "core/calc.h"
 #include "core/image_group.h"
 #include "figure/formation.h"
+#include "fork/visit.h"
 #include "game/settings.h"
 #include "game/tutorial.h"
 #include "graphics/generic_button.h"
@@ -243,7 +244,8 @@ static void handle_input(const mouse *m, const hotkeys *h)
     if (button_id) {
         focus_button_id = 0;
     }
-    if (current_advisor_window->handle_mouse && current_advisor_window->handle_mouse(m_dialog)) {
+    if (!fork_visit_active() && // fork: 11.6z g, only looking in the opponent's city
+        current_advisor_window->handle_mouse && current_advisor_window->handle_mouse(m_dialog)) {
         return;
     }
     if (input_go_back_requested(m, h)) {

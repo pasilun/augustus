@@ -5,8 +5,8 @@
 
 /*
  * The player's own legions attack the opponent's city (11.6z d): those marked for Empire service march off as to one of
- * Caesar's battles, fight in the opponent's city (visit.c) and come home with their losses. Nothing in the game starts
- * an expedition yet, only the check in attackcheck.c.
+ * Caesar's battles, fight in the opponent's city (visit.c) and come home with their losses. Started from his city on the
+ * empire map (opponent_city.c).
  */
 
 /**
@@ -15,6 +15,9 @@
  * @return the number of soldiers sent, or 0 if there are none or an expedition is already under way
  */
 int fork_expedition_start(const char *his_save);
+
+/** @return the number of soldiers fork_expedition_start would send */
+int fork_expedition_marked_soldiers(void);
 
 /** @return 1 if the legion is away on the player's expedition: Caesar's battles leave it alone */
 int fork_expedition_has(int formation_id);

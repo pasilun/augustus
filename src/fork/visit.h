@@ -3,10 +3,13 @@
 
 #include "fork/attack.h"
 
+#include <stddef.h>
+
 /*
  * A visit to the opponent's city (11.6z c): the game holds one city at a time, so the player's city is put in a file
  * of the fork's own, the opponent's is loaded and attacked, and afterwards it is put away with its damage and the
- * player's city is loaded again. Nothing in the game starts a visit yet, only the check in attackcheck.c.
+ * player's city is loaded again. While it lasts, the player may look at everything but govern nothing: whatever changes the
+ * city asks fork_visit_active() (the places are listed in FORK.md "11.6z g").
  */
 
 /**
@@ -54,6 +57,9 @@ void fork_visit_remove_soldier(figure *f);
 
 /** A soldier has fled over the edge of the map: if he is the player's, he lives */
 void fork_visit_on_fled(const figure *f);
+
+/** @return a name for a new opponent's city that no other game in the visit folder uses */
+void fork_visit_new_city_file(char *name, size_t size);
 
 /** @return 1 while the city on the screen is the opponent's */
 int fork_visit_active(void);

@@ -6,6 +6,7 @@
 #include "building/data_transfer.h"
 #include "building/menu.h"
 #include "fork/fork.h"
+#include "fork/visit.h"
 #include "building/monument.h"
 #include "building/properties.h"
 #include "building/rotation.h"
@@ -851,7 +852,7 @@ static void handle_hotkeys(const hotkeys *h)
         game_undo_perform();
         window_invalidate();
     }
-    if (h->mothball_toggle) {
+    if (h->mothball_toggle && !fork_visit_active()) { // fork: 11.6z g
         int building_id = map_building_at(widget_city_current_grid_offset());
         building *b = building_main(building_get(building_id));
         if (building_id && model_get_building(b->type)->laborers) {
@@ -890,7 +891,7 @@ static void handle_hotkeys(const hotkeys *h)
             building_data_transfer_copy(b, 0);
         }
     }
-    if (h->paste_building_settings) {
+    if (h->paste_building_settings && !fork_visit_active()) { // fork: 11.6z g
         int building_id = map_building_at(widget_city_current_grid_offset());
         if (building_id) {
             building *b = building_main(building_get(building_id));

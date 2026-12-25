@@ -80,6 +80,18 @@ int fork_expedition_has(int formation_id)
     return fork_expedition_state_has(formation_id);
 }
 
+int fork_expedition_marked_soldiers(void)
+{
+    int men = 0, legions = 0;
+    for (int i = 1; i < formation_count() && legions < FORK_EXPEDITION_MAX_LEGIONS; i++) {
+        const formation *m = formation_get(i);
+        int soldiers = is_at_home(m) && m->empire_service ? formation_legion_count_alive_soldiers(i) : 0;
+        men += soldiers;
+        legions += soldiers > 0;
+    }
+    return men;
+}
+
 int fork_expedition_start(const char *his_save)
 {
     if (fork_expedition.phase || fork_visit_active() || (his_save && strlen(his_save) >= FORK_EXPEDITION_PATH)) {
@@ -165,7 +177,8 @@ void fork_expedition_on_month_end(void)
     }
     switch (fork_expedition_state_month()) {
         case FORK_EXPEDITION_OUT:
-            fork_expedition_post("Your legions have arrived", "Your legions stand before your rival's city and await your orders.");
+            fork_expedition_post("Your legions have arrived", "Your legions stand before your rival's city and await "
+                "your orders. To call them home, select that city on the empire map.");
             break;
         case FORK_EXPEDITION_HOMEWARD:
             come_home();

@@ -6,8 +6,8 @@
 /*
  * The opponent, the governor of Tarraco, sends his own legions against the player's city (11.6z f): they leave his city
  * (its file is opened and saved for it, no time passes there), march, fight in the player's city as attackers led by
- * the game, and go home with their losses. Nothing in the game decides on an attack yet, only the check in
- * attackcheck.c calls it.
+ * the game, and go home with their losses. Nothing in the game decides on an attack yet: only a setting
+ * (opponent_city.c) and the check in attackcheck.c call it.
  */
 
 typedef enum {

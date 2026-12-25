@@ -6,6 +6,7 @@
 #include "city/finance.h"
 #include "city/message.h"
 #include "core/config.h"
+#include "fork/visit.h"
 #include "game/time.h"
 #include "scenario/criteria.h"
 #include "scenario/property.h"
@@ -121,6 +122,9 @@ static int determine_victory_state(void)
 
 void city_victory_check(void)
 {
+    if (fork_visit_active()) { // fork: 11.6z g, the opponent's mission isn't the player's
+        return;
+    }
     if (scenario_is_open_play() && !data.force_win && !data.force_lose) {
         return;
     }

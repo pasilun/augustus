@@ -5,6 +5,7 @@
 #include "fork/attack.h"
 #include "fork/expedition.h"
 #include "fork/expedition_state.h"
+#include "fork/opponent_city.h"
 #include "fork/opponent_state.h"
 #include "fork/visit.h"
 #include "graphics/window.h"
@@ -67,8 +68,8 @@ int fork_opponent_attack(const char *his_save, int legions)
     fork_opponent.months_left = FORK_OPPONENT_MARCH_MONTHS;
     fork_expedition.his_save[0] = 0; // the player's legions, if on their way, find his city as it is now
     char text[300];
-    snprintf(text, sizeof(text), "The governor of Tarraco has sent an army against you: %d soldiers in %d %s. Expect "
-        "them before your city in about %d months.", sent, fork_opponent.count,
+    snprintf(text, sizeof(text), "The governor of %s has sent an army against you: %d soldiers in %d %s. Expect "
+        "them before your city in about %d months.", fork_opponent_city_name(), sent, fork_opponent.count,
         fork_opponent.count == 1 ? "legion" : "legions", FORK_OPPONENT_MARCH_MONTHS);
     fork_expedition_post("An army marches on your city", text);
     return sent;
@@ -103,8 +104,10 @@ static void arrive(void)
     }
     if (!came) {
         log_error("Opponent: his legions found no way into the city", 0, 0);
-        fork_expedition_post("The army turns back", "The legions of the governor of Tarraco found no way to your city "
-            "and march home again.");
+        char turned[300];
+        snprintf(turned, sizeof(turned), "The legions of the governor of %s found no way to your city and march home "
+            "again.", fork_opponent_city_name());
+        fork_expedition_post("The army turns back", turned);
         march_home();
         return;
     }
@@ -120,19 +123,23 @@ static void arrive(void)
     fork_opponent.phase = FORK_OPPONENT_HERE;
     fork_opponent.months_left = FORK_OPPONENT_STAY_MONTHS;
     char text[300];
-    snprintf(text, sizeof(text), "The legions of the governor of Tarraco have reached your city, %d soldiers in all. "
-        "They have come to burn and plunder. Send out your legions!", count_men());
-    fork_expedition_post("Tarraco attacks", text);
+    snprintf(text, sizeof(text), "The legions of the governor of %s have reached your city, %d soldiers in all. "
+        "They have come to burn and plunder. Send out your legions!", fork_opponent_city_name(), count_men());
+    char title[120];
+    snprintf(title, sizeof(title), "%s attacks", fork_opponent_city_name());
+    fork_expedition_post(title, text);
 }
 
 static void leave(void)
 {
     fork_opponent.leaving = 1;
     fork_opponent.months_left = FORK_OPPONENT_LEAVE_MONTHS;
-    char text[200];
-    snprintf(text, sizeof(text), "The governor of Tarraco calls his soldiers back. %d of them are still standing, and "
-        "they are leaving your city.", count_men());
-    fork_expedition_post("Tarraco withdraws", text);
+    char text[300];
+    snprintf(text, sizeof(text), "The governor of %s calls his soldiers back. %d of them are still standing, and "
+        "they are leaving your city.", fork_opponent_city_name(), count_men());
+    char title[120];
+    snprintf(title, sizeof(title), "%s withdraws", fork_opponent_city_name());
+    fork_expedition_post(title, text);
 }
 
 int fork_opponent_is_his(const figure *f)
@@ -183,12 +190,13 @@ static void battle_over(void)
         sent += legion->sent;
     }
     int men = count_men();
-    char text[200];
+    char text[300];
     if (men) {
-        snprintf(text, sizeof(text), "The last soldiers of the governor of Tarraco have left your city. Of the %d who "
-            "came, %d march home.", sent, men);
+        snprintf(text, sizeof(text), "The last soldiers of the governor of %s have left your city. Of the %d who "
+            "came, %d march home.", fork_opponent_city_name(), sent, men);
     } else {
-        snprintf(text, sizeof(text), "All %d soldiers the governor of Tarraco sent against your city have fallen.", sent);
+        snprintf(text, sizeof(text), "All %d soldiers the governor of %s sent against your city have fallen.", sent,
+            fork_opponent_city_name());
     }
     fork_expedition_post("The attack is over", text);
     march_home();

@@ -17,6 +17,7 @@ extern int test_checks;
 void test_save_ext(void);
 void test_expedition(void);
 void test_opponent(void);
+void test_features(void);
 void test_ai(void);
 void test_m1(void);
 void test_decisions(void);

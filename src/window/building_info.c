@@ -17,6 +17,7 @@
 #include "figure/figure.h"
 #include "figure/formation_legion.h"
 #include "figure/roamer_preview.h"
+#include "fork/visit.h"
 #include "figure/phrase.h"
 #include "game/state.h"
 #include "graphics/button.h"
@@ -1095,6 +1096,14 @@ static int handle_specific_building_info_mouse(const mouse *m)
 static void handle_input(const mouse *m, const hotkeys *h)
 {
     int handled = 0;
+    if (fork_visit_active()) { // fork: 11.6z g, only looking in the opponent's city
+        if (!image_buttons_handle_mouse(m, 0, 0, image_buttons_help_advisor_close, context.advisor_button ? 3 : 2,
+            &focus_image_button_id) && input_go_back_requested(m, h)) {
+            game_state_set_overlay(original_overlay);
+            window_city_show();
+        }
+        return;
+    }
     // general buttons
     if (context.terrain_type == TERRAIN_INFO_RUBBLE && context.rubble_building_id) {
         handled |= window_building_handle_rubble_button(m, &context);
