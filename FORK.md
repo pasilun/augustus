@@ -3979,3 +3979,13 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
 - **Pictures:** `battles.py --pictures DIR --case SB/B --trace 0` plays the battle twice, then with a picture 40 ticks before contact, at contact, at the thickest and at the end (1024x768); the result is the same with pictures.
 - **Checked:** `bench.py unit --force`; setting off, Valentia, 2 years: three logs byte-identical. 96 against 48 takes his city (route 0, 36 lost, 28 before). Raids of 48 against 96, route 0, one run each: his
   city 12 raiders lost and 8 loads (before 14 and 6), the player's 36 lost and 0 loads (before 33 and 0). **Not checked:** ASan, macOS, route 1.
+
+### 11.6z p3 Attackers in blue, and one legion against another (25 December)
+
+- **Blue attackers** (`src/fork/attack_blue.c/.h`): horsemen, javelin throwers and archers of an attacking group with a kind wear blue, like Caesar's legionaries, whoever attacks and in either city. Before, they
+  could not be told from the defender's own.
+- **How:** when the game's pictures and the extra assets go to the graphics card, their 152 + 152 + about 180 pictures (walking, fighting, throwing, fallen) are copied in memory, with only clearly red pixels (red at
+  least 1.9 times both green and blue) turned blue; skin, horses and wood stay. At the first use they are put on one sheet of 1024 pixels' width, held as one "unpacked" picture. If the card drops it, it is loaded again;
+  after a change of climate it is made anew. No file is written. If memory fails they stay red. Only with "opponent" on; without pictures (`FORK_LOGIC_ONLY`) nothing is copied.
+- **Hooks:** `core/image.c` and `assets/image.c` (`fork_attack_blue_copy` before `create_image_atlas`), `widget/city/figure.c` (`fork_attack_blue_draw`).
+- **Checked:** the whole sheet and a battle by eye; the battle of p2 (start 0) ends the same, 75 to 1. **Not checked:** zoomed out, a window resize, a change of climate, SDL3, macOS.

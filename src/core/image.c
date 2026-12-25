@@ -10,6 +10,7 @@
 #include "core/io.h"
 #include "core/log.h"
 #include "graphics/font.h"
+#include "fork/attack_blue.h"
 #include "graphics/renderer.h"
 #include "map/building_tiles.h"
 #include "map/image.h"
@@ -1018,6 +1019,7 @@ int image_load_climate(int climate_id, int is_editor, int force_reload, int keep
     if (!keep_atlas_buffers) {
         assets_init(data.is_editor != is_editor, atlas_data->buffers, atlas_data->image_widths);
     }
+    fork_attack_blue_copy(atlas_data); // fork: 11.6z p3
     graphics_renderer()->create_image_atlas(atlas_data, !keep_atlas_buffers);
     image_packer_free(&data.packer);
 

@@ -6,6 +6,7 @@
 #include "core/image_packer.h"
 #include "core/log.h"
 #include "core/png_read.h"
+#include "fork/attack_blue.h"
 #include "game/campaign.h"
 #include "graphics/color.h"
 #include "graphics/graphics.h"
@@ -642,6 +643,7 @@ int asset_image_load_all(color_t **main_images, int *main_image_widths)
         }
     }
     image_packer_free(&packer);
+    fork_attack_blue_copy(atlas_data); // fork: 11.6z p3
     graphics_renderer()->create_image_atlas(atlas_data, 1);
 #endif
     return 1;

@@ -4,6 +4,7 @@
 #include "figure/formation.h"
 #include "figure/image.h"
 #include "figuretype/editor.h"
+#include "fork/attack_blue.h"
 #include "graphics/image.h"
 #include "graphics/text.h"
 
@@ -291,7 +292,7 @@ static void draw_figure(const figure *f, int x, int y, float scale, int highligh
     } else {
         if (f->is_enemy_image) {
             image_draw_enemy(f->image_id, x, y, scale);
-        } else {
+        } else if (!fork_attack_blue_draw(f, x, y, color_mask, scale)) { // fork: 11.6z p3
 
             image_draw(f->image_id, x, y, color_mask, scale);
         }
