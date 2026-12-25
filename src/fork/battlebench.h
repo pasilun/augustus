@@ -10,4 +10,38 @@
  */
 void fork_battlebench_run(const char *field);
 
+// ---- the same field and scripts for playbattle.c, where the player leads one side ----
+
+#define FORK_BATTLES_TO_PLAY 5
+
+typedef struct {
+    int id;
+    int kind; // figure_type
+    int men;
+    int fighting;
+    int broken;
+    int u, v; // the middle of its men: u from the legions' start towards the attackers' (26 tiles), v to the side
+} fork_battlebench_group_info;
+
+/** The side the player leads: 0 the city's legions (red), 1 the attackers (blue) */
+int fork_battlebench_your_side(int battle);
+
+/** Groups of 16 of this fork_attack_kind among the attackers in the battle (1 to FORK_BATTLES_TO_PLAY) */
+int fork_battlebench_groups_abroad(int battle, int kind);
+
+/** Puts both sides on the field, everyone else off it. The number says which side stands at which end. @return 0 if a group is missing */
+int fork_battlebench_line_up(int battle, int number);
+
+/** The enemy's script gives its orders, and the city is kept quiet; every 13 ticks */
+void fork_battlebench_lead_enemy(int battle, int tick);
+
+int fork_battlebench_men(int side, int standing);
+
+/** @return 0 if the side (0 the legions, 1 the attackers) has no such group */
+int fork_battlebench_group(int side, int index, fork_battlebench_group_info *info);
+
+void fork_battlebench_to_field(int x, int y, int *u, int *v);
+
+int fork_battlebench_tile(int u, int v);
+
 #endif // FORK_BATTLEBENCH_H

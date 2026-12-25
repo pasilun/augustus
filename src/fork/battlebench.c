@@ -41,6 +41,7 @@
  *   D  only the first heavy group of this army is there     W  it stands in the double line, wide side to the enemy
  *   1 to 5  with D: that group is of legionaries, infantry, javelin throwers, horsemen or archers (numbers of
  *      fork_attack_kind); throwers walk until the enemy is within their reach, stand there and shoot
+ *   t  the archers stop where the enemy is within their reach and stay while he is (battle 4 to play)
  *   O  attackers without the rule that a group holds its place (11.6z p4)
  *   Q  two groups of 16 legionaries only (F3, breaking a standing line). With S they stand and answer nothing. Without:
  *      both walk in from the front;
@@ -334,11 +335,14 @@ static int line_is_near(int side) // or in the fight
 static void lead_throwers(int side, unit *w)
 {
     const unit *e = nearest(side, w, 1);
-    if (chosen_kind(side) || has(side, 'Q')) {
+    if (chosen_kind(side) || has(side, 'Q') || has(side, 't')) {
         const formation *m = formation_get(w->id);
         int reach = w->kind == FIGURE_FORT_ARCHER ? 11 : 9; // their missiles reach less than 12 and 10 tiles
         if (!e || fighting(w)) {
             return;
+        }
+        if (has(side, 't') && w->stage && apart(w, e) <= reach + 1) {
+            return; // half a tile more or less is no reason to walk
         }
         if (apart(w, e) > reach) {
             attack(w, nearest(side, w, 0));
@@ -1187,4 +1191,137 @@ void fork_battlebench_run(const char *text)
             blow.by_javelin[0], blow.by_javelin[1], blow.chasing[0], blow.chasing[1], blow.late[0], blow.late[1]);
     }
     printf("}\n");
+}
+
+// ---- the battles to play (playbattle.c): the player leads one side with the game's controls, a script the other ----
+
+#define MAX_ROSTER 3
+
+static const struct {
+    int yours; // the player's side: 0 the city's legions, 1 the attackers
+    const char *script[2]; // the player's own is empty
+    struct {
+        figure_type kind;
+        int v;
+    } roster[2][MAX_ROSTER];
+} BATTLES[FORK_BATTLES_TO_PLAY] = {
+    { 0, { "-", "Qb" }, { { { FIGURE_FORT_LEGIONARY, 2 }, { FIGURE_FORT_LEGIONARY, -3 } }, { { FIGURE_FORT_LEGIONARY, 2 }, { FIGURE_FORT_ARCHER, -3 } } } },
+    { 1, { "QSW", "-" }, { { { FIGURE_FORT_LEGIONARY, 4 }, { FIGURE_FORT_LEGIONARY, -5 } }, { { FIGURE_FORT_LEGIONARY, 2 }, { FIGURE_FORT_ARCHER, -5 } } } },
+    { 0, { "-", "QSW" }, { { { FIGURE_FORT_LEGIONARY, 3 }, { FIGURE_FORT_ARCHER, -4 } }, { { FIGURE_FORT_LEGIONARY, 4 }, { FIGURE_FORT_LEGIONARY, -5 } } } },
+    { 0, { "-", "QS" }, { { { FIGURE_FORT_LEGIONARY, 0 }, { FIGURE_FORT_ARCHER, -6 }, { FIGURE_FORT_MOUNTED, 6 } },
+        { { FIGURE_FORT_LEGIONARY, 2 }, { FIGURE_FORT_LEGIONARY, -3 } } } },
+    { 0, { "-", "Ht" }, { { { FIGURE_FORT_LEGIONARY, 0 }, { FIGURE_FORT_ARCHER, -6 }, { FIGURE_FORT_MOUNTED, 6 } },
+        { { FIGURE_FORT_LEGIONARY, 0 }, { FIGURE_FORT_ARCHER, -6 }, { FIGURE_FORT_MOUNTED, 6 } } } },
+};
+
+int fork_battlebench_groups_abroad(int battle, int kind)
+{
+    static const figure_type TYPES[] = { 0, FIGURE_FORT_LEGIONARY, FIGURE_FORT_INFANTRY, FIGURE_FORT_JAVELIN, FIGURE_FORT_MOUNTED, FIGURE_FORT_ARCHER };
+    int groups = 0;
+    for (int i = 0; i < MAX_ROSTER; i++) {
+        groups += BATTLES[battle - 1].roster[1][i].kind && BATTLES[battle - 1].roster[1][i].kind == TYPES[kind];
+    }
+    return groups;
+}
+
+int fork_battlebench_your_side(int battle)
+{
+    return BATTLES[battle - 1].yours;
+}
+
+int fork_battlebench_line_up(int battle, int number)
+{
+    memset(&field, 0, sizeof(field));
+    for (int side = 0; side < 2; side++) {
+        field.script[side] = BATTLES[battle - 1].script[side];
+    }
+    choose_ground();
+    field.sign = 1;
+    if (number & 1) {
+        field.sign = -1;
+        field.x += field.along_x ? LENGTH - 20 : 0;
+        field.y += field.along_x ? 0 : LENGTH - 20;
+    }
+    clear_ground();
+    int missing = 0;
+    for (int side = 0; side < 2; side++) {
+        for (int n = 0; n < MAX_ROSTER; n++) {
+            figure_type kind = BATTLES[battle - 1].roster[side][n].kind;
+            int id = 0;
+            for (int i = 1; kind && !id && i < formation_count(); i++) {
+                const formation *m = formation_get(i);
+                if (m->in_use && m->num_figures > 0 && (side ? fork_attack_get_kind(i) != 0 : m->is_legion) && fork_attack_fights_as(m) == kind && !with_id(side, i)) {
+                    id = i;
+                }
+            }
+            missing += kind && !id;
+            if (id) {
+                unit *w = &field.units[side][field.count[side]++];
+                w->id = id;
+                w->legion = !side;
+                w->kind = kind;
+                w->start = alive(w);
+                w->v = BATTLES[battle - 1].roster[side][n].v;
+                put(w, start_u(side), w->v);
+                formation *m = formation_get(id);
+                formation_change_morale(m, 80 - m->morale); // the most that all kinds can have
+            }
+        }
+    }
+    for (int i = 1; i < formation_count(); i++) { // the others have nothing to do here
+        const formation *m = formation_get(i);
+        for (int n = 0; m->in_use && m->is_legion && !with_id(0, i) && n < MAX_FORMATION_FIGURES; n++) {
+            if (m->figures[n]) {
+                figure_delete(figure_get(m->figures[n]));
+            }
+        }
+    }
+    formation_calculate_figures();
+    return !missing;
+}
+
+void fork_battlebench_lead_enemy(int battle, int tick)
+{
+    field.tick = tick;
+    no_recruits_and_no_beasts(1);
+    for (int i = 1; i < building_count(); i++) { // no fires, no houses falling down
+        building_get(i)->fire_risk = building_get(i)->damage_risk = 0;
+    }
+    if (left(0, 1) && left(1, 1)) {
+        lead(!BATTLES[battle - 1].yours);
+    }
+}
+
+int fork_battlebench_men(int side, int standing)
+{
+    return left(side, standing);
+}
+
+int fork_battlebench_group(int side, int index, fork_battlebench_group_info *info)
+{
+    if (index >= field.count[side]) {
+        return 0;
+    }
+    const unit *w = &field.units[side][index];
+    int x, y;
+    middle(w, &x, &y);
+    info->id = w->id;
+    info->kind = w->kind;
+    info->men = alive(w);
+    info->fighting = fighting(w);
+    info->broken = broken(w);
+    to_field(x, y, &info->u, &info->v);
+    return 1;
+}
+
+void fork_battlebench_to_field(int x, int y, int *u, int *v)
+{
+    to_field(x, y, u, v);
+}
+
+int fork_battlebench_tile(int u, int v)
+{
+    int x, y;
+    to_map(u, v, &x, &y);
+    return map_grid_offset(x, y);
 }

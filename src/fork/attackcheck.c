@@ -125,6 +125,11 @@ static int click(int grid_offset, int right)
     return 0;
 }
 
+int fork_attackcheck_click(int grid_offset, int right)
+{
+    return click(grid_offset, right);
+}
+
 static int tile_of(int formation_id)
 {
     const formation *m = formation_get(formation_id);
@@ -520,6 +525,11 @@ static void fill_forts(void)
         formation_change_morale(m, 100); // the most a trained legion can have
     }
     formation_calculate_figures();
+}
+
+void fork_attackcheck_fill_forts(void)
+{
+    fill_forts();
 }
 
 static struct {
@@ -3728,6 +3738,7 @@ void fork_attackcheck_on_frame(void)
     static int frame;
     const char *save = getenv("FORK_ATTACKCHECK");
     if (!save || !*save) {
+        fork_playbattle_on_frame();
         return;
     }
     if (!frame) {

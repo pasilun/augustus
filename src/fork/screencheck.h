@@ -18,4 +18,13 @@ void fork_attackcheck_on_frame(void);
 /** A picture of the city around the tile, without a message, in the current folder; takes a second as its name is the time */
 void fork_attackcheck_picture(int grid_offset);
 
+/** A click where the tile is on the screen, through the city's own input functions; moves the camera. @return 0 if it isn't there */
+int fork_attackcheck_click(int grid_offset, int right);
+
+/** All legions at home with 16 trained men each */
+void fork_attackcheck_fill_forts(void);
+
+/** FORK_PLAYBATTLE=<1 to 5>, set by tools/play/battle.sh only: a battle that the player leads himself (11.6z p7) */
+void fork_playbattle_on_frame(void);
+
 #endif // FORK_SCREENCHECK_H

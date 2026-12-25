@@ -4146,3 +4146,19 @@ Buildings, water and one's own groups are avoided as before. A group holds only 
 - **Why** (read in `missile.c`): against legionaries who stand still in column every missile does 1 damage. The defenders answer nothing here: a line that charged the archers, or changed to column under arrows,
   was not tried. Starts differ little: several of the 16 end alike.
 - **Not checked:** map V, infantry as defenders, other waiting times, ASan, macOS, 96 against 96.
+
+### 11.6z p7 Battles to play (25 December)
+
+`tools/play/battle.sh [1-5]` opens the real game in a window on the open field of map M, with the tests' groups and scripts, in the normal game loop. 1 Defend (red, 2 legionaries, against F3's legion and archers) and 2 Attack (blue, legion and
+archers, against 2 legionaries standing in line) are the same battle from both sides; 3 Break his line, 4 Break his column, 5 Open field are led as red. No rule of battle changed; nothing runs without `FORK_PLAYBATTLE`, which only the script sets.
+
+- **How:** `playbattle.c`, from the check hook, each frame; `battlebench.c` lines up and its script leads the other side every 13 ticks. Red has the game's controls, with the military sidebar switched on for this game only (the player has it
+  off). Blue has `fork_attack_set_player_commands`: select a group, send it to a place, no formations. There is no visit behind it. Morale 80 for all, as in F2 and F3.
+- **Kept quiet:** no invasions, beasts, recruits, fires or collapses, no autosaves; the city's letters are closed before they are drawn.
+- **At the start** two ticks pass, else men who have just come aren't drawn; then pause, speed 60%. At the end pause and the game's own box: who holds the field, men, days. A script that only stands leaves it to the player to come.
+- **Log:** `~/.local/share/c3-gov/battles-played/<date>-battle-<n>.jsonl`: every order (day, tick, group, from, to, formation, paused), pause and speed, all groups every day, the result. Orders are read off the groups, so one that repeats
+  the last isn't seen.
+- **Tried** with `FORK_PLAYBATTLE_TRY=1`, offscreen, all five to the end from both ends of the field: a click selects; formation button (red); a move ordered while paused is kept and carried out; blue: onto free ground and onto the enemy;
+  archers sent to a place stand there and shoot. The clicks go through the city's own mouse functions, not through a real mouse. Stopping the script removes its folder.
+- **Known:** the list of legions and the arrows in the sidebar also show the city's empty ones. A chosen blue group is tinted red, as in play.
+- **Not checked:** a real window on Wayland (size, focus, sound, closing it), macOS, ASan, how it plays.

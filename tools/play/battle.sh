@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# battle.sh <1-5>   a battle on an open field that you lead yourself (FORK.md "11.6z p7"). Without a number: the list.
+# C3_DATA: the Caesar III files (default ~/c3game); they and your settings are only read. The game runs in a temporary folder,
+# which is removed at the end.
+set -u
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+C3_DATA="$(realpath "${C3_DATA:-$HOME/c3game}")"
+FIELD="$C3_DATA/Mediolanum 09-12-26 18-22.svx"
+LOGS="${XDG_DATA_HOME:-$HOME/.local/share}/c3-gov/battles-played"
+fail() { echo "battle.sh: $*" >&2; exit 1; }
+list() {
+    cat <<'T'
+Every group has 16 men. As red you have the game's own controls for legions: move, formations, back to the fort. As blue you have
+what an attacker has: select a group and send it to a place, no formations.
+  1  Defend            you are red, defender: 2 legionaries. He comes with 1 legionaries, 1 archers: shoots first, then walks in
+  2  Attack            you are blue, attacker: 1 legionaries, 1 archers. He stands with 2 legionaries in a line
+  3  Break his line    you are red, but go to him: 1 legionaries, 1 archers. He stands with 2 legionaries in a line
+  4  Break his column  you are red, but go to him: 1 legionaries, 1 horsemen, 1 archers, one group more than he.
+                       He stands with 2 legionaries in a column
+  5  Open field        you are red: legionaries, horsemen and archers, one group each. He has the same and walks in: his archers
+                       stop where they reach you, his horsemen go round your back once the fight has begun
+T
+}
+N="${1:-}"
+if [ -z "$N" ]; then
+    list
+    read -r -p "Which one? [1-5] " N || exit 1
+fi
+case "$N" in [1-5]) ;; *) list; fail "there is no battle \"$N\"" ;; esac
+[ -x "$ROOT/build/augustus" ] || fail "the game isn't built: $ROOT/build/augustus is missing (cmake --build build -j --target augustus)"
+[ -e "$ROOT/build/assets" ] || fail "$ROOT/build/assets is missing: it is a link to ../res/assets"
+[ -f "$C3_DATA/c3.eng" ] || fail "no Caesar III files in $C3_DATA (set C3_DATA)"
+[ -f "$FIELD" ] || fail "the save with the field is missing: $FIELD"
+mkdir -p "$LOGS" || fail "can't make $LOGS"
+DIR="$(mktemp -d "${TMPDIR:-/tmp}/c3-battle.XXXXXX")" || fail "can't make a temporary folder"
+GAME=
+finish() {
+    trap - EXIT INT TERM HUP
+    [ -n "$GAME" ] && kill "$GAME" 2>/dev/null && wait "$GAME" 2>/dev/null
+    rm -rf "$DIR" # links in it are removed, not what they point to
+}
+trap finish EXIT
+trap 'exit 130' INT TERM HUP
+mkdir "$DIR/home"
+for f in "$C3_DATA"/*; do # as opponent.sh: only what is never written is a link
+    case "$(basename "$f")" in
+        *.svx|*.sav|*.ini|*.jsonl|*.exe|*.dll|*.dylib|*.app|visit|config|savegames|screenshots|features.json|keys.json|app) ;;
+        *.555|*.sg2|*.smk|*.eng|*.map|*.mapx) ln -s "$f" "$DIR/" ;;
+        *) if [ -d "$f" ]; then ln -s "$f" "$DIR/"; elif [ "$(wc -c < "$f")" -lt 5000000 ]; then cp "$f" "$DIR/"; fi ;;
+    esac
+done
+for f in augustus.ini augustus-hotkeys.ini; do [ -f "$C3_DATA/$f" ] && cp "$C3_DATA/$f" "$DIR/"; done
+cp "$FIELD" "$DIR/field.svx" && chmod u+w "$DIR/field.svx" || fail "can't copy the save"
+echo '{"opponent": true}' > "$DIR/features.json"
+LOG="$LOGS/$(date +%Y-%m-%d_%H-%M-%S)-battle-$N.jsonl"
+echo "Battle $N starts paused: give your orders, then unpause (P). Your orders and the men left each day are written to $LOG."
+cd "$DIR" || exit 1
+env HOME="$DIR/home" XDG_CONFIG_HOME="$DIR/home" XDG_DATA_HOME="$DIR/home" FORK_AI_PROVIDER=mock FORK_PLAYLOG=0 FORK_ATTACKCHECK= \
+    FORK_PLAYBATTLE="$N" FORK_PLAYBATTLE_SAVE=field.svx FORK_PLAYBATTLE_LOG="$LOG" FORK_PLAYBATTLE_NUMBER="${NUMBER:-$((RANDOM % 1000))}" \
+    "$ROOT/build/augustus" ${GAME_ARGS:---windowed} "$DIR" > "$DIR/game.log" 2>&1 &
+GAME=$!
+wait "$GAME"; code=$?
+GAME=
+if [ -n "${KEEP:-}" ]; then # for tests
+    mkdir -p "$KEEP" && find "$DIR" -maxdepth 2 -name "*.png" -exec cp {} "$KEEP/" \; ; cp "$DIR/game.log" "$KEEP/"
+fi
+result="$(grep '"result"' "$LOG" 2>/dev/null | tail -1)"
+[ -n "$result" ] || result="The battle was not fought to its end."
+echo "$result"
+[ $code -eq 0 ] || { grep -v '^INFO' "$DIR/game.log" | tail -5 >&2; fail "the game ended with code $code"; }
