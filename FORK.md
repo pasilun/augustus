@@ -4124,3 +4124,25 @@ Buildings, water and one's own groups are avoided as before. A group holds only 
   against 15 to 19. With seven months 5 of 5, on day 79 to 90 instead of 76 or 77. `FORK_ATTACKCHECK_MONTHS=<n>` sets the limit. The order rule does it, not the holding: with the old holding the results are the same.
 - **Raids of 48, route 0, one run each:** his city with 16 men 12 loads and nobody lost, with 96 men 7 loads and 12 lost; the player's 16 loads without defence, 0 loads and 36 lost with one. Still possible.
 - **Checked:** unit; Valentia, 2 years, setting off, byte-identical.
+
+**F3, `battles.py break`** (about 20 s): two groups of 16 legionaries stand side by side and do nothing else; two groups of 16 attack. Map M, 16 starts, morale 80 for all. The attack's won/lost/undecided, middle men left attackers:defenders
+(range), days:
+
+| Defenders | Attack | By legions at home | By attackers abroad |
+| --- | --- | --- | --- |
+| column | two legions in front | 0/16/0  2:28 (24-29)  15 d | 0/16/0  5:29 (22-31)  14 d |
+| column | legion in front, horsemen behind | 0/16/0  4:16 (12-16)  24 d | 0/16/0  5:21 (15-24)  22 d |
+| column | archers, then a legion | 0/0/16  16:25 (14-26)  48 d | 0/0/16  16:28 (28-29)  48 d |
+| line | two legions in front | 6/8/2  7:6 (1-13)  21 d | 3/13/0  5:5 (3-9)  22 d |
+| line | legion in front, horsemen behind | 0/16/0  2:10 (7-17)  26 d | 0/16/0  3:11 (7-15)  27 d |
+| line | **archers, then a legion** | **16/0/0**  20:5 (3-11)  29 d | **16/0/0**  17:8 (5-9)  30 d |
+
+- **Counted:** equal numbers break a line with archers, never a column. In column nobody fell to arrows before the legion walked in (32 of 32 left in every start), in line 3 of 32 had, and the archers were still whole at the end. Horsemen in
+  the back cost a column more (28 to 16 men left) and still lost all 64 battles. Against a line two legions in front won 9 of 32.
+- **How the moves went, checked in every start:** the horsemen stood 7 to 9 tiles behind before the legion set out, and struck when 4 men fought. The archers shot from 10 tiles; the legion waited 12 tiles away and walked in 5 days (fixed beforehand)
+  after the first arrow; the archers went on shooting, 26 days against a line.
+- **Undecided** against a column: the legion was beaten, the archers shot on until day 48 without effect.
+- **One repair of the script** after the first traces: archers walked back and forth between 11 and 12 tiles, now they take one place; the group in front changed target in the middle of the fight, now it stays with one.
+- **Why** (read in `missile.c`): against legionaries who stand still in column every missile does 1 damage. The defenders answer nothing here: a line that charged the archers, or changed to column under arrows,
+  was not tried. Starts differ little: several of the 16 end alike.
+- **Not checked:** map V, infantry as defenders, other waiting times, ASan, macOS, 96 against 96.

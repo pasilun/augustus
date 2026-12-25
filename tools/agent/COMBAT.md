@@ -104,6 +104,18 @@ So standing pays for both sides now. The rows below on attackers who stand (1, 2
 `battles.py formation kinds`; tables in FORK.md "11.6z p5". The bench had a fault until now: attackers who walk went the wrong way for a day at the start. The tables above still have it.
 
 - **Kinds, counted:** legionaries > horsemen > infantry > archers > javelins, everyone in column and walking in. No circle; legionaries beat all (23 to 32 of 32).
-- **Standing, counted:** against walkers 89 won, 2 lost, 37 undecided of 128, column or line. Before p4 standing abroad won only 18 of 64.
-- **Stand-offs, counted:** 31 of the 64 battles in which attackers walk against a standing legion end with nobody attacking any more. Without p4 none.
+- **Standing, counted (p6):** against walkers 115 won, 2 lost, 11 undecided of 128, column or line, home and abroad alike.
+- **Stand-offs, counted:** p4 brought them (31 of 64 when attackers walk against a standing legion); since p6 an order onto the enemy stays there, 5 of 64.
 - **Home does better than abroad with the same kinds,** most clearly infantry against infantry, 16 to 0. A rule, not a tactic; probably infantry's slower pace abroad (guess).
+
+## Breaking a standing line: 32 against 32 (F3, 11.6z p6, 25 December)
+
+`battles.py break`; the defenders only stand. The attack's wins of 32, home and abroad added; the rest lost, except * undecided:
+
+| Defenders stand in | two legions in front | legion in front, horsemen behind | archers 5 days, then a legion |
+| --- | --- | --- | --- |
+| column | 0 | 0 | 0* |
+| double line | 9 | 0 | **32** |
+
+- **Archers break a line, nothing here breaks a column** (counted). Standing in column every missile does 1 damage (read in the code). So: against archers stand in column.
+- **Horsemen in the back** cost a column more men (28 to 16 left at home) but never won.

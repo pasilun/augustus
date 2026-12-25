@@ -7,6 +7,7 @@
   battles.py --case B/B:8,SB/B:4  the number of starts for each case
   battles.py --trace 0 --case ..  start number 0, a line for every day
   battles.py formation kinds      the flat field tests F1 and F2: 16 against 16, 16 starts, a few seconds each
+  battles.py break                F3: two groups of 16 against a standing line of two, about 200 battles
   battles.py --twice              the same start twice must give the same result
 
 A case is played on open ground in his city (Valentia, infantry) and in the player's (Mediolanum, legionaries), both armies
@@ -143,6 +144,29 @@ def wins(rs):  # home, abroad, undecided
     return [sum(r["won"] == w for r in rs) for w in (1, -1, 0)]
 
 
+BREAK = collections.OrderedDict([("two legions in front", "Q"), ("legion in front, horsemen behind", "Qr"), ("archers first, then a legion", "Qb")])
+
+
+def break_line(starts, jobs, out=None):
+    """F3: two groups of 16 against two that only stand (FORK.md "11.6z p6")."""
+    cases = [(p, how, abroad, *((d, a) if abroad else (a, d))) for p, d in (("column", "QS"), ("line", "QSW")) for how, a in BREAK.items() for abroad in (0, 1)]
+    with tempfile.TemporaryDirectory(prefix="battles-") as base:
+        got = play("own", [(H, A, n) for *_, H, A in cases for n in range(starts)], base, min(jobs, 6))
+    print("attackers won/lost/undecided, middle men left attackers:defenders (range), days, defenders left when the horsemen strike or the legion walks in")
+    for p, how, abroad, H, A in cases:
+        rs = [got[f"{n} {H} {A}"][0] for n in range(starts)]
+        if out:
+            with open(out, "a") as f:
+                f.writelines(json.dumps(r) + "\n" for r in rs)
+        w, l, u = wins(rs) if not abroad else [wins(rs)[i] for i in (1, 0, 2)]
+        mine, his = ("attackers_left", "legions_left") if abroad else ("legions_left", "attackers_left")
+        struck = [r for r in rs if r["struck"]]
+        extra = "" if A == "Q" or H == "Q" else (f"  took place {len(struck)}/{starts}, day {st.median(r['struck'] / 50 for r in struck):.0f}, defenders then {spread([r['met'] for r in struck])}"
+            f", tiles behind {spread([r['behind'] for r in struck])}, days shooting {st.median(r['shooting'] / 50 for r in rs):.0f}") if struck else "  NEVER TOOK PLACE"
+        print(f"| {p:6s} | {how:32s} | {'abroad' if abroad else 'home  '} | {w}/{l}/{u} | {spread([r[mine] for r in rs])} : {spread([r[his] for r in rs])}"
+              f" | {st.median(r['ticks'] / 50 for r in rs):.0f} |{extra}")
+
+
 def flat(test, starts, jobs, out=None):
     """One group of 16 against one on the open field of map M (FORK.md "11.6z p5")."""
     if test == "formation":
@@ -207,6 +231,9 @@ def main():
         return
     os.environ.setdefault("MALLOC_MMAP_THRESHOLD_", "100000000")  # the ways are looked for in big buffers: a third less time
     os.environ.setdefault("MALLOC_TRIM_THRESHOLD_", "1000000000")
+    if a.cases and a.cases[0] == "break":
+        break_line(16, a.jobs, a.out)
+        return
     if a.cases and a.cases[0] in ("formation", "kinds"):
         for test in a.cases:
             flat(test, 16, a.jobs, a.out and f"{a.out}.{test}")
