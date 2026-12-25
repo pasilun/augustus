@@ -8,6 +8,11 @@
 #include "fork/controls.h"
 #include "fork/plays.h"
 #include "fork/agent.h"
+#include "fork/attack.h"
+#include "core/calc.h"
+#include "figure/formation.h"
+#include "map/grid.h"
+#include "map/terrain.h"
 #include "empire/city.h"
 #include "game/resource.h"
 #include "city/ratings.h"
@@ -21,6 +26,7 @@
 #include "building/properties.h"
 #include "city/figures.h"
 #include "city/finance.h"
+#include "city/gods.h"
 #include "city/health.h"
 #include "city/labor.h"
 #include "city/population.h"
@@ -1053,6 +1059,138 @@ static void plays_run_month(void)
     fork_background_run_month(plays_pump);
 }
 
+// ---- "attack" (11.6z a): do attackers obey an order for a place? ----
+
+#define MAX_ATTACK_GROUPS 20
+
+typedef struct {
+    int id;
+    int x;
+    int y;
+} attack_group;
+
+static int attack_distance_from_forts(int x, int y)
+{
+    int nearest = 1000;
+    for (int i = 1; i < building_count(); i++) {
+        const building *b = building_get(i);
+        if (b->state == BUILDING_STATE_IN_USE && (building_is_fort(b->type) || b->type == BUILDING_FORT_GROUND)) {
+            int distance = calc_maximum_distance(x, y, b->x, b->y);
+            nearest = distance < nearest ? distance : nearest;
+        }
+    }
+    return nearest;
+}
+
+// orders the group to the first tile that is far enough from its place and the others' tiles, and far from the forts
+// or, to see it fight, beside one
+static int attack_order_somewhere(attack_group *groups, int count, int index, int at_fort)
+{
+    attack_group *g = &groups[index];
+    const formation *m = formation_get(g->id);
+    for (int distance = 25; distance < 160; distance++) {
+        for (int y = 5; y < map_grid_height() - 5; y++) {
+            for (int x = 5; x < map_grid_width() - 5; x++) {
+                if (calc_maximum_distance(x, y, m->x_home, m->y_home) != distance ||
+                    map_terrain_is(map_grid_offset(x, y), TERRAIN_NOT_CLEAR) ||
+                    (at_fort ? attack_distance_from_forts(x, y) > 3 : attack_distance_from_forts(x, y) < 20)) {
+                    continue;
+                }
+                int apart = 1;
+                for (int i = 0; i < count; i++) {
+                    if (groups[i].x && calc_maximum_distance(x, y, groups[i].x, groups[i].y) < 12) {
+                        apart = 0;
+                    }
+                }
+                if (apart && fork_attack_order(g->id, x, y)) {
+                    g->x = x;
+                    g->y = y;
+                    return 1;
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+static void attack_print(const char *when, const attack_group *groups, int count)
+{
+    printf("{\"when\":\"%s\",\"defenders\":%d,\"spirit_of_mars\":%d}\n", when,
+        formation_legion_count_alive_soldiers_by_type(FIGURE_FORT_STANDARD), city_god_spirit_of_mars_power());
+    for (int i = 0; i < count; i++) {
+        const attack_group *g = &groups[i];
+        const formation *m = formation_get(g->id);
+        int alive = m->in_use && !m->is_legion && !m->is_herd ? m->num_figures : 0;
+        int x, y;
+        printf("{\"when\":\"%s\",\"formation\":%d,\"ordered\":[%d,%d],\"has_order\":%d,\"at\":[%d,%d],\"distance\":%d,"
+            "\"soldiers\":%d,\"morale\":%d}\n", when, g->id, g->x, g->y, fork_attack_get_order(g->id, &x, &y),
+            m->x_home, m->y_home, alive ? calc_maximum_distance(m->x_home, m->y_home, g->x, g->y) : -1, alive,
+            m->morale);
+    }
+    fflush(stdout);
+}
+
+static int attack_run(int months, void (*pump_window_events)(void))
+{
+    attack_group groups[MAX_ATTACK_GROUPS];
+    int count = 0;
+    int no_orders = getenv("FORK_SIM_NO_ORDERS") != 0; // the same attack led by the game, to compare with
+    memset(groups, 0, sizeof(groups));
+    // Caesar's soldiers without the Emperor's own rules, by which they go home when his favour is high. (With
+    // INVASION_TYPE_ENEMY_ARMY the last argument is a scenario's enemy number, where 11 means Celts.)
+    scenario_invasion_start_from_action(INVASION_TYPE_CAESAR, 48, 0, FORMATION_ATTACK_BEST_BUILDINGS, ENEMY_11_CAESAR);
+    for (int ticks = 0; ticks < 50; ticks++) { // the formations count their men
+        background_clock += 10;
+        time_set_millis(background_clock);
+        game_tick_run();
+    }
+    for (int i = 1; i < formation_count() && count < MAX_ATTACK_GROUPS; i++) {
+        const formation *m = formation_get(i);
+        if (m->in_use && !m->is_legion && !m->is_herd && m->figure_type == FIGURE_ENEMY_CAESAR_LEGIONARY) {
+            groups[count++].id = i;
+        }
+    }
+    int water = 0, refused = 0; // tiles in the water must be refused
+    for (int offset = 0; count && offset < GRID_SIZE * GRID_SIZE; offset += 97) {
+        int x = map_grid_offset_to_x(offset), y = map_grid_offset_to_y(offset);
+        if (map_grid_is_inside(x, y, 1) && map_terrain_is(offset, TERRAIN_WATER) &&
+            map_terrain_count_directly_adjacent_with_type(offset, TERRAIN_WATER) == 4) {
+            water++;
+            refused += !fork_attack_order(groups[0].id, x, y) || (fork_attack_get_order(groups[0].id, &x, &y) &&
+                !map_terrain_is(map_grid_offset(x, y), TERRAIN_WATER));
+        }
+    }
+    fork_attack_clear_all();
+    printf("{\"water_tiles\":%d,\"refused_or_put_ashore\":%d}\n", water, refused);
+    for (int i = 0; i < count && !no_orders; i++) {
+        if (!attack_order_somewhere(groups, count, i, 0)) {
+            printf("{\"error\":\"no place found\",\"formation\":%d}\n", groups[i].id);
+        }
+    }
+    attack_print("start", groups, count);
+    char when[32];
+    for (int m = 1; m <= months; m++) {
+        fork_background_run_month(pump_window_events);
+        snprintf(when, sizeof(when), "month %d", m);
+        attack_print(when, groups, count);
+    }
+    if (count && !no_orders) {
+        for (int i = count - 1; i >= 0; i--) { // the last group: the spirit of Mars strikes the first
+            if (formation_get(groups[i].id)->num_figures > 0) {
+                printf("{\"second_order\":%d,\"ok\":%d}\n", groups[i].id,
+                    attack_order_somewhere(groups, count, i, getenv("FORK_SIM_AT_FORT") != 0));
+                break;
+            }
+        }
+        for (int m = 1; m <= months; m++) {
+            fork_background_run_month(pump_window_events);
+            snprintf(when, sizeof(when), "second month %d", m);
+            attack_print(when, groups, count);
+        }
+    }
+    return 0;
+}
+
 static int governance_run(const char *mode, int months, void (*pump_window_events)(void))
 {
     int plays = strcmp(mode, "plays") == 0; // the automatic city manager (plays.c), no model
@@ -1065,6 +1203,9 @@ static int governance_run(const char *mode, int months, void (*pump_window_event
     int idle = strcmp(mode, "none") == 0;
     if (strcmp(mode, "agent") == 0) { // the game as a tool server (agent.c)
         return fork_agent_run(plays_run_month);
+    }
+    if (strcmp(mode, "attack") == 0) {
+        return attack_run(months, pump_window_events);
     }
     if (strcmp(mode, "strategist") == 0) {
         return strategist_run(months);

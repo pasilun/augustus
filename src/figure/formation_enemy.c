@@ -14,6 +14,7 @@
 #include "figure/formation.h"
 #include "figure/formation_layout.h"
 #include "figure/route.h"
+#include "fork/attack.h"
 #include "map/figure.h"
 #include "map/grid.h"
 #include "map/routing.h"
@@ -623,6 +624,24 @@ static int formation_fully_in_city(const formation *m)
     return 1;
 }
 
+static int follow_order(formation *m)
+{
+    int x, y;
+    if (!fork_attack_get_order(m->id, &x, &y)) {
+        return 0;
+    }
+    m->wait_ticks++;
+    if (m->wait_ticks > 32) {
+        mars_kill_enemies();
+    }
+    if (m->missile_fired) { // stand still to shoot
+        x = m->x_home;
+        y = m->y_home;
+    }
+    formation_set_destination_building(m, x, y, 0);
+    return 1;
+}
+
 static void update_enemy_formation(formation *m, int *roman_distance)
 {
     enemy_army *army = enemy_army_get_editable(m->invasion_id);
@@ -661,6 +680,9 @@ static void update_enemy_formation(formation *m, int *roman_distance)
         if (f->state == FIGURE_STATE_ALIVE) {
             formation_set_home(m, f->x, f->y);
         }
+    }
+    if (follow_order(m)) {
+        return;
     }
     if (!army->formation_id) {
         army->formation_id = m->id;

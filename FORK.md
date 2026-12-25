@@ -3459,3 +3459,15 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
 - Empty granaries did not visibly hurt him: only Tarsus lost people with no food in store (4,841 to 4,352), and its mood stayed at 91, so hunger is not shown to be the cause. Tarsus imported wheat in every save.
 - **Not known:** whether other players do the same. There are no other players' saves to compare with; weapons bring the highest price, so many may sell them.
 - Left out as ordinary: closed rings of houses around a court with a fountain, tax of 7 to 10%, wages at or near Rome's, no palaces.
+
+### 11.6z a Attackers take orders (25 December)
+
+- **Module** `src/fork/attack.c/.h`: one ordered tile per formation id: give (refused with no room within 4 tiles or no way over land), ask, clear, clear all. Not saved with the game.
+- **Hooks:** `formation_enemy.c`: `follow_order()`, called in `update_enemy_formation` after the low-morale flight and before the army picks its target. `formation.c`: orders are cleared in `formation_clear`, `formations_clear` and when a save loads.
+- **Test mode:** `FORK_SIMULATE=<save> FORK_SIM_GOVERNANCE=attack FORK_SIM_MONTHS=4`; `FORK_SIM_NO_ORDERS=1` lets the game lead, `FORK_SIM_AT_FORT=1` sends the second order to a fort.
+- **Measured, one run in Valentia (start 20-12-26 13-34):** 48 asked for, 38 came (cause not checked; difficulty is a guess). Three groups stood 4, 0 and 0 tiles from their places after two months and still did after four. The second order moved the last group and not the others (0 tiles away after one month). All 72 water tiles tried were refused or moved ashore.
+- **Fighting:** ordered beside a fort, 12 soldiers brought the defenders from 63 to 48 in a month without a loss. They leave the place while they fight (1 to 23 tiles away at the month ends) and had come back once.
+- The first group fell from 14 to 4 in month 2, the same with and without orders, as the city's spirit of Mars (it kills 10) was used up.
+- **No order given:** Valentia, 2 years on the autopilot: the three logs are byte-identical to before. No attack comes in that game; an attack without orders was not compared with the old build.
+- **For the next steps:** `scenario_invasion_start_from_action` with INVASION_TYPE_ENEMY_ARMY and ENEMY_11_CAESAR gives Celts (it takes a scenario's enemy number). `scenario_invasion_start_from_caesar` gives Caesar's soldiers, but they go home when the Emperor's favour is high (all gone within 50 ticks here). INVASION_TYPE_CAESAR avoids both and is what the test uses.
+- **Not checked:** walls in the way, low morale under an order, a save loaded in the middle of an attack, a reused formation id.

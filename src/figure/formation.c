@@ -11,6 +11,7 @@
 #include "figure/enemy_army.h"
 #include "figure/figure.h"
 #include "figure/formation_enemy.h"
+#include "fork/attack.h"
 #include "figure/formation_herd.h"
 #include "figure/formation_legion.h"
 #include "figure/properties.h"
@@ -58,10 +59,12 @@ void formations_clear(void)
     data.id_last_legion = 0;
     data.num_legions = 0;
     data.selected_formation = 0;
+    fork_attack_clear_all();
 }
 
 void formation_clear(int formation_id)
 {
+    fork_attack_clear_order(formation_id);
     array_item(formations, formation_id)->in_use = 0;
     array_trim(formations);
 }
@@ -986,6 +989,7 @@ void formations_load_state(buffer *buf, buffer *totals, int version)
 
 
     int formations_to_load = (int) buf_size / formation_buf_size;
+    fork_attack_clear_all();
 
     if (!array_init(formations, FORMATION_ARRAY_SIZE_STEP, initialize_new_formation, formation_in_use) ||
         !array_expand(formations, formations_to_load)) {
