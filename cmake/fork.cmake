@@ -15,6 +15,7 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/opponent.c
     ${PROJECT_SOURCE_DIR}/src/fork/opponent_city.c
     ${PROJECT_SOURCE_DIR}/src/fork/opponent_trade.c
+    ${PROJECT_SOURCE_DIR}/src/fork/spy.c
     ${PROJECT_SOURCE_DIR}/src/fork/features.c
     ${PROJECT_SOURCE_DIR}/src/fork/opponent_state.c
     ${PROJECT_SOURCE_DIR}/src/fork/simulate.c
@@ -107,6 +108,7 @@ macro(fork_setup_targets)
         ${PROJECT_SOURCE_DIR}/src/ai/roles.c
         ${PROJECT_SOURCE_DIR}/src/ai/worker.c
         ${PROJECT_SOURCE_DIR}/src/core/buffer.c
+        ${PROJECT_SOURCE_DIR}/src/core/random.c
         ${PROJECT_SOURCE_DIR}/ext/cJSON/cJSON.c
     )
     target_include_directories(fork_tests PRIVATE ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/ext)

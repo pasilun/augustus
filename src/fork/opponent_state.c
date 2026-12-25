@@ -8,6 +8,7 @@
 fork_opponent_state fork_opponent;
 fork_opponent_city_state fork_opponent_city;
 fork_opponent_trade_state fork_opponent_trade;
+fork_opponent_spy_state fork_opponent_spy;
 
 void fork_opponent_state_reset(void)
 {
@@ -193,6 +194,43 @@ int fork_opponent_trade_limit(int route_id, int resource, int limit)
     return fork_opponent_trade.resource == resource ? limit / 2 : limit;
 }
 
+int fork_opponent_spy_caught(int random)
+{
+    return (random & 3) == 0;
+}
+
+static void spy_reset(void)
+{
+    memset(&fork_opponent_spy, 0, sizeof(fork_opponent_spy));
+}
+
+static size_t spy_size(void)
+{
+    return 5 * 4;
+}
+
+static void spy_save(buffer *buf)
+{
+    buffer_write_i32(buf, fork_opponent_spy.away);
+    buffer_write_i32(buf, fork_opponent_spy.months_left);
+    buffer_write_i32(buf, fork_opponent_spy.caught);
+    buffer_write_i32(buf, fork_opponent_spy.caught_year);
+    buffer_write_i32(buf, fork_opponent_spy.caught_month);
+}
+
+static void spy_load(buffer *buf, int version)
+{
+    (void) version; // only version 1 so far
+    fork_opponent_spy.away = buffer_read_i32(buf);
+    fork_opponent_spy.months_left = buffer_read_i32(buf);
+    fork_opponent_spy.caught = buffer_read_i32(buf);
+    fork_opponent_spy.caught_year = buffer_read_i32(buf);
+    fork_opponent_spy.caught_month = buffer_read_i32(buf);
+    if (fork_opponent_spy.months_left < 0 || fork_opponent_spy.months_left > FORK_OPPONENT_SPY_MONTHS) {
+        spy_reset();
+    }
+}
+
 void fork_opponent_state_register(void)
 {
     static const fork_save_section section = {
@@ -210,6 +248,11 @@ void fork_opponent_state_register(void)
     };
     trade_reset();
     fork_save_ext_register(&trade_section);
+    static const fork_save_section spy_section = {
+        { 'O', 'P', 'S', 'P' }, 1, spy_size, spy_save, spy_load, spy_reset
+    };
+    spy_reset();
+    fork_save_ext_register(&spy_section);
 }
 
 int fork_opponent_state_month(void)

@@ -13,6 +13,7 @@
 #include "fork/opponent.h"
 #include "fork/opponent_state.h"
 #include "fork/simulate.h"
+#include "fork/spy.h"
 #include "fork/visit.h"
 #include "graphics/button.h"
 #include "graphics/generic_button.h"
@@ -25,10 +26,17 @@
 #define TARRACO "Tarraco"
 #define ATTACK_LEGIONS 3
 #define PANEL_WIDTH 440 // as the button that opens a trade route
+#define LEGIONS_WIDTH 300
+#define SPY_WIDTH 230
+#define GAP 10
 
 static void button_click(const generic_button *button);
+static void spy_click(const generic_button *button);
 
-static generic_button panel_button = { 0, 0, PANEL_WIDTH, 26, button_click };
+static generic_button panel_buttons[] = {
+    { 0, 0, LEGIONS_WIDTH, 26, button_click },
+    { 0, 0, SPY_WIDTH, 26, spy_click }
+};
 static unsigned int focus_button_id;
 
 static int is_distant_roman(const empire_city *city)
@@ -190,6 +198,29 @@ static void describe(char *text, size_t text_size, char *label, size_t label_siz
     }
 }
 
+// The buttons' row: the legions' to the left and the spy's to the right, one alone in the middle. @return its left edge
+static int lay_out(int x_min, int x_max, int legions)
+{
+    int spy = !fork_visit_active(), width = fork_visit_active() ? PANEL_WIDTH : LEGIONS_WIDTH;
+    panel_buttons[0].width = legions ? width : 0;
+    panel_buttons[1].width = spy && fork_spy_can_send() ? SPY_WIDTH : 0;
+    panel_buttons[1].x = legions ? LEGIONS_WIDTH + GAP : 0;
+    int all = (legions ? width : 0) + (spy ? SPY_WIDTH : 0) + (legions && spy ? GAP : 0);
+    return (x_min + x_max - all) / 2;
+}
+
+static void describe_spy(char *text, size_t size)
+{
+    int months = fork_opponent_spy.months_left;
+    if (!fork_opponent_spy.away) {
+        snprintf(text, size, "Send a spy: %d Dn", FORK_SPY_PRICE);
+    } else if (months) {
+        snprintf(text, size, "Your spy reports in %d %s", months, plural(months, "month", "months"));
+    } else {
+        snprintf(text, size, "Your spy reports any day");
+    }
+}
+
 int fork_opponent_city_draw_panel(int city_id, int x_min, int x_max, int y_max)
 {
     if (!is_his(city_id)) {
@@ -197,11 +228,19 @@ int fork_opponent_city_draw_panel(int city_id, int x_min, int x_max, int y_max)
     }
     char text[200], label[100];
     describe(text, sizeof(text), label, sizeof(label));
-    int x = (x_min + x_max - PANEL_WIDTH) / 2;
-    text_draw_centered(string_from_ascii(text), x, y_max - (*label ? 71 : 46), PANEL_WIDTH, FONT_NORMAL_GREEN, 0);
+    int x = lay_out(x_min, x_max, *label != 0);
+    text_draw_centered(string_from_ascii(text), x_min, y_max - 71, x_max - x_min, FONT_NORMAL_GREEN, 0);
     if (*label) {
-        button_border_draw(x, y_max - 49, PANEL_WIDTH, 26, focus_button_id != 0);
-        text_draw_centered(string_from_ascii(label), x, y_max - 40, PANEL_WIDTH, FONT_NORMAL_GREEN, 0);
+        button_border_draw(x, y_max - 49, panel_buttons[0].width, 26, focus_button_id == 1);
+        text_draw_centered(string_from_ascii(label), x, y_max - 40, panel_buttons[0].width, FONT_NORMAL_GREEN, 0);
+    }
+    if (!fork_visit_active()) {
+        x += panel_buttons[1].x;
+        if (panel_buttons[1].width) {
+            button_border_draw(x, y_max - 49, SPY_WIDTH, 26, focus_button_id == 2);
+        }
+        describe_spy(text, sizeof(text));
+        text_draw_centered(string_from_ascii(text), x, y_max - 40, SPY_WIDTH, FONT_NORMAL_GREEN, 0);
     }
     return 1;
 }
@@ -214,8 +253,23 @@ int fork_opponent_city_handle_mouse(const mouse *m, int city_id, int x_min, int 
         return 0;
     }
     describe(text, sizeof(text), label, sizeof(label));
-    return *label && generic_buttons_handle_mouse(m, (x_min + x_max - PANEL_WIDTH) / 2, y_max - 49, &panel_button, 1,
-        &focus_button_id);
+    int x = lay_out(x_min, x_max, *label != 0);
+    return generic_buttons_handle_mouse(m, x, y_max - 49, panel_buttons, 2, &focus_button_id);
+}
+
+static void confirm_spy(int accepted, int checked)
+{
+    if (accepted) {
+        fork_spy_send();
+    }
+}
+
+static void spy_click(const generic_button *button)
+{
+    static char text[200]; // the window keeps the pointer
+    snprintf(text, sizeof(text), "He costs %d Dn and reports in %d months, unless he is caught.", FORK_SPY_PRICE,
+        FORK_OPPONENT_SPY_MONTHS);
+    window_popup_dialog_show_confirmation(string_from_ascii("Send a spy?"), string_from_ascii(text), 0, confirm_spy);
 }
 
 static void confirm_send(int accepted, int checked)

@@ -3621,6 +3621,20 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
 - **Unchanged with the setting off:** Valentia, 2 years on the autopilot: the three logs are byte-identical to the build before. The check of (g) passes with it on; 543 unit checks pass.
 - **Not checked:** sea routes and dockers, an event of the game changing the amount during a move (only the rule, in the unit test), a real save of (g) or (h) with an opponent in it (only the unit test), ASan, play by hand.
 
+### 11.6z j Spies (25 December)
+
+- **Module** `src/fork/spy.c/.h`. Only with the "opponent" setting on. **Sending:** on the empire map with his city selected, "Send a spy: 300 Dn" beside the legions' button (alone in the middle when that has nothing to do); yes/no window; one at a time. While he is away: "Your spy reports in 3 months" in the same place. During a visit there is no spy button.
+- **Money:** from the treasury as "sundries". The game lets a city go down to a debt of 5,000 Dn, so only then is he refused, with the game's own warning.
+- **Letter after 3 months,** read by `fork_visit_quietly()` with an action that returns 0, so his file is not written: soldiers at home by kind, their courage, legions away and their men (exact), forts, towers, gatehouses, people and treasury (rounded), months of food, the two goods sold most last year. "Away" doesn't say for whom: in Valentia's save three legions are away for Caesar.
+- **Caught: one in four** (`fork_opponent_spy_caught`), by looking at the game's current random number without drawing a new one. Then a letter without a report; the number caught and the date of the last are kept for the model.
+- **His spy,** `fork_spy_his(text, size)`: 300 Dn from his treasury, needs the money in hand, the same risk, the same facts on the player's city **at once** (no three months: whoever calls it must add them). Caught: the player gets a letter. `fork_spy_neighbour()`: what he knows without a spy: ratings, whether there are forts, the two goods sold most. Nothing in the game calls either yet.
+- **Section** `OPSP`, version 1, in `opponent_state.c`: away, months left, number caught, year and month of the last (int32 each). Older saves load without a spy.
+- **Check:** `FORK_ATTACKCHECK=<own> FORK_ATTACKCHECK_SPY=1` (each case) or `=2` (all levers for two years; with an attack after 3 and a trade move after 2 months in `features.json`), in a scratch folder as for 11.6z b.
+- **Measured, Mediolanum against Valentia, one run, real clicks:** paid 300 once, the letter after three months said 35 men at home (19 infantry, 16 archers) and 3 legions with 15 men away, as counted figure by figure in his file; his file was the same byte for byte. With three more legions marching on the player: nobody at home, 6 legions with 50 men away. Caught (forced): right letter, date kept. Saved and loaded while he was away. His spy: paid once, the report on the player's soldiers, forts, towers, gatehouses and people was right; caught gave the letter; without money refused. 1,000 draws: 249 caught.
+- **All levers in one game of two years,** no crash: the player's 48 men out and home, his attack, his trade move, 8 spies of the player's (3 caught), 4 of his.
+- **Unchanged:** the checks of (g) and (i, squeeze) pass; 548 unit checks pass. Setting off: Valentia, 2 years on the autopilot: the three logs are byte-identical to the build before.
+- **Not checked:** food, morale and the goods sold against another count, a real save from an earlier step (only the unit test), the warning without money on screen, narrow windows, ASan, play by hand.
+
 ### 11.6z e The opponent's defence: tried, no gain, off (25 December)
 
 - **Cause, measured:** in the grown Valentia only 35 of his 96 places hold a man who can fight. 50 soldiers are left; three of the six legions (5 men each, morale 10 to 20) are away in a distant battle. At home: 16 legionaries, 16 infantry and 3 legionaries, about 80 to 120 tiles from where the attackers come in. Without orders they stay in their forts.

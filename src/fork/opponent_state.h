@@ -92,11 +92,27 @@ int fork_opponent_trade_too_soon(int route_id);
 /** @return how much of the route's own yearly amount can be traded now */
 int fork_opponent_trade_limit(int route_id, int resource, int limit);
 
+#define FORK_OPPONENT_SPY_MONTHS 3
+
+/** The player's spy in his city, and what the opponent knows of him (11.6z j), section "OPSP" */
+typedef struct {
+    int away;
+    int months_left; // until the letter
+    int caught; // how many he has caught, and when the last
+    int caught_year;
+    int caught_month; // from 0
+} fork_opponent_spy_state;
+
+extern fork_opponent_spy_state fork_opponent_spy;
+
+/** One in four. @param random One of the game's random bytes */
+int fork_opponent_spy_caught(int random);
+
 void fork_opponent_city_state_reset(void);
 
 void fork_opponent_state_reset(void);
 
-/** Registers the three sections in the save */
+/** Registers the four sections in the save */
 void fork_opponent_state_register(void);
 
 /** A month has passed. @return the phase whose months are over with it, or 0 */

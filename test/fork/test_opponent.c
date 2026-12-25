@@ -1,5 +1,6 @@
 #include "test.h"
 
+#include "core/random.h"
 #include "fork/features.h"
 #include "fork/opponent_state.h"
 #include "fork/save_ext.h"
@@ -63,6 +64,31 @@ static void test_trade(void)
     fork_features.opponent = 0;
 }
 
+static void test_spy(void)
+{
+    fork_opponent_spy_state before = { 1, 2, 3, -198, 11 }, none = { 0 };
+    fork_opponent_spy = before;
+    uint8_t *bytes = 0;
+    size_t length = 0;
+    CHECK(fork_save_ext_capture(&bytes, &length));
+    fork_opponent_spy = none;
+    CHECK(fork_save_ext_restore(bytes, length) == 1);
+    CHECK(memcmp(&before, &fork_opponent_spy, sizeof(before)) == 0);
+    free(bytes);
+    FILE *fp = tmpfile(); // a save from before the section
+    fork_save_ext_read(fp);
+    fclose(fp);
+    CHECK(memcmp(&none, &fork_opponent_spy, sizeof(none)) == 0);
+    random_init();
+    int caught = 0;
+    for (int i = 0; i < 1000; i++) {
+        random_generate_next();
+        caught += fork_opponent_spy_caught(random_byte());
+    }
+    printf("spies caught in 1000: %d\n", caught);
+    CHECK(caught > 200 && caught < 300);
+}
+
 void test_opponent(void)
 {
     fork_save_ext_unregister_all();
@@ -119,6 +145,7 @@ void test_opponent(void)
     CHECK(fork_opponent_state_month() == FORK_OPPONENT_HOMEWARD && fork_opponent.phase == FORK_OPPONENT_RETURNED);
     CHECK(fork_opponent_state_month() == 0); // waits for his city
     test_trade();
+    test_spy();
     fork_opponent_state_reset();
     fork_save_ext_unregister_all();
 }

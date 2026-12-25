@@ -18,12 +18,14 @@
 #include "fork/opponent_trade.h"
 #include "fork/features.h"
 #include "fork/simulate.h"
+#include "fork/spy.h"
 #include "fork/visit.h"
 #include "game/file.h"
 #include "graphics/screenshot.h"
 #include "graphics/window.h"
 #include "map/grid.h"
 #include "map/terrain.h"
+#include "scenario/custom_messages.h"
 #include "scenario/invasion.h"
 #include "widget/city/city.h"
 #include "window/city.h"
@@ -36,6 +38,7 @@
 #include "city/population.h"
 #include "city/ratings.h"
 #include "core/file.h"
+#include "core/encoding.h"
 #include "core/random.h"
 #include "building/construction.h"
 #include "city/labor.h"
@@ -1189,7 +1192,7 @@ static void press_ok(void) // in the game's yes/no window
 
 static void press_panel_button(void)
 {
-    press(screen_width() / 2, screen_height() - 36);
+    press(screen_width() / 2 - 130, screen_height() - 36);
 }
 
 static void screenshot(void)
@@ -1890,6 +1893,288 @@ static void check_trade(const char *mode)
     exit(failures != 0);
 }
 
+// what a spy should see, counted by figures and buildings one by one
+static fork_spy_facts counted;
+static int count_city(void)
+{
+    memset(&counted, 0, sizeof(counted));
+    char away[1000] = { 0 };
+    for (unsigned int i = 1; i < figure_count(); i++) {
+        const figure *f = figure_get(i);
+        if (f->state != FIGURE_STATE_ALIVE || !figure_is_legion(f) || figure_is_dead(f)) {
+            continue;
+        }
+        if (formation_get(f->formation_id)->in_distant_battle) {
+            counted.men_away++;
+            counted.legions_away += !away[f->formation_id]++;
+        } else {
+            counted.men_home++;
+            counted.home[f->type == FIGURE_FORT_LEGIONARY ? 1 : f->type == FIGURE_FORT_INFANTRY ? 2 :
+                f->type == FIGURE_FORT_JAVELIN ? 3 : f->type == FIGURE_FORT_MOUNTED ? 4 : 5]++;
+        }
+    }
+    for (int i = 1; i < building_count(); i++) {
+        const building *b = building_get(i);
+        int there = b->state == BUILDING_STATE_IN_USE && !b->prev_part_building_id;
+        counted.towers += there && b->type == BUILDING_TOWER;
+        counted.gatehouses += there && b->type == BUILDING_GATEHOUSE;
+        counted.forts += there && building_is_fort(b->type);
+        counted.people += b->state == BUILDING_STATE_IN_USE && building_is_house(b->type) ? b->house_population : 0;
+    }
+    counted.treasury = city_finance_treasury();
+    return 0;
+}
+
+static unsigned int his_file_sum(int *length)
+{
+    char path[100];
+    snprintf(path, sizeof(path), "visit/%s", fork_opponent_city.file);
+    unsigned int sum = 2166136261u;
+    *length = 0;
+    FILE *fp = fopen(dir_get_file_at_location(path, PATH_LOCATION_SAVEGAME), "rb");
+    for (int c; fp && (c = fgetc(fp)) != EOF; ++*length) {
+        sum = (sum ^ (unsigned int) c) * 16777619u;
+    }
+    if (fp) {
+        fclose(fp);
+    }
+    return sum;
+}
+
+static void press_spy_button(int alone)
+{
+    press(screen_width() / 2 + (alone ? 0 : 150), screen_height() - 36);
+}
+
+static void letter_text(char *text, int size)
+{
+    const city_message *letter = last_letter();
+    *text = 0;
+    if (letter) {
+        encoding_to_utf8(custom_messages_get_text(custom_messages_get(letter->param1)), text, size, 0);
+    }
+}
+
+// a month in the player's city with everything of the opponent's
+static void spy_month(void)
+{
+    for (int month = game_time_total_months(), tick = 0; tick < 3000 && game_time_total_months() == month; tick++) {
+        fork_background_tick();
+        window_city_show();
+        if (fork_opponent.phase == FORK_OPPONENT_HERE && tick % 50 == 0) {
+            defend();
+        }
+    }
+    fork_opponent_on_frame();
+    fork_spy_on_frame();
+}
+
+static void has(const char *what, const char *text, const char *format, int number)
+{
+    char part[100];
+    if (!number && !strncmp(format, "%d", 2)) {
+        snprintf(part, sizeof(part), "no%s", format + 2);
+    } else {
+        snprintf(part, sizeof(part), format, number);
+    }
+    check(what, strstr(text, part) != 0, number);
+}
+
+// sends one by clicks, waits, and compares the letter with his file
+static void spy_round(int caught, int saving, int pictures)
+{
+    int id = fork_opponent_city_id(), before = city_finance_treasury(), length = 0, length_after = 0;
+    int marked = fork_expedition_marked_soldiers() > 0 && !fork_expedition.phase;
+    fork_spy_force(caught);
+    check("his city is selected by a click", select_city(id), id);
+    if (pictures) {
+        screenshot();
+    }
+    press_spy_button(!marked);
+    check("the button asks first", window_is(WINDOW_POPUP_DIALOG) && !fork_opponent_spy.away, 0);
+    if (pictures) {
+        screenshot();
+    }
+    press_ok();
+    check("after yes he is away and paid", fork_opponent_spy.away && before - city_finance_treasury() == FORK_SPY_PRICE,
+        before - city_finance_treasury());
+    press_spy_button(!marked);
+    check("only one at a time", window_is(WINDOW_EMPIRE) && before - city_finance_treasury() == FORK_SPY_PRICE, 0);
+    if (pictures) {
+        screenshot();
+    }
+    window_city_show();
+    const city_message *old = last_letter();
+    int sequence = old ? old->sequence : -1, months = 0;
+    unsigned int sum = 0;
+    while (fork_opponent_spy.away && months < 6) {
+        sum = his_file_sum(&length);
+        spy_month();
+        months++;
+        if (saving && months == 1) {
+            fork_opponent_spy_state state = fork_opponent_spy;
+            game_file_write_saved_game("spy.svx");
+            fork_new_game();
+            int ok = !fork_opponent_spy.away && game_file_load_saved_game("spy.svx") == FILE_LOAD_SUCCESS;
+            window_city_show();
+            check("saved and loaded while he is away", ok && !memcmp(&state, &fork_opponent_spy, sizeof(state)),
+                state.months_left);
+        }
+    }
+    unsigned int sum_after = his_file_sum(&length_after);
+    check("the letter comes after three months", months == 3 && last_letter() && (int) last_letter()->sequence != sequence, months);
+    check("his file is the same byte for byte (value: bytes)", length > 1000 && length == length_after && sum == sum_after, length);
+    char text[1000];
+    letter_text(text, sizeof(text));
+    printf("{\"letter\":\"%s\"}\n", text);
+    if (caught) {
+        check("the letter says he was caught", strstr(text, "seized") && !strstr(text, "soldiers"), 0);
+        check("it is remembered with its date", fork_opponent_spy.caught == 1 && fork_opponent_spy.caught_year == game_time_year() &&
+            fork_opponent_spy.caught_month == game_time_month(), fork_opponent_spy.caught);
+    } else {
+        fork_visit_quietly(0, count_city);
+        printf("{\"men_home\":%d,\"kinds\":[%d,%d,%d,%d,%d],\"legions_away\":%d,\"men_away\":%d,\"forts\":%d,\"towers\":%d,"
+            "\"gatehouses\":%d,\"people\":%d,\"treasury\":%d}\n", counted.men_home, counted.home[1], counted.home[2], counted.home[3],
+            counted.home[4], counted.home[5], counted.legions_away, counted.men_away, counted.forts, counted.towers,
+            counted.gatehouses, counted.people, counted.treasury);
+        has("soldiers at home", text, counted.men_home ? "stand %d soldiers ready" : "stands not one soldier", counted.men_home);
+        has("infantry", text, counted.home[2] ? "%d infantrym" : "In ", counted.home[2]);
+        has("javelin throwers", text, counted.home[3] ? "%d javelin" : "In ", counted.home[3]);
+        has("horsemen", text, counted.home[4] ? "%d horsem" : "In ", counted.home[4]);
+        has("archers", text, counted.home[5] ? "%d archer" : "In ", counted.home[5]);
+        has("legions away", text, counted.legions_away ? "Away from the city: %d legion" : "No legion is away", counted.legions_away);
+        has("men away", text, counted.legions_away ? "with %d m" : "No legion is away", counted.men_away);
+        has("forts", text, "%d fort", counted.forts);
+        has("towers", text, "%d tower", counted.towers);
+        has("gatehouses", text, "%d gatehouse", counted.gatehouses);
+        has("people", text, "About %d people", (counted.people + 50) / 100 * 100);
+        has("treasury", text, "about %d Dn", counted.treasury < 10000 ? (counted.treasury + 50) / 100 * 100 :
+            (counted.treasury + 500) / 1000 * 1000);
+    }
+    if (pictures || caught) {
+        show_letter();
+    }
+}
+
+static int read_him(void)
+{
+    his_treasury = city_finance_treasury();
+    return 0;
+}
+
+// FORK_ATTACKCHECK_SPY=1, with "opponent" on (11.6z j)
+static void check_spy(void)
+{
+    check("the setting is on and he has a city on the map", fork_opponent_city_id() > 0, fork_opponent_city_id());
+    int marked = 0;
+    for (int i = 1; i < formation_count(); i++) {
+        formation *m = formation_get(i);
+        m->empire_service = 0;
+        if (m->in_use && m->is_legion && marked < 3 && expedition_alive(i)) {
+            formation_toggle_empire_service(i);
+            marked++;
+        }
+    }
+    spy_round(0, 0, 1);
+    spy_round(1, 1, 0);
+    int sent = fork_opponent_attack(0, 3);
+    check("three of his legions leave", sent > 0 && fork_opponent.count == 3, sent);
+    spy_round(0, 1, 0);
+    check("the letter knew of all three", counted.legions_away >= 3, counted.legions_away);
+    // without money: the game's own limit is a debt of 5,000
+    int treasury = city_finance_treasury();
+    city_finance_treasury_add(-5000 - treasury);
+    select_city(fork_opponent_city_id());
+    press_spy_button(fork_expedition_marked_soldiers() == 0);
+    press_ok();
+    check("without money he stays", !fork_opponent_spy.away && city_finance_treasury() == -5000, city_finance_treasury());
+    city_finance_treasury_add(treasury + 5000);
+    window_city_show();
+    // his spy
+    char text[1000], part[100];
+    fork_visit_quietly(0, read_him);
+    int before = his_treasury;
+    fork_spy_force(0);
+    count_city();
+    int result = fork_spy_his(text, sizeof(text));
+    fork_visit_quietly(0, read_him);
+    printf("{\"his_report\":\"%s\"}\n", text);
+    check("his spy is paid from his treasury", result == 1 && before - his_treasury == FORK_SPY_PRICE, before - his_treasury);
+    has("our soldiers", text, "stand %d soldiers ready", counted.men_home);
+    has("our forts", text, "%d fort", counted.forts);
+    snprintf(part, sizeof(part), "%d tower%s and %d gatehouse", counted.towers, counted.towers == 1 ? "" : "s", counted.gatehouses);
+    check("our towers and gatehouses", strstr(text, part) != 0, counted.towers);
+    has("our people", text, "About %d people", (counted.people + 50) / 100 * 100);
+    fork_spy_force(1);
+    const city_message *old = last_letter();
+    int sequence = old ? old->sequence : -1;
+    result = fork_spy_his(text, sizeof(text));
+    check("caught: no report, but a letter", result == FORK_SPY_CAUGHT && !*text && (int) last_letter()->sequence != sequence, result);
+    letter_text(text, sizeof(text));
+    printf("{\"letter\":\"%s\"}\n", text);
+    fork_visit_quietly(0, empty_his_treasury);
+    check("without money he sends none", fork_spy_his(text, sizeof(text)) == FORK_SPY_NO_MONEY, 0);
+    fork_spy_neighbour(text, sizeof(text));
+    printf("{\"neighbour\":\"%s\"}\n", text);
+    check("a neighbour doesn't count soldiers", *text && !strstr(text, "soldiers ready"), 0);
+    printf("{\"done\":true,\"failures\":%d}\n", failures);
+    fflush(stdout);
+    exit(failures != 0);
+}
+
+// FORK_ATTACKCHECK_SPY=2: two years with spies both ways, both armies out, his attack and his trade move of the settings
+static void check_all_levers(void)
+{
+    int spies = 0, his = 0, battles = 0, trades = 0, attacks = 0, sent = 0;
+    for (int i = 1; i < formation_count(); i++) {
+        formation *m = formation_get(i);
+        m->empire_service = 0;
+        if (m->in_use && m->is_legion && sent < 3 && expedition_alive(i)) {
+            formation_toggle_empire_service(i);
+            sent++;
+        }
+    }
+    sent = fork_expedition_start(0);
+    for (int month = 1; month <= 24; month++) {
+        spies += fork_spy_can_send() && fork_spy_send();
+        spy_month();
+        int attacked = fork_opponent_city.attacked, tried = fork_opponent_trade.tried;
+        fork_opponent_city_on_frame();
+        fork_opponent_trade_on_frame();
+        attacks += fork_opponent_city.attacked > attacked;
+        trades += fork_opponent_trade.tried > tried;
+        if (month % 5 == 0) {
+            char text[1000];
+            his += fork_spy_his(text, sizeof(text)) >= 0;
+        }
+        fork_expedition_on_frame();
+        if (fork_visit_active()) {
+            battles++;
+            for (int t = 0; t < 1500 && fork_visit_soldiers(); t++) {
+                if (t >= 100 && t % 50 == 0) {
+                    order_all(0);
+                }
+                fork_background_tick();
+                window_city_show();
+            }
+            fork_visit_home();
+            window_city_show();
+        }
+        printf("{\"month\":%d,\"treasury\":%d,\"people\":%d,\"away\":%d,\"his_phase\":%d,\"trade\":%d,\"spy_months\":%d,\"caught\":%d}\n",
+            month, city_finance_treasury(), city_population(), fork_expedition.phase, fork_opponent.phase,
+            fork_opponent_trade.kind, fork_opponent_spy.away ? fork_opponent_spy.months_left : -1, fork_opponent_spy.caught);
+    }
+    check("the player's legions marched and fought", sent > 0 && battles == 1, sent);
+    check("his attack came", attacks == 1, attacks);
+    check("his trade move came", trades == 1, trades);
+    check("spies were sent (value)", spies >= 5, spies);
+    check("his spies too (value)", his >= 3, his);
+    check("the city lives", city_population() > 0, city_population());
+    printf("{\"done\":true,\"failures\":%d}\n", failures);
+    fflush(stdout);
+    exit(failures != 0);
+}
+
 void fork_attackcheck_on_frame(void)
 {
     static int frame;
@@ -1925,6 +2210,17 @@ void fork_attackcheck_on_frame(void)
         }
         return;
     }
+    const char *spy = getenv("FORK_ATTACKCHECK_SPY");
+    if (spy && *spy && frame > 5) {
+        if (frame > 8) {
+            if (atoi(spy) == 2) {
+                check_all_levers();
+            } else {
+                check_spy();
+            }
+        }
+        return;
+    }
     const char *kinds = getenv("FORK_ATTACKCHECK_KINDS");
     if (his_save && *his_save && kinds && *kinds && frame > 5) {
         check_kinds(his_save);
@@ -1957,7 +2253,7 @@ void fork_attackcheck_on_frame(void)
         }
         window_city_show();
         if ((his_save && *his_save) || (months && *months) || getenv("FORK_ATTACKCHECK_PANEL") || getenv("FORK_ATTACKCHECK_LOOP") ||
-            getenv("FORK_ATTACKCHECK_TRADE")) {
+            getenv("FORK_ATTACKCHECK_TRADE") || getenv("FORK_ATTACKCHECK_SPY")) {
             return;
         }
         scenario_invasion_start_from_action(INVASION_TYPE_CAESAR, 48, 0, FORMATION_ATTACK_BEST_BUILDINGS,
