@@ -1,5 +1,7 @@
 #include "fork/visit.h"
 
+#include "city/finance.h"
+#include "city/labor.h"
 #include "city/view.h"
 #include "core/dir.h"
 #include "core/file.h"
@@ -28,6 +30,9 @@ static struct {
     int stuck; // the player's city could not be loaded: don't try again every frame
     int invasion_sequence;
     int game_speed;
+    // the player's, not part of a save: kept here while the other city uses the same variables
+    int water_start;
+    int tourism_counts[CITY_FINANCE_TOURISM_TYPES];
 } data;
 
 static const char *path_of(const char *name, char *path)
@@ -107,6 +112,8 @@ static int load_own_city(void)
         return 0;
     }
     fork_attack_clear_all();
+    city_labor_set_water_start(data.water_start);
+    city_finance_tourism_counts(data.tourism_counts, 1);
     setting_reset_speeds(data.game_speed, setting_scroll_speed());
     data.active = 0;
     window_city_show();
@@ -125,6 +132,8 @@ int fork_visit_go(const char *his_save, int soldiers)
     }
     memset(&data, 0, sizeof(data));
     data.game_speed = setting_game_speed();
+    data.water_start = city_labor_water_start();
+    city_finance_tourism_counts(data.tourism_counts, 0);
     data.active = 1; // from here nothing goes to the player's files or log
     if (!write_city(OWN_CITY)) {
         data.active = 0;

@@ -183,4 +183,8 @@ void city_finance_ledger_save_state(buffer *buf);
 
 void city_finance_ledger_load_state(buffer *buf, savegame_version_t version);
 
+/** Fork: the running counts of entertainment buildings. They are not in a save, so a visit keeps the player's. */
+#define CITY_FINANCE_TOURISM_TYPES 12
+void city_finance_tourism_counts(int counts[CITY_FINANCE_TOURISM_TYPES], int put_back);
+
 #endif // CITY_FINANCE_H

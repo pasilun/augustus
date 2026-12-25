@@ -20,8 +20,11 @@
 #include "window/city.h"
 #include "building/building.h"
 #include "city/figures.h"
+#include "city/finance.h"
 #include "city/population.h"
+#include "city/ratings.h"
 #include "core/file.h"
+#include "core/random.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -315,6 +318,44 @@ static void check_visits(const char *his_save, int frame)
     }
 }
 
+// FORK_ATTACKCHECK_PLAY=<months>: comes home from a visit, or only saves and loads (no FORK_ATTACKCHECK_HIS), saves as
+// home.svx and plays on in the same process; the lines and saves of the two must be the same
+static void check_playing_on(const char *his_save, int months)
+{
+    if (his_save && *his_save) {
+        check("the soldiers came", fork_visit_go(his_save, 48) == 48, fork_visit_soldiers());
+        for (int i = 0; i < 100; i++) {
+            fork_background_tick();
+        }
+        check("a group is ordered to a fort", order_to_fort() != 0, 0);
+        for (int month = 0; month < 3; month++) {
+            fork_background_run_month(0);
+        }
+        int home = fork_visit_home();
+        check("home again", home >= 0, home);
+    } else {
+        game_file_write_saved_game("control.svx");
+        game_file_load_saved_game("control.svx");
+        window_city_show();
+    }
+    game_file_write_saved_game("home.svx");
+    // random numbers that are not part of a save, and of which a visit has used some: the C library's and the pool
+    random_fix_stdlib_seed(1);
+    random_generate_pool();
+    for (int month = 1; month <= months; month++) {
+        fork_background_run_month(0);
+        printf("{\"month\":%d,\"people\":%d,\"treasury\":%d,\"buildings\":%d,\"ruins\":%d,\"soldiers\":%d,"
+            "\"culture\":%d,\"prosperity\":%d,\"peace\":%d,\"favor\":%d,\"figures\":%d,\"random\":%u}\n", month,
+            city_population(), city_finance_treasury(), count_buildings(0), count_buildings(1),
+            city_figures_soldiers(), city_rating_culture(), city_rating_prosperity(), city_rating_peace(),
+            city_rating_favor(), figure_count(), (unsigned int) random_short());
+    }
+    game_file_write_saved_game("played.svx");
+    printf("{\"done\":true,\"failures\":%d}\n", failures);
+    fflush(stdout);
+    exit(failures != 0);
+}
+
 void fork_attackcheck_on_frame(void)
 {
     static int frame;
@@ -323,7 +364,12 @@ void fork_attackcheck_on_frame(void)
         return;
     }
     const char *his_save = getenv("FORK_ATTACKCHECK_HIS");
+    const char *months = getenv("FORK_ATTACKCHECK_PLAY");
     frame++;
+    if (months && *months && frame > 5) {
+        check_playing_on(his_save, atoi(months));
+        return;
+    }
     if (his_save && *his_save && frame > 5) {
         check_visits(his_save, frame);
         return;
@@ -335,7 +381,7 @@ void fork_attackcheck_on_frame(void)
             exit(1);
         }
         window_city_show();
-        if (his_save && *his_save) {
+        if ((his_save && *his_save) || (months && *months)) {
             return;
         }
         scenario_invasion_start_from_action(INVASION_TYPE_CAESAR, 48, 0, FORMATION_ATTACK_BEST_BUILDINGS,

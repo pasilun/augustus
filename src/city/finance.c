@@ -399,6 +399,17 @@ static void pay_monthly_building_levies(void)
     city_data.finance.this_year.expenses.levies += levies;
 }
 
+void city_finance_tourism_counts(int counts[CITY_FINANCE_TOURISM_TYPES], int put_back) // fork: 11.6z c
+{
+    for (int i = 0; i < CITY_FINANCE_TOURISM_TYPES && i < (int) ARRAY_SIZE(tourism_modifiers); i++) {
+        if (put_back) {
+            tourism_modifiers[i].count = counts[i];
+        } else {
+            counts[i] = tourism_modifiers[i].count;
+        }
+    }
+}
+
 static void activate_monthly_tourism(void)
 {
     for (int i = 0; i < (int) ARRAY_SIZE(tourism_modifiers); i++) {

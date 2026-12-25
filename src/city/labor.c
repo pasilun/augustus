@@ -420,9 +420,20 @@ static void set_building_worker_weight(void)
     }
 }
 
+static int start_building_id = 1; // not saved
+
+int city_labor_water_start(void) // fork: 11.6z c
+{
+    return start_building_id;
+}
+
+void city_labor_set_water_start(int building_id) // fork: 11.6z c
+{
+    start_building_id = building_id;
+}
+
 static void allocate_workers_to_water(void)
 {
-    static int start_building_id = 1;
     labor_category_data *water_cat = &city_data.labor.categories[LABOR_CATEGORY_WATER - 1];
 
     int percentage_not_filled = 100 - calc_percentage(water_cat->workers_allocated, water_cat->workers_needed);

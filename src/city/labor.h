@@ -35,4 +35,8 @@ void city_labor_set_priority(int category, int new_priority);
 
 int city_labor_max_selectable_priority(int category);
 
+/** Fork: the building whose turn it is when workers are short. It is not in a save, so a visit keeps the player's. */
+int city_labor_water_start(void);
+void city_labor_set_water_start(int building_id);
+
 #endif // CITY_LABOR_H
