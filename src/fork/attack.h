@@ -25,6 +25,12 @@ void fork_attack_clear_all(void);
 void fork_attack_set_player_commands(int on);
 int fork_attack_player_commands(void);
 
+/** The opponent gives orders to his own legions (11.6z e): on only while defence.c does it */
+void fork_attack_set_his_orders(int on);
+
+/** @return 1 if an order to the city's legions is to be refused, as the player gives it and they aren't his */
+int fork_attack_blocks_legions(void);
+
 /** @return 1 if the player may select the formation: a Roman attacker when he commands them, else any */
 int fork_attack_may_select(int formation_id);
 

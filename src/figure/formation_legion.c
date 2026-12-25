@@ -1,6 +1,7 @@
 #include "formation_legion.h"
 
 #include "fork/attack.h"
+#include "fork/defence.h"
 #include "city/figures.h"
 #include "city/games.h"
 #include "city/military.h"
@@ -93,7 +94,7 @@ void formation_legion_update_recruit_status(building *fort)
 
 void formation_legion_change_layout(formation *m, int new_layout)
 {
-    if (fork_attack_player_commands()) { // fork: 11.6z b, the legions are the opponent's
+    if (fork_attack_blocks_legions()) { // fork: 11.6z b, the legions are the opponent's
         return;
     }
     if (new_layout == FORMATION_MOP_UP && m->layout != FORMATION_MOP_UP) {
@@ -122,7 +123,7 @@ static int prepare_to_move(formation *m)
 
 void formation_legion_move_to(formation *m, const map_tile *tile)
 {
-    if (fork_attack_player_commands()) { // fork: 11.6z b, the legions are the opponent's
+    if (fork_attack_blocks_legions()) { // fork: 11.6z b, the legions are the opponent's
         return;
     }
     map_routing_calculate_distances(m->x_home, m->y_home);
@@ -201,7 +202,7 @@ void formation_legion_return_to_position_all(void)
 
 void formation_legion_return_home(formation *m)
 {
-    if (fork_attack_player_commands()) { // fork: 11.6z b, the legions are the opponent's
+    if (fork_attack_blocks_legions()) { // fork: 11.6z b, the legions are the opponent's
         return;
     }
     map_routing_calculate_distances(m->x_home, m->y_home);
@@ -412,6 +413,7 @@ int formation_legion_at_building(int grid_offset)
 
 void formation_legion_update(void)
 {
+    fork_defence_update(); // fork: 11.6z e, the opponent leads his legions during a visit
     for (int i = 1; i < formation_count(); i++) {
         formation *m = formation_get(i);
         if (m->in_use != 1 || !m->is_legion) {

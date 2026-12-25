@@ -23,6 +23,7 @@ static struct {
 } orders[MAX_ORDERS];
 
 static int player_commands;
+static int his_orders;
 
 int fork_attack_order(int formation_id, int x, int y)
 {
@@ -67,6 +68,7 @@ void fork_attack_clear_all(void)
 {
     memset(orders, 0, sizeof(orders));
     player_commands = 0;
+    his_orders = 0;
 }
 
 void fork_attack_set_player_commands(int on)
@@ -77,6 +79,16 @@ void fork_attack_set_player_commands(int on)
 int fork_attack_player_commands(void)
 {
     return player_commands;
+}
+
+void fork_attack_set_his_orders(int on)
+{
+    his_orders = on;
+}
+
+int fork_attack_blocks_legions(void)
+{
+    return player_commands && !his_orders;
 }
 
 static int is_group(int formation_id)

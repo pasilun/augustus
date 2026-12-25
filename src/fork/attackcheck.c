@@ -8,6 +8,7 @@
 #include "figure/formation.h"
 #include "figure/formation_legion.h"
 #include "fork/attack.h"
+#include "fork/defence.h"
 #include "fork/simulate.h"
 #include "fork/visit.h"
 #include "game/file.h"
@@ -356,6 +357,135 @@ static void check_playing_on(const char *his_save, int months)
     exit(failures != 0);
 }
 
+static void print_battle(const char *when)
+{
+    printf("{\"when\":\"%s\",\"people\":%d,\"buildings\":%d,\"attackers\":%d,\"defenders\":%d,\"legions\":[", when,
+        city_population(), count_buildings(0), fork_visit_soldiers(), city_figures_soldiers());
+    int first = 1;
+    for (int i = 1; i < formation_count(); i++) {
+        const formation *m = formation_get(i);
+        if (!m->in_use || !m->is_legion) {
+            continue;
+        }
+        int nearest = 999, fighting = 0;
+        for (int j = 1; j < formation_count(); j++) {
+            const formation *a = formation_get(j);
+            if (a->in_use && a->figure_type == FIGURE_ENEMY_CAESAR_LEGIONARY && a->num_figures > 0) {
+                int distance = calc_maximum_distance(m->x_home, m->y_home, a->x_home, a->y_home);
+                nearest = distance < nearest ? distance : nearest;
+            }
+        }
+        for (int j = 0; j < MAX_FORMATION_FIGURES; j++) {
+            fighting += m->figures[j] && figure_get(m->figures[j])->action_state == FIGURE_ACTION_150_ATTACK;
+        }
+        printf("%s{\"type\":%d,\"men\":%d,\"at_fort\":%d,\"morale\":%d,\"nearest\":%d,\"fighting\":%d}",
+            first ? "" : ",", m->figure_type, m->num_figures, m->is_at_fort, m->morale, nearest, fighting);
+        first = 0;
+    }
+    printf("]}\n");
+}
+
+// every group to the city's middle, or to the fort with soldiers nearest to it
+static void order_all(int to_fort)
+{
+    int count = 0, x = 0, y = 0;
+    for (int i = 1; i < building_count(); i++) {
+        const building *b = building_get(i);
+        if (b->state == BUILDING_STATE_IN_USE && b->house_size && b->house_population) {
+            x += b->x;
+            y += b->y;
+            count++;
+        }
+    }
+    x /= count ? count : 1;
+    y /= count ? count : 1;
+    for (int i = 1; i < formation_count(); i++) {
+        const formation *m = formation_get(i);
+        if (!m->in_use || m->figure_type != FIGURE_ENEMY_CAESAR_LEGIONARY || m->num_figures <= 0) {
+            continue;
+        }
+        int to_x = x, to_y = y, nearest = 999;
+        for (int j = 1; to_fort && j < formation_count(); j++) {
+            const formation *fort = formation_get(j);
+            int distance = calc_maximum_distance(m->x_home, m->y_home, fort->x, fort->y);
+            if (fort->in_use && fort->is_legion && fort->num_figures > 0 && distance < nearest) {
+                nearest = distance;
+                to_x = fort->x;
+                to_y = fort->y;
+            }
+        }
+        for (int radius = 0, done = 0; radius <= 12 && !done; radius += 3) { // room for them near it
+            for (int k = 0; k < 9 && !done; k++) {
+                done = fork_attack_order(i, to_x + (k % 3 - 1) * radius, to_y + (k / 3 - 1) * radius);
+            }
+        }
+    }
+}
+
+// what if his forts were full and his men in good spirits?
+static void fill_forts(void)
+{
+    for (int i = 1; i < formation_count(); i++) {
+        formation *m = formation_get(i);
+        if (!m->in_use || !m->is_legion || m->in_distant_battle) {
+            continue;
+        }
+        for (int men = m->num_figures; men < MAX_FORMATION_FIGURES; men++) {
+            figure *f = figure_create(m->figure_type, m->x, m->y, DIR_0_TOP);
+            f->formation_id = i;
+            f->formation_at_rest = 1;
+            f->action_state = FIGURE_ACTION_81_SOLDIER_GOING_TO_FORT;
+        }
+        m->morale = 85;
+        m->months_low_morale = m->months_very_low_morale = 0;
+    }
+    formation_calculate_figures();
+}
+
+// FORK_ATTACKCHECK_BATTLE=<soldiers>,<route>,<led>,<full forts>: three months in his city; route 0 is the middle for a month and
+// then the nearest fort, route 1 the nearest fort first and the middle in the second month
+static void check_battle(const char *his_save, const char *battle)
+{
+    int soldiers = 48, route = 0, led = 1, full = 0;
+    sscanf(battle, "%d,%d,%d,%d", &soldiers, &route, &led, &full);
+    fork_defence_set_active(led);
+    check("the soldiers came", fork_visit_go(his_save, soldiers) == soldiers, fork_visit_soldiers());
+    if (full) {
+        fill_forts();
+        fork_background_tick();
+    }
+    print_battle("start");
+    for (int tick = 0; tick < 3 * 800 && fork_visit_soldiers(); tick++) {
+        if (tick >= 100 && tick % 200 == 100) {
+            order_all((tick / 800 == 1) != (route == 1) || tick / 800 == 2);
+        }
+        fork_background_tick();
+        if (tick % 400 == 399) {
+            char when[20];
+            snprintf(when, sizeof(when), "month %.1f", (tick + 1) / 800.0);
+            print_battle(when);
+        }
+    }
+    print_battle("end");
+    // the player's orders to his legions
+    int moved = 0;
+    for (int i = 1; i < formation_count(); i++) {
+        formation *m = formation_get(i);
+        if (m->in_use && m->is_legion && m->num_figures > 0 && fork_attack_player_commands()) {
+            int x = m->standard_x, y = m->standard_y, layout = m->layout, home = m->is_at_fort;
+            map_tile tile = { m->x_home + 2, m->y_home, map_grid_offset(m->x_home + 2, m->y_home) };
+            formation_legion_move_to(m, &tile);
+            formation_legion_change_layout(m, layout ? 0 : 1);
+            formation_legion_return_home(m);
+            moved += x != m->standard_x || y != m->standard_y || layout != m->layout || home != m->is_at_fort;
+        }
+    }
+    check("the player can't order his legions", !moved, moved);
+    printf("{\"done\":true,\"failures\":%d}\n", failures);
+    fflush(stdout);
+    exit(failures != 0);
+}
+
 void fork_attackcheck_on_frame(void)
 {
     static int frame;
@@ -368,6 +498,11 @@ void fork_attackcheck_on_frame(void)
     frame++;
     if (months && *months && frame > 5) {
         check_playing_on(his_save, atoi(months));
+        return;
+    }
+    const char *battle = getenv("FORK_ATTACKCHECK_BATTLE");
+    if (his_save && *his_save && battle && *battle && frame > 5) {
+        check_battle(his_save, battle);
         return;
     }
     if (his_save && *his_save && frame > 5) {

@@ -3500,3 +3500,24 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
   - *Check:* `FORK_ATTACKCHECK_PLAY=<months>`, with and without `FORK_ATTACKCHECK_HIS`; compare the lines.
 - **Off:** Valentia, 2 years on the autopilot: the three logs are byte-identical to the runs before the change.
 - **Not checked:** a failed write or a full disk, the player's own city failing to load, the save dialog during a visit, loading another game during a visit, quitting during a visit (the city is then only in `visit/own-city.svx`), an attack by Caesar already under way in his city.
+
+### 11.6z e The opponent's defence: tried, no gain, off (25 December)
+
+- **Cause, measured:** in the grown Valentia only 35 of his 96 places hold a man who can fight. 50 soldiers are left; three of the six legions (5 men each, morale 10 to 20) are away in a distant battle. At home: 16 legionaries, 16 infantry and 3 legionaries, about 80 to 120 tiles from where the attackers come in. Without orders they stay in their forts.
+- **Figures in the game:** Caesar's soldier attack 13, defence 2, 150 health; legionary 10, 2, 150; infantry 8, 1, 110. A legionary standing in formation gets +4 attack.
+- **Module** `src/fork/defence.c/.h`, once a day, visits only: gather in the middle of the city, attack the deepest group together when stronger, throwers 7 tiles behind, morale under 30 goes home until 50, all home when no attacker is left. Towers are not used. **Off by default** (`fork_defence_set_active`); nothing in the game turns it on.
+- **Hooks:** `fork_defence_update()` in `formation_legion_update`; the block in `formation_legion.c` now asks `fork_attack_blocks_legions()`, which lets only the opponent's own orders through.
+- **Check:** `FORK_ATTACKCHECK=<own> FORK_ATTACKCHECK_HIS=<his> FORK_ATTACKCHECK_BATTLE=<soldiers>,<route>,<led>,<full>`. Route 0: middle for a month, then the nearest fort; route 1: fort, middle, fort. `full`=1 fills the forts of the legions that are at home (48 men, morale 85); it can't fill those that are away.
+- **Three months, one run each. Attackers lost / change in defenders** (recruits come in; people 5,451 to 5,534 unless noted):
+
+| Attackers, route | No leader | 1: march at them | 2: gather in front of them | 3: gather in the middle (kept) |
+| --- | --- | --- | --- | --- |
+| 48, 0 | 10 / +4 | 14 / -17, people 5,411 | 10 / -6 | 10 / 0 |
+| 48, 1 | 10 / +5 | 11 / -26 | 11 / -14 | 10 / 0 |
+| 100, 0 | 10 / +4 | 12 / -18, people 5,325 | 11 / -10 | 10 / 0 |
+| 100, 1 | 10 / +2 | 11 / -20 | 10 / -17 | 10 / 0 |
+
+- The 10 lost in every run are probably the spirit of Mars (it kills 10, see 11.6z a). With 48 full-strength men at home, version 2 lost 3, 14, 3 and 28 for 2, 0, 3 and 2 attackers; version 3 lost 28 for 6 in one run and never met them in the other three.
+- **Mark not met:** 10 lost with the kept rules, 10 without (three times as many was asked). The people mark says nothing: in this script the attackers killed nobody without a leader either.
+- **Not known:** why his men lose so badly even at 48 against 48 (a guess: caught on the march, one legion at a time), and whether six full legions at home would hold.
+- **Off:** Valentia, 2 years on the autopilot: the three logs are byte-identical to before. In all battle runs the player's move, formation and return orders to his legions did nothing.
