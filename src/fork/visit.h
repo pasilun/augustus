@@ -20,7 +20,8 @@
 int fork_visit_go(const char *his_save, const int soldiers[FORK_ATTACK_KINDS]);
 
 /**
- * Calls the soldiers home and brings the player back to his own city.
+ * Calls the soldiers home and brings the player back to his own city, where the months he was away are played at once
+ * (absence.h).
  * @return the number of soldiers who survived, or -1 if there is no visit or the city could not be loaded
  */
 int fork_visit_home(void);
@@ -52,6 +53,9 @@ void fork_visit_send_groups(const fork_visit_group *groups, int count, int *ids)
 /** @return 1 if the attackers now arriving were sent by a player: exactly these men come, and they aren't Caesar's */
 int fork_visit_sends_soldiers(void);
 
+/** Whoever fights this soldier stops */
+void fork_visit_let_go(const figure *f);
+
 /** Takes a soldier off the map; whoever fights him is let go */
 void fork_visit_remove_soldier(figure *f);
 
@@ -67,7 +71,8 @@ int fork_visit_active(void);
 /** @return the number of the player's soldiers alive in the opponent's city */
 int fork_visit_soldiers(void);
 
-/** @return 1 if the game may not write a saved game now, as it would hold the opponent's city */
+/** @return 1 if the game may not write a saved game now, as it would hold the opponent's city, or the player's
+ * in the middle of the months he was away */
 int fork_visit_blocks_saving(void);
 
 /** The player loaded or started another game: the visit is over without a way back */

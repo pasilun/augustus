@@ -58,7 +58,7 @@ static int price_of(int kind, const empire_city *city, int resource)
         }
     }
     int price = (sum / 4 + 50) / 100 * 100;
-    return !sum ? 0 : price < MIN_PRICE ? MIN_PRICE : price;
+    return !sum ? 0 : (price < MIN_PRICE ? MIN_PRICE : price) * fork_opponent_trade_price_factor();
 }
 
 static int may_move(void)
@@ -129,9 +129,6 @@ int fork_opponent_trade_move(int kind, int route_id, int resource)
     if (!price) {
         return FORK_OPPONENT_TRADE_NO_TRADE;
     }
-    if (fork_opponent_trade_too_soon(route_id)) {
-        return FORK_OPPONENT_TRADE_TOO_SOON;
-    }
     price_to_pay = price;
     int paid = fork_visit_quietly(0, pay);
     if (paid <= 0) {
@@ -147,7 +144,7 @@ int fork_opponent_trade_options(fork_opponent_trade_option *options, int max)
     int count = 0;
     for (int route_id = 1; may_move() && route_id < trade_route_count(); route_id++) {
         const empire_city *city = city_of(route_id);
-        if (!city || fork_opponent_trade_too_soon(route_id)) {
+        if (!city) {
             continue;
         }
         for (int r = RESOURCE_NONE; r < RESOURCE_MAX; r++) { // the blockade first

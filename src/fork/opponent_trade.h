@@ -15,7 +15,6 @@ typedef enum {
     FORK_OPPONENT_TRADE_NOT_NOW = 0, // no opponent, a visit is under way, or his last move isn't over
     FORK_OPPONENT_TRADE_NO_CITY = -1, // his city could not be opened or saved
     FORK_OPPONENT_TRADE_NO_TRADE = -2, // the route isn't open, or carries too little of the good
-    FORK_OPPONENT_TRADE_TOO_SOON = -3, // the same city was hit within 24 months
     FORK_OPPONENT_TRADE_NO_MONEY = -4
 } fork_opponent_trade_refusal;
 

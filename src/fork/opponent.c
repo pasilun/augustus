@@ -69,7 +69,7 @@ int fork_opponent_attack(const char *his_save, int legions)
     fork_expedition.his_save[0] = 0; // the player's legions, if on their way, find his city as it is now
     char text[300];
     snprintf(text, sizeof(text), "The governor of %s has sent an army against you: %d soldiers in %d %s. Expect "
-        "them before your city in about %d months.", fork_opponent_city_name(), sent, fork_opponent.count,
+        "them before your city in %d months.", fork_opponent_city_name(), sent, fork_opponent.count,
         fork_opponent.count == 1 ? "legion" : "legions", FORK_OPPONENT_MARCH_MONTHS);
     fork_expedition_post("An army marches on your city", text);
     return sent;

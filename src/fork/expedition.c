@@ -115,8 +115,7 @@ int fork_expedition_start(const char *his_save)
     fork_expedition.months_left = FORK_EXPEDITION_MARCH_MONTHS;
     char text[300];
     snprintf(text, sizeof(text), "%d of your soldiers have left their forts and march on your rival's city. They "
-        "will stand before it %d months after the last man has left. Until they return, your own city must do without "
-        "them.", sent,
+        "will stand before it in %d months. Until they return, your own city must do without them.", sent,
         FORK_EXPEDITION_MARCH_MONTHS);
     fork_expedition_post("Your legions march", text);
     return sent;
@@ -150,10 +149,36 @@ static void come_home(void)
     fork_expedition_post("Your legions return", text);
 }
 
-// The march begins when the last man is over the edge of the map: from a fort far from it that takes months
-static int still_leaving(void)
+// a soldier is at once at a place on the map, or away from it
+static void put(figure *f, int x, int y, int away)
 {
-    int leaving = 0;
+    map_figure_delete(f);
+    figure_route_remove(f);
+    f->x = f->previous_tile_x = f->destination_x = x;
+    f->y = f->previous_tile_y = f->destination_y = y;
+    f->grid_offset = map_grid_offset(x, y);
+    f->progress_on_tile = 15;
+    map_figure_add(f);
+    f->is_ghost = away;
+    f->formation_at_rest = 1;
+    f->action_state = away ? FIGURE_ACTION_89_SOLDIER_AT_DISTANT_BATTLE : FIGURE_ACTION_81_SOLDIER_GOING_TO_FORT;
+}
+
+// no time passes in the opponent's city, so nobody can walk
+static void place(const formation *m, int x, int y, int away)
+{
+    for (int n = 0; n < MAX_FORMATION_FIGURES; n++) {
+        figure *f = figure_get(m->figures[n]);
+        if (m->figures[n] && !figure_is_dead(f)) {
+            put(f, x, y, away);
+        }
+    }
+}
+
+// Who still walks to the edge of the map goes on if something held him up; when the march is over he is gone from the
+// city, wherever he was: the way through it is part of the three months
+static void walk_out(int arrived)
+{
     for (int i = 0; i < fork_expedition.count; i++) {
         const formation *m = legion_at(i);
         for (int n = 0; m && n < MAX_FORMATION_FIGURES; n++) {
@@ -161,19 +186,22 @@ static int still_leaving(void)
             if (!m->figures[n] || figure_is_dead(f) || f->action_state == FIGURE_ACTION_89_SOLDIER_AT_DISTANT_BATTLE) {
                 continue;
             }
-            leaving++;
-            if (f->action_state != FIGURE_ACTION_150_ATTACK) { // whatever held him up, he goes on
+            if (arrived) {
+                fork_visit_let_go(f);
+                f->opponent_id = f->attacker_id1 = f->attacker_id2 = 0;
+                f->num_attackers = 0;
+                put(f, city_map_exit_point()->x, city_map_exit_point()->y, 1);
+            } else if (f->action_state != FIGURE_ACTION_150_ATTACK) {
                 f->action_state = FIGURE_ACTION_87_SOLDIER_GOING_TO_DISTANT_BATTLE;
             }
         }
     }
-    return leaving;
 }
 
 void fork_expedition_on_month_end(void)
 {
-    if (fork_expedition.phase == FORK_EXPEDITION_OUT && still_leaving()) {
-        return;
+    if (fork_expedition.phase == FORK_EXPEDITION_OUT) {
+        walk_out(fork_expedition.months_left <= 1);
     }
     switch (fork_expedition_state_month()) {
         case FORK_EXPEDITION_OUT:
@@ -258,27 +286,6 @@ void fork_expedition_on_battle_over(const fork_visit_group *groups, int count)
     }
     fork_expedition_post(men > 0 ? "Your legions march home" : "Your legions are lost", text);
     march_home();
-}
-
-// no time passes in the opponent's city, so nobody can walk
-static void place(formation *m, int x, int y, int away)
-{
-    for (int n = 0; n < MAX_FORMATION_FIGURES; n++) {
-        figure *f = figure_get(m->figures[n]);
-        if (!m->figures[n] || figure_is_dead(f)) {
-            continue;
-        }
-        map_figure_delete(f);
-        figure_route_remove(f);
-        f->x = f->previous_tile_x = f->destination_x = x;
-        f->y = f->previous_tile_y = f->destination_y = y;
-        f->grid_offset = map_grid_offset(x, y);
-        f->progress_on_tile = 15;
-        map_figure_add(f);
-        f->is_ghost = away;
-        f->formation_at_rest = 1;
-        f->action_state = away ? FIGURE_ACTION_89_SOLDIER_AT_DISTANT_BATTLE : FIGURE_ACTION_81_SOLDIER_GOING_TO_FORT;
-    }
 }
 
 int fork_expedition_send_fittest(int legions)

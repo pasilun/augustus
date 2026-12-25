@@ -23,7 +23,7 @@ static void test_trade(void)
 {
     fork_features.opponent = 1;
     fork_opponent_trade.clock = 30;
-    CHECK(!fork_opponent_trade_too_soon(5) && fork_opponent_trade_limit(5, 3, 25) == 25);
+    CHECK(fork_opponent_trade_price_factor() == 1 && fork_opponent_trade_limit(5, 3, 25) == 25);
     fork_opponent_trade_begin(FORK_OPPONENT_TRADE_SQUEEZE, 5, 3);
     CHECK(fork_opponent_trade_limit(5, 3, 25) == 25); // not started
     CHECK(!fork_opponent_trade_month() && !fork_opponent_trade_month());
@@ -47,7 +47,7 @@ static void test_trade(void)
     CHECK(fork_opponent_trade_month());
     fork_opponent_trade.kind = FORK_OPPONENT_TRADE_NONE; // as opponent_trade.c does after its letter
     CHECK(fork_opponent_trade_limit(5, 3, 40) == 40);
-    CHECK(fork_opponent_trade_too_soon(5) && !fork_opponent_trade_too_soon(6));
+    CHECK(fork_opponent_trade_price_factor() == 2);
     fork_opponent_trade_begin(FORK_OPPONENT_TRADE_BLOCKADE, 6, 0);
     fork_opponent_trade_month();
     fork_opponent_trade_month();
@@ -55,12 +55,22 @@ static void test_trade(void)
     for (int i = 0; i < 8; i++) {
         fork_opponent_trade_month();
     }
-    CHECK(!fork_opponent_trade_too_soon(5) && fork_opponent_trade_too_soon(6)); // 24 months after the first order
+    fork_opponent_trade.kind = FORK_OPPONENT_TRADE_NONE;
+    CHECK(fork_opponent_trade_price_factor() == 4); // 24 months after the first order, 10 after the second
+    for (int i = 0; i < 12; i++) {
+        CHECK(fork_opponent_trade_price_factor() == 4);
+        fork_opponent_trade_month();
+    }
+    CHECK(fork_opponent_trade_price_factor() == 2); // the first is 36 months ago
+    for (int i = 0; i < 14; i++) {
+        fork_opponent_trade_month();
+    }
+    CHECK(fork_opponent_trade_price_factor() == 1);
     // a save from before the section
     FILE *fp = tmpfile();
     fork_save_ext_read(fp);
     fclose(fp);
-    CHECK(!fork_opponent_trade.kind && !fork_opponent_trade.clock && !fork_opponent_trade_too_soon(5));
+    CHECK(!fork_opponent_trade.kind && !fork_opponent_trade.clock && fork_opponent_trade_price_factor() == 1);
     fork_features.opponent = 0;
 }
 

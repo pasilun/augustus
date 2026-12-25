@@ -55,8 +55,8 @@ extern fork_opponent_city_state fork_opponent_city;
 #define FORK_OPPONENT_TRADE_NOTICE_MONTHS 2 // from his order and the letter to the start
 #define FORK_OPPONENT_TRADE_SQUEEZE_MONTHS 12
 #define FORK_OPPONENT_TRADE_BLOCKADE_MONTHS 6
-#define FORK_OPPONENT_TRADE_PAUSE_MONTHS 24 // before the same city can be hit again, from order to order
-#define FORK_OPPONENT_TRADE_HITS 4 // a move takes at least 8 months, so 3 fit into the pause
+#define FORK_OPPONENT_TRADE_MEMORY_MONTHS 36 // each move within them doubles the price, from order to order
+#define FORK_OPPONENT_TRADE_HITS 4 // a move takes at least 8 months, so no more than 4 fit into them
 
 typedef enum {
     FORK_OPPONENT_TRADE_NONE = 0,
@@ -86,8 +86,9 @@ void fork_opponent_trade_begin(int kind, int route_id, int resource);
 /** A month has passed. @return 1 if the move is over with it; its kind is still set then */
 int fork_opponent_trade_month(void);
 
-/** @return 1 if this route's city was hit within the last 24 months */
-int fork_opponent_trade_too_soon(int route_id);
+/** @return how many times the plain price a move costs now: doubled by each move of the last 36 months,
+ * whatever city it hit */
+int fork_opponent_trade_price_factor(void);
 
 /** @return how much of the route's own yearly amount can be traded now */
 int fork_opponent_trade_limit(int route_id, int resource, int limit);

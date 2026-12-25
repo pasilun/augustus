@@ -171,15 +171,16 @@ int fork_opponent_trade_month(void)
     return --fork_opponent_trade.months_left <= 0;
 }
 
-int fork_opponent_trade_too_soon(int route_id)
+int fork_opponent_trade_price_factor(void)
 {
+    int factor = 1;
     for (int i = 0; i < FORK_OPPONENT_TRADE_HITS; i++) {
-        if (fork_opponent_trade.hits[i].route_id == route_id &&
-            fork_opponent_trade.clock - fork_opponent_trade.hits[i].month < FORK_OPPONENT_TRADE_PAUSE_MONTHS) {
-            return 1;
+        if (fork_opponent_trade.hits[i].route_id &&
+            fork_opponent_trade.clock - fork_opponent_trade.hits[i].month < FORK_OPPONENT_TRADE_MEMORY_MONTHS) {
+            factor *= 2;
         }
     }
-    return 0;
+    return factor;
 }
 
 int fork_opponent_trade_limit(int route_id, int resource, int limit)

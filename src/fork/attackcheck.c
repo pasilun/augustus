@@ -7,6 +7,7 @@
 #include "figure/figure.h"
 #include "figure/formation.h"
 #include "figure/formation_legion.h"
+#include "fork/absence.h"
 #include "fork/attack.h"
 #include "fork/defence.h"
 #include "fork/expedition.h"
@@ -256,7 +257,7 @@ static int order_to_fort(void)
 static void check_visits(const char *his_save, int frame)
 {
     static int visit, asked, own_people, own_buildings, his_people, his_buildings, his_soldiers, log_before;
-    static int visits_done;
+    static int visits_done, own_month, his_month;
     if (frame == 6) {
         own_people = city_population();
         check("a save that isn't there leaves him in his own city", !go("nothing.svx", 48) &&
@@ -276,7 +277,9 @@ static void check_visits(const char *his_save, int frame)
         }
         log_before = log_lines();
         double start = seconds();
+        own_month = game_time_total_months();
         int came = go(visit == 1 ? his_save : 0, asked);
+        his_month = game_time_total_months();
         printf("{\"visit\":%d,\"go_seconds\":%.3f}\n", visit, seconds() - start);
         check("the asked number of soldiers came", came == asked && fork_visit_soldiers() == asked, came);
         check("the player commands them", fork_attack_player_commands(), 1);
@@ -323,14 +326,17 @@ static void check_visits(const char *his_save, int frame)
             const figure *f = figure_get(i);
             standing += f->type == FIGURE_ENEMY_CAESAR_LEGIONARY && !figure_is_dead(f);
         }
+        int away = game_time_total_months() - his_month;
         double start = seconds();
         int home = fork_visit_home();
         printf("{\"visit\":%d,\"home_seconds\":%.3f}\n", visit, seconds() - start);
         check("as many came home as were standing", home == standing, home);
         check("the player is in his own city", !fork_visit_active() && !fork_attack_player_commands() &&
-            city_population() == own_people && count_buildings(0) == own_buildings, city_population());
-        check("the play log got no line on the visit (value: lines)", log_lines() == log_before,
-            log_lines() - log_before);
+            game_time_total_months() == own_month + away, city_population());
+        printf("{\"months_away\":%d,\"own_people\":[%d,%d],\"own_buildings\":[%d,%d]}\n", away, own_people, city_population(),
+            own_buildings, count_buildings(0));
+        // one line a month, and one if he opened a letter
+        check("the play log got the months at home (value: lines)", log_lines() - log_before >= away, log_lines() - log_before);
         if (visit == 1) {
             game_file_write_saved_game("after.svx");
             game_file_load_saved_game("before.svx");
@@ -679,13 +685,51 @@ static int walking_men(const int *ids, int count)
     return walking;
 }
 
-static int caesars_legion, caesars_series[40], caesars_months;
+static int caesars_legion, caesars_series[40], caesars_months, series_month;
 static void caesar_month(void)
 {
     if (caesars_legion && caesars_months < 40) {
         caesars_series[caesars_months++] = expedition_alive(caesars_legion) * 10 +
             formation_get(caesars_legion)->in_distant_battle;
     }
+    series_month = game_time_total_months();
+}
+
+static void caesar_tick(void) // in the months that are played when the player comes home
+{
+    if (game_time_total_months() != series_month) {
+        caesar_month();
+    }
+}
+
+// people, buildings, treasury, ruins
+static void read_own(int *is)
+{
+    is[0] = city_population();
+    is[1] = count_buildings(0);
+    is[2] = city_finance_treasury();
+    is[3] = count_buildings(1);
+}
+
+// the same city as it was when the battle opened, played on without coming home
+static void compare_with_no_visit(int months, const int *is)
+{
+    int alone[4];
+    game_file_write_saved_game("home.svx");
+    if (game_file_load_saved_game("visit/own-city.svx") != FILE_LOAD_SUCCESS) {
+        check("the city as it was opens", 0, 0);
+    }
+    window_city_show();
+    for (int i = 0; i < months * 800; i++) {
+        fork_background_tick();
+    }
+    read_own(alone);
+    printf("{\"months\":%d,\"people_buildings_treasury_burning\":{\"came_home\":[%d,%d,%d,%d],\"stayed\":[%d,%d,%d,%d]}}\n", months,
+        is[0], is[1], is[2], is[3], alone[0], alone[1], alone[2], alone[3]);
+    // the treasury follows random numbers that are not part of a save
+    check("people and buildings are as if he had stayed (value: people)", alone[0] == is[0] && alone[1] == is[1], alone[0]);
+    game_file_load_saved_game("home.svx");
+    window_city_show();
 }
 
 // one expedition from a fresh load; caesar: 0 none, 1 he wins his battle, 2 he loses it, with his legion in it
@@ -747,11 +791,12 @@ static void run_expedition(const char *save, const char *his_save, int saving, i
         check("sent and stayed are all", asked == home && home + others == all && home > 0, asked);
         check("a second one is refused", !fork_expedition_start(his_save), 0);
     }
+    int left_in = game_time_total_months();
     for (int month = 1; month <= (with_ours ? 12 : 6) &&
             (!with_ours || fork_expedition.phase != FORK_EXPEDITION_ARRIVED); month++) {
         fork_background_run_month(0);
         window_city_show();
-        if (caesar && month == 5) { // his march is too long here for a battle in time, so its end is called directly
+        if (caesar && month == 2) { // his march is too long here for a battle in time, so its end is called directly
             if (caesar == 2) {
                 formation_legions_kill_in_distant_battle(100);
             } else {
@@ -769,9 +814,12 @@ static void run_expedition(const char *save, const char *his_save, int saving, i
         }
     }
     if (with_ours) {
+        check("they arrive three months after the order", fork_expedition.phase == FORK_EXPEDITION_ARRIVED &&
+            game_time_total_months() == left_in + FORK_EXPEDITION_MARCH_MONTHS, game_time_total_months() - left_in);
         check("none of them is in the city during the battle", !walking_men(ids, count), walking_men(ids, count));
-        int people = city_population(), month = game_time_total_months();
+        int month = game_time_total_months();
         fork_expedition_on_frame();
+        int began = fork_absence_now();
         check("the battle opens with those who were sent", fork_visit_active() && fork_visit_soldiers() == home,
             fork_visit_soldiers());
         int groups = 0, right = 0, formations[FORK_EXPEDITION_MAX_LEGIONS] = { 0 }, expected[FORK_EXPEDITION_MAX_LEGIONS] = { 0 };
@@ -795,6 +843,7 @@ static void run_expedition(const char *save, const char *his_save, int saving, i
             }
             fork_background_tick();
         }
+        int away = (fork_absence_now() - began + 400) / 800;
         for (int i = 0; i < count; i++) { // one more falls in the first group, two in the second and so on
             int fall = i + 1;
             for (unsigned int n = 1; n < figure_count(); n++) {
@@ -822,7 +871,9 @@ static void run_expedition(const char *save, const char *his_save, int saving, i
             window_city_show();
             fork_visit_on_frame();
         } else if (fork_visit_active()) {
+            fork_absence_watch(caesar_tick);
             survivors = fork_visit_home();
+            fork_absence_watch(0);
         }
         int alive = 0, matching = 0;
         for (int i = 0; i < count; i++) {
@@ -834,8 +885,12 @@ static void run_expedition(const char *save, const char *his_save, int saving, i
         }
         check("each legion has the survivors of its own group (value: legions)", matching == count, matching);
         check("the fallen are gone from their legions", !fork_visit_active() && alive == survivors, alive);
-        check("his own city stood still", city_population() == people && game_time_total_months() == month,
-            city_population());
+        check("the battle's months passed in his own city too", game_time_total_months() == month + away, away);
+        if (away) {
+            int is[4];
+            read_own(is);
+            compare_with_no_visit(away, is);
+        }
         window_city_show();
         for (int m = 1; alive && m <= FORK_EXPEDITION_MARCH_MONTHS; m++) {
             fork_background_run_month(0);
@@ -846,12 +901,12 @@ static void run_expedition(const char *save, const char *his_save, int saving, i
                 window_city_show();
             }
         }
-        int same = 0, away = 0;
+        int same = 0, still_away = 0;
         for (int i = 0; i < count; i++) {
             same += expedition_alive(ids[i]) == left[i];
-            away += formation_get(ids[i])->in_distant_battle;
+            still_away += formation_get(ids[i])->in_distant_battle;
         }
-        check("each legion is home with its survivors", !fork_expedition.phase && !away && same == count, same);
+        check("each legion is home with its survivors", !fork_expedition.phase && !still_away && same == count, same);
         for (int months = 1; months <= 5; months++) {
             fork_background_run_month(0);
             caesar_month();
@@ -1016,13 +1071,25 @@ static void own_battle(int sent)
     }
 }
 
-// FORK_ATTACKCHECK_OPPONENT=<save and load at each stage><the player's legions march too><the player defends>, e.g. 101
+static int came_in, came_men;
+static void watch_him(void) // his army comes while the player is away
+{
+    if (fork_opponent.phase == FORK_OPPONENT_HERE && !came_in) {
+        int right;
+        came_in = game_time_total_months();
+        came_men = his_soldiers_here(&right);
+    }
+}
+
+// FORK_ATTACKCHECK_OPPONENT=<save and load at each stage><the player's legions march too><the player defends><he comes
+// during the player's battle>, e.g. 1010
 static void check_opponent(const char *save, const char *his_save, const char *mode)
 {
     static int before[1000];
     int *after = at_home_after;
     int saving = mode[0] == '1', ours = mode[0] && mode[1] == '1';
     int defending = mode[0] && mode[1] && mode[2] == '1';
+    int during = strlen(mode) > 3 && mode[3] == '1'; // he sets out a month after the player's legions
     char own[FILE_NAME_MAX];
     snprintf(own, sizeof(own), "%s", dir_get_file_at_location(save, PATH_LOCATION_SAVEGAME));
     game_file_load_saved_game(his_save);
@@ -1051,7 +1118,11 @@ static void check_opponent(const char *save, const char *his_save, const char *m
         }
         check("the player's legions leave", own_sent > 0, own_sent);
     }
-    int people = city_population();
+    if (during) {
+        fork_background_run_month(0);
+        window_city_show();
+    }
+    int people = city_population(), order = game_time_total_months();
     check("no attack without a city", fork_opponent_attack("nothing.svx", 3) == FORK_OPPONENT_NO_CITY &&
         !fork_opponent_away() && city_population() == people, 0);
     double start = seconds();
@@ -1087,6 +1158,8 @@ static void check_opponent(const char *save, const char *his_save, const char *m
             printf("{\"month\":%d,\"his_phase\":%d,\"men\":%d}\n", months, phase, left);
             if (phase == FORK_OPPONENT_HERE) {
                 int here = his_soldiers_here(&right);
+                check("he comes three months after his order", game_time_total_months() == order + FORK_OPPONENT_MARCH_MONTHS,
+                    game_time_total_months() - order);
                 check("as many arrive as were sent, one group for each legion, of its kind", here == sent && right == 3, here);
             }
             if (saving && phase) {
@@ -1134,8 +1207,20 @@ static void check_opponent(const char *save, const char *his_save, const char *m
         }
         fork_expedition_on_frame();
         if (fork_visit_active()) {
+            int before_battle = fork_opponent.phase;
+            fork_absence_watch(during ? watch_him : 0);
             own_battle(own_sent);
+            fork_absence_watch(0);
             window_city_show();
+            if (during) {
+                int groups;
+                check("he set out before the battle and came during it, all of them, three months after his order", came_in ==
+                    order + FORK_OPPONENT_MARCH_MONTHS && came_men == sent && before_battle != FORK_OPPONENT_HERE, came_men);
+                printf("{\"home_again\":%d,\"his_phase\":%d,\"his_men_here\":%d,\"people\":%d,\"buildings\":%d}\n",
+                    game_time_total_months() - order, fork_opponent.phase, his_soldiers_here(&groups), city_population(), count_buildings(0));
+                check("the player comes home into it", fork_opponent.phase == FORK_OPPONENT_HERE && his_soldiers_here(&groups), 0);
+                phase = fork_opponent.phase;
+            }
         }
         if (ours && own_phase == FORK_EXPEDITION_HOMEWARD && !fork_expedition.phase) {
             for (int i = 0; i < own_count; i++) {
@@ -1589,6 +1674,13 @@ static int mixed_tile(int *kinds_there)
     return best;
 }
 
+static int watched_fell;
+static void watch_books(void) // the months that are played when the player comes home
+{
+    book(&our_book, 0);
+    watched_fell += fork_opponent.phase == FORK_OPPONENT_HERE ? fallen_attackers(0) : 0;
+}
+
 // FORK_ATTACKCHECK_LOOP=1, with "opponent" on and an attack after some months: both armies out at once, then a year (11.6z h)
 static void check_loop(void)
 {
@@ -1695,11 +1787,17 @@ static void check_loop(void)
                 ours = city && empire_city_get(city)->type == EMPIRE_CITY_OURS ? city : 0;
             }
             loop_stage("before the call home", sent, his_sent);
+            int here_before = fork_opponent.phase;
+            watched_fell = 0;
+            fork_absence_watch(watch_books);
             if (fork_visit_active()) {
                 check("his map shows the city", select_city(ours), ours);
                 press_panel_button();
                 press_ok();
             }
+            fork_absence_watch(0);
+            his_fell += watched_fell;
+            printf("{\"his_phase\":[%d,%d],\"his_fallen_meanwhile\":%d}\n", here_before, fork_opponent.phase, watched_fell);
             check("called home by clicks", !fork_visit_active() && fork_expedition.phase == FORK_EXPEDITION_HOMEWARD, standing);
             window_city_show();
             loop_stage("called home", sent, his_sent);
@@ -1811,6 +1909,16 @@ static void print_trade(int month)
         city_population());
 }
 
+static int listed_price(const fork_opponent_trade_option *options, int count, int kind, int route, int resource)
+{
+    int price = 0;
+    for (int i = 0; i < count; i++) {
+        price = options[i].kind == kind && options[i].route_id == route &&
+            (kind == FORK_OPPONENT_TRADE_BLOCKADE || options[i].resource == resource) ? options[i].price : price;
+    }
+    return price;
+}
+
 // FORK_ATTACKCHECK_TRADE=<0 none, 1 squeeze, 2 blockade>,<save and load>,<pictures>, with "opponent" on (11.6z i)
 static void check_trade(const char *mode)
 {
@@ -1823,10 +1931,7 @@ static void check_trade(const char *mode)
     }
     static fork_opponent_trade_option options[200];
     int count = fork_opponent_trade_options(options, 200), price = 0;
-    for (int i = 0; i < count; i++) {
-        price = options[i].kind == kind && options[i].route_id == route &&
-            (kind == FORK_OPPONENT_TRADE_BLOCKADE || options[i].resource == resource) ? options[i].price : price;
-    }
+    price = listed_price(options, count, kind, route, resource);
     fork_visit_quietly(0, read_his_treasury);
     int before = his_treasury, limit = trade_route_limit(route, resource, 1);
     printf("{\"options\":%d,\"route\":%d,\"resource\":%d,\"amount\":%d,\"price\":%d,\"his_treasury\":%d}\n", count, route,
@@ -1844,7 +1949,7 @@ static void check_trade(const char *mode)
     if (pictures) {
         show_letter();
     }
-    int months = kind == FORK_OPPONENT_TRADE_BLOCKADE ? 6 : 12;
+    int months = kind == FORK_OPPONENT_TRADE_BLOCKADE ? 6 : 12, ordered = fork_opponent_trade.clock;
     print_trade(0);
     random_fix_stdlib_seed(1);
     random_generate_pool();
@@ -1871,8 +1976,20 @@ static void check_trade(const char *mode)
         }
         if (kind && month == months + 2) {
             check("the move is over", !fork_opponent_trade.kind, trade_route_limit(route, resource, 1));
-            check("not the same city again", fork_opponent_trade_move(FORK_OPPONENT_TRADE_BLOCKADE, route, 0) ==
-                FORK_OPPONENT_TRADE_TOO_SOON, 0);
+            // the prices go by the amounts, which are the routes' own again
+            count = fork_opponent_trade_options(options, 200);
+            int now = listed_price(options, count, kind, route, resource);
+            check("the same city again costs twice as much", now == 2 * price, now);
+            int clock = fork_opponent_trade.clock;
+            fork_opponent_trade.clock = ordered + 35;
+            count = fork_opponent_trade_options(options, 200);
+            now = listed_price(options, count, kind, route, resource);
+            check("also 35 months after the order", now == 2 * price, now);
+            fork_opponent_trade.clock = ordered + 36;
+            count = fork_opponent_trade_options(options, 200);
+            now = listed_price(options, count, kind, route, resource);
+            check("after 36 months it costs what it did", now == price, now);
+            fork_opponent_trade.clock = clock;
             if (pictures) {
                 show_letter();
             }

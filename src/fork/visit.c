@@ -8,6 +8,7 @@
 #include "core/log.h"
 #include "figure/figure.h"
 #include "figure/formation.h"
+#include "fork/absence.h"
 #include "fork/attack.h"
 #include "fork/expedition.h"
 #include "fork/opponent.h"
@@ -34,6 +35,7 @@ static struct {
     int sending; // groups are arriving in the city on the screen
     int stuck; // the player's city could not be loaded: don't try again every frame
     int game_speed;
+    int came; // the moment in his city when the soldiers came, in ticks
     char his_city[FORK_OPPONENT_CITY_FILE]; // his file, as his own save knows of no opponent
     // the player's, not part of a save: kept here while the other city uses the same variables
     int water_start;
@@ -98,9 +100,8 @@ int fork_visit_soldiers(void)
     return soldiers;
 }
 
-void fork_visit_remove_soldier(figure *soldier)
+void fork_visit_let_go(const figure *soldier)
 {
-    // whoever fights him is let go first: his id is used again for others
     for (unsigned int i = 1; i < figure_count(); i++) {
         figure *f = figure_get(i);
         if (f->state == FIGURE_STATE_ALIVE && f->opponent_id && (unsigned int) f->opponent_id == soldier->id) {
@@ -108,6 +109,11 @@ void fork_visit_remove_soldier(figure *soldier)
             f->opponent_id = f->attacker_id1 = f->attacker_id2 = 0;
         }
     }
+}
+
+void fork_visit_remove_soldier(figure *soldier)
+{
+    fork_visit_let_go(soldier); // his id is used again for others
     figure_delete(soldier);
 }
 
@@ -261,6 +267,7 @@ static int start(const char *his_save, const int *soldiers, const fork_visit_gro
         load_own_city();
         return 0;
     }
+    data.came = fork_absence_now();
     fork_attack_set_player_commands(1);
     setting_reset_speeds(data.game_speed, setting_scroll_speed());
     window_city_show();
@@ -328,6 +335,7 @@ int fork_visit_home(void)
     fork_visit_group groups[MAX_GROUPS] = { 0 };
     int group_count = data.group_count;
     int survivors = fork_visit_soldiers() + count_survivors(groups);
+    int ticks_away = fork_absence_now() - data.came;
     remove_soldiers();
     fork_attack_clear_all();
     if (!write_city(data.his_city)) {
@@ -336,6 +344,7 @@ int fork_visit_home(void)
     if (!load_own_city()) {
         return -1;
     }
+    fork_absence_catch_up(ticks_away); // before the men set out for home, so that they march from the day it is then
     fork_expedition_on_battle_over(groups, group_count);
     return survivors;
 }
@@ -347,7 +356,7 @@ int fork_visit_active(void)
 
 int fork_visit_blocks_saving(void)
 {
-    return data.active && !data.own_io;
+    return (data.active && !data.own_io) || fork_absence_running();
 }
 
 void fork_visit_on_other_game(void)
