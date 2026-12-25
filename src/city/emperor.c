@@ -10,6 +10,7 @@
 #include "game/difficulty.h"
 #include "game/time.h"
 #include "scenario/property.h"
+#include "fork/visit.h"
 #include "scenario/invasion.h"
 
 #define RANKS 11
@@ -105,6 +106,9 @@ static void update_debt_state(void)
 
 static void process_caesar_invasion(void)
 {
+    if (fork_visit_active()) { // fork: 11.6z c, the attackers are the player's
+        return;
+    }
     if (city_data.figure.imperial_soldiers && !cheated_invasion) {
         // caesar invasion in progress
         city_data.emperor.invasion.duration_day_countdown--;
@@ -414,6 +418,9 @@ int city_emperor_donate_amount(void)
 
 void city_emperor_mark_soldier_killed(void)
 {
+    if (fork_visit_active()) { // fork: 11.6z c
+        return;
+    }
     city_data.emperor.invasion.soldiers_killed++;
 }
 

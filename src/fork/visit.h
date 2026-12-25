@@ -1,0 +1,38 @@
+#ifndef FORK_VISIT_H
+#define FORK_VISIT_H
+
+/*
+ * A visit to the opponent's city (11.6z c): the game holds one city at a time, so the player's city is put in a file
+ * of the fork's own, the opponent's is loaded and attacked, and afterwards it is put away with its damage and the
+ * player's city is loaded again. Nothing in the game starts a visit yet, only the check in attackcheck.c.
+ */
+
+/**
+ * Leaves the player's city and attacks the opponent's with exactly this many soldiers (at most 150).
+ * @param his_save The opponent's saved game, which is only read; 0 for his city as the last visit left it
+ * @return the number of soldiers who came, or 0 if the visit failed: the player is then in his own city
+ */
+int fork_visit_go(const char *his_save, int soldiers);
+
+/**
+ * Calls the soldiers home and brings the player back to his own city.
+ * @return the number of soldiers who survived, or -1 if there is no visit or the city could not be loaded
+ */
+int fork_visit_home(void);
+
+/** @return 1 while the city on the screen is the opponent's */
+int fork_visit_active(void);
+
+/** @return the number of the player's soldiers alive in the opponent's city */
+int fork_visit_soldiers(void);
+
+/** @return 1 if the game may not write a saved game now, as it would hold the opponent's city */
+int fork_visit_blocks_saving(void);
+
+/** The player loaded or started another game: the visit is over without a way back */
+void fork_visit_on_other_game(void);
+
+/** Ends the visit when no soldiers are left */
+void fork_visit_on_frame(void);
+
+#endif // FORK_VISIT_H

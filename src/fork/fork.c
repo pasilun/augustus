@@ -14,6 +14,7 @@
 #include "fork/save_ext.h"
 #include "fork/spend_meter.h"
 #include "fork/version.h"
+#include "fork/visit.h"
 #include "fork/screencheck.h"
 #include "graphics/window.h"
 
@@ -31,13 +32,14 @@ void fork_init(void)
 
 void fork_new_game(void)
 {
+    fork_visit_on_other_game();
     fork_save_ext_reset_all();
     fork_playlog_note("game_started", 0, 0);
 }
 
 void fork_on_month_end(void)
 {
-    if (fork_simulate_requested()) {
+    if (fork_simulate_requested() || fork_visit_active()) {
         return; // a background city is played as Caesar III alone: no citizens or holdings in it
     }
     fork_playlog_line line;
@@ -58,6 +60,7 @@ void fork_on_frame(void)
         (window_is(WINDOW_MESSAGE_DIALOG) && !editor_is_active())) {
         fork_ai_poll();
     }
+    fork_visit_on_frame();
     fork_screencheck_on_frame();
     fork_attackcheck_on_frame();
     fork_framelog_on_frame();

@@ -11,6 +11,7 @@
 #include "city/emperor.h"
 #include "city/finance.h"
 #include "fork/fork.h"
+#include "fork/visit.h"
 #include "city/map.h"
 #include "city/message.h"
 #include "city/military.h"
@@ -479,11 +480,15 @@ int game_file_load_saved_game(const char *filename)
     building_storage_reset_building_ids();
 
     sound_music_update(1);
+    fork_visit_on_other_game(); // fork: 11.6z c
     return 1;
 }
 
 int game_file_write_saved_game(const char *filename)
 {
+    if (fork_visit_blocks_saving()) { // fork: 11.6z c, the city on the screen is the opponent's
+        return 0;
+    }
     return game_file_io_write_saved_game(filename);
 }
 
@@ -551,6 +556,9 @@ int game_file_quickload(void)
 
 int game_file_make_yearly_autosave(void)
 {
+    if (fork_visit_blocks_saving()) { // fork: 11.6z c
+        return 0;
+    }
     int next_autosave_slot = config_get(CONFIG_GENERAL_NEXT_AUTOSAVE_SLOT);
     if (next_autosave_slot >= config_get(CONFIG_GP_CH_MAX_AUTOSAVE_SLOTS)) {
         next_autosave_slot = 0;

@@ -9,6 +9,7 @@
 #include "figure/formation_legion.h"
 #include "fork/attack.h"
 #include "fork/simulate.h"
+#include "fork/visit.h"
 #include "game/file.h"
 #include "graphics/screenshot.h"
 #include "graphics/window.h"
@@ -17,10 +18,15 @@
 #include "scenario/invasion.h"
 #include "widget/city/city.h"
 #include "window/city.h"
+#include "building/building.h"
+#include "city/figures.h"
+#include "city/population.h"
+#include "core/file.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 static int failures;
 
@@ -157,6 +163,158 @@ static void check_clicks(void)
     check("selected again for the picture", (int) formation_get_selected() == group, formation_get_selected());
 }
 
+static double seconds(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec + t.tv_nsec / 1e9;
+}
+
+static int count_buildings(int ruins)
+{
+    int count = 0;
+    for (int i = 1; i < building_count(); i++) {
+        const building *b = building_get(i);
+        count += b->state == BUILDING_STATE_IN_USE && (b->type == BUILDING_BURNING_RUIN) == ruins;
+    }
+    return count;
+}
+
+static int log_lines(void)
+{
+    FILE *fp = fopen("fork_play.jsonl", "r");
+    int lines = 0;
+    for (int c; fp && (c = fgetc(fp)) != EOF;) {
+        lines += c == '\n';
+    }
+    if (fp) {
+        fclose(fp);
+    }
+    return lines;
+}
+
+// a soldier's group next to the first fort that takes an order; returns the formation
+static int order_to_fort(void)
+{
+    for (int i = formation_count() - 1; i > 0; i--) {
+        if (!fork_attack_may_select(i)) {
+            continue;
+        }
+        for (int j = 1; j < formation_count(); j++) {
+            const formation *fort = formation_get(j);
+            if (fort->in_use && fort->is_legion && fork_attack_order(i, fort->x_home + 3, fort->y_home + 3)) {
+                return i;
+            }
+        }
+    }
+    return 0;
+}
+
+// FORK_ATTACKCHECK_HIS=<save>: visits to his city (11.6z c), one step a frame so that a picture can be drawn
+static void check_visits(const char *his_save, int frame)
+{
+    static int visit, asked, own_people, own_buildings, his_people, his_buildings, his_soldiers, log_before;
+    static int visits_done;
+    if (frame == 6) {
+        own_people = city_population();
+        check("a save that isn't there leaves him in his own city", !fork_visit_go("nothing.svx", 48) &&
+            !fork_visit_active() && city_population() == own_people, city_population());
+    }
+    if (frame < 7 || visits_done) {
+        return;
+    }
+    int step = (frame - 7) % 8;
+    if (step == 0) {
+        visit++;
+        asked = visit == 2 ? 100 : 48;
+        own_people = city_population();
+        own_buildings = count_buildings(0);
+        if (visit == 1) {
+            game_file_write_saved_game("before.svx");
+        }
+        log_before = log_lines();
+        double start = seconds();
+        int came = fork_visit_go(visit == 1 ? his_save : 0, asked);
+        printf("{\"visit\":%d,\"go_seconds\":%.3f}\n", visit, seconds() - start);
+        check("the asked number of soldiers came", came == asked && fork_visit_soldiers() == asked, came);
+        check("the player commands them", fork_attack_player_commands(), 1);
+        if (visit > 1) {
+            check("his city has the people it was left with", city_population() == his_people, city_population());
+            check("his city has the buildings it was left with", count_buildings(0) == his_buildings,
+                count_buildings(0));
+            check("his city has the soldiers it was left with", city_figures_soldiers() == his_soldiers,
+                city_figures_soldiers());
+        }
+    } else if (step < 4 && visit == 1) { // a mouse in the corner scrolls the map
+        for (int i = 1; i < formation_count(); i++) {
+            if (fork_attack_may_select(i)) {
+                city_view_go_to_grid_offset(tile_of(i));
+            }
+        }
+    } else if (step == 4 && visit == 1) {
+        graphics_save_screenshot(SCREENSHOT_DISPLAY);
+    } else if (step == 5) {
+        int people = city_population(), buildings = count_buildings(0), defenders = city_figures_soldiers();
+        for (int i = 0; i < 100; i++) {
+            fork_background_tick();
+        }
+        int group = order_to_fort();
+        check("a group is ordered to a fort", group != 0, group);
+        for (int month = 0; month < (visit <= 2 ? 3 : 1); month++) {
+            fork_background_run_month(0);
+        }
+        check("no save is written in his city", !game_file_quicksave() && !game_file_make_yearly_autosave() &&
+            !game_file_write_saved_game("player.svx") && !file_exists("player.svx", 0), 0);
+        printf("{\"visit\":%d,\"people\":[%d,%d],\"buildings\":[%d,%d],\"defenders\":[%d,%d],"
+            "\"attackers\":[%d,%d],\"burning\":%d}\n", visit, people, city_population(), buildings,
+            count_buildings(0), defenders, city_figures_soldiers(), asked, fork_visit_soldiers(), count_buildings(1));
+    } else if (step == 6) {
+        if (!fork_visit_active()) {
+            check("the visit was over by itself", 1, visit);
+            return;
+        }
+        his_people = city_population();
+        his_buildings = count_buildings(0);
+        his_soldiers = city_figures_soldiers();
+        int standing = 0;
+        for (unsigned int i = 1; i < figure_count(); i++) {
+            const figure *f = figure_get(i);
+            standing += f->type == FIGURE_ENEMY_CAESAR_LEGIONARY && !figure_is_dead(f);
+        }
+        double start = seconds();
+        int home = fork_visit_home();
+        printf("{\"visit\":%d,\"home_seconds\":%.3f}\n", visit, seconds() - start);
+        check("as many came home as were standing", home == standing, home);
+        check("the player is in his own city", !fork_visit_active() && !fork_attack_player_commands() &&
+            city_population() == own_people && count_buildings(0) == own_buildings, city_population());
+        check("the play log got no line on the visit (value: lines)", log_lines() == log_before,
+            log_lines() - log_before);
+        if (visit == 1) {
+            game_file_write_saved_game("after.svx");
+            game_file_load_saved_game("before.svx");
+            game_file_write_saved_game("control.svx"); // what a plain save, load and save changes
+        }
+        if (visit == 5) {
+            visits_done = 1;
+            own_people = city_population();
+            // the end by itself: every soldier falls
+            fork_visit_go(0, 5);
+            for (unsigned int i = 1; i < figure_count(); i++) {
+                figure *f = figure_get(i);
+                if (f->type == FIGURE_ENEMY_CAESAR_LEGIONARY) {
+                    f->action_state = FIGURE_ACTION_149_CORPSE;
+                }
+            }
+            fork_visit_on_frame();
+            check("with no soldiers left he is home by himself", !fork_visit_active() &&
+                city_population() == own_people, city_population());
+            printf("{\"done\":true,\"failures\":%d}\n", failures);
+            fflush(stdout);
+            exit(failures != 0);
+        }
+    }
+}
+
 void fork_attackcheck_on_frame(void)
 {
     static int frame;
@@ -164,7 +322,12 @@ void fork_attackcheck_on_frame(void)
     if (!save || !*save) {
         return;
     }
+    const char *his_save = getenv("FORK_ATTACKCHECK_HIS");
     frame++;
+    if (his_save && *his_save && frame > 5) {
+        check_visits(his_save, frame);
+        return;
+    }
     if (frame == 5) {
         fork_background_setup(); // no autosaves
         if (game_file_load_saved_game(dir_get_file_at_location(save, PATH_LOCATION_SAVEGAME)) != FILE_LOAD_SUCCESS) {
@@ -172,6 +335,9 @@ void fork_attackcheck_on_frame(void)
             exit(1);
         }
         window_city_show();
+        if (his_save && *his_save) {
+            return;
+        }
         scenario_invasion_start_from_action(INVASION_TYPE_CAESAR, 48, 0, FORMATION_ATTACK_BEST_BUILDINGS,
             ENEMY_11_CAESAR);
     } else if (frame == 10) {

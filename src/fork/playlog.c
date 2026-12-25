@@ -2,6 +2,7 @@
 
 #include "core/dir.h"
 #include "core/log.h"
+#include "fork/visit.h"
 #include "game/time.h"
 
 #include <stdio.h>
@@ -19,7 +20,7 @@ static int enabled(void)
 {
     const char *value = getenv("FORK_PLAYLOG");
     const char *background = getenv("FORK_SIMULATE"); // a background copy never writes the player's log
-    return !(value && strcmp(value, "0") == 0) && !(background && *background);
+    return !fork_visit_active() && !(value && strcmp(value, "0") == 0) && !(background && *background);
 }
 
 /** FORK_PLAYLOG may name another file in the savegame directory (the self-test's own) */
