@@ -3521,3 +3521,27 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
 - **Mark not met:** 10 lost with the kept rules, 10 without (three times as many was asked). The people mark says nothing: in this script the attackers killed nobody without a leader either.
 - **Not known:** why his men lose so badly even at 48 against 48 (a guess: caught on the march, one legion at a time), and whether six full legions at home would hold.
 - **Off:** Valentia, 2 years on the autopilot: the three logs are byte-identical to before. In all battle runs the player's move, formation and return orders to his legions did nothing.
+
+**Second try, equal soldiers and full forts (25 December): much better, one mark missed, still off**
+
+- **Correction to the above:** figure type 92 is infantry, so Valentia has no legionaries: three legions of infantry, one mounted, one javelin, one archers.
+- **Equal soldiers, kept and on in every visit:** `fork_visit_go(his_save, soldiers[FORK_ATTACK_KINDS])` takes a number for each kind (legionary, infantry; room for more). The kind sits in `attack.c` by formation id, not saved. A group fights with its fort type's attack, defence, health, formation and charge bonuses and morale limit (as trained). It stands in formation only within 2 tiles of its ordered place. Low morale no longer cuts its attack and defence to a third, as it doesn't for legions. They still look like Caesar's soldiers, chase like enemies once in a fight, and throw nothing. Hooks: `hit_opponent` in `combat.c`, `missile.c`, `formation.c` (morale limit, health, standing, forgetting the kind). Without a kind all is as before.
+- **Rules, replacing version 3:** the line is the roomiest place on the attackers' way to the middle that every legion reaches first. Columns stand 5 tiles apart, throwers 6 behind; they halt 4 tiles short and step forward, so that they face the attackers. A new place is chosen only when the attackers are past it. They go for a group only when it stands alone and is at most half as strong.
+- **Test:** `FORK_ATTACKCHECK_BATTLE=<soldiers>,<route>,<led>,<full>,<months>`; `full`=1 now brings all six legions home with 16 trained men each (morale 85) and uses up the spirit of Mars. Attackers are half legionaries, half infantry, and go for a legion that is out within 20 tiles of them.
+- **Three months, one run each, 96 defenders, 542 buildings at the start.** Fallen are counted as they die:
+
+| Attackers, route | Rules | Attackers lost | Defenders lost | Buildings lost | Defenders standing in formation at first contact |
+| --- | --- | --- | --- | --- | --- |
+| 48, 0 | off | 0 | 2 | 51 | 0 (in their forts) |
+| 48, 0 | on | 45 | 21 | 4 | 64 of 96 |
+| 48, 1 | off | 8 | 12 | 42 | 0 (in their forts) |
+| 48, 1 | on | 20 | 5 | 4 | 96 of 96 |
+| 96, 0 | off | 0 | 7 | 48 | 0 (in their forts) |
+| 96, 0 | on | 56 | 21 | 5 | 80 of 96 |
+| 96, 1 | off | 1 | 0 | 44 | no contact |
+| 96, 1 | on | 20 | 4 | 9 | 96 of 96 |
+
+- **Marks:** equal numbers cost the attackers more than the defenders: met on both routes. Twice the losses without rules: met in all four. 48 attackers beaten: met on route 0 (3 left), **missed on route 1**: contact comes only in the third month and 28 are left; with five months 24 are still left (22 lost against 5; without rules 23 against 29). So the rules stay **off by default**. Why the 24 are left alone was not looked into.
+- **Not shown:** which part helped (the rules, the fuller forts and the equal soldiers changed together; the runs without rules share the last two). One run each, one city.
+- **Pictures:** `FORK_ATTACKCHECK_PICTURES=1` with a battle: on the march, just before contact, each time the fight gets thicker (the last is the thickest), the end. Saved in the scratch folder.
+- **Checked:** the five visits of 11.6z c pass; the player's orders to his legions do nothing in all eight runs; Valentia, 2 years on the autopilot: the three logs are byte-identical to a build of the commit before.

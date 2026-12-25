@@ -22,6 +22,7 @@
 #include "building/building.h"
 #include "city/figures.h"
 #include "city/finance.h"
+#include "city/gods.h"
 #include "city/population.h"
 #include "city/ratings.h"
 #include "core/file.h"
@@ -31,8 +32,17 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 
 static int failures;
+
+static int go(const char *his_save, int soldiers) // half legionaries, half infantry
+{
+    int kinds[FORK_ATTACK_KINDS] = { 0 };
+    kinds[FORK_ATTACK_INFANTRY] = soldiers / 2;
+    kinds[FORK_ATTACK_LEGIONARY] = soldiers - soldiers / 2;
+    return fork_visit_go(his_save, kinds);
+}
 
 static void check(const char *what, int ok, int value)
 {
@@ -221,7 +231,7 @@ static void check_visits(const char *his_save, int frame)
     static int visits_done;
     if (frame == 6) {
         own_people = city_population();
-        check("a save that isn't there leaves him in his own city", !fork_visit_go("nothing.svx", 48) &&
+        check("a save that isn't there leaves him in his own city", !go("nothing.svx", 48) &&
             !fork_visit_active() && city_population() == own_people, city_population());
     }
     if (frame < 7 || visits_done) {
@@ -238,7 +248,7 @@ static void check_visits(const char *his_save, int frame)
         }
         log_before = log_lines();
         double start = seconds();
-        int came = fork_visit_go(visit == 1 ? his_save : 0, asked);
+        int came = go(visit == 1 ? his_save : 0, asked);
         printf("{\"visit\":%d,\"go_seconds\":%.3f}\n", visit, seconds() - start);
         check("the asked number of soldiers came", came == asked && fork_visit_soldiers() == asked, came);
         check("the player commands them", fork_attack_player_commands(), 1);
@@ -302,7 +312,7 @@ static void check_visits(const char *his_save, int frame)
             visits_done = 1;
             own_people = city_population();
             // the end by itself: every soldier falls
-            fork_visit_go(0, 5);
+            go(0, 5);
             for (unsigned int i = 1; i < figure_count(); i++) {
                 figure *f = figure_get(i);
                 if (f->type == FIGURE_ENEMY_CAESAR_LEGIONARY) {
@@ -324,7 +334,7 @@ static void check_visits(const char *his_save, int frame)
 static void check_playing_on(const char *his_save, int months)
 {
     if (his_save && *his_save) {
-        check("the soldiers came", fork_visit_go(his_save, 48) == 48, fork_visit_soldiers());
+        check("the soldiers came", go(his_save, 48) == 48, fork_visit_soldiers());
         for (int i = 0; i < 100; i++) {
             fork_background_tick();
         }
@@ -414,6 +424,17 @@ static void order_all(int to_fort)
                 to_y = fort->y;
             }
         }
+        int in_the_way = 20; // they attack who stands in their way
+        for (int j = 1; j < formation_count(); j++) {
+            const formation *legion = formation_get(j);
+            int distance = calc_maximum_distance(m->x_home, m->y_home, legion->x_home, legion->y_home);
+            if (legion->in_use && legion->is_legion && legion->num_figures > 0 && !legion->in_distant_battle &&
+                !legion->is_at_fort && distance < in_the_way) {
+                in_the_way = distance;
+                to_x = legion->x_home;
+                to_y = legion->y_home;
+            }
+        }
         for (int radius = 0, done = 0; radius <= 12 && !done; radius += 3) { // room for them near it
             for (int k = 0; k < 9 && !done; k++) {
                 done = fork_attack_order(i, to_x + (k % 3 - 1) * radius, to_y + (k / 3 - 1) * radius);
@@ -427,39 +448,151 @@ static void fill_forts(void)
 {
     for (int i = 1; i < formation_count(); i++) {
         formation *m = formation_get(i);
-        if (!m->in_use || !m->is_legion || m->in_distant_battle) {
+        if (!m->in_use || !m->is_legion) {
             continue;
         }
+        if (m->in_distant_battle) { // home from Caesar's battle, all of them new
+            for (int n = 0; n < MAX_FORMATION_FIGURES; n++) {
+                if (m->figures[n]) {
+                    figure_delete(figure_get(m->figures[n]));
+                }
+            }
+            m->num_figures = 0;
+            m->in_distant_battle = 0;
+        }
+        m->is_at_fort = 1;
+        m->empire_service = m->cursed_by_mars = 0;
+        m->has_military_training = 1;
         for (int men = m->num_figures; men < MAX_FORMATION_FIGURES; men++) {
             figure *f = figure_create(m->figure_type, m->x, m->y, DIR_0_TOP);
             f->formation_id = i;
             f->formation_at_rest = 1;
             f->action_state = FIGURE_ACTION_81_SOLDIER_GOING_TO_FORT;
         }
-        m->morale = 85;
         m->months_low_morale = m->months_very_low_morale = 0;
+        formation_change_morale(m, 100); // the most a trained legion can have
     }
     formation_calculate_figures();
 }
 
-// FORK_ATTACKCHECK_BATTLE=<soldiers>,<route>,<led>,<full forts>: three months in his city; route 0 is the middle for a month and
+static struct {
+    int attackers_lost;
+    int defenders_lost;
+    int contact; // the tick of the first blow against a legion
+} battle_data;
+
+// counts the fallen, and at the first blow how many of his men stand in formation
+static void follow_battle(int tick)
+{
+    static char fallen[10000];
+    int fighting = 0;
+    for (unsigned int i = 1; i < figure_count() && i < sizeof(fallen); i++) {
+        const figure *f = figure_get(i);
+        int attacker = f->type == FIGURE_ENEMY_CAESAR_LEGIONARY;
+        int dead = f->state == FIGURE_STATE_ALIVE && f->action_state == FIGURE_ACTION_149_CORPSE &&
+            (attacker || figure_is_legion(f));
+        if (dead && !fallen[i]) {
+            battle_data.attackers_lost += attacker;
+            battle_data.defenders_lost += !attacker;
+        }
+        fallen[i] = dead;
+        fighting += attacker && f->action_state == FIGURE_ACTION_150_ATTACK && figure_is_legion(figure_get(f->opponent_id));
+    }
+    if (!fighting || battle_data.contact) {
+        return;
+    }
+    battle_data.contact = tick;
+    int out = 0, standing = 0, column = 0;
+    for (int i = 1; i < formation_count(); i++) {
+        const formation *m = formation_get(i);
+        if (m->in_use && m->is_legion && !m->in_distant_battle && !m->is_at_fort) {
+            out += m->num_figures;
+            standing += m->is_halted ? m->num_figures : 0;
+            column += m->is_halted && m->layout == FORMATION_COLUMN ? m->num_figures : 0;
+        }
+    }
+    printf("{\"contact\":%d,\"out\":%d,\"standing\":%d,\"in_column\":%d}\n", tick, out, standing, column);
+}
+
+static void picture(int grid_offset)
+{
+    city_warning_clear_all();
+    window_city_show();
+    city_view_go_to_grid_offset(grid_offset);
+    window_draw(1);
+    graphics_save_screenshot(SCREENSHOT_DISPLAY);
+    sleep(1); // the file's name is the time
+}
+
+// FORK_ATTACKCHECK_PICTURES=1: the attackers on the march, just before contact, the thickest of the fight, the end
+static void take_pictures(int tick)
+{
+    static int taken, most, where;
+    const char *wanted = getenv("FORK_ATTACKCHECK_PICTURES");
+    if (!wanted || !*wanted) {
+        return;
+    }
+    int attacker = 0, nearest = 999, fighting = 0, at = 0;
+    for (unsigned int i = 1; i < figure_count(); i++) {
+        const figure *f = figure_get(i);
+        if (f->state != FIGURE_STATE_ALIVE || f->is_ghost || f->type != FIGURE_ENEMY_CAESAR_LEGIONARY || figure_is_dead(f)) {
+            continue;
+        }
+        attacker = f->grid_offset;
+        if (f->action_state == FIGURE_ACTION_150_ATTACK) {
+            fighting++;
+            at = f->grid_offset;
+        }
+        for (int j = 1; j < formation_count(); j++) {
+            const formation *m = formation_get(j);
+            if (m->in_use && m->is_legion && m->num_figures > 0 && !m->is_at_fort) {
+                int distance = calc_maximum_distance(f->x, f->y, m->x_home, m->y_home);
+                nearest = distance < nearest ? distance : nearest;
+                if (distance == nearest && !taken) {
+                    where = map_grid_offset(m->x_home, m->y_home);
+                }
+                if (distance == nearest && taken == 1) {
+                    where = map_grid_offset((m->x_home + f->x) / 2, (m->y_home + f->y) / 2);
+                }
+            }
+        }
+    }
+    if (tick < 0) {
+        picture(where);
+    } else if (!taken && tick > 700 && attacker) {
+        picture(attacker);
+        taken = 1;
+    } else if (taken == 1 && nearest <= 7) {
+        picture(where);
+        taken = 2;
+    } else if (taken == 2 && fighting >= most + 8) { // a new one each time it gets thicker; the last is kept
+        most = fighting;
+        where = at;
+        picture(where);
+    }
+}
+
+// FORK_ATTACKCHECK_BATTLE=<soldiers>,<route>,<led>,<full forts>,<months, else 3> in his city; route 0 is the middle for a month and
 // then the nearest fort, route 1 the nearest fort first and the middle in the second month
 static void check_battle(const char *his_save, const char *battle)
 {
-    int soldiers = 48, route = 0, led = 1, full = 0;
-    sscanf(battle, "%d,%d,%d,%d", &soldiers, &route, &led, &full);
+    int soldiers = 48, route = 0, led = 1, full = 0, months = 3;
+    sscanf(battle, "%d,%d,%d,%d,%d", &soldiers, &route, &led, &full, &months);
     fork_defence_set_active(led);
-    check("the soldiers came", fork_visit_go(his_save, soldiers) == soldiers, fork_visit_soldiers());
+    check("the soldiers came", go(his_save, soldiers) == soldiers, fork_visit_soldiers());
     if (full) {
         fill_forts();
+        city_god_spirit_of_mars_mark_used(); // he would kill 10 attackers in every run
         fork_background_tick();
     }
     print_battle("start");
-    for (int tick = 0; tick < 3 * 800 && fork_visit_soldiers(); tick++) {
-        if (tick >= 100 && tick % 200 == 100) {
+    for (int tick = 0; tick < months * 800 && fork_visit_soldiers(); tick++) {
+        if (tick >= 100 && tick % 50 == 0) {
             order_all((tick / 800 == 1) != (route == 1) || tick / 800 == 2);
         }
         fork_background_tick();
+        follow_battle(tick);
+        take_pictures(tick);
         if (tick % 400 == 399) {
             char when[20];
             snprintf(when, sizeof(when), "month %.1f", (tick + 1) / 800.0);
@@ -467,6 +600,10 @@ static void check_battle(const char *his_save, const char *battle)
         }
     }
     print_battle("end");
+    take_pictures(-1);
+    printf("{\"attackers_lost\":%d,\"defenders_lost\":%d,\"buildings\":%d,\"burning\":%d,\"contact\":%d}\n",
+        battle_data.attackers_lost, battle_data.defenders_lost, count_buildings(0), count_buildings(1),
+        battle_data.contact);
     // the player's orders to his legions
     int moved = 0;
     for (int i = 1; i < formation_count(); i++) {

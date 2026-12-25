@@ -1,6 +1,8 @@
 #ifndef FORK_VISIT_H
 #define FORK_VISIT_H
 
+#include "fork/attack.h"
+
 /*
  * A visit to the opponent's city (11.6z c): the game holds one city at a time, so the player's city is put in a file
  * of the fork's own, the opponent's is loaded and attacked, and afterwards it is put away with its damage and the
@@ -8,11 +10,11 @@
  */
 
 /**
- * Leaves the player's city and attacks the opponent's with exactly this many soldiers (at most 150).
+ * Leaves the player's city and attacks the opponent's with exactly this many soldiers of each kind (at most 150 a kind).
  * @param his_save The opponent's saved game, which is only read; 0 for his city as the last visit left it
  * @return the number of soldiers who came, or 0 if the visit failed: the player is then in his own city
  */
-int fork_visit_go(const char *his_save, int soldiers);
+int fork_visit_go(const char *his_save, const int soldiers[FORK_ATTACK_KINDS]);
 
 /**
  * Calls the soldiers home and brings the player back to his own city.

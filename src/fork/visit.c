@@ -28,7 +28,6 @@ static struct {
     int active;
     int own_io; // the visit itself reads or writes a city
     int stuck; // the player's city could not be loaded: don't try again every frame
-    int invasion_sequence;
     int game_speed;
     // the player's, not part of a save: kept here while the other city uses the same variables
     int water_start;
@@ -64,8 +63,8 @@ static int load_city(const char *path)
 
 static int is_soldier(const figure *f)
 {
-    return f->state == FIGURE_STATE_ALIVE && f->type == FIGURE_ENEMY_CAESAR_LEGIONARY && f->formation_id &&
-        formation_get(f->formation_id)->invasion_sequence == data.invasion_sequence;
+    return f->state == FIGURE_STATE_ALIVE && f->type == FIGURE_ENEMY_CAESAR_LEGIONARY &&
+        fork_attack_get_kind(f->formation_id);
 }
 
 int fork_visit_soldiers(void)
@@ -96,8 +95,7 @@ static void remove_soldiers(void)
     }
     for (int i = 1; i < formation_count(); i++) {
         const formation *m = formation_get(i);
-        if (m->in_use && m->figure_type == FIGURE_ENEMY_CAESAR_LEGIONARY &&
-            m->invasion_sequence == data.invasion_sequence) {
+        if (m->in_use && fork_attack_get_kind(i)) {
             formation_clear(i);
         }
     }
@@ -120,10 +118,14 @@ static int load_own_city(void)
     return 1;
 }
 
-int fork_visit_go(const char *his_save, int soldiers)
+int fork_visit_go(const char *his_save, const int soldiers[FORK_ATTACK_KINDS])
 {
+    int asked = 0;
+    for (int kind = 1; kind < FORK_ATTACK_KINDS; kind++) {
+        asked += soldiers[kind];
+    }
     char path[FILE_NAME_MAX];
-    if (data.active || soldiers <= 0) {
+    if (data.active || asked <= 0) {
         return 0;
     }
     snprintf(path, sizeof(path), "%s", his_save ? his_save : "");
@@ -143,19 +145,21 @@ int fork_visit_go(const char *his_save, int soldiers)
         load_own_city();
         return 0;
     }
-    int formations_before[1000] = { 0 };
-    for (int i = 1; i < formation_count() && i < 1000; i++) {
-        formations_before[i] = formation_get(i)->in_use;
-    }
     // INVASION_TYPE_CAESAR without the Emperor's own books: this attack isn't his
-    int came = scenario_invasion_start_from_caesar(soldiers);
-    for (int i = 1; came && i < formation_count() && i < 1000; i++) {
-        const formation *m = formation_get(i);
-        if (m->in_use && !formations_before[i] && m->figure_type == FIGURE_ENEMY_CAESAR_LEGIONARY) {
-            data.invasion_sequence = m->invasion_sequence;
+    for (int kind = 1; kind < FORK_ATTACK_KINDS; kind++) {
+        char before[1000] = { 0 };
+        for (int i = 1; i < formation_count() && i < 1000; i++) {
+            before[i] = formation_get(i)->in_use != 0;
+        }
+        int came = soldiers[kind] > 0 && scenario_invasion_start_from_caesar(soldiers[kind]);
+        for (int i = 1; came && i < formation_count() && i < 1000; i++) {
+            const formation *m = formation_get(i);
+            if (m->in_use && !before[i] && m->figure_type == FIGURE_ENEMY_CAESAR_LEGIONARY) {
+                fork_attack_set_kind(i, kind);
+            }
         }
     }
-    came = data.invasion_sequence ? fork_visit_soldiers() : 0;
+    int came = fork_visit_soldiers();
     if (!came) {
         load_own_city();
         return 0;

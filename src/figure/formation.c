@@ -64,7 +64,7 @@ void formations_clear(void)
 
 void formation_clear(int formation_id)
 {
-    fork_attack_clear_order(formation_id);
+    fork_attack_forget(formation_id);
     array_item(formations, formation_id)->in_use = 0;
     array_trim(formations);
 }
@@ -461,12 +461,13 @@ int formation_for_legion(int legion_index)
 void formation_change_morale(formation *m, int amount)
 {
     int max_morale;
-    if (m->figure_type == FIGURE_FORT_LEGIONARY) {
+    const figure_type type = fork_attack_fights_as(m); // fork: 11.6z e
+    if (type == FIGURE_FORT_LEGIONARY) {
         max_morale = m->has_military_training ? 90 : 80;
-    } else if (m->figure_type == FIGURE_ENEMY_CAESAR_LEGIONARY) {
+    } else if (type == FIGURE_ENEMY_CAESAR_LEGIONARY) {
         max_morale = 100;
-    } else if (m->figure_type == FIGURE_FORT_JAVELIN || m->figure_type == FIGURE_FORT_MOUNTED
-        || m->figure_type == FIGURE_FORT_INFANTRY || m->figure_type == FIGURE_FORT_ARCHER) {
+    } else if (type == FIGURE_FORT_JAVELIN || type == FIGURE_FORT_MOUNTED
+        || type == FIGURE_FORT_INFANTRY || type == FIGURE_FORT_ARCHER) {
         max_morale = m->has_military_training ? 70 : 60;
     } else {
         switch (m->enemy_type) {
@@ -774,7 +775,7 @@ void formation_calculate_figures(void)
         }
         int index = add_figure(f->formation_id, i,
             f->formation_at_rest != 1, f->damage,
-            figure_properties_for_type(f->type)->max_damage
+            fork_attack_properties(f)->max_damage
         );
         f->index_in_formation = index;
     }
@@ -809,6 +810,7 @@ void formation_calculate_figures(void)
                     formation_clear(m->id);
                 } else {
                     enemy_army_totals_add_enemy_formation(m->num_figures);
+                    fork_attack_update_movement(m); // fork: 11.6z e
                 }
             }
         }

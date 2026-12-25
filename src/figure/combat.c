@@ -8,6 +8,7 @@
 #include "figure/properties.h"
 #include "figure/route.h"
 #include "figure/sound.h"
+#include "fork/attack.h"
 #include "game/difficulty.h"
 #include "map/figure.h"
 #include "sound/effect.h"
@@ -61,8 +62,11 @@ static void hit_opponent(figure *f)
     figure *opponent = figure_get(f->opponent_id);
     formation *opponent_formation = formation_get(opponent->formation_id);
 
-    const figure_properties *props = figure_properties_for_type(f->type);
-    const figure_properties *opponent_props = figure_properties_for_type(opponent->type);
+    // fork: 11.6z e, the player's soldiers in a visit fight by the rules of their fort type
+    const figure_type fights_as = fork_attack_fights_as(m);
+    const figure_type opponent_type = fork_attack_fights_as(opponent_formation);
+    const figure_properties *props = fork_attack_properties(f);
+    const figure_properties *opponent_props = fork_attack_properties(opponent);
     int cat = opponent_props->category;
     if (cat & FIGURE_CATEGORY_CITIZEN || cat & FIGURE_CATEGORY_CRIMINAL) {
         f->attack_image_offset = 12;
@@ -76,33 +80,33 @@ static void hit_opponent(figure *f)
     if (f->type == FIGURE_WOLF) {
         figure_attack = difficulty_adjust_wolf_attack(figure_attack);
     }
-    if (opponent->opponent_id != f->id && m->figure_type != FIGURE_FORT_LEGIONARY &&
+    if (opponent->opponent_id != f->id && fights_as != FIGURE_FORT_LEGIONARY &&
             attack_is_same_direction(f->attack_direction, opponent->attack_direction)) {
         figure_attack += 4; // attack opponent on the (exposed) back
         sound_effect_play(SOUND_EFFECT_SWORD_SWING);
     }
-    if (m->is_halted && m->figure_type == FIGURE_FORT_LEGIONARY &&
+    if (m->is_halted && fights_as == FIGURE_FORT_LEGIONARY &&
             attack_is_same_direction(f->attack_direction, m->direction)) {
         figure_attack += 4; // coordinated formation attack bonus
     }
-    if (m->is_halted && m->figure_type == FIGURE_FORT_INFANTRY &&
+    if (m->is_halted && fights_as == FIGURE_FORT_INFANTRY &&
         attack_is_same_direction(f->attack_direction, m->direction)) {
         figure_attack += 2; // coordinated formation attack bonus
     }
-    if (m->is_charging && m->figure_type == FIGURE_FORT_MOUNTED) {
+    if (m->is_charging && fights_as == FIGURE_FORT_MOUNTED) {
         figure_attack += 4; // charging bonus for mounted units
     }
-    if (m->is_charging && m->figure_type == FIGURE_FORT_INFANTRY) {
+    if (m->is_charging && fights_as == FIGURE_FORT_INFANTRY) {
         figure_attack += 2; // charging bonus for sword infantry
     }
-    if (figure_is_category(f, FIGURE_CATEGORY_HOSTILE) && formation_has_low_morale(m)) {
+    if (props->category & FIGURE_CATEGORY_HOSTILE && formation_has_low_morale(m)) {
         figure_attack = (int)(figure_attack / 3);
     }
 
     // defense modifiers
     if (opponent_formation->is_halted &&
-        (opponent_formation->figure_type == FIGURE_FORT_LEGIONARY ||
-        opponent_formation->figure_type == FIGURE_ENEMY_CAESAR_LEGIONARY)) {
+        (opponent_type == FIGURE_FORT_LEGIONARY ||
+        opponent_type == FIGURE_ENEMY_CAESAR_LEGIONARY)) {
         if (!attack_is_same_direction(opponent->attack_direction, opponent_formation->direction)) {
             opponent_defense -= 4; // opponent not attacking in coordinated formation
         } else if (opponent_formation->layout == FORMATION_COLUMN) {
@@ -112,7 +116,7 @@ static void hit_opponent(figure *f)
             opponent_defense += 2;
         }
     }
-    if (opponent_formation->is_halted && (opponent_formation->figure_type == FIGURE_FORT_INFANTRY)) {
+    if (opponent_formation->is_halted && (opponent_type == FIGURE_FORT_INFANTRY)) {
         if (!attack_is_same_direction(opponent->attack_direction, opponent_formation->direction)) {
             opponent_defense -= 2; // opponent not attacking in coordinated formation
         } else if (opponent_formation->layout == FORMATION_COLUMN) {

@@ -1,6 +1,10 @@
 #ifndef FORK_ATTACK_H
 #define FORK_ATTACK_H
 
+#include "figure/figure.h"
+#include "figure/formation.h"
+#include "figure/properties.h"
+
 /*
  * Orders for soldiers who attack a city (11.6z a): a formation of attackers is told where to stand, instead of the
  * game picking its target. Orders are not saved with the game.
@@ -45,5 +49,31 @@ int fork_attack_highlighted(int grid_offset);
  * @return 0 if the player doesn't command attackers, so that the click is for a legion
  */
 int fork_attack_map_click(int formation_id, int x, int y);
+
+/*
+ * Equal soldiers (11.6z e): the groups the player sends are of a kind and fight with the figures and formation bonuses
+ * of that fort type, instead of as Caesar's own soldiers. Not saved; cleared with the orders.
+ */
+typedef enum {
+    FORK_ATTACK_NONE = 0,
+    FORK_ATTACK_LEGIONARY = 1,
+    FORK_ATTACK_INFANTRY = 2, // javelin, mounted and archers come here
+    FORK_ATTACK_KINDS
+} fork_attack_kind;
+
+void fork_attack_set_kind(int formation_id, fork_attack_kind kind);
+fork_attack_kind fork_attack_get_kind(int formation_id);
+
+/** @return the type whose rules the formation fights by: the fort type of its kind, else its own type */
+figure_type fork_attack_fights_as(const formation *m);
+
+/** @return the figures the soldier fights with: those of his kind, else those of his own type */
+const figure_properties *fork_attack_properties(const figure *f);
+
+/** Sets whether a group with a kind stands or charges, by the legions' rules; nothing for others */
+void fork_attack_update_movement(formation *m);
+
+/** The formation is gone: its order and kind are forgotten */
+void fork_attack_forget(int formation_id);
 
 #endif // FORK_ATTACK_H

@@ -5,19 +5,31 @@
 #include "figure/figure.h"
 #include "figure/formation.h"
 #include "figure/formation_legion.h"
-#include "figure/properties.h"
 #include "fork/attack.h"
 #include "fork/visit.h"
 #include "game/time.h"
 #include "map/grid.h"
+#include "map/routing.h"
+#include "map/terrain.h"
 
 #define NEAR 15 // attackers this close to each other fight together
-#define MISSILE_DISTANCE 7 // javelins reach 10 tiles, arrows 12
+#define BEHIND 6 // the throwers' distance behind the line; javelins reach 10 tiles, arrows 12
+#define ABREAST 5 // a column is four men wide
+#define STEP 4 // the last steps are towards the attackers, so that the men face them
+#define OPEN_GROUND 7 // how far around a place room for the line is counted
+#define MAX_ROUTE 400
 #define MORALE_REST 30 // below this a legion goes home
 #define MORALE_FIT 50 // and stays there until it has this much
 
 static int active; // off until the rules have shown that they help (FORK.md "11.6z e")
 static int last_day = -1;
+static struct {
+    int chosen;
+    int x;
+    int y;
+    int dx; // towards the attackers, along one axis: a column faces along the streets
+    int dy;
+} line;
 
 void fork_defence_set_active(int on)
 {
@@ -26,8 +38,7 @@ void fork_defence_set_active(int on)
 
 static int is_attacker(const formation *m)
 {
-    return m->in_use && !m->is_legion && !m->is_herd && m->num_figures > 0 &&
-        m->figure_type == FIGURE_ENEMY_CAESAR_LEGIONARY;
+    return m->in_use && m->num_figures > 0 && fork_attack_get_kind(m->id);
 }
 
 static int throws(const formation *m)
@@ -37,7 +48,7 @@ static int throws(const formation *m)
 
 static int strength(const formation *m)
 {
-    const figure_properties *p = figure_properties_for_type(m->figure_type);
+    const figure_properties *p = figure_properties_for_type(fork_attack_fights_as(m));
     return m->num_figures * (p->attack_value + p->missile_attack_value) * p->max_damage / 100;
 }
 
@@ -66,15 +77,6 @@ static int middle_of_city(int *x, int *y)
     return count;
 }
 
-// a tile the given number of steps from one place towards another
-static void towards(int from_x, int from_y, int to_x, int to_y, int steps, int *x, int *y)
-{
-    int distance = calc_maximum_distance(from_x, from_y, to_x, to_y);
-    steps = steps > distance ? distance : steps;
-    *x = distance ? from_x + (to_x - from_x) * steps / distance : from_x;
-    *y = distance ? from_y + (to_y - from_y) * steps / distance : from_y;
-}
-
 static void send(formation *m, int x, int y)
 {
     if (!m->is_at_fort && calc_maximum_distance(m->standard_x, m->standard_y, x, y) <= 2) {
@@ -99,10 +101,74 @@ static void send(formation *m, int x, int y)
     }
 }
 
+static int open_ground(int x, int y)
+{
+    int count = 0;
+    for (int dy = -OPEN_GROUND; dy <= OPEN_GROUND; dy++) {
+        for (int dx = -OPEN_GROUND; dx <= OPEN_GROUND; dx++) {
+            count += map_grid_is_inside(x + dx, y + dy, 1) &&
+                !map_terrain_is(map_grid_offset(x + dx, y + dy), TERRAIN_NOT_CLEAR);
+        }
+    }
+    return count;
+}
+
+// the roomiest place on the attackers' way to the middle that every legion reaches before them
+static void choose_line(const formation *target, int middle_x, int middle_y)
+{
+    static map_point route[MAX_ROUTE];
+    int length = 0, x = target->x_home, y = target->y_home;
+    map_routing_noncitizen_can_travel_over_land(middle_x, middle_y, x, y, 8, 0, 0);
+    for (int left = map_routing_distance(map_grid_offset(x, y)); left > 1 && length < MAX_ROUTE;) {
+        int next_x = x, next_y = y;
+        for (int i = 0; i < 9; i++) {
+            int to_x = x + i % 3 - 1, to_y = y + i / 3 - 1;
+            int distance = map_grid_is_inside(to_x, to_y, 1) ? map_routing_distance(map_grid_offset(to_x, to_y)) : 0;
+            if (distance > 0 && distance < left) {
+                left = distance;
+                next_x = to_x;
+                next_y = to_y;
+            }
+        }
+        if (next_x == x && next_y == y) {
+            break;
+        }
+        x = next_x;
+        y = next_y;
+        route[length].x = x;
+        route[length++].y = y;
+    }
+    int best = 0;
+    line.chosen = 0;
+    for (int i = 0; i < length; i++) {
+        int far = 0;
+        for (int j = 1; j < formation_count(); j++) {
+            const formation *m = formation_get(j);
+            int distance = is_fit(m) ? calc_maximum_distance(m->x_home, m->y_home, route[i].x, route[i].y) : 0;
+            far = distance > far ? distance : far;
+        }
+        int score = open_ground(route[i].x, route[i].y) + 1;
+        if (i < far + far / 3 + 10 && i < length - 1) {
+            continue; // they would be there first
+        }
+        if (score > best) {
+            best = score;
+            line.chosen = 1;
+            line.x = route[i].x;
+            line.y = route[i].y;
+            const map_point *from = &route[i > 12 ? i - 12 : 0];
+            int dx = from->x - line.x, dy = from->y - line.y;
+            int along_x = (dx < 0 ? -dx : dx) > (dy < 0 ? -dy : dy);
+            line.dx = along_x ? (dx > 0) - (dx < 0) : 0;
+            line.dy = along_x ? 0 : (dy > 0) - (dy < 0);
+        }
+    }
+}
+
 static void give_orders(void)
 {
     const formation *target = 0;
-    int x = 0, y = 0, nearest = 0;
+    int x = 0, y = 0, nearest = 0, theirs = 0, ours = 0, fighting = 0;
     if (!middle_of_city(&x, &y)) {
         return;
     }
@@ -114,49 +180,53 @@ static void give_orders(void)
             nearest = distance;
         }
     }
-    // the legions meet in the middle of the city and go at them only when all are together: standing in formation
-    // they fight much better than on the march, so the meeting place must not move with the attackers
-    int theirs = 0, ours = 0, together = 1, legions = 0, sum_x = 0, sum_y = 0;
-    for (int i = 1; i < formation_count(); i++) {
-        const formation *m = formation_get(i);
-        if (is_fit(m)) {
-            sum_x += m->x_home;
-            sum_y += m->y_home;
-            legions++;
-        }
-    }
     for (int i = 1; i < formation_count(); i++) {
         const formation *m = formation_get(i);
         if (target && is_attacker(m) &&
             calc_maximum_distance(m->x_home, m->y_home, target->x_home, target->y_home) <= NEAR) {
             theirs += strength(m);
         } else if (is_fit(m)) {
-            ours += strength(m);
-            if (calc_maximum_distance(m->x_home, m->y_home, sum_x / legions, sum_y / legions) > NEAR) {
-                together = 0;
-            }
+            ours += throws(m) ? 0 : strength(m);
+            fighting |= !m->is_at_fort && m->recent_fight;
         }
     }
+    if (!target) {
+        line.chosen = 0;
+    } else if (!line.chosen || (!fighting && nearest + NEAR < calc_maximum_distance(line.x, line.y, x, y))) {
+        choose_line(target, x, y); // none yet, or they are past it
+    }
+    // only a group that stands alone and is clearly weaker is gone for
+    int charge = target && target->is_halted && ours >= 2 * theirs;
+    int place = 0, thrower = 0;
     for (int i = 1; i < formation_count(); i++) {
         formation *m = formation_get(i);
         if (!m->in_use || !m->is_legion || m->num_figures <= 0 || m->in_distant_battle) {
             continue;
         }
-        if (!target || !is_fit(m)) {
+        if (!line.chosen || !is_fit(m)) {
             if (!m->is_at_fort) {
                 formation_legion_return_home(m);
             }
             continue;
         }
-        // stronger: at them, together. Weaker: they hold where they met, and the throwers stand behind
-        int to_x = x, to_y = y;
-        if (ours >= theirs && together) {
-            towards(target->x_home, target->y_home, x, y, throws(m) ? MISSILE_DISTANCE : 0, &to_x, &to_y);
-        } else if (throws(m) && nearest) {
-            to_x += (x - target->x_home) * MISSILE_DISTANCE / nearest;
-            to_y += (y - target->y_home) * MISSILE_DISTANCE / nearest;
+        int number = throws(m) ? thrower++ : place++;
+        int aside = (number + 1) / 2 * (number % 2 ? ABREAST : -ABREAST); // 0, right, left, further right...
+        int back = throws(m) ? BEHIND : 0;
+        int to_x = line.x + line.dy * aside - line.dx * back;
+        int to_y = line.y + line.dx * aside - line.dy * back;
+        if (charge && !throws(m)) {
+            to_x = target->x_home;
+            to_y = target->y_home;
+        } else if (m->is_at_fort || !m->is_halted) { // first a few steps behind the place, then forward to it
+            int behind_x = to_x - line.dx * STEP, behind_y = to_y - line.dy * STEP;
+            if (m->is_at_fort || calc_maximum_distance(m->standard_x, m->standard_y, to_x, to_y) > STEP + 4) {
+                to_x = behind_x;
+                to_y = behind_y;
+            } else {
+                continue; // on its way
+            }
         }
-        if (m->figure_type == FIGURE_FORT_LEGIONARY && m->layout != FORMATION_COLUMN) {
+        if (!throws(m) && m->layout != FORMATION_COLUMN) {
             formation_legion_change_layout(m, FORMATION_COLUMN); // shields up: the best defence in close combat
         }
         send(m, to_x, to_y);

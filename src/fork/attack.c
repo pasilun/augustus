@@ -22,6 +22,7 @@ static struct {
     int y;
 } orders[MAX_ORDERS];
 
+static fork_attack_kind kinds[MAX_ORDERS];
 static int player_commands;
 static int his_orders;
 
@@ -67,6 +68,7 @@ void fork_attack_clear_order(int formation_id)
 void fork_attack_clear_all(void)
 {
     memset(orders, 0, sizeof(orders));
+    memset(kinds, 0, sizeof(kinds));
     player_commands = 0;
     his_orders = 0;
 }
@@ -137,4 +139,63 @@ int fork_attack_map_click(int formation_id, int x, int y)
         city_warning_show(WARNING_CLEAR_LAND_NEEDED, NEW_WARNING_SLOT);
     }
     return 1;
+}
+
+void fork_attack_set_kind(int formation_id, fork_attack_kind kind)
+{
+    if (formation_id <= 0 || formation_id >= MAX_ORDERS || formation_id >= formation_count()) {
+        return;
+    }
+    kinds[formation_id] = kind;
+    formation *m = formation_get(formation_id);
+    m->has_military_training = 1;
+    formation_change_morale(m, 100); // up to the most a trained legion of the kind can have
+}
+
+fork_attack_kind fork_attack_get_kind(int formation_id)
+{
+    return formation_id > 0 && formation_id < MAX_ORDERS ? kinds[formation_id] : FORK_ATTACK_NONE;
+}
+
+figure_type fork_attack_fights_as(const formation *m)
+{
+    switch (m->is_legion ? FORK_ATTACK_NONE : fork_attack_get_kind(m->id)) {
+        case FORK_ATTACK_LEGIONARY:
+            return FIGURE_FORT_LEGIONARY;
+        case FORK_ATTACK_INFANTRY:
+            return FIGURE_FORT_INFANTRY;
+        default:
+            return m->figure_type;
+    }
+}
+
+const figure_properties *fork_attack_properties(const figure *f)
+{
+    return figure_properties_for_type(f->type == FIGURE_ENEMY_CAESAR_LEGIONARY && fork_attack_get_kind(f->formation_id) ?
+        fork_attack_fights_as(formation_get(f->formation_id)) : f->type);
+}
+
+void fork_attack_update_movement(formation *m)
+{
+    int x, y;
+    if (!fork_attack_get_kind(m->id)) {
+        return;
+    }
+    if (fork_attack_get_order(m->id, &x, &y)) {
+        m->standard_x = x;
+        m->standard_y = y;
+    }
+    formation_update_movement_all_states(m);
+    // only a group that has come to its place stands in formation, not one that waits at the edge of the map
+    if (!fork_attack_get_order(m->id, &x, &y) || calc_maximum_distance(m->x_home, m->y_home, x, y) > 2) {
+        m->is_halted = 0;
+    }
+}
+
+void fork_attack_forget(int formation_id)
+{
+    fork_attack_clear_order(formation_id);
+    if (formation_id > 0 && formation_id < MAX_ORDERS) {
+        kinds[formation_id] = FORK_ATTACK_NONE;
+    }
 }
