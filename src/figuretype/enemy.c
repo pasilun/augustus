@@ -16,6 +16,7 @@
 #include "figure/route.h"
 #include "figuretype/missile.h"
 #include "fork/attack.h"
+#include "fork/battlebench.h"
 #include "fork/opponent.h"
 #include "fork/visit.h"
 #include "map/figure.h"
@@ -131,7 +132,7 @@ static void enemy_marching(figure *f, const formation *m)
 
 static void enemy_fighting(figure *f, const formation *m)
 {
-    if (!m->recent_fight || fork_attack_holds(m)) { // fork: 11.6z p4
+    if ((!m->recent_fight || fork_attack_holds(m)) && !fork_attack_mops_up(m)) { // fork: 11.6z p4, p8
         f->action_state = FIGURE_ACTION_151_ENEMY_INITIAL;
     }
     if (f->type != FIGURE_ENEMY46_CAMEL && f->type != FIGURE_ENEMY47_ELEPHANT) {
@@ -202,6 +203,7 @@ static void enemy_action(figure *f, formation *m)
                 f->direction == DIR_FIGURE_LOST) {
                 fork_visit_on_fled(f); // fork: 11.6z d
                 fork_opponent_on_fled(f); // fork: 11.6z f
+                fork_battlebench_on_fled(f); // fork: 11.6z p8, does nothing outside a battle to play
                 f->state = FIGURE_STATE_DEAD;
             }
             break;
@@ -670,6 +672,7 @@ void figure_enemy_caesar_legionary_action(figure *f)
 
     int unused, throws = fork_attack_missile(f, &unused, &unused) != FIGURE_NONE;
     int dir = throws ? get_missile_direction(f, m) : get_direction(f);
+    dir = fork_attack_standing_direction(f, m, dir); // fork: 11.6z p8
     if (fork_attack_draw(f, dir)) { // fork: 11.6z h
         return;
     }

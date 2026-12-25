@@ -95,7 +95,7 @@ void formation_legion_update_recruit_status(building *fort)
 
 void formation_legion_change_layout(formation *m, int new_layout)
 {
-    if (fork_attack_blocks_legions()) { // fork: 11.6z b, the legions are the opponent's
+    if (fork_attack_blocks_legions() && !fork_attack_commanded(m)) { // fork: 11.6z b, the legions are the opponent's
         return;
     }
     if (new_layout == FORMATION_MOP_UP && m->layout != FORMATION_MOP_UP) {
@@ -125,6 +125,9 @@ static int prepare_to_move(formation *m)
 void formation_legion_move_to(formation *m, const map_tile *tile)
 {
     if (fork_attack_blocks_legions()) { // fork: 11.6z b, the legions are the opponent's
+        if (fork_attack_commanded(m)) { // fork: 11.6z p8
+            fork_attack_order_by_hand(m, tile->x, tile->y);
+        }
         return;
     }
     map_routing_calculate_distances(m->x_home, m->y_home);
@@ -175,6 +178,9 @@ void formation_legion_move_to(formation *m, const map_tile *tile)
 
 int formation_legion_can_return_to_position(const formation *m)
 {
+    if (fork_attack_can_turn_back(m)) { // fork: 11.6z p8
+        return 1;
+    }
     return m->in_use && m->is_legion && !m->in_distant_battle && !m->cursed_by_mars &&
         m->is_at_fort && m->num_figures > 0 &&
         (m->standard_x != m->x || m->standard_y != m->y) &&
@@ -204,6 +210,7 @@ void formation_legion_return_to_position_all(void)
 void formation_legion_return_home(formation *m)
 {
     if (fork_attack_blocks_legions()) { // fork: 11.6z b, the legions are the opponent's
+        fork_attack_send_home(m); // fork: 11.6z p8
         return;
     }
     map_routing_calculate_distances(m->x_home, m->y_home);
@@ -233,7 +240,7 @@ void formation_legion_return_home_all(void)
 {
     for (int i = 1; i < formation_count(); i++) {
         formation *m = formation_get(i);
-        if (m->in_use && m->is_legion && !m->is_at_fort && !m->in_distant_battle) {
+        if (m->in_use && fork_attack_listed(m) && !m->is_at_fort && !m->in_distant_battle) { // fork: 11.6z p8
             formation_legion_return_home(m);
         }
     }

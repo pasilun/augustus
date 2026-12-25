@@ -32,6 +32,7 @@ typedef struct {
     int soldiers; // at most 16: one group
     int trained;
     int morale;
+    int legion_id; // whose name and standard it has; 0: by its place in the list
 } fork_visit_group;
 
 /**

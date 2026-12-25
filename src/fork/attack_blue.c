@@ -3,19 +3,22 @@
 #include "assets/assets.h"
 #include "core/image.h"
 #include "core/image_group.h"
+#include "figure/formation.h"
 #include "fork/attack.h"
 #include "fork/features.h"
 
 #include <stdlib.h>
 #include <string.h>
 
-#define SETS 3
+#define SETS 7
 #define MAX_SPRITES 200
+#define FLAGS 27 // three kinds, each eight in the wind and one at rest
+#define SHIELDS 8 // legionaries in a column under fire
 #define SOLDIER_SPRITES 152 // walking 96, fighting or throwing 48, fallen 8
 #define SHEET_WIDTH 1024
 #define SHEET_ID (IMAGE_ATLAS_BIT_MASK - 1) // no extra asset has so high a number
 
-enum { JAVELIN, MOUNTED, ARCHER };
+enum { JAVELIN, MOUNTED, ARCHER, FLAG, SHIELD, FLAG_INFANTRY, FLAG_ARCHER };
 
 static struct {
     struct {
@@ -90,10 +93,14 @@ void fork_attack_blue_copy(const image_atlas_data *atlas)
     forget_sheet();
     if (atlas->type == ATLAS_MAIN) {
         copy_set(JAVELIN, image_group(GROUP_BUILDING_FORT_JAVELIN), SOLDIER_SPRITES, atlas);
+        copy_set(FLAG, image_group(GROUP_FIGURE_FORT_FLAGS), FLAGS, atlas);
+        copy_set(SHIELD, image_group(GROUP_BUILDING_FORT_LEGIONARY) + 144, SHIELDS, atlas);
         copy_set(MOUNTED, image_group(GROUP_FIGURE_FORT_MOUNTED), SOLDIER_SPRITES, atlas);
     } else if (atlas->type == ATLAS_EXTRA_ASSET) {
         int first = assets_get_image_id("Warriors", "auxarch_death_01"); // the fallen come first in the list
         copy_set(ARCHER, first, assets_get_image_id("Warriors", "auxarch_fm_nw_05") - first + 1, atlas);
+        copy_set(FLAG_INFANTRY, assets_get_image_id("UI", "auxinf_banner_0"), 9, atlas);
+        copy_set(FLAG_ARCHER, assets_get_image_id("UI", "auxarch_banner_0"), 9, atlas);
     }
 }
 
@@ -146,13 +153,10 @@ static int make_sheet(void)
     return !data.failed;
 }
 
-int fork_attack_blue_draw(const figure *f, int x, int y, color_t color, float scale)
+static int draw_blue(int image_id, int x, int y, color_t color, float scale)
 {
-    if (!fork_features.opponent || f->type != FIGURE_ENEMY_CAESAR_LEGIONARY || !fork_attack_get_kind(f->formation_id)) {
-        return 0;
-    }
     for (int set = 0; set < SETS; set++) {
-        int i = f->image_id - data.sets[set].first;
+        int i = image_id - data.sets[set].first;
         if (i >= 0 && i < data.sets[set].count && data.sets[set].pixels[i] && make_sheet()) {
             graphics_renderer()->load_unpacked_image(&data.sheet, data.sheet_pixels); // does nothing while it is there
             graphics_renderer()->draw_image(&data.sets[set].sprites[i], x, y, color, scale);
@@ -160,4 +164,15 @@ int fork_attack_blue_draw(const figure *f, int x, int y, color_t color, float sc
         }
     }
     return 0;
+}
+
+int fork_attack_blue_draw(const figure *f, int x, int y, color_t color, float scale)
+{
+    return fork_features.opponent && f->type == FIGURE_ENEMY_CAESAR_LEGIONARY && fork_attack_get_kind(f->formation_id) &&
+        draw_blue(f->image_id, x, y, color, scale);
+}
+
+int fork_attack_blue_flag(int formation_id, int image_id, int x, int y, float scale)
+{
+    return fork_features.opponent && !formation_get(formation_id)->is_legion && fork_attack_get_kind(formation_id) && draw_blue(image_id, x, y, COLOR_MASK_NONE, scale);
 }

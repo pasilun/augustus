@@ -4163,5 +4163,33 @@ archers, against 2 legionaries standing in line) are the same battle from both s
 - **Repaired after his first game** (battle 2: both legions broken, day 27 and 43, no result): a legion that has broken gets its nerve back on the way home and then counted as standing again. A group that has broken once is now out for good, for
   the end and for the other side's script, in the test bench too (`formation` and `break` give the same figures as before); a line `broken` in the log. Tried with `FORK_PLAYBATTLE_TRY=2`: one legion broken on day 32, the other on day 45, result on
   day 45. And blue groups stand still until their first order: without one, attackers go for the city by themselves. The same happens in a real visit (read in `update_enemy_formation`, not changed there).
-- **Known:** the list of legions and the arrows in the sidebar also show the city's empty ones. A chosen blue group is tinted red, as in play.
+- **Known:** the list of legions and the arrows in the sidebar also show the city's empty ones.
 - **Not checked:** a real window on Wayland (size, focus, sound, closing it), macOS, ASan, how it plays.
+
+### 11.6z p8 The invader has the controls of a legion (25 December)
+
+Who leads attackers (`fork_attack_blocks_legions()`: a visit to the opponent's city, battle 2) gets the legions' own windows for his groups. Controls only, no rule of battle. Code: `attack.c`, `attack_blue.c`; try: `controlcheck.c`.
+
+| At home | Abroad |
+| --- | --- |
+| Military sidebar (own setting): name, men, kind, morale, health, formations, go to, arrows, list of legions | The same, his groups only; name and standard of the legion they came from |
+| Right click on a man or standard, with formations, back to fort, recall all | The same; the food line is about the opponent's city |
+| Formations, mop up | The same places, facing and rules (p4); mop up hunts the city's soldiers until none is left |
+| Back to fort, and back to position while on the way | The group leaves over the edge where it came in and an order turns it back. Men in a fight follow when it is over (at home they stay). It is home when the visit ends, with its men and morale, not before |
+| Empire service | Absent in the sidebar; in the advisor the button does nothing |
+| Standard: shows the order, is clicked | Drawn and clicked, blue, but no figure of the city, so nothing of it is saved. On the way home it goes with the group |
+| Click on the ground, also paused; sounds | The same tile on open ground, whoever stands there. On blocked ground the whole group moves up to 4 tiles (at home single men step aside); a refused order warns (at home nothing happens) |
+| Click on the own fort: back home | No fort there |
+| Hotkey for the next legion, military advisor with all its buttons | The same. The advisor's totals below the list are the opponent's |
+| Highlight under the mouse (own setting), minimap colours | The same; the city's legions have the enemy's colour |
+| Javelins thrown in a double line | Thrown, but the throw isn't drawn |
+| Save and load | The game writes no save during a visit (11.6z c); formation and order are kept as long as the visit lasts |
+
+- **Hooks** (`// fork: 11.6z p8`): `formation.c` (the two functions that list legions), `formation_legion.c` (change layout, move, return home, return to position), `formation_enemy.c` (`fork_attack_leads_itself` before the order), `enemy.c` (mop up,
+  facing, a battle's count of who left), `soldier.c` (`figure_military_standard_images` split off), `draw.c`, `city/figure.c`, `minimap.c`, `sidebar/military.c`, `building/military.c`, `advisor/military.c` (`fork_attack_fights_as(m)` for `m->figure_type`),
+  `building_info.c` and `advisors.c` (input allowed in a visit for these windows), `window/city.c`.
+- **Found:** a man who stood on a beach passed for arrived in his first tick of the way home (the beach takes the tick, his direction is still "arrived"); repaired for groups called home. Groups that flee can still do it (upstream code, not changed).
+- **Tried** through the mouse and windows, `FORK_ATTACKCHECK_CONQUEST=controls` (his city: legionaries, horsemen, archers; his legions kept at home) and `FORK_PLAYBATTLE_TRY=3` (battle 2: legionaries, archers): all pass. In battle 2 a legion on the same tile
+  stands on the same 16 tiles. One group went home, the others stayed; 48 of 48 came back from the visit.
+- **As before:** `formation` and `break`; Valentia two years, setting off, byte-identical; conquest route 0 (45 lost, 2 defenders left, 4 months), raids `raidours,0,96` (7 loads) and `raidhis,0,1` (none).
+- **Not checked:** the hotkey and the advisor's buttons by a press (the advisor was looked at), sounds, the sidebar setting off, the morale of a legion called home once it is in its fort, horsemen in battle 2 (it has none), macOS, ASan.

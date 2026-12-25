@@ -13,6 +13,8 @@
 #include "core/log.h"
 #include "core/string.h"
 #include "figure/formation_legion.h"
+#include "fork/attack.h"
+#include "fork/attack_blue.h"
 #include "graphics/button.h"
 #include "graphics/generic_button.h"
 #include "graphics/image.h"
@@ -328,22 +330,22 @@ void window_building_draw_legion_info(building_info_context *c)
         COLOR_MASK_NONE, SCALE_NONE);
     // standard flag
     int flag_image_id = image_group(GROUP_FIGURE_FORT_FLAGS);
-    if (m->figure_type == FIGURE_FORT_JAVELIN) {
+    if (fork_attack_fights_as(m) == FIGURE_FORT_JAVELIN) {
         flag_image_id += 9;
-    } else if (m->figure_type == FIGURE_FORT_MOUNTED) {
+    } else if (fork_attack_fights_as(m) == FIGURE_FORT_MOUNTED) {
         flag_image_id += 18;
     }
     if (m->is_halted) {
         flag_image_id += 8;
     }
-    if (m->figure_type == FIGURE_FORT_INFANTRY) {
+    if (fork_attack_fights_as(m) == FIGURE_FORT_INFANTRY) {
         if (m->is_halted) {
             flag_image_id = assets_get_image_id("UI", "auxinf_banner_0");
         } else {
             flag_image_id = assets_get_image_id("UI", "auxinf_banner_01");
         }
     }
-    if (m->figure_type == FIGURE_FORT_ARCHER) {
+    if (fork_attack_fights_as(m) == FIGURE_FORT_ARCHER) {
         if (m->is_halted) {
             flag_image_id = assets_get_image_id("UI", "auxarch_banner_0");
         } else {
@@ -353,8 +355,10 @@ void window_building_draw_legion_info(building_info_context *c)
 
     const image *flag_image = image_get(flag_image_id);
     int flag_height = flag_image->height;
-    image_draw(flag_image_id, c->x_offset + 16 + (40 - flag_image->width - flag_image->x_offset) / 2,
-        c->y_offset + 16 + icon_height, COLOR_MASK_NONE, SCALE_NONE);
+    int flag_x = c->x_offset + 16 + (40 - flag_image->width - flag_image->x_offset) / 2;
+    if (!fork_attack_blue_flag(m->id, flag_image_id, flag_x, c->y_offset + 16 + icon_height, SCALE_NONE)) { // fork: 11.6z p8
+        image_draw(flag_image_id, flag_x, c->y_offset + 16 + icon_height, COLOR_MASK_NONE, SCALE_NONE);
+    }
     // standard pole and morale ball
     int morale_offset = m->morale / 5;
     if (morale_offset > 20) {
@@ -443,7 +447,7 @@ void window_building_draw_legion_info(building_info_context *c)
         if (city_view_orientation() == DIR_6_LEFT || city_view_orientation() == DIR_2_RIGHT) {
             index = 1;
         }
-        if (m->figure_type == FIGURE_FORT_LEGIONARY || m->figure_type == FIGURE_FORT_INFANTRY) {
+        if (fork_attack_fights_as(m) == FIGURE_FORT_LEGIONARY || fork_attack_fights_as(m) == FIGURE_FORT_INFANTRY) {
             offsets = OFFSETS_LEGIONARY[index];
         } else {
             offsets = OFFSETS_OTHER[index];
@@ -482,7 +486,7 @@ void window_building_draw_legion_info_foreground(building_info_context *c)
             if (data.focus_button_id - 1 == i) {
                 has_focus = 1;
             }
-        } else if (m->figure_type == FIGURE_FORT_LEGIONARY || m->figure_type == FIGURE_FORT_INFANTRY) {
+        } else if (fork_attack_fights_as(m) == FIGURE_FORT_LEGIONARY || fork_attack_fights_as(m) == FIGURE_FORT_INFANTRY) {
             if (i == 0 && m->layout == FORMATION_TORTOISE) {
                 has_focus = 1;
             } else if (i == 1 && m->layout == FORMATION_COLUMN) {
@@ -517,7 +521,7 @@ void window_building_draw_legion_info_foreground(building_info_context *c)
     switch (data.focus_button_id) {
         // single line or testudo
         case 1:
-            if (m->figure_type == FIGURE_FORT_LEGIONARY || m->figure_type == FIGURE_FORT_INFANTRY) {
+            if (fork_attack_fights_as(m) == FIGURE_FORT_LEGIONARY || fork_attack_fights_as(m) == FIGURE_FORT_INFANTRY) {
                 title_id = 12;
                 text_id = m->has_military_training ? 18 : 17;
             } else {
@@ -526,7 +530,7 @@ void window_building_draw_legion_info_foreground(building_info_context *c)
             }
             break;
         case 2:
-            if (m->figure_type == FIGURE_FORT_LEGIONARY || m->figure_type == FIGURE_FORT_INFANTRY) {
+            if (fork_attack_fights_as(m) == FIGURE_FORT_LEGIONARY || fork_attack_fights_as(m) == FIGURE_FORT_INFANTRY) {
                 title_id = 13;
                 text_id = m->has_military_training ? 19 : 17;
             } else {
@@ -608,7 +612,7 @@ int window_building_handle_mouse_legion_info(const mouse *m, building_info_conte
 {
     data.context_for_callback = c;
     int handled = generic_buttons_handle_mouse(m, c->x_offset, c->y_offset, layout_buttons, 5, &data.focus_button_id);
-    int figure_type = formation_get(c->formation_id)->figure_type;
+    int figure_type = fork_attack_fights_as(formation_get(c->formation_id));
     if (figure_type == FIGURE_FORT_LEGIONARY || figure_type == FIGURE_FORT_INFANTRY) {
         if (data.focus_button_id == 1 || (data.focus_button_id == 2 && c->formation_types == 3)) {
             data.focus_button_id = 0;
@@ -706,7 +710,7 @@ static void button_layout(const generic_button *button)
     }
     // store layout in case of mop up
     int new_layout = m->layout;
-    if (m->figure_type == FIGURE_FORT_LEGIONARY || m->figure_type == FIGURE_FORT_INFANTRY) {
+    if (fork_attack_fights_as(m) == FIGURE_FORT_LEGIONARY || fork_attack_fights_as(m) == FIGURE_FORT_INFANTRY) {
         switch (index) {
             case 0: new_layout = FORMATION_TORTOISE; break;
             case 1: new_layout = FORMATION_COLUMN; break;

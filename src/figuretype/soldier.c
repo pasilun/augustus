@@ -62,32 +62,36 @@ void figure_military_standard_action(figure *f)
     f->cross_country_x = 15 * f->x + 7;
     f->cross_country_y = 15 * f->y + 7;
     map_figure_add(f);
+    figure_military_standard_images(f, m, m->figure_type);
+}
 
+void figure_military_standard_images(figure *f, const formation *m, figure_type type) // fork: 11.6z p8, also for attackers
+{
     int pole_offset = 20 - m->morale / 5;
     if (pole_offset < 0) {
         pole_offset = 0;
     }
     f->image_id = image_group(GROUP_FIGURE_FORT_STANDARD_POLE) + pole_offset;
 
-    if (m->figure_type == FIGURE_FORT_LEGIONARY) {
+    if (type == FIGURE_FORT_LEGIONARY) {
         if (m->is_halted) {
             f->cart_image_id = image_group(GROUP_FIGURE_FORT_FLAGS) + 8;
         } else {
             f->cart_image_id = image_group(GROUP_FIGURE_FORT_FLAGS) + f->image_offset / 2;
         }
-    } else if (m->figure_type == FIGURE_FORT_MOUNTED) {
+    } else if (type == FIGURE_FORT_MOUNTED) {
         if (m->is_halted) {
             f->cart_image_id = image_group(GROUP_FIGURE_FORT_FLAGS) + 26;
         } else {
             f->cart_image_id = image_group(GROUP_FIGURE_FORT_FLAGS) + 18 + f->image_offset / 2;
         }
-    } else if (m->figure_type == FIGURE_FORT_JAVELIN) {
+    } else if (type == FIGURE_FORT_JAVELIN) {
         if (m->is_halted) {
             f->cart_image_id = image_group(GROUP_FIGURE_FORT_FLAGS) + 17;
         } else {
             f->cart_image_id = image_group(GROUP_FIGURE_FORT_FLAGS) + 9 + f->image_offset / 2;
         }
-    } else if (m->figure_type == FIGURE_FORT_INFANTRY) {
+    } else if (type == FIGURE_FORT_INFANTRY) {
         if (m->is_halted) {
             f->cart_image_id = assets_get_image_id("UI", "auxinf_banner_0");
         } else {

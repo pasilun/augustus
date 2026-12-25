@@ -31,6 +31,7 @@
 #include "graphics/window.h"
 #include "platform/file_manager.h"
 #include "scenario/invasion.h"
+#include "widget/sidebar/military.h"
 #include "window/city.h"
 
 #include <stdio.h>
@@ -64,6 +65,7 @@ static struct {
     struct {
         int formation_id;
         int fled;
+        int morale; // of a group the player called home, as it left
     } groups[MAX_GROUPS];
 } data;
 
@@ -261,6 +263,10 @@ void fork_visit_send_groups(const fork_visit_group *groups, int count, int *ids)
         }
         formation *m = formation_get(id);
         m->has_military_training = groups[i].trained;
+        int legion = groups[i].legion_id ? groups[i].legion_id : i + 1;
+        m->legion_flag_id = widget_sidebar_military_get_standard_image(legion);
+        m->legion_name_group = widget_sidebar_military_get_legion_name_group(legion);
+        m->legion_name_id = widget_sidebar_military_get_legion_name_id(legion);
         formation_change_morale(m, groups[i].morale - m->morale);
         for (unsigned int n = 1; n < figure_count(); n++) { // one group after the other, as in the game's attacks
             figure *f = figure_get(n);
@@ -413,6 +419,9 @@ void fork_visit_on_fled(const figure *f)
     if (data.active && f->type == FIGURE_ENEMY_CAESAR_LEGIONARY && fork_attack_get_kind(f->formation_id) &&
         group_of(f) >= 0) {
         data.groups[group_of(f)].fled++;
+        if (fork_attack_leaves(formation_get(f->formation_id))) {
+            data.groups[group_of(f)].morale = formation_get(f->formation_id)->morale;
+        }
     }
 }
 
@@ -424,7 +433,7 @@ static int count_survivors(fork_visit_group *groups)
         fled += data.groups[i].fled;
         // the number of a group that is gone may have been given to another
         groups[i].morale = fork_attack_get_kind(data.groups[i].formation_id) ?
-            formation_get(data.groups[i].formation_id)->morale : 10;
+            formation_get(data.groups[i].formation_id)->morale : data.groups[i].morale ? data.groups[i].morale : 10;
     }
     for (unsigned int i = 1; i < figure_count(); i++) {
         const figure *f = figure_get(i);

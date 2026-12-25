@@ -17,4 +17,7 @@ void fork_attack_blue_copy(const image_atlas_data *atlas);
 /** @return 1 if the figure was drawn in blue, 0 if it is to be drawn as always */
 int fork_attack_blue_draw(const figure *f, int x, int y, color_t color, float scale);
 
+/** The flag (cart image) of a standard. @return 0 if it is a legion's, and to be drawn as always */
+int fork_attack_blue_flag(int formation_id, int image_id, int x, int y, float scale);
+
 #endif // FORK_ATTACK_BLUE_H

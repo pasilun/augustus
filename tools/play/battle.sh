@@ -11,7 +11,7 @@ fail() { echo "battle.sh: $*" >&2; exit 1; }
 list() {
     cat <<'T'
 Every group has 16 men. As red you have the game's own controls for legions: move, formations, back to the fort. As blue you have
-what an attacker has: select a group and send it to a place, no formations.
+the same: "back to fort" sends a group off over the edge of the map, where it is out of the battle. Blue flags stand where they are sent.
   1  Defend            you are red, defender: 2 legionaries. He comes with 1 legionaries, 1 archers: shoots first, then walks in
   2  Attack            you are blue, attacker: 1 legionaries, 1 archers. He stands with 2 legionaries in a line
   3  Break his line    you are red, but go to him: 1 legionaries, 1 archers. He stands with 2 legionaries in a line

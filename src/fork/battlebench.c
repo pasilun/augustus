@@ -76,6 +76,7 @@ typedef struct {
     int stage;
     int target;
     int gone_home;
+    int over_the_edge; // men who left the field; only a battle to play counts them
     int out; // it has broken once: out of the battle, though its morale rises again on the way home
     int orders, refused;
     int from_x, from_y, walked; // the trace: did it go where it was told?
@@ -128,7 +129,7 @@ static int broken(const unit *w)
 
 static int stands(const unit *w)
 {
-    return !w->gone_home && !w->out && !broken(w) && alive(w) > 0;
+    return !w->gone_home && !w->out && !broken(w) && alive(w) > 0 && !fork_attack_leaves(formation_get(w->id));
 }
 
 static void mark_broken(void)
@@ -1309,8 +1310,19 @@ void fork_battlebench_lead_enemy(int battle, int tick)
 
 int fork_battlebench_men(int side, int standing)
 {
+    int gone = 0;
+    for (int i = 0; !standing && i < field.count[side]; i++) {
+        gone += field.units[side][i].over_the_edge;
+    }
     mark_broken();
-    return left(side, standing);
+    return left(side, standing) + gone;
+}
+
+void fork_battlebench_on_fled(const figure *f)
+{
+    for (int i = 0; f->type == FIGURE_ENEMY_CAESAR_LEGIONARY && i < field.count[1]; i++) {
+        field.units[1][i].over_the_edge += field.units[1][i].id == (int) f->formation_id;
+    }
 }
 
 int fork_battlebench_group(int side, int index, fork_battlebench_group_info *info)

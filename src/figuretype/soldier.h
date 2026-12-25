@@ -2,8 +2,12 @@
 #define FIGURETYPE_SOLDIER_H
 
 #include "figure/figure.h"
+#include "figure/formation.h"
 
 void figure_military_standard_action(figure *f);
+
+/** fork: the pole and the flag of a standard */
+void figure_military_standard_images(figure *f, const formation *m, figure_type type);
 
 void figure_soldier_action(figure *f);
 

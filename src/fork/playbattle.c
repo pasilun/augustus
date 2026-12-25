@@ -40,7 +40,7 @@
  *   FORK_PLAYBATTLE_SAVE    the save with the field, in the game's folder
  *   FORK_PLAYBATTLE_LOG     a file for what he orders, one JSON object a line
  *   FORK_PLAYBATTLE_NUMBER  who stands at which end
- *   FORK_PLAYBATTLE_TRY=1   tries it without a player: clicks, pictures, and then quits
+ *   FORK_PLAYBATTLE_TRY=1 (2: the archers alone, 3: every control, controlcheck.c)   tries it without a player: clicks, pictures, and then quits
  */
 
 #define LOOK 13 // ticks between two looks of the enemy's captain, as in the tests
@@ -352,10 +352,10 @@ static void try_it(void)
     } else if (frame == 40) {
         city_view_go_to_grid_offset(fork_battlebench_tile(me ? 21 : 6, 0));
         int layout = m->layout;
-        for (int by = 340; by < 440 && !me && m->layout == layout; by += 10) { // the button is where the game drew it
+        for (int by = 340; by < 440 && m->layout == layout; by += 10) { // the button is where the game drew it
             press_formation_button(90, by);
         }
-        say(me ? "no formation buttons" : "a formation button changes the formation", me || m->layout != layout);
+        say("a formation button changes the formation", m->layout != layout);
         window_city_military_show(g.id);
         picture("2-selected");
         free_ground = fork_battlebench_tile(u, 2);
@@ -458,7 +458,18 @@ void fork_playbattle_on_frame(void)
         }
     }
     const char *way = getenv("FORK_PLAYBATTLE_TRY");
-    if (way && *way == '2') {
+    if (way && *way == '3' && frame > 8) { // the controls, once
+        int ids[10], count = 0;
+        while (fork_battlebench_group(1, count, &g)) {
+            ids[count++] = g.id;
+        }
+        fork_battlebench_group(0, 0, &g);
+        game_state_toggle_paused();
+        fork_controlcheck_field(ids, count, fork_battlebench_tile(20, 2), g.id);
+        printf("{\"men_with_those_who_left\":%d}\n", fork_battlebench_men(1, 0));
+        exit(0);
+    } else if (way && *way == '3') {
+    } else if (way && *way == '2') {
         try_archers_alone();
     } else if (way) {
         try_it();

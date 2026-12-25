@@ -1337,6 +1337,17 @@ static void press(int x, int y)
     window_draw(0);
 }
 
+void fork_attackcheck_press(int x, int y)
+{
+    press(x, y);
+}
+
+int fork_attackcheck_check(const char *what, int ok, int value)
+{
+    check(what, ok, value);
+    return ok;
+}
+
 static void press_ok(void) // in the game's yes/no window
 {
     press((screen_width() - 640) / 2 + 80 + 192 + 20, (screen_height() - 480) / 2 + 90 + 100 + 13);
@@ -3696,6 +3707,8 @@ static void check_conquest(const char *his_save, const char *mode)
         conquest_ours(route, defenders);
     } else if (!strncmp(mode, "his,", 4) && strlen(mode) == 8) {
         conquest_his(his_save, mode + 4);
+    } else if (!strcmp(mode, "controls")) {
+        fork_controlcheck_visit(his_save);
     } else if (!strcmp(mode, "raidhand")) {
         raid_by_hand(his_save);
     } else if (sscanf(mode, "raidours,%d,%d", &route, &defenders) == 2) { // <route>,<his men at home>

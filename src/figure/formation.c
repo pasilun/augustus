@@ -426,7 +426,7 @@ int formation_get_num_legions(void)
     formation *m;
     array_foreach(formations, m)
     {
-        if (m->in_use && m->is_legion) {
+        if (m->in_use && fork_attack_listed(m)) { // fork: 11.6z p8
             total++;
         }
     }
@@ -451,7 +451,7 @@ int formation_for_legion(int legion_index)
     formation *m;
     array_foreach(formations, m)
     {
-        if (m->in_use && m->is_legion) {
+        if (m->in_use && fork_attack_listed(m)) { // fork: 11.6z p8
             if (index++ == legion_index) {
                 return m->id;
             }

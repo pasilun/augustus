@@ -41,9 +41,6 @@ int fork_attack_may_select(int formation_id);
 /** @return the group of attackers on the tile, or 0 */
 int fork_attack_group_at(int grid_offset);
 
-/** @return the group to highlight: the selected one, else the one on the tile, else 0 */
-int fork_attack_highlighted(int grid_offset);
-
 /**
  * A click on the map with a group selected. A refused order shows a warning and keeps the group selected.
  * @return 0 if the player doesn't command attackers, so that the click is for a legion
@@ -123,5 +120,43 @@ void fork_attack_forget(int formation_id);
  * In a group that holds its place he strikes from where he is, and legionaries in a double line throw javelins (p4)
  */
 void fork_attack_strike_neighbours(figure *f, const formation *m);
+
+/*
+ * The player leads his groups abroad with what he has for legions at home (11.6z p8): the same sidebar, right-click window, advisor,
+ * hotkey and formations. All of it only while fork_attack_blocks_legions().
+ */
+
+/** @return 1 if the player leads this group of attackers: it takes the orders of the legions' windows */
+int fork_attack_commanded(const formation *m);
+
+int fork_attack_commanded_man(const figure *f);
+
+/** @return the player's group on this tile, 0 if there is none or he leads his legions */
+int fork_attack_group_to_show(int grid_offset);
+
+/** The player's own order: on open ground it is that tile, as a legion's, whoever stands around it */
+int fork_attack_order_by_hand(formation *m, int x, int y);
+
+/** @return 1 if it belongs in the player's lists: the legions, or his groups abroad */
+int fork_attack_listed(const formation *m);
+
+/** @return how many formations its kind of soldier has: 3 to 5, as in building_info.c */
+int fork_attack_formations_of(const formation *m);
+
+/** "Back to fort": it leaves over the edge where it came in; the visit counts who gets there. An order turns it back until then */
+void fork_attack_send_home(formation *m);
+int fork_attack_leaves(const formation *m);
+int fork_attack_can_turn_back(const formation *m);
+
+int fork_attack_mops_up(const formation *m);
+
+/** Mopping up or on the way home: @return 1 if neither the order nor the enemy AI leads it now */
+int fork_attack_leads_itself(formation *m);
+
+/** The index-th standard on this tile, only to be drawn or clicked: it isn't among the city's figures. 0 for none */
+const figure *fork_attack_standard(int grid_offset, int index);
+
+/** A man who stands in his place looks where the group does */
+int fork_attack_standing_direction(const figure *f, const formation *m, int dir);
 
 #endif // FORK_ATTACK_H

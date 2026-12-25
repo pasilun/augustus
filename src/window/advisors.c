@@ -244,7 +244,7 @@ static void handle_input(const mouse *m, const hotkeys *h)
     if (button_id) {
         focus_button_id = 0;
     }
-    if (!fork_visit_active() && // fork: 11.6z g, only looking in the opponent's city
+    if ((!fork_visit_active() || current_advisor == ADVISOR_MILITARY) && // fork: 11.6z g, only looking in the opponent's city
         current_advisor_window->handle_mouse && current_advisor_window->handle_mouse(m_dialog)) {
         return;
     }

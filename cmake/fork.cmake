@@ -10,6 +10,7 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/attack.c
     ${PROJECT_SOURCE_DIR}/src/fork/attack_blue.c
     ${PROJECT_SOURCE_DIR}/src/fork/attackcheck.c
+    ${PROJECT_SOURCE_DIR}/src/fork/controlcheck.c
     ${PROJECT_SOURCE_DIR}/src/fork/battlebench.c
     ${PROJECT_SOURCE_DIR}/src/fork/playbattle.c
     ${PROJECT_SOURCE_DIR}/src/fork/defence.c

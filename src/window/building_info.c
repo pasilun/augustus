@@ -17,6 +17,7 @@
 #include "figure/figure.h"
 #include "figure/formation_legion.h"
 #include "figure/roamer_preview.h"
+#include "fork/attack.h"
 #include "fork/visit.h"
 #include "figure/phrase.h"
 #include "game/state.h"
@@ -530,6 +531,11 @@ static void init(int grid_offset)
             }
             break;
         }
+    }
+    if (fork_attack_group_to_show(grid_offset)) { // fork: 11.6z p8, his own group in the opponent's city
+        context.type = BUILDING_INFO_LEGION;
+        context.formation_id = fork_attack_group_to_show(grid_offset);
+        context.formation_types = fork_attack_formations_of(formation_get(context.formation_id));
     }
     // dialog size
     context.width_blocks = 29;
@@ -1096,7 +1102,7 @@ static int handle_specific_building_info_mouse(const mouse *m)
 static void handle_input(const mouse *m, const hotkeys *h)
 {
     int handled = 0;
-    if (fork_visit_active()) { // fork: 11.6z g, only looking in the opponent's city
+    if (fork_visit_active() && !(context.type == BUILDING_INFO_LEGION && fork_attack_commanded(formation_get(context.formation_id)))) { // fork: 11.6z g, p8, only looking in the opponent's city
         if (!image_buttons_handle_mouse(m, 0, 0, image_buttons_help_advisor_close, context.advisor_button ? 3 : 2,
             &focus_image_button_id) && input_go_back_requested(m, h)) {
             game_state_set_overlay(original_overlay);

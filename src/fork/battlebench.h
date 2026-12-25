@@ -1,6 +1,8 @@
 #ifndef FORK_BATTLEBENCH_H
 #define FORK_BATTLEBENCH_H
 
+#include "figure/figure.h"
+
 /*
  * A battle on open ground between the city's legions and attackers, for tools/agent/battles.py (11.6z p1).
  * Test code: runs only from attackcheck.c with FORK_ATTACKCHECK_FIELD set. Prints one line and returns.
@@ -35,7 +37,11 @@ int fork_battlebench_line_up(int battle, int number);
 /** The enemy's script gives its orders, and the city is kept quiet; every 13 ticks */
 void fork_battlebench_lead_enemy(int battle, int tick);
 
+/** Men in groups that stand, or all who are alive, also those who have left the field */
 int fork_battlebench_men(int side, int standing);
+
+/** One of the attackers has left over the edge of the map */
+void fork_battlebench_on_fled(const figure *f);
 
 /** @return 0 if the side (0 the legions, 1 the attackers) has no such group */
 int fork_battlebench_group(int side, int index, fork_battlebench_group_info *info);

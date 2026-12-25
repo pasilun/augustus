@@ -263,6 +263,7 @@ void fork_expedition_group(int index, fork_visit_group *group)
         group->soldiers = fork_expedition.legions[index].men;
         group->trained = m->has_military_training;
         group->morale = m->morale;
+        group->legion_id = m->legion_id;
     }
 }
 

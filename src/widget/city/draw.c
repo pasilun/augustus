@@ -824,6 +824,12 @@ static void draw_figures(int x, int y, int grid_offset)
         }
         figure_id = f->next_figure_id_on_same_tile;
     }
+    const figure *standard; // fork: 11.6z p8, of the player's groups in the opponent's city
+    for (int i = 0; (standard = fork_attack_standard(grid_offset, i)) != 0; i++) {
+        if (!draw_context.overlay->show_figure || draw_context.overlay->show_figure((figure *) standard)) {
+            city_draw_figure(standard, x, y, draw_context.scale, 0);
+        }
+    }
 }
 
 static void draw_fumigation(building *b, int x, int y, color_t color_mask)
@@ -1327,13 +1333,11 @@ static void draw_connectable_construction_ghost(int x, int y, int grid_offset)
 
 static int get_highlighted_formation_id(const map_tile *tile)
 {
-    if (fork_attack_player_commands()) { // fork: 11.6z b
-        return fork_attack_highlighted(tile->grid_offset);
-    }
     if (!config_get(CONFIG_UI_HIGHLIGHT_LEGIONS)) {
         return 0;
     }
-    int highlighted_formation_id = formation_legion_or_herd_at_grid_offset(tile->grid_offset);
+    int highlighted_formation_id = fork_attack_player_commands() ? fork_attack_group_at(tile->grid_offset) : // fork: 11.6z b, p8
+        formation_legion_or_herd_at_grid_offset(tile->grid_offset);
     if (highlighted_formation_id <= 0) {
         return 0;
     }

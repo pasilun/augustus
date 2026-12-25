@@ -282,14 +282,11 @@ static void position_minimap(int x_offset, int y_offset, int width, int height)
 static int has_figure_color(figure *f)
 {
     int type = f->type;
-    if (figure_is_legion(f)) {
+    if (figure_is_legion(f) ? !fork_attack_blocks_legions() : fork_attack_commanded_man(f)) { // fork: 11.6z p8
         return formation_get_selected() == f->formation_id ?
             FIGURE_COLOR_SELECTED_SOLDIER : FIGURE_COLOR_SOLDIER;
     }
-    if (figure_is_enemy(f)) {
-        if (fork_attack_player_commands() && formation_get_selected() == f->formation_id) { // fork: 11.6z b
-            return FIGURE_COLOR_SELECTED_SOLDIER;
-        }
+    if (figure_is_enemy(f) || figure_is_legion(f)) {
         return FIGURE_COLOR_ENEMY;
     }
     if (f->type == FIGURE_INDIGENOUS_NATIVE &&

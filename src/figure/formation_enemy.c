@@ -680,7 +680,7 @@ static void update_enemy_formation(formation *m, int *roman_distance)
             formation_set_home(m, f->x, f->y);
         }
     }
-    if (follow_order(m)) {
+    if (fork_attack_leads_itself(m) || follow_order(m)) { // fork: 11.6z p8
         return;
     }
     if (!army->formation_id) {

@@ -21,6 +21,17 @@ void fork_attackcheck_picture(int grid_offset);
 /** A click where the tile is on the screen, through the city's own input functions; moves the camera. @return 0 if it isn't there */
 int fork_attackcheck_click(int grid_offset, int right);
 
+/** A press and release of the real mouse on whatever window is open */
+void fork_attackcheck_press(int x, int y);
+
+/** Prints the check, counts it if it failed. @return ok */
+int fork_attackcheck_check(const char *what, int ok, int value);
+
+/** controlcheck.c: every control of the player's groups abroad (11.6z p8). In his city, with FORK_ATTACKCHECK_CONQUEST=controls */
+void fork_controlcheck_visit(const char *his_save);
+/** On the field of a battle to play, with FORK_PLAYBATTLE_TRY=3. The groups are to stand in formation at the tile; a legion then takes their place */
+void fork_controlcheck_field(const int *ids, int count, int tile, int legion);
+
 /** All legions at home with 16 trained men each */
 void fork_attackcheck_fill_forts(void);
 
