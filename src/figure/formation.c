@@ -230,6 +230,9 @@ void formation_set_selected(int formation_id)
 
 void formation_toggle_empire_service(int formation_id)
 {
+    if (fork_attack_player_commands()) { // fork: 11.6z b, the legions are the opponent's
+        return;
+    }
     array_item(formations, formation_id)->empire_service ^= 1;
 }
 

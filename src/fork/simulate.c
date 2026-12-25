@@ -185,6 +185,13 @@ void fork_background_setup(void)
     time_set_millis(background_clock);
 }
 
+void fork_background_tick(void)
+{
+    background_clock += 10;
+    time_set_millis(background_clock);
+    game_tick_run();
+}
+
 void fork_background_run_month(void (*pump_window_events)(void))
 {
     int target = game_time_total_months() + 1;

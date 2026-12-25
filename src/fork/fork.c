@@ -59,6 +59,7 @@ void fork_on_frame(void)
         fork_ai_poll();
     }
     fork_screencheck_on_frame();
+    fork_attackcheck_on_frame();
     fork_framelog_on_frame();
 }
 

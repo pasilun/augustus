@@ -12,4 +12,7 @@
 
 void fork_screencheck_on_frame(void);
 
+/** FORK_ATTACKCHECK=<save>: clicks a group of attackers and sends it, takes a picture and quits (11.6z b) */
+void fork_attackcheck_on_frame(void);
+
 #endif // FORK_SCREENCHECK_H

@@ -7,6 +7,7 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/playlog_line.c
     ${PROJECT_SOURCE_DIR}/src/fork/screencheck.c
     ${PROJECT_SOURCE_DIR}/src/fork/attack.c
+    ${PROJECT_SOURCE_DIR}/src/fork/attackcheck.c
     ${PROJECT_SOURCE_DIR}/src/fork/simulate.c
     ${PROJECT_SOURCE_DIR}/src/fork/holding_sim.c
     ${PROJECT_SOURCE_DIR}/src/fork/house_log.c

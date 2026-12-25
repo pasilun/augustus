@@ -1,5 +1,6 @@
 #include "minimap.h"
 
+#include "fork/attack.h"
 #include "assets/assets.h"
 #include "building/building.h"
 #include "building/industry.h"
@@ -286,6 +287,9 @@ static int has_figure_color(figure *f)
             FIGURE_COLOR_SELECTED_SOLDIER : FIGURE_COLOR_SOLDIER;
     }
     if (figure_is_enemy(f)) {
+        if (fork_attack_player_commands() && formation_get_selected() == f->formation_id) { // fork: 11.6z b
+            return FIGURE_COLOR_SELECTED_SOLDIER;
+        }
         return FIGURE_COLOR_ENEMY;
     }
     if (f->type == FIGURE_INDIGENOUS_NATIVE &&

@@ -1,5 +1,6 @@
 #include "formation_legion.h"
 
+#include "fork/attack.h"
 #include "city/figures.h"
 #include "city/games.h"
 #include "city/military.h"
@@ -92,6 +93,9 @@ void formation_legion_update_recruit_status(building *fort)
 
 void formation_legion_change_layout(formation *m, int new_layout)
 {
+    if (fork_attack_player_commands()) { // fork: 11.6z b, the legions are the opponent's
+        return;
+    }
     if (new_layout == FORMATION_MOP_UP && m->layout != FORMATION_MOP_UP) {
         m->prev.layout = m->layout;
     }
@@ -118,6 +122,9 @@ static int prepare_to_move(formation *m)
 
 void formation_legion_move_to(formation *m, const map_tile *tile)
 {
+    if (fork_attack_player_commands()) { // fork: 11.6z b, the legions are the opponent's
+        return;
+    }
     map_routing_calculate_distances(m->x_home, m->y_home);
     if (map_routing_distance(tile->grid_offset) <= 0) {
         return; // unable to route there
@@ -194,6 +201,9 @@ void formation_legion_return_to_position_all(void)
 
 void formation_legion_return_home(formation *m)
 {
+    if (fork_attack_player_commands()) { // fork: 11.6z b, the legions are the opponent's
+        return;
+    }
     map_routing_calculate_distances(m->x_home, m->y_home);
     if (map_routing_distance(map_grid_offset(m->x, m->y)) <= 0) {
         return; // unable to route home

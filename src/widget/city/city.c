@@ -1,5 +1,6 @@
 #include "city.h"
 
+#include "fork/attack.h"
 #include "building/construction.h"
 #include "building/properties.h"
 #include "building/rotation.h"
@@ -318,7 +319,8 @@ static int handle_right_click_allow_building_info(const map_tile *tile)
 static int handle_legion_click(const map_tile *tile)
 {
     if (tile->grid_offset) {
-        int formation_id = formation_legion_at_grid_offset(tile->grid_offset);
+        int formation_id = fork_attack_player_commands() ? fork_attack_group_at(tile->grid_offset) : // fork: 11.6z b
+            formation_legion_at_grid_offset(tile->grid_offset);
         if (formation_id > 0 && !formation_get(formation_id)->in_distant_battle) {
             window_city_military_show(formation_id);
             return 1;
@@ -693,6 +695,9 @@ void widget_city_handle_input(const mouse *m, const hotkeys *h)
 static void military_map_click(int legion_formation_id, const map_tile *tile)
 {
     if (!tile->grid_offset) {
+        return;
+    }
+    if (fork_attack_map_click(legion_formation_id, tile->x, tile->y)) { // fork: 11.6z b
         return;
     }
     formation *m = formation_get(legion_formation_id);

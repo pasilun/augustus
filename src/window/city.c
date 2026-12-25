@@ -1,5 +1,6 @@
 #include "city.h"
 
+#include "fork/attack.h"
 #include "building/clone.h"
 #include "building/construction.h"
 #include "building/data_transfer.h"
@@ -96,9 +97,14 @@ static void draw_background(void)
     widget_top_menu_draw(1);
 }
 
+static int has_military_sidebar(void)
+{
+    return config_get(CONFIG_UI_SHOW_MILITARY_SIDEBAR) && !fork_attack_player_commands(); // fork: it is made for legions
+}
+
 static void draw_background_military(void)
 {
-    if (config_get(CONFIG_UI_SHOW_MILITARY_SIDEBAR)) {
+    if (has_military_sidebar()) {
         widget_sidebar_military_draw_background();
     } else {
         widget_sidebar_city_draw_background();
@@ -315,7 +321,7 @@ static void draw_foreground_military(void)
 {
     widget_top_menu_draw(0);
     window_city_draw();
-    if (config_get(CONFIG_UI_SHOW_MILITARY_SIDEBAR)) {
+    if (has_military_sidebar()) {
         widget_sidebar_military_draw_foreground();
     } else {
         widget_sidebar_city_draw_foreground();
@@ -921,7 +927,7 @@ static void handle_input_military(const mouse *m, const hotkeys *h)
     if (widget_top_menu_handle_input(m, h)) {
         return;
     }
-    if (config_get(CONFIG_UI_SHOW_MILITARY_SIDEBAR) && widget_sidebar_military_handle_input(m)) {
+    if (has_military_sidebar() && widget_sidebar_military_handle_input(m)) {
         return;
     }
     widget_city_handle_input_military(m, h, formation_get_selected());
@@ -931,7 +937,7 @@ static void get_tooltip(tooltip_context *c)
 {
     int text_id = widget_top_menu_get_tooltip_text(c);
     if (!text_id) {
-        if (config_get(CONFIG_UI_SHOW_MILITARY_SIDEBAR) && formation_get_selected()) {
+        if (has_military_sidebar() && formation_get_selected()) {
             text_id = widget_sidebar_military_get_tooltip_text(c);
         } else {
             text_id = widget_sidebar_city_get_tooltip_text(c);
@@ -947,7 +953,7 @@ static void get_tooltip(tooltip_context *c)
 
 int window_city_military_is_cursor_in_menu(void)
 {
-    if (!config_get(CONFIG_UI_SHOW_MILITARY_SIDEBAR) || !window_is(WINDOW_CITY_MILITARY)) {
+    if (!has_military_sidebar() || !window_is(WINDOW_CITY_MILITARY)) {
         return 0;
     }
     const mouse *m = mouse_get();
@@ -960,7 +966,7 @@ int window_city_military_is_cursor_in_menu(void)
 
 void window_city_draw_all(void)
 {
-    if (formation_get_selected() && config_get(CONFIG_UI_SHOW_MILITARY_SIDEBAR)) {
+    if (formation_get_selected() && has_military_sidebar()) {
         draw_background_military();
         draw_foreground_military();
     } else {
@@ -971,7 +977,7 @@ void window_city_draw_all(void)
 
 void window_city_draw_panels(void)
 {
-    if (formation_get_selected() && config_get(CONFIG_UI_SHOW_MILITARY_SIDEBAR)) {
+    if (formation_get_selected() && has_military_sidebar()) {
         draw_background_military();
     } else {
         draw_background();
@@ -988,7 +994,7 @@ void window_city_show(void)
     show_roamers_for_overlay(game_state_overlay());
     if (formation_get_selected()) {
         formation_set_selected(0);
-        if (config_get(CONFIG_UI_SHOW_MILITARY_SIDEBAR) && widget_sidebar_military_exit()) {
+        if (has_military_sidebar() && widget_sidebar_military_exit()) {
             return;
         }
     }
@@ -1004,12 +1010,16 @@ void window_city_show(void)
 
 void window_city_military_show(int legion_formation_id)
 {
+    if (!fork_attack_may_select(legion_formation_id)) { // fork: 11.6z b, the legions are the opponent's
+        window_city_show();
+        return;
+    }
     if (building_construction_type()) {
         building_construction_cancel();
         building_construction_clear_type();
     }
     formation_set_selected(legion_formation_id);
-    if (config_get(CONFIG_UI_SHOW_MILITARY_SIDEBAR) && widget_sidebar_military_enter(legion_formation_id)) {
+    if (has_military_sidebar() && widget_sidebar_military_enter(legion_formation_id)) {
         return;
     }
     window_type window = {

@@ -1,10 +1,15 @@
 #include "fork/attack.h"
 
+#include "city/warning.h"
 #include "core/calc.h"
+#include "core/config.h"
 #include "figure/formation.h"
 #include "figure/formation_enemy.h"
+#include "map/figure.h"
 #include "map/grid.h"
 #include "map/routing.h"
+#include "sound/speech.h"
+#include "window/city.h"
 
 #include <string.h>
 
@@ -16,6 +21,8 @@ static struct {
     int x;
     int y;
 } orders[MAX_ORDERS];
+
+static int player_commands;
 
 int fork_attack_order(int formation_id, int x, int y)
 {
@@ -59,4 +66,63 @@ void fork_attack_clear_order(int formation_id)
 void fork_attack_clear_all(void)
 {
     memset(orders, 0, sizeof(orders));
+    player_commands = 0;
+}
+
+void fork_attack_set_player_commands(int on)
+{
+    player_commands = on;
+}
+
+int fork_attack_player_commands(void)
+{
+    return player_commands;
+}
+
+static int is_group(int formation_id)
+{
+    if (formation_id <= 0 || formation_id >= formation_count()) {
+        return 0;
+    }
+    const formation *m = formation_get(formation_id);
+    return m->in_use && !m->is_legion && !m->is_herd && m->num_figures > 0 &&
+        m->figure_type == FIGURE_ENEMY_CAESAR_LEGIONARY;
+}
+
+int fork_attack_may_select(int formation_id)
+{
+    return !player_commands || is_group(formation_id);
+}
+
+static int attacker(figure *f)
+{
+    return f->type == FIGURE_ENEMY_CAESAR_LEGIONARY && !figure_is_dead(f) && is_group(f->formation_id) ?
+        f->formation_id : 0;
+}
+
+int fork_attack_group_at(int grid_offset)
+{
+    return grid_offset ? map_figure_foreach_until(grid_offset, attacker) : 0;
+}
+
+int fork_attack_highlighted(int grid_offset)
+{
+    int selected = formation_get_selected();
+    return selected ? selected : fork_attack_group_at(grid_offset);
+}
+
+int fork_attack_map_click(int formation_id, int x, int y)
+{
+    if (!player_commands) {
+        return 0;
+    }
+    if (!is_group(formation_id)) { // it fell while it was selected
+        window_city_show();
+    } else if (fork_attack_order(formation_id, x, y)) {
+        sound_speech_play_file(config_get(CONFIG_UI_MOVE_LEGION_SOUND_SWAP) ? "wavs/marching.wav" : "wavs/cohort5.wav");
+        window_city_show();
+    } else {
+        city_warning_show(WARNING_CLEAR_LAND_NEEDED, NEW_WARNING_SLOT);
+    }
+    return 1;
 }

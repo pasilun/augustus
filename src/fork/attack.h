@@ -18,4 +18,26 @@ int fork_attack_get_order(int formation_id, int *x, int *y);
 void fork_attack_clear_order(int formation_id);
 void fork_attack_clear_all(void);
 
+/*
+ * The player commands the attackers (11.6z b): their groups are clicked and sent like legions at home, and the city's
+ * own legions, which are then the opponent's, can't be. Off by default, and cleared with the orders.
+ */
+void fork_attack_set_player_commands(int on);
+int fork_attack_player_commands(void);
+
+/** @return 1 if the player may select the formation: a Roman attacker when he commands them, else any */
+int fork_attack_may_select(int formation_id);
+
+/** @return the group of attackers on the tile, or 0 */
+int fork_attack_group_at(int grid_offset);
+
+/** @return the group to highlight: the selected one, else the one on the tile, else 0 */
+int fork_attack_highlighted(int grid_offset);
+
+/**
+ * A click on the map with a group selected. A refused order shows a warning and keeps the group selected.
+ * @return 0 if the player doesn't command attackers, so that the click is for a legion
+ */
+int fork_attack_map_click(int formation_id, int x, int y);
+
 #endif // FORK_ATTACK_H

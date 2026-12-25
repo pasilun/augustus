@@ -1,5 +1,6 @@
 #include "draw.h"
 
+#include "fork/attack.h"
 #include "assets/assets.h"
 #include "building/animation.h"
 #include "building/connectable.h"
@@ -1326,6 +1327,9 @@ static void draw_connectable_construction_ghost(int x, int y, int grid_offset)
 
 static int get_highlighted_formation_id(const map_tile *tile)
 {
+    if (fork_attack_player_commands()) { // fork: 11.6z b
+        return fork_attack_highlighted(tile->grid_offset);
+    }
     if (!config_get(CONFIG_UI_HIGHLIGHT_LEGIONS)) {
         return 0;
     }
