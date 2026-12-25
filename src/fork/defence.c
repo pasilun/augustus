@@ -22,6 +22,7 @@
 #define OPEN_GROUND 7 // how far around a place room for the line is counted
 #define MAX_ROUTE 400
 #define TOGETHER 15 // forts at most this much farther off than the nearest one are waited for
+#define FOLLOW 8 // raiders on the move are followed with a new order when they are this much farther
 #define TILES_A_DAY 5 // roughly, for men on foot
 #define MORALE_REST 30 // below this a legion goes home
 #define MORALE_FIT 50 // and stays there until it has this much
@@ -264,14 +265,14 @@ static int wait_at_home(void)
     return 1;
 }
 
-// Raiders are at a warehouse or near it (11.6z o): every legion fit to fight goes, however few they are (Patrik, 25
+// Raiders are in the city (11.6z o): every legion fit to fight goes, however few they are (Patrik, 25
 // December). Those in the nearest forts wait a few days for the ones a little farther off, so that they arrive together.
 // @return 0 if the orders against an attack hold
 static int answer_raid(void)
 {
     static int days;
     int x = 0, y = 0, nearest = 0, farthest = 0, fit = 0;
-    if (!fork_raid_at_store(&x, &y)) {
+    if (!fork_raid_seen_at(&x, &y)) {
         days = 0;
         return fork_raid_is_raid() && wait_at_home();
     }
@@ -293,6 +294,10 @@ static int answer_raid(void)
     for (int i = 1; i < formation_count(); i++) {
         formation *m = formation_get(i);
         if (fork_defence_is_fit(m)) {
+            if (!m->is_at_fort && calc_maximum_distance(m->standard_x, m->standard_y, x, y) <= FOLLOW &&
+                calc_maximum_distance(m->x_home, m->y_home, x, y) > 2 * FOLLOW) {
+                continue; // still a long way off, and going the right way
+            }
             if (!m->is_at_fort || calc_maximum_distance(m->x_home, m->y_home, x, y) + days * TILES_A_DAY >= farthest) {
                 send(m, x, y);
             }

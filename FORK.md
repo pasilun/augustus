@@ -3911,23 +3911,22 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
 - **What:** an army goes to attack or to raid (`raid_state.c`, section `RAID` version 1; a save without it loads as attack). Raiders pick the warehouse with the highest (worth they can carry + 1) x (tiles to the nearest fort, at most 40, + 1), and choose again if it falls or is emptied. 8 men there for 8 days load one load for every two men, dearest first, and go home. What finds no room at home is lost and named in the letter.
 - **"There" is within 6 tiles.** With 3, a group of 16 often found no open ground near enough, and three groups never did.
 - **Attackers walk through the warehouse they raid** instead of breaking it (by hand: any warehouse). Before this, the target kept changing as raiders reached it and no raid took anything.
-- **Answer** (`defence.c`): when nobody commands the legions, all fit ones march once raiders are within 12 tiles of the store, however few they are (Patrik). The nearest wait up to 3 days for forts at most 15 tiles farther off. With several stores held in a battle by hand, the weakest raiders are answered first, by `fork_defence_strength()`: men, attack and defence, health, morale (training only through morale); that choice is not tested. Until then they stay at their forts: the usual line towards the middle of the city is not formed against raiders, since it stood in their way.
+- **Answer** (`defence.c`): when nobody commands the legions, all fit ones set out as soon as raiders are in the city, however few they are (Patrik). They don't know the target: they follow the raiders nearest to a legion (a new order when those have moved 8 tiles), and go to the store once raiders stand at one. The usual line towards the middle of the city is not formed. The nearest forts wait up to 3 days for others at most 15 tiles farther off: with and without the wait they reach the raiders within 2 days of the same time, so it stays. With several stores held in a battle by hand, the weakest raiders come first, by `fork_defence_strength()`: men, attack and defence, health, morale (training only through morale); that choice is not tested.
 - **Moves:** "raid" beside "attack" for both models; for the player a list in the window on the empire map; `raid <ids>` in duel.py, `--fake-order raid,raid` for fake minds.
 - **Hook:** `figure/movement.c`, `advance_route_tile()`: `fork_raid_spares()`.
 - **Raids of 48, one run per case** (`FORK_ATTACKCHECK_CONQUEST=raidours,<route>,<men at home>`, `raidhis,<route>,<answer>`):
 
-| City, men at home | Route 0: raiders lost / defenders lost / loads taken / stored | Route 1 |
+| City, men at home | Route 0: raiders lost / defenders lost / loads taken / stored; day reached / days in all | Route 1 |
 | --- | --- | --- |
-| his, 16 | 0 / 0 / 11 / 11 | 1 / 0 / 13 / 13 |
-| his, 32 | 0 / 0 / 11 / 11 | 2 / 0 / 13 / 13 |
-| his, 96 | 0 / 0 / 11 / 11 | 1 / 0 / 14 / 14 |
-| player's, 16 | 13 / 6 / 11 / 11 | 22 / 18 / 5 / 5 |
-| player's, 32 | 27 / 6 / 11 / 10 | 36 / 15 / 0 / 0 |
-| player's, 96 | 33 / 13 / 9 / 7 | 37 / 16 / 0 / 0 |
-| player's, no answer (before the change of rule) | 0 / 0 / 16 / 16 | 1 / 0 / 5 / 5 |
+| his, 16 | 0 / 1 / 10 / 10; 15 / 15 | 7 / 8 / 12 / 12; 16 / 37 |
+| his, 32 | 1 / 3 / 10 / 10; 12 / 15 | 14 / 18 / 7 / 7; 16 / 40 |
+| his, 96 | 14 / 2 / 6 / 6; 12 / 15 | 32 / 7 / 0 / 0; 12 / 28 |
+| player's, 16 | 22 / 11 / 4 / 4; 7 / 20 | 13 / 18 / 17 / 17; 4 / 34 |
+| player's, 32 | 37 / 13 / 0 / 0; 8 / 24 | 46 / 13 / 0 / 0; 6 / 20 |
+| player's, 96 | 33 / 17 / 0 / 0; 7 / 22 | 34 / 13 / 0 / 0; 4 / 15 |
 
-  The daily trace shows the legions leaving their forts in every row it was read for (16 and 32 men, both cities). In his city they are still on the way when the raiders leave. Recruits are trained meanwhile, so more than 16 can fall. Loads taken but not stored went with men who fell on the way out.
-- **Checked:** where goods were taken, goods missing = goods carried = goods stored; 96 against 48 still takes the city, both routes; Valentia, 2 years with the setting off, byte-identical; `bench.py unit --force`; a fake duel of 25 months with two raids a side (player 15 loads taken and 15 stored, opponent 15 taken, 13 home and stored; his load fell from 8 to 6 between loading and leaving, when men fell). `adds_up` on a raid line only tests that no more comes home than was taken.
-- **Fails:** `raidhand` (a battle commanded by hand): 9 loads of stone carried, 8 missing in his warehouses. A delivery in the same tick would explain it; not shown.
-- **Fails before this change too:** the loop check ("called home by clicks" and the save on the way), and the panel check with `opponent_attack_after_months` 10 (he comes after 9). With the default setting the panel check passes, for attack and for raid.
+  Days are counted from the raiders' arrival; reached is a legion within 3 tiles of a group. Legions leave their forts on day 1 or 2. On route 0 in his city the raid is over on day 15 and the first legion is there on day 12 to 15: the way is too long to stop it. Recruits are trained meanwhile, so more than 16 can fall.
+- **Checked:** where goods were taken, goods missing = goods carried = goods stored; 96 against 48 still takes the city, both routes; Valentia, 2 years with the setting off, byte-identical; `bench.py unit --force`; a fake duel of two years with two raids a side (player 9 loads taken and 9 stored, opponent 23 and 23). `adds_up` on a raid line only tests that no more comes home than was taken.
+- **`raidhand`** (a battle commanded by hand) looked one load of stone out: 9 carried, 8 missing. The raiders emptied the store (9 to 0), and in the same tick a docker waiting at the door unloaded his one load into it. Not a bug; the check now reads the stock just before and after the loading, and any other change must match what carts and dockers unloaded.
+- **Fail before this change too, both in the checks and not in the game:** the loop check calls home by clicks after all 7 of its 7 men have fallen, so nobody is left to march home. The panel check with `opponent_attack_after_months` 10 counts months itself, only while the player is at home, and gets 9; the game's own counter stood at 10 when he attacked, as set. With the default setting the panel check passes, for attack and for raid.
 - **Not checked:** that a letter names loads lost with fallen men; goods lost for lack of room in a battle check; pictures of the new list; ASan; macOS; the real models; play by hand.

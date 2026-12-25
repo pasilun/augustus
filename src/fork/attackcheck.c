@@ -1490,6 +1490,7 @@ static void check_panel(void)
             panel_months(&months, &attacked, 0);
         }
         attacked = attacked ? attacked : months;
+        printf("{\"months_here\":%d,\"months_in_the_game\":%d}\n", attacked, fork_opponent_city.months);
         check("his attack comes after the setting's months", fork_opponent_city.attacked &&
             attacked == fork_features.opponent_attack_after_months, attacked);
     }
@@ -3301,7 +3302,8 @@ static void print_stores(void)
     }
 }
 
-static int answered; // days on which legions were out of their forts while raiders were at the store
+static int answered; // days on which legions were out of their forts while raiders were in the city
+static int first_day, last_seen, set_out = -1, reached = -1; // in days since the raiders came; reached: a legion within 3 tiles of a group
 
 static void print_raid_day(void)
 {
@@ -3311,7 +3313,9 @@ static void print_raid_day(void)
         return;
     }
     last = day;
-    int near = fork_raid_at_store(&x, &y), out = 0;
+    int near = fork_raid_seen_at(&x, &y), out = 0;
+    first_day = first_day ? first_day : day;
+    last_seen = day;
     static char text[3000];
     size_t used = 0;
     *text = 0;
@@ -3321,9 +3325,17 @@ static void print_raid_day(void)
             used += snprintf(text + used, sizeof(text) - used, " %s%d:%dm(%d,%d)>(%d,%d)%s", m->is_legion ? "D" : "a", i, m->num_figures, m->x_home,
                 m->y_home, m->is_legion ? m->standard_x : m->destination_x, m->is_legion ? m->standard_y : m->destination_y, m->is_legion && m->is_at_fort ? "fort" : "");
             out += m->is_legion && !m->is_at_fort;
+            for (int n = 1; m->is_legion && reached < 0 && n < formation_count(); n++) {
+                const formation *raiders = formation_get(n);
+                if (raiders->in_use && raiders->num_figures > 0 && fork_attack_get_kind(n) && (raiders->x_home || raiders->y_home) &&
+                    fork_conquest_tiles_between(m->x_home, m->y_home, raiders->x_home, raiders->y_home, 1) <= 3) {
+                    reached = day - first_day;
+                }
+            }
         }
     }
     answered += near && out;
+    set_out = set_out < 0 && out ? day - first_day : set_out;
     if (getenv("FORK_ATTACKCHECK_TRACE")) {
         printf("{\"day\":%d,\"store\":%d,\"held\":%d,\"near\":%d,\"who\":\"%s\"}\n", day % 1600, fork_raid.store, fork_raid_state_days(fork_raid.store), near, text);
     }
@@ -3375,7 +3387,7 @@ static void raid_letters(void)
 static void raid_result(const char *side, int route, int came, int left, int months, const int *took)
 {
     printf("{\"raid\":{\"side\":\"%s\",\"route\":%d,\"came\":%d,\"raiders_lost\":%d,\"defenders_lost\":%d,\"months\":%d,\"loads\":%d,\"worth\":%d,"
-        "\"days_answered\":%d,\"end\":%d}}\n", side, route, came, came - left, battle_data.defenders_lost, months, fork_raid_state_sum(took), worth_of(took), answered,
+        "\"set_out\":%d,\"reached\":%d,\"days\":%d,\"end\":%d}}\n", side, route, came, came - left, battle_data.defenders_lost, months, fork_raid_state_sum(took), worth_of(took), set_out, reached, last_seen - first_day,
         fork_raid.over);
 }
 
@@ -3505,12 +3517,29 @@ static void raid_his(const char *his_save, int route, int answer)
 }
 
 // a battle the player commands himself, sent to attack: a warehouse his men hold is robbed all the same
+static int loading[2][RESOURCE_MAX]; // all warehouses just before and just after the raiders load
+static void note_loading(int before_loading)
+{
+    stock_of(0, loading[!before_loading]);
+}
+
+static void on_carts(int *goods)
+{
+    memset(goods, 0, RESOURCE_MAX * sizeof(int));
+    for (unsigned int i = 1; i < figure_count(); i++) {
+        const figure *f = figure_get(i);
+        if (f->state == FIGURE_STATE_ALIVE && (f->type == FIGURE_CART_PUSHER || f->type == FIGURE_WAREHOUSEMAN || f->type == FIGURE_DOCKER) && f->resource_id < RESOURCE_MAX) {
+            goods[f->resource_id] += f->loads_sold_or_carrying;
+        }
+    }
+}
+
 static void raid_by_hand(const char *his_save)
 {
     fork_raid_state_send(FORK_RAID_PLAYER, 0);
     check("the soldiers came", go(his_save, 48) == 48 && !fork_raid_is_raid(), fork_visit_soldiers());
     garrison(0);
-    int best = 0, most = 0, goods[RESOURCE_MAX], before[RESOURCE_MAX] = { 0 }, after[RESOURCE_MAX];
+    int best = 0, most = 0, goods[RESOURCE_MAX], before[RESOURCE_MAX] = { 0 }, after[RESOURCE_MAX], carts[2][RESOURCE_MAX];
     for (int i = 1; i < building_count(); i++) {
         stock_of(i, goods);
         if (worth_of(goods) > most) {
@@ -3519,6 +3548,7 @@ static void raid_by_hand(const char *his_save)
         }
     }
     int letters = city_message_count(), offset = building_warehouse_get_main_grid_offset(building_get(best));
+    fork_raid_watch(note_loading);
     for (int tick = 0; tick < 3200 && !fork_raid.armies[FORK_RAID_PLAYER].taken; tick++) {
         int x = 0, y = 0;
         for (int i = 1; tick % 50 == 0 && i < formation_count(); i++) {
@@ -3527,18 +3557,27 @@ static void raid_by_hand(const char *his_save)
             }
         }
         stock_of(0, before);
+        on_carts(carts[0]);
         fork_background_tick();
         window_city_show();
     }
+    fork_raid_watch(0);
+    on_carts(carts[1]);
     stock_of(0, after); // of all his warehouses: more than one may be in reach
     memcpy(goods, fork_raid.armies[FORK_RAID_PLAYER].goods, sizeof(goods));
     print_raid_goods("loaded", goods);
+    // in the same tick a cart or a docker can unload in a warehouse that has just got room: that load must be gone from him
+    int explained = 1;
     for (int r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
-        if (before[r] - after[r] != goods[r]) {
-            printf("{\"differs\":%d,\"before\":%d,\"after\":%d,\"carried\":%d}\n", r, before[r], after[r], goods[r]);
+        int moved = loading[0][r] - before[r] + after[r] - loading[1][r];
+        if (goods[r] || moved) {
+            printf("{\"good\":%d,\"before_tick\":%d,\"before_loading\":%d,\"after_loading\":%d,\"after_tick\":%d,\"carried\":%d,\"city_moved\":%d,"
+                "\"on_carts\":[%d,%d]}\n", r, before[r], loading[0][r], loading[1][r], after[r], goods[r], moved, carts[0][r], carts[1][r]);
         }
+        explained &= !goods[r] || moved == carts[0][r] - carts[1][r];
+        before[r] += moved;
     }
-    check("held for 8 days and robbed, the goods missing are those they carry", fork_raid_state_sum(goods) > 0 && !differ(after, before, goods),
+    check("held for 8 days and robbed, the goods missing are those they carry", explained && fork_raid_state_sum(goods) > 0 && !differ(after, before, goods),
         fork_raid_state_sum(goods));
     check("a letter says so and they are not sent home", city_message_count() > letters && !fork_raid_over(), city_message_count() - letters);
     raid_letters();

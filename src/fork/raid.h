@@ -28,10 +28,14 @@ int fork_raid_is_raid(void);
 int fork_raid_over(void);
 
 /**
- * Are raiders at the warehouse they want, or near it? For the answer of the city's legions.
- * @param x Where the group nearest to the warehouse stands
+ * Where should the city's legions go against raiders? To the ones at a warehouse if they stand at one, else to the
+ * raiders nearest to a legion, wherever they are; not to the warehouse they want, which nobody in the city knows.
+ * @return 0 if there are none
  */
-int fork_raid_at_store(int *x, int *y);
+int fork_raid_seen_at(int *x, int *y);
+
+/** For checks: called just before the goods are taken out of a warehouse (1) and just after (0) */
+void fork_raid_watch(void (*callback)(int before_loading));
 
 /** @return 1 if attackers walk through this building instead of breaking it: the warehouse they raid, or in a battle
  * commanded by hand any warehouse */

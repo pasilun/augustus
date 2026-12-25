@@ -249,6 +249,8 @@ static void tell_held(int store)
     fork_expedition_post("The enemy is at your stores", text);
 }
 
+static void (*watch)(int before_loading); // for checks
+
 static void load_up(building *store, const int *goods, int men_there)
 {
     fork_raid_army *army = &fork_raid.armies[side_here()];
@@ -256,9 +258,15 @@ static void load_up(building *store, const int *goods, int men_there)
     if (!fork_raid_state_pick(goods, prices(), loads, picked)) {
         return; // they carry all they can
     }
+    if (watch) {
+        watch(1);
+    }
     for (int r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
         picked[r] = building_warehouse_try_remove_resource(store, r, picked[r]);
         army->goods[r] += picked[r];
+    }
+    if (watch) {
+        watch(0);
     }
     building_warehouse_recount_resources(store);
     army->taken += fork_raid_state_sum(picked);
@@ -315,40 +323,64 @@ static int strength_at(building *store)
     return sum;
 }
 
-int fork_raid_at_store(int *x, int *y)
+// the raiders nearest to a legion that can go for them
+static int nearest_group(void)
 {
-    static int answered; // in a battle by hand several can be held: the weakest raiders first, and that store until it is free
-    int store = 0, least = 0;
-    if (!is_fighting() || fork_raid.over) {
-        return 0;
-    }
-    if (!fork_visit_active() || led) {
-        store = fork_raid_is_raid() ? fork_raid.store : 0;
-    } else {
-        for (int i = 0; i < fork_raid.hold_count; i++) {
-            building *b = building_get(fork_raid.holds[i].store);
-            int strong = count_men(b, AROUND) ? strength_at(b) : 0;
-            if (strong && (!store || strong < least || fork_raid.holds[i].store == answered)) {
-                store = fork_raid.holds[i].store;
-                least = store == answered ? 0 : strong;
+    int best = 0, nearest = 0;
+    for (int i = 1; i < formation_count(); i++) {
+        const formation *raiders = formation_get(i);
+        for (int n = 1; is_group(raiders) && n < formation_count(); n++) {
+            const formation *m = formation_get(n);
+            int distance = fork_defence_is_fit(m) ? calc_maximum_distance(m->x_home, m->y_home, raiders->x_home, raiders->y_home) : 0;
+            if (fork_defence_is_fit(m) && (!best || distance < nearest)) {
+                best = i;
+                nearest = distance;
             }
         }
-        answered = store;
     }
-    if (!store || !count_men(building_get(store), AROUND)) {
+    return best;
+}
+
+int fork_raid_seen_at(int *x, int *y)
+{
+    static int answered, followed;
+    int store = 0, least = 0, group = 0, nearest = 0;
+    if (!is_fighting() || fork_raid.over) {
+        followed = answered = 0;
         return 0;
     }
-    int nearest = -1;
-    for (int i = 1; i < formation_count(); i++) {
-        const formation *m = formation_get(i);
-        int distance = is_group(m) ? distance_to(building_get(store), m->x_home, m->y_home) : 0;
-        if (is_group(m) && (nearest < 0 || distance < nearest)) {
-            nearest = distance;
-            *x = m->x_home;
-            *y = m->y_home;
+    for (int i = 0; i < fork_raid.hold_count; i++) { // several in a battle by hand: the weakest first, and that one until it is free
+        building *b = building_get(fork_raid.holds[i].store);
+        int strong = count_men(b, NEAR) ? strength_at(b) : 0;
+        if (strong && (!store || strong < least || (int) b->id == answered)) {
+            store = b->id;
+            least = store == answered ? 0 : strong;
         }
     }
-    return nearest >= 0;
+    answered = store;
+    for (int i = 1; store && i < formation_count(); i++) {
+        const formation *m = formation_get(i);
+        int distance = is_group(m) ? distance_to(building_get(store), m->x_home, m->y_home) : 0;
+        if (is_group(m) && (!group || distance < nearest)) {
+            group = i;
+            nearest = distance;
+        }
+    }
+    if (!group && fork_raid_is_raid()) { // on the way: the city doesn't know where they want to go
+        group = followed && is_group(formation_get(followed)) ? followed : nearest_group();
+        followed = group;
+    }
+    if (!group) {
+        return 0;
+    }
+    *x = formation_get(group)->x_home;
+    *y = formation_get(group)->y_home;
+    return 1;
+}
+
+void fork_raid_watch(void (*callback)(int before_loading))
+{
+    watch = callback;
 }
 
 int fork_raid_leaving_home(void)
