@@ -44,6 +44,12 @@ void fork_expedition_group(int index, fork_visit_group *group);
 /** Sends the fittest legions that are at home, at most this many. @return the number of soldiers */
 int fork_expedition_send_fittest(int legions);
 
+/** Sends those of these legions that are at home. @return the number of soldiers */
+int fork_expedition_send_named(const int *ids, int count);
+
+/** @return 1 if the legion could march now */
+int fork_expedition_can_send(int formation_id);
+
 /** The legion is back in its fort with this many men; nothing if it isn't away */
 void fork_expedition_take_back(int formation_id, int men, int morale);
 

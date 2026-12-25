@@ -71,6 +71,9 @@ int fork_visit_was_busy(void);
 /** Tells that program the month (FORK.md "11.6z k2"), if it has changed since the last time */
 void fork_visit_write_clock(void);
 
+/** The path of a file in the visit folder, in a buffer of FILE_NAME_MAX */
+const char *fork_visit_path(const char *name, char *path);
+
 /** @return a name for a new opponent's city that no other game in the visit folder uses */
 void fork_visit_new_city_file(char *name, size_t size);
 

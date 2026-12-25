@@ -3,6 +3,7 @@
 #include "scenario/earthquake.h"
 #include "scenario/invasion.h"
 #include "scenario/request.h"
+#include "fork/opponent_mind.h"
 #include "fork/agent.h"
 
 #include "fork/agent_parse.h"
@@ -1047,6 +1048,9 @@ static void answer(const char *tool, const char *arg, char *out, size_t size)
             add(out, size, "Saved %s (%s).\n", save_out, ok ? "ok" : "failed");
             if (ok) {
                 write_state(save_out);
+                if (getenv("FORK_OPPONENT_MEANS")) {
+                    fork_opponent_mind_write_means(save_out); // 11.6z k5
+                }
                 add(out, size, "State written to %s/state.json (resume: tools/agent/start.sh --resume %s).\n", dir, dir);
             }
         }

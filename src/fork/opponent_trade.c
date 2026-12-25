@@ -201,7 +201,12 @@ void fork_opponent_trade_on_month_end(void)
     if (!fork_features.opponent || !fork_opponent_city_id()) {
         return;
     }
-    if (fork_opponent_trade_month()) {
+    int notice = fork_opponent_trade.notice, over = fork_opponent_trade_month();
+    if (over || (fork_opponent_trade.kind && notice && !fork_opponent_trade.notice)) {
+        fork_opponent_event_add(over ? FORK_OPPONENT_EVENT_TRADE_ENDED : FORK_OPPONENT_EVENT_TRADE_BEGUN,
+            fork_opponent_trade.kind, fork_opponent_trade.route_id, fork_opponent_trade.resource, 0);
+    }
+    if (over) {
         post(1);
         fork_opponent_trade.kind = FORK_OPPONENT_TRADE_NONE;
     }

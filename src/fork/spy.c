@@ -250,6 +250,7 @@ void fork_spy_on_frame(void)
         fork_opponent_spy.caught++;
         fork_opponent_spy.caught_year = game_time_year();
         fork_opponent_spy.caught_month = game_time_month();
+        fork_opponent_event_add(FORK_OPPONENT_EVENT_RIVAL_SPY_CAUGHT, 0, 0, 0, 0);
         snprintf(title, sizeof(title), "Your spy is caught");
         snprintf(text, sizeof(text), "Your spy was seized in %s and brings no report. The governor of %s knows who sent "
             "him.", name, name);
@@ -276,27 +277,37 @@ static int pay(void)
     return 1;
 }
 
-int fork_spy_his(char *text, size_t size)
+int fork_spy_his_pay(int *caught)
 {
-    *text = 0;
     if (!is_on()) {
         return FORK_SPY_NOT_NOW;
     }
-    int caught = is_caught(), paid = fork_visit_quietly(0, pay);
-    if (paid <= 0) {
-        return paid < 0 ? FORK_SPY_NO_CITY : FORK_SPY_NO_MONEY;
-    }
+    *caught = is_caught();
+    int paid = fork_visit_quietly(0, pay);
+    return paid > 0 ? 1 : paid < 0 ? FORK_SPY_NO_CITY : FORK_SPY_NO_MONEY;
+}
+
+int fork_spy_his_report(int caught, char *text, size_t size)
+{
+    *text = 0;
     if (caught) {
         char letter[300];
         snprintf(letter, sizeof(letter), "Your prefects have seized a stranger who was counting your soldiers and your "
             "granaries. He was sent by the governor of %s, who learns nothing from him.", fork_opponent_city_name());
         fork_expedition_post("A spy is caught in your city", letter);
-        return FORK_SPY_CAUGHT;
+        return 0;
     }
     fork_spy_facts facts;
     fork_spy_look(&facts);
     write_report(text, size, &facts, "the rival's city", " ");
     return 1;
+}
+
+int fork_spy_his(char *text, size_t size)
+{
+    *text = 0;
+    int caught, paid = fork_spy_his_pay(&caught);
+    return paid <= 0 ? paid : fork_spy_his_report(caught, text, size) ? 1 : FORK_SPY_CAUGHT;
 }
 
 void fork_spy_neighbour(char *text, size_t size)

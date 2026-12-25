@@ -13,9 +13,13 @@
 #include "fork/expedition.h"
 #include "fork/features.h"
 #include "fork/opponent.h"
+#include "fork/opponent_city.h"
+#include "fork/opponent_kept.h"
 #include "fork/opponent_lock.h"
+#include "fork/opponent_mind.h"
 #include "fork/opponent_state.h"
 #include "fork/simulate.h"
+#include "fork/spy.h"
 #include "game/file.h"
 #include "game/file_io.h"
 #include "game/settings.h"
@@ -43,6 +47,8 @@ static struct {
     int game_speed;
     int came; // the moment in his city when the soldiers came, in ticks
     int came_month;
+    int came_men;
+    int his_men;
     char his_city[FORK_OPPONENT_CITY_FILE]; // his file, as his own save knows of no opponent
     // the player's, not part of a save: kept here while the other city uses the same variables
     int water_start;
@@ -65,6 +71,11 @@ static const char *path_of(const char *name, char *path)
     return path;
 }
 
+const char *fork_visit_path(const char *name, char *path)
+{
+    return path_of(name, path);
+}
+
 void fork_visit_new_city_file(char *name, size_t size)
 {
     char path[FILE_NAME_MAX];
@@ -77,17 +88,20 @@ void fork_visit_new_city_file(char *name, size_t size)
 void fork_visit_write_clock(void)
 {
     static int month = -1;
-    static char file[FORK_OPPONENT_CITY_FILE];
+    static char file[FORK_OPPONENT_CITY_FILE], turn[FORK_OPPONENT_TURN];
     int now = fork_opponent_city.months - fork_opponent_city.lived; // the program has to play only the others
     if (!fork_features.opponent || !*fork_opponent_city.file || data.active || fork_simulate_requested() ||
-        (now == month && !strcmp(file, fork_opponent_city.file))) {
+        (now == month && !strcmp(file, fork_opponent_city.file) && !strcmp(turn, fork_opponent_turn()))) {
         return;
     }
     char folder[FILE_NAME_MAX];
-    if (!fork_opponent_clock_write(path_of("", folder), fork_opponent_city.file, now)) {
+    fork_opponent_mind_write_view(); // he reads it when the clock has changed
+    if (!fork_opponent_clock_write(path_of("", folder), fork_opponent_city.file, now, fork_opponent_turn(),
+        fork_opponent_turn_back())) {
         log_error("Visit: unable to write the clock in", folder, 0);
     }
     month = now;
+    snprintf(turn, sizeof(turn), "%s", fork_opponent_turn());
     snprintf(file, sizeof(file), "%s", fork_opponent_city.file);
 }
 
@@ -112,6 +126,24 @@ static int write_city(const char *name)
     int ok = game_file_write_saved_game(temporary);
     data.own_io = 0;
     return ok && rename(temporary, path_of(name, path)) == 0; // a failed write leaves the old file whole
+}
+
+// with what he can send of it, for his decisions
+static int write_his_city(void)
+{
+    char path[FILE_NAME_MAX];
+    int ok = write_city(data.his_city);
+    if (ok && fork_features.opponent) {
+        fork_opponent_mind_write_means(path_of(data.his_city, path));
+    }
+    return ok;
+}
+
+static int count_his_men(void)
+{
+    fork_spy_facts facts;
+    fork_spy_look(&facts);
+    return facts.men_home;
 }
 
 static int load_city(const char *path)
@@ -292,7 +324,7 @@ int fork_visit_quietly(const char *his_save, int (*action)(void))
     }
     busy_month = 0;
     int result = action();
-    if (result > 0 && !write_city(data.his_city)) {
+    if (result > 0 && !write_his_city()) {
         log_error("Visit: unable to save the opponent's city", 0, 0);
         result = -1;
     }
@@ -326,6 +358,8 @@ static int start(const char *his_save, const int *soldiers, const fork_visit_gro
         return 0;
     }
     data.came = fork_absence_now();
+    data.came_men = came;
+    data.his_men = count_his_men();
     data.came_month = game_time_total_months();
     fork_attack_set_player_commands(1);
     setting_reset_speeds(data.game_speed, setting_scroll_speed());
@@ -397,12 +431,15 @@ int fork_visit_home(void)
     int ticks_away = fork_absence_now() - data.came, lived = game_time_total_months() - data.came_month;
     remove_soldiers();
     fork_attack_clear_all();
-    if (!write_city(data.his_city)) {
+    int came_men = data.came_men, his_men = data.his_men, his_left = count_his_men();
+    if (!write_his_city()) {
         log_error("Visit: unable to keep the damage in the opponent's city", 0, 0);
     }
     if (!load_own_city()) {
         return -1;
     }
+    fork_opponent_event_add(FORK_OPPONENT_EVENT_BATTLE_HOME, survivors * 3 <= came_men,
+        his_men > his_left ? his_men - his_left : 0, his_left, came_men - survivors);
     fork_opponent_city.lived += lived; // the clock counts on while the months are caught up
     fork_absence_catch_up(ticks_away); // before the men set out for home, so that they march from the day it is then
     fork_expedition_on_battle_over(groups, group_count);
@@ -427,6 +464,7 @@ void fork_visit_on_other_game(void)
         }
         data.active = 0;
         busy_month = 0;
+        fork_opponent_city_on_loaded();
     }
 }
 

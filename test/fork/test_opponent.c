@@ -2,6 +2,7 @@
 
 #include "core/random.h"
 #include "fork/features.h"
+#include "fork/opponent_kept.h"
 #include "fork/opponent_lock.h"
 #include "fork/opponent_state.h"
 #include "fork/save_ext.h"
@@ -10,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -160,7 +162,7 @@ static void test_lock(void)
     put_file(lock, "nonsense");
     CHECK(fork_opponent_lock_take(save, 0));
     fork_opponent_lock_release();
-    CHECK(fork_opponent_clock_write(inside, "his-city.svx", 7));
+    CHECK(fork_opponent_clock_write(inside, "his-city.svx", 7, "a-1", 3));
     char clock[90];
     snprintf(clock, sizeof(clock), "%sclock", inside);
     fp = fopen(clock, "r");
@@ -173,17 +175,112 @@ static void test_lock(void)
     rmdir(folder);
 }
 
+static int file_has(const char *folder, const char *name, const char *wanted)
+{
+    char path[200], text[100] = "";
+    snprintf(path, sizeof(path), "%s/%s", folder, name);
+    FILE *fp = fopen(path, "r");
+    if (!fp) {
+        return !wanted;
+    }
+    if (!fgets(text, sizeof(text), fp)) {
+        *text = 0;
+    }
+    fclose(fp);
+    return wanted && !strcmp(text, wanted);
+}
+
+static void put_in(const char *folder, const char *name, const char *text)
+{
+    char path[200];
+    snprintf(path, sizeof(path), "%s/%s", folder, name);
+    put_file(path, text);
+}
+
+static void test_kept(void)
+{
+    char folder[] = "/tmp/fork-kept-XXXXXX", inside[60], path[200];
+    CHECK(mkdtemp(folder) != 0);
+    snprintf(inside, sizeof(inside), "%s/", folder);
+    CHECK(!fork_opponent_kept_restore(inside, "a.svx", 1)); // nothing kept: his city stays
+    put_in(folder, "a.svx", "month 1");
+    fork_opponent_turn_new(0);
+    CHECK(fork_opponent_kept_keep(inside, "a.svx") == 1); // the program has never run
+    CHECK(file_has(folder, "kept/a.svx/1.memory", 0));
+    snprintf(path, sizeof(path), "%s/own", folder);
+    mkdir(path, 0755);
+    snprintf(path, sizeof(path), "%s/own/a.svx", folder);
+    mkdir(path, 0755);
+    snprintf(path, sizeof(path), "%s/own\n", folder);
+    put_in(folder, "state", path);
+    put_in(folder, "own/a.svx/memory.pickle", "memory 2");
+    put_in(folder, "own/a.svx/mind.json", "mind 2");
+    put_in(folder, "a.svx", "month 2");
+    put_in(folder, "a.svx.legions", "legions 2");
+    CHECK(fork_opponent_kept_keep(inside, "a.svx") == 2);
+    put_in(folder, "a.svx", "month 3");
+    put_in(folder, "own/a.svx/memory.pickle", "memory 3");
+    CHECK(fork_opponent_kept_restore(inside, "a.svx", 2) == 2);
+    CHECK(file_has(folder, "a.svx", "month 2") && file_has(folder, "a.svx.legions", "legions 2"));
+    fork_opponent_turn_new(2);
+    CHECK(fork_opponent_turn_back() == 2);
+    CHECK(fork_opponent_kept_keep(inside, "a.svx") == 3); // saved before the program has gone back: not its newer memory
+    CHECK(file_has(folder, "kept/a.svx/3.memory", "memory 2") && file_has(folder, "kept/a.svx/3.mind", "mind 2"));
+    put_in(folder, "own/a.svx/turn", fork_opponent_turn());
+    CHECK(fork_opponent_kept_keep(inside, "a.svx") == 4);
+    CHECK(file_has(folder, "kept/a.svx/4.memory", "memory 3"));
+    for (int i = 5; i <= FORK_OPPONENT_KEPT + 2; i++) {
+        CHECK(fork_opponent_kept_keep(inside, "a.svx") == i);
+    }
+    CHECK(file_has(folder, "kept/a.svx/2.svx", 0) && file_has(folder, "kept/a.svx/2.memory", 0));
+    CHECK(fork_opponent_kept_restore(inside, "a.svx", 1) == 3); // gone: the oldest there is
+    snprintf(path, sizeof(path), "rm -r %s", folder);
+    CHECK(system(path) == 0);
+}
+
+static void test_events(void)
+{
+    fork_features.opponent = 1;
+    fork_opponent_city.file[0] = 0;
+    fork_opponent_event_add(FORK_OPPONENT_EVENT_ARMY_SEEN, 1, 0, 0, 0);
+    CHECK(!fork_opponent_mind.n.event_count); // no opponent
+    strcpy(fork_opponent_city.file, "his-city.svx");
+    for (int i = 1; i <= 25; i++) {
+        fork_opponent_event_add(FORK_OPPONENT_EVENT_ARMY_SEEN, i * 10, 0, 0, 0);
+    }
+    CHECK(fork_opponent_mind.n.event_count == FORK_OPPONENT_EVENTS && fork_opponent_mind.n.last_event == 25);
+    CHECK(fork_opponent_mind.n.events[0].number == 6 && fork_opponent_mind.n.events[19].values[0] == 250);
+    fork_opponent_mind.n.order = 4; // an order that waits is in the saved game
+    fork_opponent_mind.n.waiting = 1;
+    fork_opponent_mind.n.legions[15] = 9;
+    strcpy(fork_opponent_mind.report, "nobody at home");
+    static fork_opponent_mind_state before;
+    before = fork_opponent_mind;
+    uint8_t *bytes = 0;
+    size_t length = 0;
+    CHECK(fork_save_ext_capture(&bytes, &length));
+    memset(&fork_opponent_mind, 0, sizeof(fork_opponent_mind));
+    CHECK(fork_save_ext_restore(bytes, length) == 1);
+    CHECK(memcmp(&before, &fork_opponent_mind, sizeof(before)) == 0);
+    free(bytes);
+    memset(&fork_opponent_mind, 0, sizeof(fork_opponent_mind));
+    fork_opponent_city_state_reset();
+    fork_features.opponent = 0;
+}
+
 void test_opponent(void)
 {
+    test_kept();
     test_lock();
     fork_save_ext_unregister_all();
     fork_opponent_state_register();
     CHECK(fork_opponent.phase == FORK_OPPONENT_NONE && !fork_opponent_state_month());
+    test_events();
 
     // the section keeps everything
     start();
     fork_opponent_state before = fork_opponent;
-    fork_opponent_city = (fork_opponent_city_state) { 7, 30, 1, 4, "his-city-2.svx" };
+    fork_opponent_city = (fork_opponent_city_state) { 7, 30, 1, 4, "his-city-2.svx", 12 };
     fork_opponent_city_state city_before = fork_opponent_city;
     uint8_t *bytes = 0;
     size_t length = 0;

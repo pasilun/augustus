@@ -9,6 +9,7 @@ fork_opponent_state fork_opponent;
 fork_opponent_city_state fork_opponent_city;
 fork_opponent_trade_state fork_opponent_trade;
 fork_opponent_spy_state fork_opponent_spy;
+fork_opponent_mind_state fork_opponent_mind;
 
 void fork_opponent_state_reset(void)
 {
@@ -74,7 +75,7 @@ void fork_opponent_city_state_reset(void)
 
 static size_t city_size(void)
 {
-    return 4 * 4 + FORK_OPPONENT_CITY_FILE;
+    return 5 * 4 + FORK_OPPONENT_CITY_FILE;
 }
 
 static void city_save(buffer *buf)
@@ -84,6 +85,7 @@ static void city_save(buffer *buf)
     buffer_write_i32(buf, fork_opponent_city.attacked);
     buffer_write_raw(buf, fork_opponent_city.file, FORK_OPPONENT_CITY_FILE);
     buffer_write_i32(buf, fork_opponent_city.lived);
+    buffer_write_i32(buf, fork_opponent_city.kept);
 }
 
 static void city_load(buffer *buf, int version)
@@ -94,6 +96,7 @@ static void city_load(buffer *buf, int version)
     buffer_read_raw(buf, fork_opponent_city.file, FORK_OPPONENT_CITY_FILE);
     fork_opponent_city.file[FORK_OPPONENT_CITY_FILE - 1] = 0;
     fork_opponent_city.lived = version >= 2 ? buffer_read_i32(buf) : 0;
+    fork_opponent_city.kept = version >= 3 ? buffer_read_i32(buf) : 0;
     if (strchr(fork_opponent_city.file, '/')) { // only a file of the visit folder
         fork_opponent_city_state_reset();
     }
@@ -233,6 +236,57 @@ static void spy_load(buffer *buf, int version)
     }
 }
 
+void fork_opponent_event_add(int kind, int a, int b, int c, int d)
+{
+    if (!fork_features.opponent || !*fork_opponent_city.file) {
+        return;
+    }
+    int count = fork_opponent_mind.n.event_count;
+    if (count == FORK_OPPONENT_EVENTS) {
+        count--;
+        memmove(fork_opponent_mind.n.events, fork_opponent_mind.n.events + 1, count * sizeof(fork_opponent_event));
+    }
+    fork_opponent_mind.n.events[count] = (fork_opponent_event) { ++fork_opponent_mind.n.last_event, kind, { a, b, c, d } };
+    fork_opponent_mind.n.event_count = count + 1;
+}
+
+static void mind_reset(void)
+{
+    memset(&fork_opponent_mind, 0, sizeof(fork_opponent_mind));
+}
+
+static size_t mind_size(void)
+{
+    return sizeof(fork_opponent_mind.n) / sizeof(int) * 4 + sizeof(fork_opponent_mind.answer) + sizeof(fork_opponent_mind.report);
+}
+
+static void mind_save(buffer *buf)
+{
+    const int *numbers = (const int *) &fork_opponent_mind.n;
+    for (size_t i = 0; i < sizeof(fork_opponent_mind.n) / sizeof(int); i++) {
+        buffer_write_i32(buf, numbers[i]);
+    }
+    buffer_write_raw(buf, fork_opponent_mind.answer, sizeof(fork_opponent_mind.answer));
+    buffer_write_raw(buf, fork_opponent_mind.report, sizeof(fork_opponent_mind.report));
+}
+
+static void mind_load(buffer *buf, int version)
+{
+    (void) version; // only version 1 so far
+    int *numbers = (int *) &fork_opponent_mind.n;
+    for (size_t i = 0; i < sizeof(fork_opponent_mind.n) / sizeof(int); i++) {
+        numbers[i] = buffer_read_i32(buf);
+    }
+    buffer_read_raw(buf, fork_opponent_mind.answer, sizeof(fork_opponent_mind.answer));
+    buffer_read_raw(buf, fork_opponent_mind.report, sizeof(fork_opponent_mind.report));
+    fork_opponent_mind.answer[sizeof(fork_opponent_mind.answer) - 1] = 0;
+    fork_opponent_mind.report[sizeof(fork_opponent_mind.report) - 1] = 0;
+    if (fork_opponent_mind.n.event_count < 0 || fork_opponent_mind.n.event_count > FORK_OPPONENT_EVENTS ||
+        fork_opponent_mind.n.legion_count < 0 || fork_opponent_mind.n.legion_count > FORK_OPPONENT_MAX_LEGIONS) {
+        mind_reset();
+    }
+}
+
 void fork_opponent_state_register(void)
 {
     static const fork_save_section section = {
@@ -241,7 +295,7 @@ void fork_opponent_state_register(void)
     fork_opponent_state_reset();
     fork_save_ext_register(&section);
     static const fork_save_section city_section = {
-        { 'O', 'P', 'P', 'C' }, 2, city_size, city_save, city_load, fork_opponent_city_state_reset
+        { 'O', 'P', 'P', 'C' }, 3, city_size, city_save, city_load, fork_opponent_city_state_reset
     };
     fork_opponent_city_state_reset();
     fork_save_ext_register(&city_section);
@@ -255,6 +309,11 @@ void fork_opponent_state_register(void)
     };
     spy_reset();
     fork_save_ext_register(&spy_section);
+    static const fork_save_section mind_section = {
+        { 'O', 'P', 'M', 'D' }, 1, mind_size, mind_save, mind_load, mind_reset
+    };
+    mind_reset();
+    fork_save_ext_register(&mind_section);
 }
 
 int fork_opponent_state_month(void)

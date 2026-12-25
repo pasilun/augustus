@@ -56,6 +56,16 @@ void fork_spy_on_frame(void);
  */
 int fork_spy_his(char *text, size_t size);
 
+/*
+ * The same in two steps, for his own decisions (opponent_mind.c): he pays now, and the spy looks when he has had his months.
+ */
+
+/** @return 1 if he is paid and on his way, or a fork_spy_refusal; caught is set to what will become of him */
+int fork_spy_his_pay(int *caught);
+
+/** What the spy tells of the city on the screen, or the player's letter if he is caught. @return 1 with the report, else 0 */
+int fork_spy_his_report(int caught, char *text, size_t size);
+
 /** What the opponent knows of the player's city without a spy, for the model later: only what a neighbour could see */
 void fork_spy_neighbour(char *text, size_t size);
 

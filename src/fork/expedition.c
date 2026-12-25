@@ -8,6 +8,7 @@
 #include "figure/formation_legion.h"
 #include "figure/route.h"
 #include "fork/expedition_state.h"
+#include "fork/opponent_state.h"
 #include "fork/simulate.h"
 #include "game/time.h"
 #include "graphics/window.h"
@@ -123,6 +124,7 @@ int fork_expedition_start(const char *his_save)
         "will stand before it in %d months. Until they return, your own city must do without them.", sent,
         FORK_EXPEDITION_MARCH_MONTHS);
     fork_expedition_post("Your legions march", text);
+    fork_opponent_event_add(FORK_OPPONENT_EVENT_ARMY_SEEN, sent, 0, 0, 0);
     return sent;
 }
 
@@ -329,6 +331,26 @@ int fork_expedition_send_fittest(int legions)
         }
         sent += send_legion(best);
         place(best, city_map_exit_point()->x, city_map_exit_point()->y, 1);
+    }
+    fork_expedition.phase = sent ? FORK_EXPEDITION_OUT : FORK_EXPEDITION_NONE;
+    return sent;
+}
+
+int fork_expedition_can_send(int formation_id)
+{
+    return formation_id > 0 && formation_id < formation_count() && is_at_home(formation_get(formation_id)) &&
+        formation_legion_count_alive_soldiers(formation_id) > 0;
+}
+
+int fork_expedition_send_named(const int *ids, int count)
+{
+    fork_expedition_take_back_rest(); // as above
+    int sent = 0;
+    for (int i = 0; i < count && fork_expedition.count < FORK_EXPEDITION_MAX_LEGIONS; i++) {
+        if (fork_expedition_can_send(ids[i]) && !fork_expedition_state_has(ids[i])) {
+            sent += send_legion(formation_get(ids[i]));
+            place(formation_get(ids[i]), city_map_exit_point()->x, city_map_exit_point()->y, 1);
+        }
     }
     fork_expedition.phase = sent ? FORK_EXPEDITION_OUT : FORK_EXPEDITION_NONE;
     return sent;

@@ -3769,3 +3769,19 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
   - *Lock held for 16 s by another process, no program:* no hang; the visit began after 45 more frames, the spy reported later. The attack and the squeeze were refused, as the check asks only once.
 - **Off:** Valentia, 2 years on the autopilot: the three logs are byte-identical to the build before. 573 unit checks pass.
 - **Not checked:** the program and the game meeting by chance at the same moment (no month had to be played again in the run), `--mind`, loading an earlier game (his city doesn't go back), a real save with `OPPC` version 1, macOS, ASan, play by hand.
+
+### 11.6z k5 The game carries out his decisions, and his city goes back with the player's save (25 December)
+
+- **Setting:** `"opponent_decides": true` in `features.json`, beside `"opponent"`. Then `opponent_attack_after_months` and `opponent_trade_after_months` do nothing.
+- **Module** `src/fork/opponent_mind.c/.h`: writes `view` before `clock`, reads `orders`, checks and carries out, answers. The format is that of "11.6z k3" plus `turn` in both files and `save` in `orders`. The new answer is written into the view at once, not only next month. An order whose price has risen is refused. If his city can't be opened, again next month, three months at most.
+- **What he can send:** `<his save>.legions` (treasury and legions at home), written whenever the game or the program writes his city, so the view needn't open it. Moves he can't pay for are left out.
+- **His spy** is paid at once and looks when his three months are over; only the last report's text is kept.
+- **Section** `OPMD`, version 1: events, their last number, the order that waits, the last answer, his spy.
+- **An earlier save** (`src/fork/opponent_kept.c/.h`, with "opponent" on): each saved game, autosaves too, puts a copy of his city and of the program's memory in `visit/kept/<his file>/<number>.*`; the number is in `OPPC`, version 3. The newest 120 are kept, about 190 KB each in the runs, so some 23 MB. An older save takes the oldest copy and says so in the log.
+- **The program is told** by the clock's `turn` (another text after each load) and `back` (the copy's number). It takes its memory from there, puts the logs of the course it leaves aside (`left/`), and drops a month or an answer in hand. An order with an old `turn` is ignored.
+- **Start:** `tools/agent/opponent.sh PLAYER.svx OPPONENT.svx [FOLDER]`, later `--again [FOLDER]`; default `~/c3opponent`. Only the game gets a HOME of its own; the program keeps the real one for the claude sign-in.
+- **Check:** `FORK_ATTACKCHECK=start.svx FORK_ATTACKCHECK_MIND=<months>,<month to go back to>,<seconds a month>` with `opponent.sh`, `MIND=fake` and `GAME_ARGS=--fullscreen`.
+- **Measured, Mediolanum against Valentia, fake model, two runs of 24 months, back to month 18, 6 more:** 9 orders each, all carried out, none refused; attack, squeeze, blockade and spy each at least once; events once each; letters came. After loading, his date, people, treasury, men and both memories were those of month 18.
+- **Failed lines, not run again:** the first run compared with the wrong copy (a fault of the check, put right). It also reported a hidden number in the view in 2 of the 3 months before the first report. The cause was not found; the second run and two short ones had none. In the second run, with ten games at once, two orders and one save and load didn't match his treasury, and one order in the real run; probably the program played a month between the two looks, not proven. All 9 matched in the first run.
+- **Real model,** 6 months, $0.16: a spy, a yearly plan of 10 orders, a blockade; both moves carried out.
+- **Not checked:** a refused order and the three months' waiting in the game, an old save with `OPPC` version 2, `--again`, a copy that is gone (only the unit test), macOS, ASan, play by hand.

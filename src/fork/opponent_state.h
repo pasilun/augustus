@@ -49,6 +49,7 @@ typedef struct {
     int attacked; // the attack of the setting has been sent
     int lived; // of these months, those his city lived through during the player's visits: they need not be played again
     char file[FORK_OPPONENT_CITY_FILE]; // his city as it is now, in the visit folder; empty: no opponent
+    int kept; // number of the copy of his city that belongs to this saved game (opponent_kept.h), 0 for none
 } fork_opponent_city_state;
 
 extern fork_opponent_city_state fork_opponent_city;
@@ -110,11 +111,69 @@ extern fork_opponent_spy_state fork_opponent_spy;
 /** One in four. @param random One of the game's random bytes */
 int fork_opponent_spy_caught(int random);
 
+typedef enum {
+    FORK_OPPONENT_EVENT_ARMY_SEEN = 1, // the player's men on the march
+    FORK_OPPONENT_EVENT_BATTLE_HOME = 2, // won, lost, left, rival_lost (-1: not known)
+    FORK_OPPONENT_EVENT_BATTLE_AWAY = 3, // the same
+    FORK_OPPONENT_EVENT_OWN_SPY_CAUGHT = 4,
+    FORK_OPPONENT_EVENT_RIVAL_SPY_CAUGHT = 5,
+    FORK_OPPONENT_EVENT_TRADE_BEGUN = 6, // kind, route, resource
+    FORK_OPPONENT_EVENT_TRADE_ENDED = 7,
+    FORK_OPPONENT_EVENT_SPY_REPORT = 8 // the text is in report, for the last one only
+} fork_opponent_event_kind;
+
+#define FORK_OPPONENT_EVENTS 20
+#define FORK_OPPONENT_EVENT_VALUES 4
+
+typedef struct {
+    int number;
+    int kind;
+    int values[FORK_OPPONENT_EVENT_VALUES];
+} fork_opponent_event;
+
+/** What he has been told and what he has ordered (11.6z k5), section "OPMD": numbers first, as they are saved in one go */
+typedef struct {
+    struct {
+        int last_event; // numbers are never used again
+        int event_count;
+        fork_opponent_event events[FORK_OPPONENT_EVENTS]; // the oldest first
+        int order; // the last one taken up
+        int waiting; // it isn't answered yet
+        int tried_month;
+        int tries;
+        int move; // fork_opponent_move
+        int route_id;
+        int resource;
+        int price;
+        int legion_count;
+        int legions[FORK_OPPONENT_MAX_LEGIONS];
+        int answered; // the order the answer is for, 0 for none
+        int done;
+        int spy_months; // until his spy is back, 0: none is away
+        int spy_caught;
+        int rival_men; // in the player's city when his army came
+    } n;
+    char answer[200];
+    char report[1000];
+} fork_opponent_mind_state;
+
+typedef enum {
+    FORK_OPPONENT_MOVE_ATTACK = 1,
+    FORK_OPPONENT_MOVE_SQUEEZE = 2,
+    FORK_OPPONENT_MOVE_BLOCKADE = 3,
+    FORK_OPPONENT_MOVE_SPY = 4
+} fork_opponent_move;
+
+extern fork_opponent_mind_state fork_opponent_mind;
+
+/** Something he hears of. Nothing if the player has no opponent */
+void fork_opponent_event_add(int kind, int a, int b, int c, int d);
+
 void fork_opponent_city_state_reset(void);
 
 void fork_opponent_state_reset(void);
 
-/** Registers the four sections in the save */
+/** Registers the five sections in the save */
 void fork_opponent_state_register(void);
 
 /** A month has passed. @return the phase whose months are over with it, or 0 */

@@ -7,6 +7,7 @@
 #include "fork/expedition_state.h"
 #include "fork/opponent_city.h"
 #include "fork/opponent_state.h"
+#include "fork/spy.h"
 #include "fork/visit.h"
 #include "graphics/window.h"
 
@@ -17,7 +18,9 @@
 
 // While his city is open, its own save sections are the ones in memory: what goes between the cities is kept here
 static struct {
-    int wanted;
+    int wanted; // the fittest, or 0: these
+    int count;
+    int ids[FORK_OPPONENT_MAX_LEGIONS];
     fork_opponent_state state;
 } moving;
 
@@ -38,7 +41,8 @@ int fork_opponent_away(void)
 // in his city
 static int send_off(void)
 {
-    int sent = fork_expedition_send_fittest(moving.wanted);
+    int sent = moving.wanted ? fork_expedition_send_fittest(moving.wanted) :
+        fork_expedition_send_named(moving.ids, moving.count);
     memset(&moving.state, 0, sizeof(moving.state));
     for (int i = 0; i < fork_expedition.count && i < FORK_OPPONENT_MAX_LEGIONS; i++) {
         fork_visit_group group;
@@ -53,12 +57,11 @@ static int send_off(void)
     return sent;
 }
 
-int fork_opponent_attack(const char *his_save, int legions)
+static int attack(const char *his_save)
 {
-    if (fork_opponent.phase || fork_visit_active() || legions <= 0) {
+    if (fork_opponent.phase || fork_visit_active()) {
         return FORK_OPPONENT_NOT_NOW;
     }
-    moving.wanted = legions;
     int sent = fork_visit_quietly(his_save, send_off);
     if (sent == FORK_VISIT_BUSY) {
         return FORK_OPPONENT_NOT_NOW;
@@ -78,6 +81,20 @@ int fork_opponent_attack(const char *his_save, int legions)
     return sent;
 }
 
+int fork_opponent_attack(const char *his_save, int legions)
+{
+    moving.wanted = legions;
+    return legions > 0 ? attack(his_save) : FORK_OPPONENT_NOT_NOW;
+}
+
+int fork_opponent_attack_with(const int *ids, int count)
+{
+    moving.wanted = 0;
+    moving.count = count < FORK_OPPONENT_MAX_LEGIONS ? count : FORK_OPPONENT_MAX_LEGIONS;
+    memcpy(moving.ids, ids, moving.count * sizeof(int));
+    return count > 0 ? attack(0) : FORK_OPPONENT_NO_LEGIONS;
+}
+
 static void march_home(void)
 {
     if (count_men() <= 0) { // his city must still learn that they are dead
@@ -87,6 +104,13 @@ static void march_home(void)
     }
     fork_opponent.phase = FORK_OPPONENT_HOMEWARD;
     fork_opponent.months_left = FORK_OPPONENT_MARCH_MONTHS;
+}
+
+static int count_rival_men(void)
+{
+    fork_spy_facts facts;
+    fork_spy_look(&facts);
+    return facts.men_home;
 }
 
 static void arrive(void)
@@ -124,6 +148,7 @@ static void arrive(void)
         }
     }
     fork_opponent.phase = FORK_OPPONENT_HERE;
+    fork_opponent_mind.n.rival_men = count_rival_men();
     fork_opponent.months_left = FORK_OPPONENT_STAY_MONTHS;
     char text[300];
     snprintf(text, sizeof(text), "The legions of the governor of %s have reached your city, %d soldiers in all. "
@@ -202,6 +227,9 @@ static void battle_over(void)
             fork_opponent_city_name());
     }
     fork_expedition_post("The attack is over", text);
+    int fallen = fork_opponent_mind.n.rival_men - count_rival_men();
+    fork_opponent_event_add(FORK_OPPONENT_EVENT_BATTLE_AWAY, men * 3 > sent, sent - men, men,
+        !men ? -1 : fallen > 0 ? fallen : 0); // nobody came home to tell
     march_home();
 }
 

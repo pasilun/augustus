@@ -99,7 +99,7 @@ class Test(unittest.TestCase):
         m = self.mind(t)
         self.run_month(m, 0); self.run_month(m, 1)
         self.assertIn("could not be used", t.asked[2][1])
-        self.assertEqual(self.orders(), {"order": 1, "month": 1, "move": 2, "kind": "squeeze", "city": "Capua", "good": "weapons",
+        self.assertEqual(self.orders(), {"order": 1, "turn": None, "save": "his-city.svx", "month": 1, "move": 2, "kind": "squeeze", "city": "Capua", "good": "weapons",
                                          "route": 3, "resource": 13, "price": 700})
         self.assertEqual(len(m.state["notes"].split()), 150)
         self.run_month(m, 2, answer={"order": 1, "ok": True, "text": "Paid."})

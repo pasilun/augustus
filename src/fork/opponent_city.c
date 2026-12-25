@@ -3,6 +3,7 @@
 #include "city/military.h"
 #include "core/dir.h"
 #include "core/encoding.h"
+#include "core/file.h"
 #include "core/log.h"
 #include "core/string.h"
 #include "empire/city.h"
@@ -11,6 +12,9 @@
 #include "fork/expedition_state.h"
 #include "fork/features.h"
 #include "fork/opponent.h"
+#include "fork/opponent_kept.h"
+#include "fork/opponent_lock.h"
+#include "fork/opponent_mind.h"
 #include "fork/opponent_state.h"
 #include "fork/simulate.h"
 #include "fork/spy.h"
@@ -30,6 +34,9 @@
 #define LEGIONS_WIDTH 300
 #define SPY_WIDTH 230
 #define GAP 10
+#define LOCK_WAIT_MS 3000 // the program has it only for moments
+
+static int loaded; // his city doesn't belong to the player's game yet
 
 static void button_click(const generic_button *button);
 static void spy_click(const generic_button *button);
@@ -92,6 +99,7 @@ static void start(void)
     }
     fork_visit_new_city_file(fork_opponent_city.file, sizeof(fork_opponent_city.file));
     fork_opponent_city.city_id = city_id;
+    fork_opponent_turn_new(0);
     // the player's own city is written with this and read again
     if (!*fork_features.opponent_save || fork_visit_quietly(fork_features.opponent_save, keep_city) <= 0) {
         failed = 1;
@@ -100,10 +108,67 @@ static void start(void)
     }
 }
 
+void fork_opponent_city_on_loaded(void)
+{
+    loaded = 1;
+}
+
+static int take_lock(char *folder)
+{
+    char path[FILE_NAME_MAX];
+    fork_visit_path("", folder);
+    int taken = fork_opponent_lock_take(fork_visit_path(fork_opponent_city.file, path), LOCK_WAIT_MS);
+    if (!taken) {
+        log_error("Opponent: his city is in use, copied all the same", 0, 0);
+    }
+    return taken;
+}
+
+static void go_back(void)
+{
+    loaded = 0;
+    if (!*fork_opponent_city.file) {
+        return;
+    }
+    char folder[FILE_NAME_MAX];
+    int kept = fork_opponent_city.kept, taken = take_lock(folder);
+    int back = fork_opponent_kept_restore(folder, fork_opponent_city.file, kept);
+    fork_opponent_turn_new(back);
+    if (!back) {
+        log_info("Opponent: no copy of his city was kept with this game, it stays as it is", 0, 0);
+    } else if (back != kept) {
+        log_info("Opponent: the copy of his city kept with this game is gone, the oldest there is is used:", 0, back);
+    }
+    fork_visit_write_clock();
+    if (taken) {
+        fork_opponent_lock_release();
+    }
+}
+
+void fork_opponent_city_on_saving(void)
+{
+    if (!fork_features.opponent || !*fork_opponent_city.file || fork_visit_active() || fork_simulate_requested() || loaded) {
+        return;
+    }
+    char folder[FILE_NAME_MAX];
+    int taken = take_lock(folder);
+    fork_opponent_mind_read_orders(); // what he has ordered up to now is in the saved game
+    fork_opponent_city.kept = fork_opponent_kept_keep(folder, fork_opponent_city.file);
+    if (!fork_opponent_city.kept) {
+        log_error("Opponent: no copy of his city could be kept with this game", 0, 0);
+    }
+    if (taken) {
+        fork_opponent_lock_release();
+    }
+}
+
 void fork_opponent_city_on_frame(void)
 {
     if (!fork_features.opponent || fork_visit_active() || fork_simulate_requested() || !window_is(WINDOW_CITY)) {
         return;
+    }
+    if (loaded) {
+        go_back();
     }
     if (!*fork_opponent_city.file) {
         start();
@@ -127,7 +192,6 @@ void fork_opponent_city_on_month_end(void)
 {
     if (*fork_opponent_city.file) {
         fork_opponent_city.months++;
-        fork_visit_write_clock();
     }
 }
 

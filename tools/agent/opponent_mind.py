@@ -3,7 +3,7 @@ A small question every quarter (one move against the player, or none), a big one
 the small one at once when something happens. The game never waits for an answer; his own city does, and catches up.
 In the visit folder the game writes `view` and this program `orders`; FORK.md has every field. Only the fields named here are
 read from the view, so nothing else the game might put there can reach a question."""
-import json, os, random, re, shutil, subprocess, tempfile, threading, time
+import contextlib, json, os, random, re, shutil, subprocess, tempfile, threading, time
 
 SETTINGS = {"model": "claude-opus-5-6", "effort": "medium", "small_limit": 4.00, "yearly_limit": 4.50, "small_budget": 0.25,
             "yearly_budget": 0.50, "small_seconds": 120, "yearly_seconds": 300,
@@ -76,7 +76,7 @@ def read_view(folder):
         moves = [m for m in map(known_move, v.get("moves", [])) if m]
         a = v.get("answer")
         answer = {"order": a["order"], "ok": a.get("ok") is True, "text": clean(a.get("text", ""), 200)} if a else None
-        return {"month": v["month"], "date": clean(v["date"], 20), "at": date, "neighbour": clean(v.get("neighbour", "")),
+        return {"month": v["month"], "turn": v.get("turn"), "date": clean(v["date"], 20), "at": date, "neighbour": clean(v.get("neighbour", "")),
                 "events": events, "moves": moves, "answer": answer}
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
@@ -297,7 +297,7 @@ class Claude:
 
 
 class Fake:
-    """For tests: moves drawn by a seeded random. The settings fake_seed, fake_cost, fake_late (seconds), fake_broken and fake_dead
+    """For tests: moves drawn by a seeded random, after one of each kind in the setting fake_order. The settings fake_seed, fake_cost, fake_late (seconds), fake_broken and fake_dead
     (shares of the calls) make trouble."""
     name = "fake"
 
@@ -318,6 +318,11 @@ class Fake:
                      orders=[{"do": "labour", "sector": "Military", "priority": self.r.randrange(1, 4)}])
         else:
             m = self.r.choice([None] + moves)
+            for kind in self.s.get("fake_order", []):        # the first of these kinds that is open, each once
+                if (first := next((x for x in moves if x["kind"] == kind), None)):
+                    self.s["fake_order"].remove(kind)
+                    m = first
+                    break
             d["move"] = m["n"] if m else 0
             if m and m["kind"] == "attack":
                 d["legions"] = [l["id"] for l in m["legions"]]
@@ -337,6 +342,7 @@ class Mind:
         self.s = {**SETTINGS, **(settings or {})}
         self.model = model or {"claude": Claude, "fake": Fake}[who](self.s)
         self.folder, self.own, self.state, self.view, self.call = folder, None, None, None, None
+        self.turn, self.lock = None, contextlib.nullcontext
 
     # --- files in the state dir
     def use(self, own):
@@ -375,6 +381,13 @@ class Mind:
         return sum(r["cost"] for r in rows if r["time"] > time.time() - 3600)
 
     # --- called by follow
+    def turn_is(self, own, turn, lock):
+        """Before holds(). Another turn: the player loaded a game, and mind.json is the one kept with it. An answer that is still out
+        belongs to what is no more. The lock is held for each decision, so that a copy of his memory has all of it or nothing."""
+        self.lock = lock
+        if turn != self.turn or own != self.own:
+            self.turn, self.own, self.call = turn, None, None
+
     def holds(self, own):
         """Looks at the view, asks what is due; True while his city has to wait for an answer."""
         if self.call:                       # an answer belongs to the city it was asked for, even if another game was opened
@@ -382,7 +395,8 @@ class Mind:
                 return True
             call, self.call = self.call, None
             if own == self.own:
-                self.answered(call)
+                with self.lock():
+                    self.answered(call)
         self.use(own)
         self.look()
         if not self.call and self.view and self.state["queue"] and self.state["screens"] and self.state["played"] >= self.view["month"]:
@@ -428,7 +442,7 @@ class Mind:
     # --- the view
     def look(self):
         view, st = read_view(self.folder), self.state
-        if not view or view == self.view:
+        if not view or view == self.view or view["turn"] != self.turn:
             return
         self.view = view
         if st["quarter"] is None:           # his first month: the next quarter's first question comes in its time
@@ -541,7 +555,8 @@ class Mind:
             st["order"] += 1
             st["waiting"] = {"order": st["order"], "month": self.view["month"]}
             self.save()                     # first here, so that a number is never used twice
-            self.write(os.path.join(self.folder, "orders"), {"order": st["order"], "month": self.view["month"], "move": now["n"],
+            self.write(os.path.join(self.folder, "orders"), {"order": st["order"], "turn": self.turn, "save": os.path.basename(self.own),
+                       "month": self.view["month"], "move": now["n"],
                        **{k: now[k] for k in MOVE_FIELDS if k in now}, **({"legions": ids} if ids else {})})
 
     def stop(self):

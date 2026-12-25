@@ -19,6 +19,8 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/spy.c
     ${PROJECT_SOURCE_DIR}/src/fork/features.c
     ${PROJECT_SOURCE_DIR}/src/fork/opponent_lock.c
+    ${PROJECT_SOURCE_DIR}/src/fork/opponent_kept.c
+    ${PROJECT_SOURCE_DIR}/src/fork/opponent_mind.c
     ${PROJECT_SOURCE_DIR}/src/fork/opponent_state.c
     ${PROJECT_SOURCE_DIR}/src/fork/simulate.c
     ${PROJECT_SOURCE_DIR}/src/fork/holding_sim.c
@@ -94,6 +96,7 @@ macro(fork_setup_targets)
         ${PROJECT_SOURCE_DIR}/src/fork/playlog_line.c
         ${PROJECT_SOURCE_DIR}/src/fork/save_ext.c
         ${PROJECT_SOURCE_DIR}/src/fork/opponent_lock.c
+        ${PROJECT_SOURCE_DIR}/src/fork/opponent_kept.c
         ${PROJECT_SOURCE_DIR}/src/fork/opponent_state.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_opponent.c
         ${PROJECT_SOURCE_DIR}/src/fork/features.c

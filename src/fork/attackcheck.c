@@ -17,6 +17,7 @@
 #include "fork/opponent.h"
 #include "fork/opponent_state.h"
 #include "fork/opponent_city.h"
+#include "fork/opponent_mind.h"
 #include "fork/opponent_trade.h"
 #include "fork/features.h"
 #include "fork/simulate.h"
@@ -2471,6 +2472,204 @@ static void check_living(int killed)
     exit(failures != 0);
 }
 
+// Months with tools/agent/opponent.py --mind beside the game, he decides (11.6z k5): FORK_ATTACKCHECK_MIND=<months>[,<go back
+// after them to this month>,<seconds a month for his answers>]. The player sends spies and once his men; each order is counted in his books
+static void mind_look(void)
+{
+    fork_visit_quietly(0, look_at_him);
+}
+
+static int mind_file(const char *folder, const char *name, char *text, size_t size)
+{
+    char path[1300];
+    snprintf(path, sizeof(path), "%s/%s", folder, name);
+    FILE *fp = fopen(path, "rb");
+    size_t length = fp ? fread(text, 1, size - 1, fp) : 0;
+    text[length] = 0;
+    if (fp) {
+        fclose(fp);
+    }
+    return (int) length;
+}
+
+// the view may hold no number of the player's city that no neighbour could know
+static int view_tells(void)
+{
+    static char text[60000];
+    fork_spy_facts facts;
+    char number[30];
+    int told = 0;
+    mind_file("visit", "view", text, sizeof(text));
+    char *end = strstr(text, "\"moves\"");
+    fork_spy_look(&facts);
+    int hidden[] = { facts.men_home, facts.treasury, facts.people, facts.men_home + facts.men_away };
+    if (end) {
+        *end = 0;
+    }
+    for (int i = 0; i < 4; i++) {
+        snprintf(number, sizeof(number), "%d", hidden[i]);
+        for (char *at = text; hidden[i] > 100 && (at = strstr(at, number)); at++) {
+            told += (at == text || at[-1] < '0' || at[-1] > '9') && (at[strlen(number)] < '0' || at[strlen(number)] > '9');
+        }
+    }
+    return told + (strstr(text, "ready to fight") != 0) + (strstr(text, "treasury") != 0) + (strstr(text, "spy_report") != 0);
+}
+
+static void check_mind(const char *settings)
+{
+    int months = atoi(settings), back = strchr(settings, ',') ? atoi(strchr(settings, ',') + 1) : 0;
+    const char *third = strrchr(settings, ',');
+    double wait = third && third != strchr(settings, ',') ? atof(third + 1) : 1.5;
+    int counts[5][2] = { { 0 } }, orders = 0, tells = 0, letters = city_message_count(), saved_events = 0, wrong_books = 0;
+    int limit = months, went_back = 0, last = fork_opponent_mind.n.answered, events = 0, twice = 0;
+    static fork_opponent_mind_state then, before_same;
+    static char memory[4000000], kept[4000000];
+    struct { int month, people, treasury, men, clock, kept; } was = { 0 };
+    char folder[1100] = "", name[200];
+    check("he decides", fork_features.opponent_decides && fork_opponent_city_id(), 0);
+    for (int month = 1; month <= limit; month++) {
+        for (int i = 0; month == 4 && !went_back && i < formation_count(); i++) {
+            formation *m = formation_get(i);
+            if (i && m->in_use && m->is_legion && !m->empire_service && i < 6) {
+                formation_toggle_empire_service(i);
+            }
+        }
+        if (month == 4 && !went_back) {
+            check("the player's men march (value)", fork_expedition_start(0) > 0, fork_expedition.count);
+        }
+        if (month % 5 == 0) {
+            fork_spy_send();
+        }
+        int before_men = 0, fallen = 0;
+        spy_month();
+        if (fork_opponent.phase == FORK_OPPONENT_RETURNED) {
+            mind_look();
+            before_men = him.men;
+            for (int i = 0; i < fork_opponent.count; i++) {
+                fallen += fork_opponent.legions[i].sent - fork_opponent.legions[i].men;
+            }
+            fork_opponent_on_frame();
+            mind_look();
+            check("his army is back, the fallen are gone (value: fallen)", him.men == before_men - fallen, fallen);
+        }
+        for (int i = 0; i < 20 && fork_expedition.phase == FORK_EXPEDITION_ARRIVED && !fork_visit_active(); i++) {
+            fork_expedition_on_frame();
+        }
+        if (fork_visit_active()) {
+            for (int t = 0; t < 1500 && fork_visit_soldiers(); t++) {
+                if (t >= 100 && t % 50 == 0) {
+                    order_all(0);
+                }
+                fork_background_tick();
+                window_city_show();
+            }
+            fork_visit_home();
+            window_city_show();
+        }
+        for (double begin = seconds(); seconds() - begin < wait;) { // he answers in his own time
+            usleep(100000);
+            fork_opponent_city_on_frame();
+            if (!fork_opponent_mind_read_orders()) {
+                continue;
+            }
+            mind_look();
+            int treasury = him.treasury, away = him.legions_away, move = fork_opponent_mind.n.move;
+            for (int i = 0; i < 2 && fork_opponent_mind.n.waiting; i++) {
+                fork_opponent_mind_on_frame();
+            }
+            if (fork_opponent_mind.n.waiting) {
+                break; // his city was in use: next month
+            }
+            mind_look();
+            int price = move == FORK_OPPONENT_MOVE_ATTACK ? 0 : fork_opponent_mind.n.price;
+            int right = him.treasury == treasury - (fork_opponent_mind.n.done ? price : 0) && (him.legions_away > away) ==
+                (fork_opponent_mind.n.done && move == FORK_OPPONENT_MOVE_ATTACK);
+            wrong_books += !right;
+            orders++;
+            twice += fork_opponent_mind.n.order == last;
+            last = fork_opponent_mind.n.order;
+            counts[move][fork_opponent_mind.n.done]++;
+            printf("{\"order\":%d,\"move\":%d,\"done\":%d,\"text\":\"%s\",\"paid\":%d,\"books\":%d}\n", last, move,
+                fork_opponent_mind.n.done, fork_opponent_mind.answer, treasury - him.treasury, right);
+            if (month % 4 == 0 || orders == 2) { // saved and loaded in the same month: nothing lost, nothing twice
+                before_same = fork_opponent_mind;
+                game_file_write_saved_game("mind-same.svx");
+                game_file_load_saved_game("mind-same.svx");
+                window_city_show();
+                fork_opponent_city_on_frame();
+                mind_look();
+                check("saved and loaded: orders, events and his money are the same", !memcmp(&before_same, &fork_opponent_mind, sizeof(then)) &&
+                    him.treasury == treasury - (fork_opponent_mind.n.done ? price : 0), fork_opponent_mind.n.order);
+            }
+        }
+        for (int i = 0; i < fork_opponent_mind.n.event_count; i++) {
+            fork_opponent_event *event = &fork_opponent_mind.n.events[i];
+            twice += i && event->number != event[-1].number + 1;
+            if (event->number > events) {
+                events = event->number;
+                printf("{\"event\":%d,\"kind\":%d,\"values\":[%d,%d,%d,%d],\"month\":%d}\n", event->number, event->kind,
+                    event->values[0], event->values[1], event->values[2], event->values[3], month);
+            }
+        }
+        if (!*fork_opponent_mind.report && view_tells()) {
+            char text[1200];
+            tells++;
+            mind_file("visit", "view", text, sizeof(text));
+            printf("{\"tells\":%s}\n", text);
+        }
+        mind_look();
+        printf("{\"month\":%d,\"clock\":%d,\"his_month\":%d,\"people\":%d,\"treasury\":%d,\"men\":%d,\"away\":%d}\n", month,
+            fork_opponent_city.months, him.month, him.people, him.treasury, him.men, him.legions_away);
+        if (back && !went_back && month == back) {
+            usleep(1500000); // he is up to date, and nothing more is on its way
+            mind_look();
+            check("a game is saved", game_file_write_saved_game("mind-back.svx"), fork_opponent_city.kept);
+            was.month = him.month, was.people = him.people, was.treasury = him.treasury, was.men = him.men;
+            was.clock = fork_opponent_city.months, was.kept = fork_opponent_city.kept;
+            then = fork_opponent_mind;
+            saved_events = fork_opponent_mind.n.last_event;
+        }
+        if (back && !went_back && month == months) {
+            went_back = 1;
+            limit += 6;
+            events = saved_events;
+            check("the earlier game is loaded", game_file_load_saved_game("mind-back.svx") == FILE_LOAD_SUCCESS, was.kept);
+            window_city_show();
+            fork_opponent_city_on_frame();
+            mind_look();
+            check("his date is that month's", him.month == was.month && fork_opponent_city.months == was.clock, him.month - was.month);
+            check("his people", him.people == was.people, him.people);
+            check("his treasury", him.treasury == was.treasury, him.treasury);
+            check("his men", him.men == was.men, him.men);
+            check("his orders and events in the game", !memcmp(&then, &fork_opponent_mind, sizeof(then)), then.n.order);
+            last = then.n.answered;
+            usleep(1000000);
+            mind_file("visit", "state", folder, sizeof(folder));
+            folder[strcspn(folder, "\n")] = 0;
+            for (int i = 0; i < 2; i++) {
+                snprintf(name, sizeof(name), "%s/%s", fork_opponent_city.file, i ? "mind.json" : "memory.pickle");
+                int length = mind_file(folder, name, memory, sizeof(memory));
+                snprintf(name, sizeof(name), "%s/%d.%s", fork_opponent_city.file, was.kept, i ? "mind" : "memory");
+                int same = mind_file("visit/kept", name, kept, sizeof(kept)) == length && length && !memcmp(memory, kept, length);
+                check(i ? "his memory of the rival (value: bytes)" : "the autopilot's memory (value: bytes)", same, length);
+            }
+            fork_opponent_city.kept = 0;
+        }
+    }
+    static const char *names[] = { "none", "attack", "squeeze", "blockade", "spy" };
+    for (int i = 1; i < 5; i++) {
+        printf("{\"kind\":\"%s\",\"done\":%d,\"refused\":%d}\n", names[i], counts[i][1], counts[i][0]);
+    }
+    mind_look();
+    check("no order or event came twice or was lost", twice == 0, twice);
+    check("every order's money and men are in his file", wrong_books == 0, wrong_books);
+    check("no hidden number in the view before a spy's report", tells == 0, tells);
+    check("letters came (value)", city_message_count() > letters, city_message_count() - letters);
+    printf("{\"done\":true,\"failures\":%d,\"orders\":%d,\"counts\":%d}\n", failures, orders, went_back);
+    fflush(stdout);
+    exit(failures != 0);
+}
+
 static void too_late(int signal_number)
 {
     (void) signal_number;
@@ -2550,6 +2749,13 @@ void fork_attackcheck_on_frame(void)
         }
         return;
     }
+    const char *mind = getenv("FORK_ATTACKCHECK_MIND");
+    if (mind && *mind && frame > 5) {
+        if (frame > 8) {
+            check_mind(mind);
+        }
+        return;
+    }
     const char *kinds = getenv("FORK_ATTACKCHECK_KINDS");
     if (his_save && *his_save && kinds && *kinds && frame > 5) {
         check_kinds(his_save);
@@ -2582,7 +2788,7 @@ void fork_attackcheck_on_frame(void)
         }
         window_city_show();
         if ((his_save && *his_save) || (months && *months) || getenv("FORK_ATTACKCHECK_PANEL") || getenv("FORK_ATTACKCHECK_LOOP") ||
-            getenv("FORK_ATTACKCHECK_TRADE") || getenv("FORK_ATTACKCHECK_SPY") || getenv("FORK_ATTACKCHECK_LIVING")) {
+            getenv("FORK_ATTACKCHECK_TRADE") || getenv("FORK_ATTACKCHECK_SPY") || getenv("FORK_ATTACKCHECK_LIVING") || getenv("FORK_ATTACKCHECK_MIND")) {
             return;
         }
         scenario_invasion_start_from_action(INVASION_TYPE_CAESAR, 48, 0, FORMATION_ATTACK_BEST_BUILDINGS,

@@ -14,6 +14,12 @@ void fork_opponent_city_on_frame(void);
 
 void fork_opponent_city_on_month_end(void);
 
+/** Another game was loaded or begun: his city goes back to what it was then, in the next frame */
+void fork_opponent_city_on_loaded(void);
+
+/** The player's game is about to be saved: a copy of his city is kept with it */
+void fork_opponent_city_on_saving(void);
+
 /** @return the name of his city on the player's empire map, in UTF-8, for the letters */
 const char *fork_opponent_city_name(void);
 

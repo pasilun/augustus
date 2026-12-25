@@ -16,7 +16,12 @@ int fork_opponent_lock_take(const char *save, int wait_ms);
 /** Gives back what is held, if anything */
 void fork_opponent_lock_release(void);
 
-/** Writes the clock into the folder ("" or with a slash at its end). @return 1 if that worked */
-int fork_opponent_clock_write(const char *folder, const char *save, int month);
+/**
+ * Writes the clock into the folder ("" or with a slash at its end).
+ * @param turn Another text each time the player's game was loaded or his opponent came (opponent_kept.h)
+ * @param back The number of the kept copy the game went back to with it, 0 for none
+ * @return 1 if that worked
+ */
+int fork_opponent_clock_write(const char *folder, const char *save, int month, const char *turn, int back);
 
 #endif // FORK_OPPONENT_LOCK_H

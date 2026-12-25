@@ -27,6 +27,10 @@ class MonthDone(BaseException):
     """The loop has finished the month it was asked for."""
 
 
+class WentBack(Exception):
+    """The player loaded a game: the month in hand is not to be written."""
+
+
 class GameGone(Exception):
     """The background game ended or didn't answer."""
 
@@ -110,7 +114,7 @@ class Game:
         data = os.environ.get("C3_DATA") or os.path.join(os.path.expanduser("~"), "c3game")
         env = dict(os.environ, FORK_SIMULATE=save, FORK_SIM_GOVERNANCE="agent", FORK_AGENT_DIR=run, FORK_LOGIC_ONLY="1",
                    FORK_PLAYLOG="0", FORK_AGENT_RESUME=str(int(resume)), SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy",
-                   HOME=home, FORK_AGENT_PLAYBOOK=os.path.join(ROOT, "tools", "plays"), FORK_SIM_SAVE_OUT=out)
+                   HOME=home, FORK_AGENT_PLAYBOOK=os.path.join(ROOT, "tools", "plays"), FORK_SIM_SAVE_OUT=out, FORK_OPPONENT_MEANS="1")
         with open(os.path.join(run, "game.log"), "w") as log:
             late = []                       # a stop signal while the game is being started waits until its number is known
             old = signal.signal(signal.SIGTERM, lambda *_: late.append(1))
@@ -258,7 +262,7 @@ def files_as_remembered(run, memory):
             f.write(memory["state"])
 
 
-def play(city, state, count=1, directive=None, wait=None, screens=()):
+def play(city, state, count=1, directive=None, wait=None, screens=(), turn=None, clock_turn=lambda: None):
     """Plays `count` months of the city; returns what to print, and the named `screens` if any. The lock is held only to read and to write."""
     state, city = os.path.abspath(state), os.path.abspath(city)
     run = os.path.join(state, "run")
@@ -269,14 +273,16 @@ def play(city, state, count=1, directive=None, wait=None, screens=()):
     except BlockingIOError:
         raise RuntimeError("another opponent.py works in " + state) from None
     with busy:
-        return play_locked(city, state, run, count, directive, wait, screens)
+        return play_locked(city, state, run, count, directive, wait, screens, turn, clock_turn)
 
 
-def play_locked(city, state, run, count, directive, wait, screens):
+def play_locked(city, state, run, count, directive, wait, screens, turn, clock_turn):
     before, out = os.path.join(state, "before.svx"), os.path.join(state, "after.svx")
     start = time.monotonic()
     for attempt in range(TRIES):
         with Lock(city, wait):
+            if clock_turn() != turn:        # the game changes both under the lock
+                raise WentBack
             shutil.copyfile(city, before)
         read = digest(before)
         memory = load_memory(state, read)
@@ -287,16 +293,20 @@ def play_locked(city, state, run, count, directive, wait, screens):
         last = loop.hist_last(run)
         with open(out, "rb") as f:
             data = f.read()
-        new = {"months": memory["months"] + count, "save": hashlib.sha256(data).hexdigest(), "loop": kept,
+        new = {"turn": turn, "months": memory["months"] + count, "save": hashlib.sha256(data).hexdigest(), "loop": kept,
                "files": {n: os.path.getsize(os.path.join(run, n)) for n in os.listdir(run)
                          if os.path.isfile(os.path.join(run, n))},
                "state": open(os.path.join(run, "state.json")).read()}
         path = os.path.join(state, "memory.pickle")
         write_whole(path + ".next", pickle.dumps(new))
         with Lock(city, wait):
+            if clock_turn() != turn:
+                raise WentBack
             if digest(city) != read:
                 continue                    # the game has changed his city: this month again, from there
             write_whole(city, data)
+            with contextlib.suppress(FileNotFoundError), open(out + ".legions", "rb") as f:
+                write_whole(city + ".legions", f.read())
             os.rename(path + ".next", path)
         return {"months": new["months"], "date": last.get("date"), "people": last.get("people"), "level": last.get("level"),
                 "treasury": last.get("treasury"), "again": attempt, "seconds": round(time.monotonic() - start, 2),
@@ -309,14 +319,54 @@ def read_clock(folder):
         with open(os.path.join(folder, "clock")) as f:
             c = json.loads(f.read())
         return {"month": int(c["month"]), "save": os.path.basename(str(c.get("save", "his-city.svx"))),
-                "pid": int(c.get("pid", 0))}
+                "pid": int(c.get("pid", 0)), "turn": c.get("turn"), "back": int(c.get("back", 0))}
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
+
+
+def read_turn(own):
+    try:
+        with open(os.path.join(own, "turn")) as f:
+            return f.read().strip()
+    except FileNotFoundError:
+        return None
+
+
+def go_back(folder, own, clock):
+    """The player loaded a game (or began one): the memory that was kept with it, FORK.md "11.6z k5". The logs only grow, so a
+    month's place in them is their length; those of the course that is left are put aside, for a game loaded from there."""
+    turn, run, path = read_turn(own), os.path.join(own, "run"), os.path.join(own, "memory.pickle")
+    if clock["back"]:
+        if os.path.isdir(run):
+            aside = os.path.join(own, "left", turn or "first")
+            shutil.rmtree(aside, ignore_errors=True)
+            os.makedirs(aside)
+            for n in os.listdir(run):
+                if os.path.isfile(os.path.join(run, n)) and n != "game.pid":
+                    shutil.copyfile(os.path.join(run, n), os.path.join(aside, n))
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(path + ".next")
+        kept = os.path.join(folder, "kept", clock["save"], str(clock["back"]))
+        for source, name in ((kept + ".memory", path), (kept + ".mind", os.path.join(own, "mind.json"))):
+            if os.path.exists(source):
+                with open(source, "rb") as f:
+                    write_whole(name, f.read())
+            elif os.path.exists(name):
+                os.remove(name)             # nothing had been played yet
+        memory = load_memory(own, None)
+        logs = os.path.join(own, "left", memory.get("turn") or "first")
+        if memory["files"] and os.path.isdir(logs):
+            for n in memory["files"]:
+                if os.path.exists(os.path.join(logs, n)):
+                    shutil.copyfile(os.path.join(logs, n), os.path.join(run, n))
+    write_whole(os.path.join(own, "turn"), clock["turn"].encode())
 
 
 def follow(folder, state, directive=None, mind=None):
     """Each save has its own memory, so another game of the player's gets another folder in the state dir."""
     failures = 0
+    os.makedirs(state, exist_ok=True)
+    write_whole(os.path.join(folder, "state"), state.encode() + b"\n")      # the game keeps copies of what is in there
     while True:
         clock = read_clock(folder)
         if clock:
@@ -324,21 +374,29 @@ def follow(folder, state, directive=None, mind=None):
             behind = 0
             if os.path.exists(city):
                 os.makedirs(own, exist_ok=True)
+                if clock["turn"] and read_turn(own) != clock["turn"]:
+                    go_back(folder, own, clock)
+                    print(json.dumps({"turn": clock["turn"], "back": clock["back"], "month": clock["month"]}), flush=True)
+                if mind:
+                    mind.turn_is(own, clock["turn"], lambda: Lock(city))
                 if mind and mind.holds(own):
                     time.sleep(0.1)
                     continue
                 behind = clock["month"] - load_memory(own, None)["months"]
             if behind > 0:
+                turned = {"turn": clock["turn"], "clock_turn": lambda: (read_clock(folder) or {}).get("turn")}
                 try:
                     # far behind: several months in one game, which saves starting it; at most 3, so the save is never old for long
                     if mind:
                         path, most = mind.how(clock["month"] - behind)
-                        done = play(city, own, min(behind, most), path, screens=opponent_mind.SCREENS + ("menu",))
+                        done = play(city, own, min(behind, most), path, screens=opponent_mind.SCREENS + ("menu",), **turned)
                         mind.played(done, done.pop("screens"))
                     else:
-                        done = play(city, own, min(behind, 3), directive)
+                        done = play(city, own, min(behind, 3), directive, **turned)
                     print(json.dumps(done), flush=True)
                     failures = 0
+                    continue
+                except WentBack:
                     continue
                 except (GameGone, RuntimeError, OSError) as e:
                     failures += 1

@@ -12,6 +12,7 @@
 #include "city/finance.h"
 #include "fork/fork.h"
 #include "fork/opponent.h"
+#include "fork/opponent_city.h"
 #include "fork/visit.h"
 #include "city/map.h"
 #include "city/message.h"
@@ -491,6 +492,7 @@ int game_file_write_saved_game(const char *filename)
     if (fork_visit_blocks_saving()) { // fork: 11.6z c, the city on the screen is the opponent's
         return 0;
     }
+    fork_opponent_city_on_saving(); // fork: 11.6z k5
     return game_file_io_write_saved_game(filename);
 }
 

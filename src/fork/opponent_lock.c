@@ -115,7 +115,7 @@ void fork_opponent_lock_release(void)
     *held = 0;
 }
 
-int fork_opponent_clock_write(const char *folder, const char *save, int month)
+int fork_opponent_clock_write(const char *folder, const char *save, int month, const char *turn, int back)
 {
     char path[PATH_SIZE], temporary[PATH_SIZE];
     if (snprintf(path, sizeof(path), "%sclock", folder) >= (int) sizeof(path) ||
@@ -126,7 +126,8 @@ int fork_opponent_clock_write(const char *folder, const char *save, int month)
     if (!fp) {
         return 0;
     }
-    int ok = fprintf(fp, "{\"month\": %d, \"save\": \"%s\", \"pid\": %d}\n", month, save, (int) getpid()) > 0;
+    int ok = fprintf(fp, "{\"month\": %d, \"save\": \"%s\", \"pid\": %d, \"turn\": \"%s\", \"back\": %d}\n", month, save,
+        (int) getpid(), turn, back) > 0;
     ok = fclose(fp) == 0 && ok;
     return ok && rename(temporary, path) == 0;
 }

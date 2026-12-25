@@ -31,6 +31,10 @@ void test_features(void)
     CHECK(fork_features_load("no-such-file.json") == 0 && all_off());
     CHECK(fork_features_load(0) == 0 && all_off());
     CHECK(load("{}") == 1 && all_off());
+    CHECK(!fork_features.opponent_decides);
+    CHECK(load("{\"opponent\": true, \"opponent_decides\": true, \"opponent_attack_after_months\": 6, "
+        "\"opponent_trade_after_months\": 4}") == 1 && fork_features.opponent_decides);
+    CHECK(!fork_features.opponent_attack_after_months && !fork_features.opponent_trade_after_months);
     CHECK(load("{\"opponent\": tru") == -1 && all_off());
     CHECK(load("[1]") == -1 && all_off());
     CHECK(load("{\"opponent\": \"yes\", \"opponent_save\": 3, \"opponent_attack_after_months\": -2}") == 1 && all_off());
