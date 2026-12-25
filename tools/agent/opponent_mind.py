@@ -1,0 +1,551 @@
+"""opponent_mind.py: the opponent decides for himself (FORK.md "11.6z k3"). Used by opponent.py follow --mind claude|fake.
+A small question every quarter (one move against the player, or none), a big one in January (the year's plan for his own city) and
+the small one at once when something happens. The game never waits for an answer; his own city does, and catches up.
+In the visit folder the game writes `view` and this program `orders`; FORK.md has every field. Only the fields named here are
+read from the view, so nothing else the game might put there can reach a question."""
+import json, os, random, re, shutil, subprocess, tempfile, threading, time
+
+SETTINGS = {"model": "claude-opus-5-6", "effort": "medium", "small_limit": 4.00, "yearly_limit": 4.50, "small_budget": 0.25,
+            "yearly_budget": 0.50, "small_seconds": 120, "yearly_seconds": 300,
+            "events": ["army_seen", "battle_over", "spy_caught", "trade_ended", "spy_report", "treasury_fell"]}
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+SCREENS = ("status", "military", "finance", "labour", "trade", "ratings", "stores", "housing")     # his own, read after a month
+NOTE_WORDS = 150
+LOST_AFTER = 2              # months without the game's answer after which an order counts as lost
+ORDERS_ALLOWED = {"build", "drag", "clear_for", "replace_houses", "demolish", "aqueduct", "labour", "festival", "open_route",
+                  "trade", "storage", "switch", "tax", "wages"}
+MOVE_FIELDS = ("kind", "city", "good", "route", "resource", "price", "months")
+
+SYSTEM = "You are the governor of a Roman city in a game, a proud trader, slow to trust. You decide as this governor would, from " \
+    "what is in front of you and nothing else. You answer with one JSON object and no other text."
+RULES = """HOW THINGS ARE
+- Beyond the border lies a rival's city with a governor of its own. He can send legions and spies to you, as you can to him.
+- Legions you send arrive after some months and fight there; what is left of them comes home. They are missing at home meanwhile. The fallen are replaced by new recruits, one at a time, over months.
+- A trade city takes money to buy and sell only half of one good with the rival for 12 months (squeeze), or to stop all trade with him for 6 months (blockade). It begins two months later, and he is told.
+- A spy costs money and tells you what is really in the rival's city. One in four is caught, and then the rival knows who sent him.
+- Your steward runs your city's daily business."""
+
+
+def clean(text, length=1500):
+    return " ".join(str(text).split())[:length]
+
+
+def number(x):
+    return x if isinstance(x, int) and not isinstance(x, bool) else None
+
+
+def parse_date(text):
+    """'Jan 52 BC' -> months since year 0, so that later is more; None if it is no date."""
+    m = re.fullmatch(r"(\w{3})\w* (\d+) (BC|AD)", str(text).strip())
+    if not m or m[1] not in MONTHS:
+        return None
+    return (-int(m[2]) if m[3] == "BC" else int(m[2])) * 12 + MONTHS.index(m[1])
+
+
+def event_text(e):
+    """One event as he would hear of it, from its named fields only; None for an unknown kind."""
+    n = lambda k: "an unknown number of" if number(e.get(k)) is None else str(e[k])
+    kind = e.get("kind")
+    if kind == "army_seen":
+        return "The rival's army has been seen marching towards your city, about %s men." % n("men")
+    if kind == "battle_over":
+        where = "at your city" if e.get("where") == "home" else "at the rival's city"
+        return "The battle %s is over: you %s. You lost %s men and have %s left of those who fought; the rival lost %s." % (
+            where, "won" if e.get("won") is True else "were beaten", n("lost"), n("left"), n("rival_lost"))
+    if kind == "spy_caught":
+        return "Your spy was caught in the rival's city." if e.get("whose") == "own" else "A spy of the rival's was caught in your city."
+    if kind in ("trade_begun", "trade_ended"):
+        what = "blockade" if e.get("what") == "blockade" else "squeeze on " + clean(e.get("good", "a good"), 30)
+        return "Your %s at %s has %s." % (what, clean(e.get("city", "a trade city"), 40), "begun" if kind == "trade_begun" else "ended")
+    if kind == "spy_report":
+        return "Your spy reports: " + clean(e.get("text", ""))
+    if kind == "treasury_fell":         # not from the game: seen in his own books
+        return "In one month your treasury fell from %s to %s Dn." % (n("before"), n("after"))
+    return None
+
+
+def read_view(folder):
+    """The view with nothing but the fields the program knows, or None."""
+    try:
+        with open(os.path.join(folder, "view")) as f:
+            v = json.load(f)
+        date = parse_date(v["date"])
+        if number(v["month"]) is None or date is None:
+            return None
+        events = [dict(e) for e in v.get("events", []) if number(e.get("n")) is not None and event_text(e)]
+        moves = [m for m in map(known_move, v.get("moves", [])) if m]
+        a = v.get("answer")
+        answer = {"order": a["order"], "ok": a.get("ok") is True, "text": clean(a.get("text", ""), 200)} if a else None
+        return {"month": v["month"], "date": clean(v["date"], 20), "at": date, "neighbour": clean(v.get("neighbour", "")),
+                "events": events, "moves": moves, "answer": answer}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def known_move(m):
+    if number(m.get("n")) is None or m["n"] < 1 or m.get("kind") not in ("attack", "squeeze", "blockade", "spy"):
+        return None
+    out = {"n": m["n"], **{k: clean(m[k], 40) if isinstance(m[k], str) else m[k] for k in MOVE_FIELDS
+                           if isinstance(m.get(k), (str, int))}}
+    if m["kind"] == "attack":
+        out["legions"] = [{"id": l["id"], "kind": clean(l.get("kind", "soldiers"), 30), "men": l["men"]} for l in m.get("legions", [])
+                          if number(l.get("id")) is not None and (number(l.get("men")) or 0) > 0]
+        if not out["legions"]:
+            return None
+    return out
+
+
+def move_text(m):
+    if m["kind"] == "attack":
+        return "%d. Attack the rival's city; they arrive after %s months. Name the legions that go: %s." % (m["n"], m.get("months", 3),
+            "; ".join("legion %d, %d fit %s" % (l["id"], l["men"], l["kind"]) for l in m["legions"]))
+    what = {"squeeze": "Squeeze the rival's trade in %s with %s" % (m.get("good", "a good"), m.get("city", "a trade city")),
+            "blockade": "Blockade all trade between the rival and %s" % m.get("city", "a trade city"), "spy": "Send a spy to the rival's city"}
+    return "%d. %s: %s Dn." % (m["n"], what[m["kind"]], m.get("price", "?"))
+
+
+def own_city(screens, date, small):
+    """His own screens; the date is the game's, not his save's."""
+    def screen(name, lines):
+        rows = screens.get(name, "").strip().splitlines()
+        if name == "status" and rows:
+            rows[0] = re.sub(r"^Date: .*?\)\.", "Date: %s." % date, rows[0])
+        return "\n".join(rows[:lines])
+    if small:
+        idle = re.search(r"\d+ employed, .*", screens.get("labour", ""))
+        return "\n".join([screen("status", 4), screen("military", 3), screen("finance", 3), idle[0] if idle else ""]).strip()
+    return "\n\n".join(screen(n, 45) for n in SCREENS)
+
+
+def past_text(past):
+    return "\n".join("- %s: %s. %s" % (p["date"], p["what"], p["result"]) for p in past[-12:]) or "(none)"
+
+
+def small_question(view, events, state, screens):
+    moves = "\n".join(move_text(m) for m in view["moves"])
+    return """It is %s. You look at how things stand with the rival.
+
+%s
+
+YOUR CITY
+%s
+
+THE RIVAL, AS FAR AS YOU KNOW
+%s
+
+NEWS SINCE YOU LAST LOOKED
+%s
+
+YOUR NOTES
+%s
+
+YOUR MOVES SO FAR
+%s
+
+OPEN TO YOU NOW
+0. No move. As good an answer as any other.
+%s
+
+Answer with {"move": number, "legions": [numbers, only for an attack], "reason": "one sentence", "notes": "your own notes for next time, at most %d words; they replace the old ones"}""" % (
+        view["date"], RULES, own_city(screens, view["date"], True), view["neighbour"] or "(nothing)",
+        "\n".join("- " + event_text(e) for e in events) or "(none)", state["notes"] or "(none yet)", past_text(state["past"]), moves,
+        NOTE_WORDS)
+
+
+def menu_for_him(menu):
+    """The game's list of orders without what isn't his to give or has no meaning here."""
+    rows = [r for r in menu.splitlines() if not re.match(r'ORDERS:|"notes"|Orders that clear|- \{"do":"(check|send_request)"', r)]
+    return re.sub(r', \{"do":"(salary|donate|gift)"[^}]*\}( \([^)]*\))?', "", "\n".join(rows))
+
+
+def yearly_question(view, events, state, screens):
+    return """It is %s, the day of your yearly decision. You look at your city, decide where it is heading for the year, and give the orders. Your steward then runs the daily business (food, water, taxes, repairs) for twelve months and builds what the daily life of the city asks for. What the city should aim for is your choice: trade, growth, culture, defence, savings, or something else.
+
+%s
+
+YOUR CITY
+%s
+
+THE RIVAL, AS FAR AS YOU KNOW
+%s
+
+NEWS SINCE YOU LAST LOOKED
+%s
+
+YOUR NOTES
+%s
+
+YOUR MOVES AGAINST HIM SO FAR
+%s
+
+LAST YEAR'S PLAN AND WHAT BECAME OF ITS ORDERS
+%s
+
+THE STEWARD'S SETTINGS, NOW %s
+- reserve_dn 0-20000: money he keeps for problems. tax_max 4-20: the highest tax rate. festival_months 1-48: months between festivals for a god. export_floor_months 0-24: months of the city's own use kept in store before a good is exported.
+- class_order: what he pays for first, all four, "survival" first: "survival", "safety", "gating" (services for better houses), "growth" (farms, workshops, culture).
+
+ORDERS, carried out once, in this order, from the treasury
+%s
+You see no map; use "reach":true near a place you know from the screens above.
+
+Answer with {"aim": "one sentence", "settings": {only those you change}, "orders": [at most 12], "reason": "one sentence", "notes": "your own notes, at most %d words; they replace the old ones"}""" % (
+        view["date"], RULES, own_city(screens, view["date"], False), view["neighbour"] or "(nothing)",
+        "\n".join("- " + event_text(e) for e in events) or "(none)", state["notes"] or "(none yet)", past_text(state["past"]),
+        state["plan_result"] or "(none)", json.dumps(state["settings"] or "as he sees fit"), menu_for_him(screens.get("menu", "")), NOTE_WORDS)
+
+
+def first_object(text):
+    start = text.find("{")
+    if start < 0:
+        raise ValueError("there was no JSON object")
+    try:
+        d, _ = json.JSONDecoder().raw_decode(text[start:])
+    except ValueError as e:
+        raise ValueError("the JSON was broken: %s" % e) from None
+    return d
+
+
+def notes_and_reason(d):
+    if not isinstance(d.get("reason"), str) or not isinstance(d.get("notes"), str):
+        raise ValueError('"reason" and "notes" must be there, as text')
+    return {"reason": clean(d["reason"], 400), "notes": " ".join(d["notes"].split()[:NOTE_WORDS])}
+
+
+def check_small(text, moves):
+    """The answer if it is legal; ValueError with the reason if not."""
+    d = first_object(text)
+    out = notes_and_reason(d)
+    if number(d.get("move")) is None:
+        raise ValueError('"move" must be a whole number')
+    if d["move"] == 0:
+        return {**out, "move": None}
+    move = next((m for m in moves if m["n"] == d["move"]), None)
+    if not move:
+        raise ValueError("move %d is not open to you" % d["move"])
+    move = dict(move)
+    if move["kind"] == "attack":
+        ids, his = d.get("legions"), {l["id"]: l for l in move["legions"]}
+        if not isinstance(ids, list) or not ids or any(number(i) not in his for i in ids) or len(set(ids)) != len(ids):
+            raise ValueError('"legions" must name one or more of the legions listed, each once')
+        move["legions"] = [his[i] for i in ids]
+    return {**out, "move": move}
+
+
+def check_yearly(text):
+    d = first_object(text)
+    out = notes_and_reason(d)
+    settings, orders = d.get("settings", {}), d.get("orders", [])
+    if not isinstance(settings, dict) or not isinstance(orders, list) or len(orders) > 12:
+        raise ValueError('"settings" must be an object and "orders" a list of at most 12')
+    ranges = {"reserve_dn": (0, 20000), "tax_max": (4, 20), "festival_months": (1, 48), "export_floor_months": (0, 24)}
+    for k, v in settings.items():
+        if k == "class_order":
+            if not isinstance(v, list) or v[:1] != ["survival"] or sorted(map(str, v)) != ["gating", "growth", "safety", "survival"]:
+                raise ValueError("class_order must list all four, survival first")
+        elif k not in ranges:
+            raise ValueError("there is no setting %s" % clean(k, 40))
+        elif number(v) is None or not ranges[k][0] <= v <= ranges[k][1]:
+            raise ValueError("%s must be a whole number from %d to %d" % (k, *ranges[k]))
+    for o in orders:
+        if not isinstance(o, dict) or o.get("do") not in ORDERS_ALLOWED:
+            raise ValueError("this is not an order you can give: " + clean(json.dumps(o), 120))
+    return {**out, "aim": clean(d.get("aim", ""), 300), "settings": settings, "orders": orders}
+
+
+class Claude:
+    """One question through the claude command line, as in 11.6t. The question goes in on stdin, from an empty folder."""
+    name = "claude"
+
+    def __init__(self, settings):
+        self.s, self.process, self.stopped = settings, None, False
+
+    def ask(self, kind, system, text, moves):
+        limit = self.s[kind + "_budget"]
+        cmd = ["claude", "-p", "--model", self.s["model"], "--effort", self.s["effort"], "--setting-sources", "", "--strict-mcp-config",
+               "--disable-slash-commands", "--tools", "", "--system-prompt", system, "--max-budget-usd", str(limit),
+               "--output-format", "json"]
+        env = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT")}
+        empty = tempfile.mkdtemp(prefix="governor-", dir="/tmp")
+        try:
+            if self.stopped:
+                return {"error": "stopped", "cost": 0}
+            self.process = subprocess.Popen(cmd, cwd=empty, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                            stderr=subprocess.DEVNULL, text=True)
+            try:
+                out = self.process.communicate(text, timeout=self.s[kind + "_seconds"])[0]
+            except subprocess.TimeoutExpired:
+                self.process.kill(); self.process.communicate()
+                return {"error": "no answer in %d seconds" % self.s[kind + "_seconds"], "cost": limit, "guessed": True}
+            try:
+                d = json.loads(out)
+                cost = float(d["total_cost_usd"])
+            except (ValueError, KeyError, TypeError):
+                return {"error": "the claude program gave no result (%s)" % self.process.returncode, "cost": limit, "guessed": True}
+            if d.get("is_error") or not isinstance(d.get("result"), str):
+                return {"error": clean(d.get("result") or d.get("subtype"), 200), "cost": cost}
+            return {"text": d["result"], "cost": cost, "usage": {k: v for k, v in d.get("usage", {}).items() if isinstance(v, int)}}
+        except OSError as e:
+            return {"error": "the claude program can't be started: %s" % e.strerror, "cost": 0}
+        finally:
+            shutil.rmtree(empty, ignore_errors=True)
+
+    def stop(self):
+        self.stopped = True
+        if self.process and self.process.poll() is None:
+            self.process.kill()
+
+
+class Fake:
+    """For tests: moves drawn by a seeded random. The settings fake_seed, fake_cost, fake_late (seconds), fake_broken and fake_dead
+    (shares of the calls) make trouble."""
+    name = "fake"
+
+    def __init__(self, settings):
+        self.s, self.r = settings, random.Random(settings.get("fake_seed", 1))
+
+    def ask(self, kind, system, text, moves):
+        time.sleep(self.s.get("fake_late", 0))
+        cost = self.s.get("fake_cost", 0)
+        x = self.r.random()
+        if x < self.s.get("fake_dead", 0):
+            return {"error": "not reachable (fake)", "cost": 0}
+        if x < self.s.get("fake_dead", 0) + self.s.get("fake_broken", 0):
+            return {"text": self.r.choice(['{"move": 1,', "I attack!", '{"move": 99, "reason": "x", "notes": "x"}']), "cost": cost}
+        d = {"reason": "drawn by lot", "notes": "note %d" % self.r.randrange(1000)}
+        if kind == "yearly":
+            d.update(aim="drawn by lot", settings={"reserve_dn": self.r.randrange(1000, 5000)},
+                     orders=[{"do": "labour", "sector": "Military", "priority": self.r.randrange(1, 4)}])
+        else:
+            m = self.r.choice([None] + moves)
+            d["move"] = m["n"] if m else 0
+            if m and m["kind"] == "attack":
+                d["legions"] = [l["id"] for l in m["legions"]]
+        return {"text": json.dumps(d), "cost": cost}
+
+    def stop(self):
+        pass
+
+
+NEW_STATE = {"notes": "", "past": [], "quarter": None, "year": None, "event_month": None, "event_seen": 0, "news": [], "order": 0,
+             "waiting": None, "settings": {}, "plan": None, "plan_result": "", "treasury": None, "screens": {}, "played": 0, "queue": []}
+
+
+class Mind:
+    """What opponent.py follow asks: holds() before a month is played, how() to play it, played() afterwards."""
+    def __init__(self, who, folder, settings=None, model=None):
+        self.s = {**SETTINGS, **(settings or {})}
+        self.model = model or {"claude": Claude, "fake": Fake}[who](self.s)
+        self.folder, self.own, self.state, self.view, self.call = folder, None, None, None, None
+
+    # --- files in the state dir
+    def use(self, own):
+        """Each of the player's games has its own folder, and its own memory of him."""
+        if own == self.own:
+            return
+        self.own, self.view = own, None
+        os.makedirs(own, exist_ok=True)
+        try:
+            with open(os.path.join(own, "mind.json")) as f:
+                self.state = {**json.loads(json.dumps(NEW_STATE)), **json.load(f)}
+        except FileNotFoundError:
+            self.state = json.loads(json.dumps(NEW_STATE))
+
+    def save(self):
+        self.write(os.path.join(self.own, "mind.json"), self.state)
+
+    @staticmethod
+    def write(path, data):
+        tmp = "%s.%d.new" % (path, os.getpid())
+        with open(tmp, "w") as f:
+            json.dump(data, f); f.flush(); os.fsync(f.fileno())
+        os.rename(tmp, path)
+
+    def note(self, text):
+        with open(os.path.join(self.own, "mind.log"), "a") as f:
+            f.write("%s %s: %s\n" % (time.strftime("%F %T"), self.view["date"] if self.view else "-", text))
+
+    def spent(self):
+        """Dollars in the last real hour. One file for all his cities, from the calls' own figures."""
+        try:
+            with open(os.path.join(os.path.dirname(self.own), "costs.jsonl")) as f:
+                rows = [json.loads(x) for x in f if x.endswith("\n")]
+        except FileNotFoundError:
+            return 0.0
+        return sum(r["cost"] for r in rows if r["time"] > time.time() - 3600)
+
+    # --- called by follow
+    def holds(self, own):
+        """Looks at the view, asks what is due; True while his city has to wait for an answer."""
+        if self.call:                       # an answer belongs to the city it was asked for, even if another game was opened
+            if self.call["thread"].is_alive():
+                return True
+            call, self.call = self.call, None
+            if own == self.own:
+                self.answered(call)
+        self.use(own)
+        self.look()
+        if not self.call and self.view and self.state["queue"] and self.state["screens"] and self.state["played"] >= self.view["month"]:
+            self.ask(self.state["queue"][0])
+        return self.call is not None
+
+    def how(self, months):
+        """(directive file or None, months at most) for the next play. The plan's orders are given in its first month only; if the
+        save is further on than this memory, the program was killed after that month, and they are not given again."""
+        if self.state["plan"] and months > self.state["played"]:
+            self.state["plan_result"] += "\n" + self.replies(self.state["plan"])
+            self.state["plan"] = None
+        if not self.state["settings"] and not self.state["plan"]:
+            return None, 3
+        d = dict(self.state["settings"])
+        if self.state["plan"]:
+            d["standing_orders"] = self.state["plan"]
+        path = os.path.join(self.own, "directive-mind.json")
+        self.write(path, d)
+        return path, 1 if self.state["plan"] else 3
+
+    def played(self, result, screens):
+        st, before = self.state, self.state["treasury"]
+        st["screens"], st["played"], st["treasury"] = screens, result["months"], result["treasury"]
+        if st["plan"]:
+            st["plan_result"] += "\n" + self.replies(st["plan"])
+            st["plan"] = None
+        elif before and result["treasury"] is not None and before >= 1000 and result["treasury"] < before * 2 / 3:
+            self.happened({"kind": "treasury_fell", "before": before, "after": result["treasury"]})
+        self.save()
+
+    def replies(self, plan):
+        """What the game answered to the plan's orders, from the autopilot's own log."""
+        try:
+            with open(os.path.join(self.own, "run", "actions.jsonl")) as f:
+                rows = [json.loads(x) for x in f]
+        except (OSError, ValueError):
+            return "(what became of them is not known)"
+        parts = [plan[i:i + 10] for i in range(0, len(plan), 10)]
+        texts = [next((r["reply"] for r in reversed(rows) if r["orders"] == p), "") for p in parts]
+        return "\n".join(t[:2500] for t in texts if t)
+
+    # --- the view
+    def look(self):
+        view, st = read_view(self.folder), self.state
+        if not view or view == self.view:
+            return
+        self.view = view
+        if st["quarter"] is None:           # his first month: the next quarter's first question comes in its time
+            st["quarter"] = view["at"] // 3 - (view["at"] % 3 == 0)
+            st["year"] = view["at"] // 12 - (view["at"] % 12 == 0)
+        w, a = st["waiting"], view["answer"]
+        if w and a and a["order"] == w["order"]:
+            self.result(("Done. " if a["ok"] else "It could not be done. ") + a["text"])
+        elif w and view["month"] > w["month"] + LOST_AFTER:
+            self.result("Nothing was heard of it.")
+        for e in view["events"]:
+            if e["n"] > st["event_seen"]:
+                st["event_seen"] = e["n"]
+                self.happened(e)
+        if view["at"] // 12 > st["year"] and "yearly" not in self.state["queue"]:
+            self.state["queue"].insert(0, "yearly")
+        if view["at"] // 3 > st["quarter"] and "small" not in self.state["queue"]:
+            self.state["queue"].append("small")
+        self.save()
+
+    def happened(self, e):
+        st = self.state
+        st["news"] = (st["news"] + [e])[-12:]
+        if e["kind"] in self.s["events"] and self.view and st["event_month"] != self.view["at"] and "small" not in self.state["queue"]:
+            st["event_month"] = self.view["at"]
+            self.state["queue"].append("small")
+
+    def result(self, text):
+        self.state["waiting"] = None
+        if self.state["past"]:
+            self.state["past"][-1]["result"] = text.strip()
+
+    # --- questions and answers
+    def ask(self, kind, wrong=None):
+        st, view = self.state, self.view
+        if kind == "small" and st["waiting"]:
+            return                          # one order at a time: the game's answer comes with the next view
+        spent = self.spent()
+        if spent >= self.s[kind + "_limit"]:
+            self.note("no %s question: $%.2f spent in the last hour" % (kind, spent))
+            return self.done(kind)
+        news = list(st["news"])
+        text = (small_question if kind == "small" else yearly_question)(view, news, st, st["screens"])
+        if wrong:
+            text += "\n\nYour last answer could not be used: %s. Answer again." % wrong
+        call = {"kind": kind, "text": text, "moves": view["moves"], "date": view["date"], "month": view["month"], "news": len(news),
+                "second": bool(wrong), "own": self.own}
+
+        def run():
+            start = time.monotonic()
+            try:
+                call["answer"] = self.model.ask(kind, SYSTEM, text, call["moves"])
+            except Exception as e:          # whatever goes wrong there, his city goes on
+                call["answer"] = {"error": "%s: %s" % (type(e).__name__, e), "cost": self.s[kind + "_budget"], "guessed": True}
+            call["seconds"] = round(time.monotonic() - start, 1)
+            with open(os.path.join(os.path.dirname(call["own"]), "costs.jsonl"), "a") as f:
+                f.write(json.dumps({"time": time.time(), "kind": kind, "cost": call["answer"]["cost"]}) + "\n")
+        call["thread"] = threading.Thread(target=run, daemon=True)
+        self.call = call
+        call["thread"].start()
+
+    def done(self, kind):
+        self.state["queue"].remove(kind)
+        if self.view:
+            if kind == "yearly":
+                self.state["year"] = self.view["at"] // 12
+            else:
+                self.state["quarter"] = max(self.state["quarter"], self.view["at"] // 3)
+        self.save()
+
+    def answered(self, call):
+        kind, a, st = call["kind"], call["answer"], self.state
+        d, wrong = None, a.get("error")
+        if not wrong:
+            try:
+                d = check_small(a["text"], call["moves"]) if kind == "small" else check_yearly(a["text"])
+            except (ValueError, TypeError, AttributeError) as e:
+                wrong = str(e)
+        with open(os.path.join(self.own, "mind.jsonl"), "a") as f:
+            f.write(json.dumps({"time": time.strftime("%F %T"), "date": call["date"], "month": call["month"], "kind": kind,
+                                "second": call["second"], "model": self.model.name, "seconds": call["seconds"], **a, "wrong": wrong,
+                                "used": d, "question": call["text"]}) + "\n")
+        self.look()                         # months may have passed meanwhile
+        if wrong:
+            if not call["second"]:
+                return self.ask(kind, wrong)
+            self.note("%s question without a usable answer, the autopilot goes on alone: %s" % (kind, wrong))
+            return self.done(kind)
+        st["notes"], st["news"] = d["notes"], st["news"][call["news"]:] if kind == "small" else st["news"]
+        if kind == "yearly":
+            st["settings"].update(d["settings"])
+            st["plan"] = d["orders"] or None
+            st["plan_result"] = "%s: %s" % (call["date"], d["aim"])
+        elif d["move"]:
+            self.order(d, call)
+        self.done(kind)
+
+    def order(self, d, call):
+        """The move goes to the game if it is still open in the newest view; its number may be another one there."""
+        st, m = self.state, d["move"]
+        same = lambda x: all(x.get(k) == m.get(k) for k in ("kind", "city", "good", "route", "resource"))
+        now = next((x for x in self.view["moves"] if same(x)), None)
+        ids = [l["id"] for l in m.get("legions", [])]
+        if now and m["kind"] == "attack" and not set(ids) <= {l["id"] for l in now["legions"]}:
+            now = None
+        what = {"attack": "attack with legions " + ", ".join(map(str, ids)), "squeeze": "squeeze on %s at %s" % (m.get("good"), m.get("city")),
+                "blockade": "blockade at %s" % m.get("city"), "spy": "a spy"}[m["kind"]]
+        st["past"] = (st["past"] + [{"date": call["date"], "what": what, "result": "Under way." if now else "It was too late for it."}])[-30:]
+        if now:
+            st["order"] += 1
+            st["waiting"] = {"order": st["order"], "month": self.view["month"]}
+            self.save()                     # first here, so that a number is never used twice
+            self.write(os.path.join(self.folder, "orders"), {"order": st["order"], "month": self.view["month"], "move": now["n"],
+                       **{k: now[k] for k in MOVE_FIELDS if k in now}, **({"legions": ids} if ids else {})})
+
+    def stop(self):
+        """A question that was out is asked again at the next start; what it may have cost is written down."""
+        self.model.stop()
+        if self.call:
+            self.call["thread"].join(5)

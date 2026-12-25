@@ -2,6 +2,8 @@
 """opponent.py: the opponent's city lives on beside the player's game, played by the autopilot (FORK.md "11.6z k2").
   opponent.py month <his-city.svx> <state dir>     plays exactly one month and writes the save back
   opponent.py follow <visit folder> <state dir>    plays his city up to the month in <visit folder>/clock, until the game is gone
+      --mind claude|fake  he also decides for himself (opponent_mind.py, FORK.md "11.6z k3"); --mind-settings FILE: JSON with
+                          the settings to change, e.g. {"small_limit": 4.0, "yearly_limit": 4.5}
 Prints one JSON line a month. The clock is one JSON line, written under another name and renamed:
   {"month": 7, "save": "his-city.svx", "pid": 1234}   month: the player's game months since the opponent came; save and pid are optional
 The lock is <save>.lock, one JSON line {"pid": 1234, "name": "augustus"}, or empty when nobody holds it. It is only read and
@@ -11,7 +13,7 @@ import contextlib, fcntl, hashlib, json, os, pickle, shutil, signal, subprocess,
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
-import autopilot
+import autopilot, opponent_mind
 from ap import loop
 
 FOREVER = 100000            # years: the loop's own end is never reached
@@ -193,7 +195,7 @@ def put_back(frame, values):
         ctypes.pythonapi.PyFrame_LocalsToFast(ctypes.py_object(frame), ctypes.c_int(0))
 
 
-def autopilot_months(save, out, run, memory, count, directive):
+def autopilot_months(save, out, run, memory, count, directive, screens=()):
     """`count` months from `save` to `out`; returns the loop's memory and the military screen at the end."""
     argv = ["--save", save, "--dir", run, "--years", str(FOREVER)] + (["--directive", directive] if directive else [])
     game, kept = [], {}
@@ -211,10 +213,11 @@ def autopilot_months(save, out, run, memory, count, directive):
             for n in ("log", "fixes", "led", "decl", "inc_log"):
                 tb.tb_frame.f_locals[n].close()
         military = game[0].call(None, "look", "military")
+        read = {n: game[0].call(None, *(["menu", ""] if n == "menu" else ["look", n])) for n in screens}
         if "(ok)" not in game[0].call(None, "quit"):
             raise GameGone("the month was not saved")
         game[0].process.wait(30)
-        return kept, military
+        return kept, military, read
     finally:
         loop.subprocess, loop.c3_call = old
         del loop.range
@@ -255,8 +258,8 @@ def files_as_remembered(run, memory):
             f.write(memory["state"])
 
 
-def play(city, state, count=1, directive=None, wait=None):
-    """Plays `count` months of the city; returns what to print. The lock is held only to read and to write."""
+def play(city, state, count=1, directive=None, wait=None, screens=()):
+    """Plays `count` months of the city; returns what to print, and the named `screens` if any. The lock is held only to read and to write."""
     state, city = os.path.abspath(state), os.path.abspath(city)
     run = os.path.join(state, "run")
     os.makedirs(run, exist_ok=True)
@@ -266,10 +269,10 @@ def play(city, state, count=1, directive=None, wait=None):
     except BlockingIOError:
         raise RuntimeError("another opponent.py works in " + state) from None
     with busy:
-        return play_locked(city, state, run, count, directive, wait)
+        return play_locked(city, state, run, count, directive, wait, screens)
 
 
-def play_locked(city, state, run, count, directive, wait):
+def play_locked(city, state, run, count, directive, wait, screens):
     before, out = os.path.join(state, "before.svx"), os.path.join(state, "after.svx")
     start = time.monotonic()
     for attempt in range(TRIES):
@@ -280,7 +283,7 @@ def play_locked(city, state, run, count, directive, wait):
         files_as_remembered(run, memory)
         with contextlib.suppress(FileNotFoundError):
             os.remove(out)
-        kept, military = autopilot_months(before, out, run, memory, count, directive)
+        kept, military, looked = autopilot_months(before, out, run, memory, count, directive, screens)
         last = loop.hist_last(run)
         with open(out, "rb") as f:
             data = f.read()
@@ -297,7 +300,7 @@ def play_locked(city, state, run, count, directive, wait):
             os.rename(path + ".next", path)
         return {"months": new["months"], "date": last.get("date"), "people": last.get("people"), "level": last.get("level"),
                 "treasury": last.get("treasury"), "again": attempt, "seconds": round(time.monotonic() - start, 2),
-                "military": military.strip().splitlines()}
+                "military": military.strip().splitlines(), **({"screens": looked} if screens else {})}
     raise RuntimeError("the save changed under each of %d tries" % TRIES)
 
 
@@ -311,7 +314,7 @@ def read_clock(folder):
         return None
 
 
-def follow(folder, state, directive=None):
+def follow(folder, state, directive=None, mind=None):
     """Each save has its own memory, so another game of the player's gets another folder in the state dir."""
     failures = 0
     while True:
@@ -321,11 +324,20 @@ def follow(folder, state, directive=None):
             behind = 0
             if os.path.exists(city):
                 os.makedirs(own, exist_ok=True)
+                if mind and mind.holds(own):
+                    time.sleep(0.1)
+                    continue
                 behind = clock["month"] - load_memory(own, None)["months"]
             if behind > 0:
                 try:
                     # far behind: several months in one game, which saves starting it; at most 3, so the save is never old for long
-                    print(json.dumps(play(city, own, min(behind, 3), directive)), flush=True)
+                    if mind:
+                        path, most = mind.how(clock["month"] - behind)
+                        done = play(city, own, min(behind, most), path, screens=opponent_mind.SCREENS + ("menu",))
+                        mind.played(done, done.pop("screens"))
+                    else:
+                        done = play(city, own, min(behind, 3), directive)
+                    print(json.dumps(done), flush=True)
                     failures = 0
                     continue
                 except (GameGone, RuntimeError, OSError) as e:
@@ -341,18 +353,35 @@ def follow(folder, state, directive=None):
 
 def main():
     a = sys.argv[1:]
-    directive = None
+    directive = mind = None
+    settings = {}
+    if "--mind-settings" in a:
+        i = a.index("--mind-settings")
+        with open(a[i + 1]) as f:
+            settings = json.load(f)
+        del a[i:i + 2]
+    if "--mind" in a:
+        i = a.index("--mind")
+        mind = a[i + 1]; del a[i:i + 2]
     if "--directive" in a:
         i = a.index("--directive")
         directive = os.path.abspath(a[i + 1]); del a[i:i + 2]
-    if len(a) != 3 or a[0] not in ("month", "follow"):
+    if len(a) != 3 or a[0] not in ("month", "follow") or mind and (
+            mind not in ("claude", "fake") or directive or a[0] != "follow"):
         print(__doc__, file=sys.stderr)
         return 2
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))     # so that the background game is stopped too
     if a[0] == "month":
         print(json.dumps(play(a[1], a[2], 1, directive)))
         return 0
-    return follow(os.path.abspath(a[1]), os.path.abspath(a[2]), directive)
+    folder, state = os.path.abspath(a[1]), os.path.abspath(a[2])
+    if not mind:
+        return follow(folder, state, directive)
+    mind = opponent_mind.Mind(mind, folder, settings)
+    try:
+        return follow(folder, state, None, mind)
+    finally:
+        mind.stop()
 
 
 if __name__ == "__main__":

@@ -3716,3 +3716,38 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
 - **Invasions:** agent mode wipes his mission's scripted invasions and the wild herds from the file for good. Whether this Valentia save has any left was not read; the mission had met 4 in 18 years, at most 16 soldiers ("11.6z"). So it matters little here, and it makes his life easier than the player's; for a dangerous mission such as Mediolanum it matters. To keep them, `fork_simulate_run` would have to skip `scenario_invasion_clear()` when a new setting, e.g. `FORK_SIM_KEEP_INVASIONS`, is set.
 - **For the C side:** his file's own `EXPD` counts too: after three lived months it turns to "arrived" and posts the player's letter "Your legions have arrived" in his messages. Nothing else follows from it. To silence it, `fork_expedition_on_month_end` should return at once in a background run (`FORK_SIMULATE` set).
 - **Not checked:** a real `follow` with the game writing the clock, the lock against the game (it doesn't take it yet), macOS, Python older than 3.13 (its own branch), more than 24 months, a directive, another city, a payment made during a month.
+
+### 11.6z k3 The opponent decides for himself (25 December)
+
+- **Program** `tools/agent/opponent_mind.py`, used by `opponent.py follow <visit folder> <state dir> --mind claude|fake`. No C changed: nothing in the game writes `view` or reads `orders` yet. Without `--mind` the program is as in k2.
+- **`<visit folder>/view`**, written by the game each month **before** `clock`, under another name first and then renamed. One JSON object; unknown fields are dropped and never reach a question:
+  - `month` (as in `clock`), `date` ("Jan 52 BC", the player's), `neighbour` (text of `fork_spy_neighbour()`).
+  - `events`: the last 20 or so, each with a rising number `n` that is never used again, so that none is lost if a month is missed. Kinds: `army_seen` {men}; `battle_over` {where: "home" = his city or "away", won: true if he won, lost, left, rival_lost}; `spy_caught` {whose: "own" or "rival"}; `trade_begun`, `trade_ended` {what: "squeeze" or "blockade", city, good}; `spy_report` {text}. The report's three months are the game's to count.
+  - `moves`, the legal ones now: {n: number from 1, kind: "attack", months, legions: [{id, kind, men: fit men}]}; {n, kind: "squeeze", city, good, route, resource, price}; {n, kind: "blockade", city, route, price}; {n, kind: "spy", price}. `route` and `resource` are the game's own numbers, only handed back.
+  - `answer`: {order, ok, text} for the last order read, repeated until the next one; null before the first.
+- **`<visit folder>/orders`**, written by the program the same way: {order: rising number, month: of the view, move: its `n` there, kind, city, good, route, resource, price, months, legions: [ids]}, only the fields that kind has. The file stays; a new `order` number is a new order. The game must check it again, as months may have passed: go by `kind`, `route`, `resource` and `legions`, not by `move` alone. One order at a time: no small question while one is unanswered, for at most 2 months, then it counts as lost.
+- **Questions:** small in the first month of each quarter, yearly in January before the small one, small at once for an event (`army_seen`, `battle_over`, `spy_caught`, `trade_ended`, `spy_report`, and a third of his treasury gone in a month, seen in his own books), at most one such a month. His city waits for the answer, then catches up. After the start the first question comes with the next quarter.
+- **Yearly plan:** at most 12 orders in the game's format and the steward's settings (reserve, tax, festivals, export floor, what is paid first). The orders are given once, through `standing_orders` in one month's directive; the game's replies are in next January's question. `donate`, `gift`, `salary` and `drill` are refused.
+- **Bad answers:** illegal, broken, missing or not reachable: once more with the reason, then no move and one line in `mind.log`.
+- **Cost:** the calls' own figures, one real hour back, in `<state dir>/costs.jsonl`; at $4.00 no small question, at $4.50 no yearly one. A call without a figure counts as its whole allowance ($0.25, $0.50). `--mind-settings FILE` changes these, the model, effort, times and events (`SETTINGS`).
+- **Files** in `<state dir>/<save>/`: `mind.json` his memory, `mind.jsonl` every question and answer, `mind.log`.
+- **Real model** (Opus 5.6, medium effort, one call each, $0.21 in all, prompt not tuned), Valentia's own screens, the rest made up:
+
+| Situation | Answer | Reason in short | Cost | Seconds |
+| --- | --- | --- | --- | --- |
+| calm | spy | wants to know his strength first | $0.025 | 9 |
+| 60 men on the march to him | none | 50 soldiers, all stay to defend | $0.021 | 6 |
+| beaten at home, 17 men left | squeeze on weapons | no men to spare, a full treasury | $0.021 | 7 |
+| spy: 9 men at home, 46 away | squeeze on weapons | the 46 may be coming for him | $0.029 | 8 |
+| treasury 340 Dn | none | money short, forts unknown | $0.020 | 4 |
+| January | 11 orders, 3 settings | trade, health and schools, no defence | $0.092 | 14 |
+
+- All six were legal and none looks foolish. The fourth is cautious: he had 50 fit men against 9. Whether he ever attacks isn't known. The January orders were then played: all 11 carried out.
+- **Estimate:** 4 small, 2 for events and one yearly: about $0.23 a game year, $1.3 a real hour at 11 minutes a year. The number of events is a guess, and later questions are longer.
+- **Tried with the fake model,** a stand-in for the game (`tests/standin_game.py`) and a copy of Valentia, 61 months at 2.2 s each, both games up to date at the end and no error:
+  - no trouble: 5 yearly questions, 20 for the quarters, 4 for the five sightings of an army (the fifth came with a quarter's question, late because two months took longer than the 2.2 s); 19 orders, all legal.
+  - 3 s late, 30% broken, 10% not reachable, $0.45 a call: small questions stopped at $4.05, the yearly one at $4.50; his city went on to the end.
+  - stopped three times and killed once in 14 months: 7 questions, none twice, no month lost.
+  - Without `--mind`, two months: the three logs byte-identical to the program before.
+  - 8 unit tests in `tests/test_opponent_mind.py`, one of them that nothing but the named fields gets into a question.
+- **Not checked:** the real game writing `view`, `follow` with the real model over months, a call cut off by its time limit, macOS, what the player's prices give away, an earlier save loaded by the player (his city and memory don't go back).
