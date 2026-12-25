@@ -76,6 +76,7 @@ typedef struct {
     int stage;
     int target;
     int gone_home;
+    int out; // it has broken once: out of the battle, though its morale rises again on the way home
     int orders, refused;
     int from_x, from_y, walked; // the trace: did it go where it was told?
     int asked_x, asked_y;
@@ -127,7 +128,17 @@ static int broken(const unit *w)
 
 static int stands(const unit *w)
 {
-    return !w->gone_home && !broken(w) && alive(w) > 0;
+    return !w->gone_home && !w->out && !broken(w) && alive(w) > 0;
+}
+
+static void mark_broken(void)
+{
+    for (int side = 0; side < 2; side++) {
+        for (int i = 0; i < field.count[side]; i++) {
+            unit *w = &field.units[side][i];
+            w->out |= alive(w) && broken(w);
+        }
+    }
 }
 
 static int fighting(const unit *w)
@@ -771,6 +782,7 @@ static int left(int side, int standing)
 
 static void follow(void)
 {
+    mark_broken();
     for (int side = 0; side < 2; side++) {
         for (int i = 0; i < field.count[side]; i++) {
             unit *w = &field.units[side][i];
@@ -1064,7 +1076,7 @@ static void print_units(int side)
     for (int i = 0; i < field.count[side]; i++) {
         const unit *w = &field.units[side][i];
         printf("%s{\"kind\":%d,\"men\":%d,\"left\":%d,\"morale\":%d,\"broken\":%d,\"home\":%d,\"orders\":%d,\"refused\":%d,\"walked\":%d}",
-            i ? "," : "", w->kind, w->start, alive(w), formation_get(w->id)->morale, broken(w) && alive(w) > 0, w->gone_home,
+            i ? "," : "", w->kind, w->start, alive(w), formation_get(w->id)->morale, w->out && alive(w) > 0, w->gone_home,
             w->orders, w->refused, w->walked);
     }
     printf("]");
@@ -1265,6 +1277,9 @@ int fork_battlebench_line_up(int battle, int number)
                 put(w, start_u(side), w->v);
                 formation *m = formation_get(id);
                 formation_change_morale(m, 80 - m->morale); // the most that all kinds can have
+                if (side && BATTLES[battle - 1].yours) { // without an order it would go for the city, as attackers do
+                    missing += !fork_attack_order(id, m->x_home, m->y_home);
+                }
             }
         }
     }
@@ -1294,6 +1309,7 @@ void fork_battlebench_lead_enemy(int battle, int tick)
 
 int fork_battlebench_men(int side, int standing)
 {
+    mark_broken();
     return left(side, standing);
 }
 
@@ -1304,12 +1320,13 @@ int fork_battlebench_group(int side, int index, fork_battlebench_group_info *inf
     }
     const unit *w = &field.units[side][index];
     int x, y;
+    mark_broken();
     middle(w, &x, &y);
     info->id = w->id;
     info->kind = w->kind;
     info->men = alive(w);
     info->fighting = fighting(w);
-    info->broken = broken(w);
+    info->broken = w->out;
     to_field(x, y, &info->u, &info->v);
     return 1;
 }

@@ -62,6 +62,7 @@ static struct {
         int x, y, layout, home;
     } orders[10];
     int paused, speed;
+    int broken[2][10];
     int width; // of the view when the field was shown
 } data;
 
@@ -148,6 +149,22 @@ static void log_orders(int first)
     }
     data.paused = game_state_is_paused();
     data.speed = setting_game_speed();
+}
+
+static void log_broken(void)
+{
+    fork_battlebench_group_info g;
+    for (int side = 0; side < 2; side++) {
+        for (int i = 0; fork_battlebench_group(side, i, &g); i++) {
+            if (g.broken && !data.broken[side][i]) {
+                data.broken[side][i] = 1;
+                log_head();
+                fprintf(data.log, "\"what\":\"broken\",\"whose\":\"%s\",\"group\":%d,\"kind\":\"%s\",\"men\":%d,\"at\":[%d,%d]}\n",
+                    side == data.yours ? "yours" : "his", i + 1, kind_name(g.kind), g.men, g.u, g.v);
+                fflush(data.log);
+            }
+        }
+    }
 }
 
 static void show_field(void)
@@ -292,6 +309,31 @@ static void order_by_clicks(int group, int tile, const char *what)
     }
 }
 
+// FORK_PLAYBATTLE_TRY=2, battle 2: nothing is ordered for six days, then only the archers shoot, first at one legion, then at the other
+static void try_archers_alone(void)
+{
+    static int frame, ordered, at_start;
+    fork_battlebench_group_info g, his;
+    mouse_set_position(300, 300);
+    fork_battlebench_group(1, 1, &g);
+    if (++frame == 3) {
+        at_start = g.u * 100 + g.v;
+        setting_set_game_speed(500);
+        game_state_toggle_paused();
+    } else if (!ordered && now() - data.start >= 300) {
+        ordered = 1;
+        say("blue stands still for six days without an order", abs(g.u * 100 + g.v - at_start) <= 101);
+        printf("{\"archers_at\":[%d,%d]}\n", g.u, g.v);
+        order_by_clicks(1, fork_battlebench_tile(14, -5), "the archers go to the first legion");
+    } else if (ordered == 1 && fork_battlebench_group(0, 1, &his) && his.broken && now() - data.start > 1900) {
+        ordered = 2; // long after the first has broken
+        fork_battlebench_group(0, 0, &his);
+        order_by_clicks(1, fork_battlebench_tile(his.u + 9, his.v), "the archers go to the second legion");
+    } else if (data.over) {
+        exit(0);
+    }
+}
+
 static void try_it(void)
 {
     static int frame, seen, onto, shot, free_ground, place_of_archers;
@@ -397,6 +439,7 @@ void fork_playbattle_on_frame(void)
         formation_get(g.id)->cursed_by_mars = formation_get(g.id)->empire_service = 0;
     }
     log_orders(0);
+    log_broken();
     int x, y, width, height;
     city_view_get_viewport(&x, &y, &width, &height);
     if (now() == data.start && width != data.width && window_is(WINDOW_CITY)) {
@@ -414,7 +457,10 @@ void fork_playbattle_on_frame(void)
             finish();
         }
     }
-    if (getenv("FORK_PLAYBATTLE_TRY")) {
+    const char *way = getenv("FORK_PLAYBATTLE_TRY");
+    if (way && *way == '2') {
+        try_archers_alone();
+    } else if (way) {
         try_it();
     }
 }

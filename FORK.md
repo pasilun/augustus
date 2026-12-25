@@ -4160,5 +4160,8 @@ archers, against 2 legionaries standing in line) are the same battle from both s
   the last isn't seen.
 - **Tried** with `FORK_PLAYBATTLE_TRY=1`, offscreen, all five to the end from both ends of the field: a click selects; formation button (red); a move ordered while paused is kept and carried out; blue: onto free ground and onto the enemy;
   archers sent to a place stand there and shoot. The clicks go through the city's own mouse functions, not through a real mouse. Stopping the script removes its folder.
+- **Repaired after his first game** (battle 2: both legions broken, day 27 and 43, no result): a legion that has broken gets its nerve back on the way home and then counted as standing again. A group that has broken once is now out for good, for
+  the end and for the other side's script, in the test bench too (`formation` and `break` give the same figures as before); a line `broken` in the log. Tried with `FORK_PLAYBATTLE_TRY=2`: one legion broken on day 32, the other on day 45, result on
+  day 45. And blue groups stand still until their first order: without one, attackers go for the city by themselves. The same happens in a real visit (read in `update_enemy_formation`, not changed there).
 - **Known:** the list of legions and the arrows in the sidebar also show the city's empty ones. A chosen blue group is tinted red, as in play.
 - **Not checked:** a real window on Wayland (size, focus, sound, closing it), macOS, ASan, how it plays.

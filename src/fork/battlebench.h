@@ -19,7 +19,7 @@ typedef struct {
     int kind; // figure_type
     int men;
     int fighting;
-    int broken;
+    int broken; // once, and then for good
     int u, v; // the middle of its men: u from the legions' start towards the attackers' (26 tiles), v to the side
 } fork_battlebench_group_info;
 
