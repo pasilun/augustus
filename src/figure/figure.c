@@ -14,6 +14,7 @@
 #include "figure/route.h"
 #include "figure/trader.h"
 #include "figure/visited_buildings.h"
+#include "fork/opponent.h"
 #include "map/figure.h"
 #include "map/grid.h"
 #include "figure.h"
@@ -126,7 +127,9 @@ void figure_delete(figure *f)
             }
             break;
         case FIGURE_ENEMY_CAESAR_LEGIONARY:
-            city_emperor_mark_soldier_killed();
+            if (!fork_opponent_is_his(f)) { // fork: 11.6z f, not Caesar's
+                city_emperor_mark_soldier_killed();
+            }
             break;
         case FIGURE_CHARIOTEER:
             if (building_is_neptune_temple(b->type)) {

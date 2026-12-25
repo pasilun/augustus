@@ -10,6 +10,7 @@
 #include "figure/formation.h"
 #include "fork/attack.h"
 #include "fork/expedition.h"
+#include "fork/opponent.h"
 #include "game/file.h"
 #include "game/file_io.h"
 #include "game/settings.h"
@@ -29,6 +30,7 @@
 static struct {
     int active;
     int own_io; // the visit itself reads or writes a city
+    int sending; // groups are arriving in the city on the screen
     int stuck; // the player's city could not be loaded: don't try again every frame
     int game_speed;
     // the player's, not part of a save: kept here while the other city uses the same variables
@@ -85,20 +87,24 @@ int fork_visit_soldiers(void)
     return soldiers;
 }
 
-static void remove_soldiers(void)
+void fork_visit_remove_soldier(figure *soldier)
 {
-    // whoever fights them is let go first: their ids are used again for others
+    // whoever fights him is let go first: his id is used again for others
     for (unsigned int i = 1; i < figure_count(); i++) {
         figure *f = figure_get(i);
-        if (f->state == FIGURE_STATE_ALIVE && f->opponent_id && is_soldier(figure_get(f->opponent_id))) {
+        if (f->state == FIGURE_STATE_ALIVE && f->opponent_id && (unsigned int) f->opponent_id == soldier->id) {
             f->num_attackers = 0;
             f->opponent_id = f->attacker_id1 = f->attacker_id2 = 0;
         }
     }
+    figure_delete(soldier);
+}
+
+static void remove_soldiers(void)
+{
     for (unsigned int i = 1; i < figure_count(); i++) {
-        figure *f = figure_get(i);
-        if (is_soldier(f)) {
-            figure_delete(f);
+        if (is_soldier(figure_get(i))) {
+            fork_visit_remove_soldier(figure_get(i));
         }
     }
     for (int i = 1; i < formation_count(); i++) {
@@ -118,10 +124,11 @@ static int load_own_city(void)
         return 0;
     }
     fork_attack_clear_all();
+    data.active = 0;
+    fork_opponent_on_loaded();
     city_labor_set_water_start(data.water_start);
     city_finance_tourism_counts(data.tourism_counts, 1);
     setting_reset_speeds(data.game_speed, setting_scroll_speed());
-    data.active = 0;
     window_city_show();
     return 1;
 }
@@ -145,12 +152,12 @@ static int attack_with(int soldiers, fork_attack_kind kind)
     return last;
 }
 
-static void attack_with_groups(const fork_visit_group *groups, int count)
+void fork_visit_send_groups(const fork_visit_group *groups, int count, int *ids)
 {
-    data.group_count = count;
+    data.sending = 1;
     for (int i = 0, order = 0; i < count; i++) {
         int id = attack_with(groups[i].soldiers, groups[i].kind);
-        data.groups[i].formation_id = id;
+        ids[i] = id;
         if (!id) {
             continue;
         }
@@ -165,23 +172,22 @@ static void attack_with_groups(const fork_visit_group *groups, int count)
         }
         order++;
     }
+    data.sending = 0;
 }
 
-static int start(const char *his_save, const int *soldiers, const fork_visit_group *groups, int count)
+int fork_visit_sends_soldiers(void)
 {
-    int asked = 0;
-    for (int kind = 1; soldiers && kind < FORK_ATTACK_KINDS; kind++) {
-        asked += soldiers[kind];
-    }
-    for (int i = 0; i < count; i++) {
-        asked += groups[i].soldiers;
-    }
+    return data.active || data.sending;
+}
+
+// the player's city goes to its file and the opponent's is loaded. @return 0 if the player is still in his own
+static int open_his_city(const char *his_save)
+{
     char path[FILE_NAME_MAX];
-    if (data.active || asked <= 0) {
-        return 0;
-    }
-    snprintf(path, sizeof(path), "%s", his_save ? his_save : "");
-    if (!his_save) {
+    int away = fork_opponent_away();
+    if (his_save && !away) {
+        snprintf(path, sizeof(path), "%s", his_save);
+    } else { // while his legions are away, only this file knows it
         path_of(HIS_CITY, path);
     }
     memset(&data, 0, sizeof(data));
@@ -197,10 +203,46 @@ static int start(const char *his_save, const int *soldiers, const fork_visit_gro
         load_own_city();
         return 0;
     }
+    if (!away) {
+        fork_expedition_take_back_rest(); // the player loaded an earlier game: this one knows of no attack
+    }
+    return 1;
+}
+
+int fork_visit_quietly(const char *his_save, int (*action)(void))
+{
+    if (data.active || !open_his_city(his_save)) {
+        return -1;
+    }
+    int result = action();
+    if (result > 0 && !write_city(HIS_CITY)) {
+        log_error("Visit: unable to save the opponent's city", 0, 0);
+        result = -1;
+    }
+    return load_own_city() ? result : -1;
+}
+
+static int start(const char *his_save, const int *soldiers, const fork_visit_group *groups, int count)
+{
+    int asked = 0;
+    for (int kind = 1; soldiers && kind < FORK_ATTACK_KINDS; kind++) {
+        asked += soldiers[kind];
+    }
+    for (int i = 0; i < count; i++) {
+        asked += groups[i].soldiers;
+    }
+    if (data.active || asked <= 0 || !open_his_city(his_save)) {
+        return 0;
+    }
     for (int kind = 1; soldiers && kind < FORK_ATTACK_KINDS; kind++) {
         attack_with(soldiers[kind], kind);
     }
-    attack_with_groups(groups, count);
+    int ids[MAX_GROUPS] = { 0 };
+    fork_visit_send_groups(groups, count, ids);
+    data.group_count = count;
+    for (int i = 0; i < count; i++) {
+        data.groups[i].formation_id = ids[i];
+    }
     int came = fork_visit_soldiers();
     if (!came) {
         load_own_city();

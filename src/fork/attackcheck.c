@@ -12,6 +12,8 @@
 #include "fork/expedition.h"
 #include "fork/expedition_state.h"
 #include "fork/fork.h"
+#include "fork/opponent.h"
+#include "fork/opponent_state.h"
 #include "fork/simulate.h"
 #include "fork/visit.h"
 #include "game/file.h"
@@ -879,6 +881,276 @@ static void check_expeditions(const char *save, const char *his_save)
     exit(failures != 0);
 }
 
+// his legions at home, as the city on the screen has them
+static int legions_at_home(int *men)
+{
+    int all = 0;
+    memset(men, 0, 1000 * sizeof(int));
+    for (int i = 1; i < formation_count() && i < 1000; i++) {
+        const formation *m = formation_get(i);
+        if (m->in_use && m->is_legion && !m->in_distant_battle) {
+            all += men[i] = expedition_alive(i);
+        }
+    }
+    return all;
+}
+
+static int at_home_after[1000];
+static int read_his_city(void)
+{
+    legions_at_home(at_home_after);
+    return 0; // only read: the file stays as it is
+}
+
+static void opponent_save_and_load(const char *stage)
+{
+    int phase = fork_opponent.phase, months = fork_opponent.months_left, ours = fork_expedition.phase;
+    game_file_write_saved_game("stage.svx");
+    fork_new_game(); // forget it, so that it can only come from the file
+    int ok = !fork_opponent.phase && game_file_load_saved_game("stage.svx") == FILE_LOAD_SUCCESS;
+    window_city_show();
+    printf("{\"saved_and_loaded\":\"%s\"}\n", stage);
+    check("the attack is saved and loaded", ok && fork_opponent.phase == phase && fork_opponent.months_left == months &&
+        fork_expedition.phase == ours, phase);
+}
+
+static int his_soldiers_here(int *groups_right)
+{
+    int all = 0;
+    *groups_right = 0;
+    for (int i = 0; i < fork_opponent.count; i++) {
+        const fork_opponent_legion *legion = &fork_opponent.legions[i];
+        int men = 0;
+        for (unsigned int n = 1; n < figure_count(); n++) {
+            const figure *f = figure_get(n);
+            men += f->state == FIGURE_STATE_ALIVE && !figure_is_dead(f) && fork_opponent_is_his(f) &&
+                f->formation_id == legion->formation_id;
+        }
+        all += men;
+        *groups_right += men == legion->sent && fork_attack_get_kind(legion->formation_id) == (fork_attack_kind) legion->kind;
+    }
+    return all;
+}
+
+// a visit while his legions are away: they must be missing, and the attack goes on as before
+static void visit_while_away(const int *before)
+{
+    static int men[1000];
+    int kinds[FORK_ATTACK_KINDS] = { 0, 8, 8 }, right = 0, here = his_soldiers_here(&right), after_right = 0;
+    check("a visit during his attack", fork_visit_go(0, kinds) == 16, fork_visit_soldiers());
+    int all = legions_at_home(men), wrong = 0, expected = 0;
+    int lent[1000] = { 0 };
+    for (int i = 0; i < fork_expedition.count; i++) { // his city's own list
+        lent[fork_expedition.legions[i].formation_id] = 1;
+    }
+    for (int i = 0; i < 1000; i++) {
+        wrong += men[i] != (lent[i] ? 0 : before[i]);
+        expected += lent[i] ? 0 : before[i];
+    }
+    check("in his city those legions are missing, the others are there", !wrong && all == expected &&
+        fork_expedition.count > 0, all);
+    fork_visit_home();
+    check("back home his soldiers stand as before", his_soldiers_here(&after_right) == here && after_right == right, here);
+}
+
+// the player sends every legion he has at the nearest of the attackers
+static void defend(void)
+{
+    for (int i = 1; i < formation_count(); i++) {
+        formation *m = formation_get(i);
+        if (!m->in_use || !m->is_legion || m->in_distant_battle || !m->num_figures) {
+            continue;
+        }
+        int nearest = 40;
+        const figure *target = 0;
+        for (unsigned int n = 1; n < figure_count(); n++) {
+            const figure *f = figure_get(n);
+            if (f->state == FIGURE_STATE_ALIVE && !f->is_ghost && !figure_is_dead(f) && fork_opponent_is_his(f)) {
+                int distance = calc_maximum_distance(m->x_home, m->y_home, f->x, f->y);
+                if (distance < nearest) {
+                    nearest = distance;
+                    target = f;
+                }
+            }
+        }
+        if (target) {
+            map_tile tile = { target->x, target->y, target->grid_offset };
+            formation_legion_move_to(m, &tile);
+        }
+    }
+}
+
+// the player's own legions fight in his city: nobody gives orders, two months, then home
+static void own_battle(int sent)
+{
+    check("the player's own legions arrived in his city", fork_visit_soldiers() == sent, fork_visit_soldiers());
+    for (int tick = 0; tick < 1600 && fork_visit_soldiers(); tick++) {
+        if (tick >= 100 && tick % 50 == 0) {
+            order_all(1);
+        }
+        fork_background_tick();
+    }
+    if (fork_visit_active()) {
+        fork_visit_home();
+    }
+}
+
+// FORK_ATTACKCHECK_OPPONENT=<save and load at each stage><the player's legions march too><the player defends>, e.g. 101
+static void check_opponent(const char *save, const char *his_save, const char *mode)
+{
+    static int before[1000];
+    int *after = at_home_after;
+    int saving = mode[0] == '1', ours = mode[0] && mode[1] == '1';
+    int defending = mode[0] && mode[1] && mode[2] == '1';
+    char own[FILE_NAME_MAX];
+    snprintf(own, sizeof(own), "%s", dir_get_file_at_location(save, PATH_LOCATION_SAVEGAME));
+    game_file_load_saved_game(his_save);
+    fill_forts(); // the test's own help: six full legions, whatever the save holds
+    fork_background_tick();
+    int all = legions_at_home(before);
+    game_file_write_saved_game("his-filled.svx");
+    printf("{\"opponent\":{\"save_and_load\":%d,\"both\":%d,\"defending\":%d,\"at_home\":%d}}\n", saving, ours,
+        defending, all);
+    game_file_load_saved_game(own);
+    window_city_show();
+    city_god_spirit_of_mars_mark_used(); // he would kill 10 of them
+    int own_sent = 0, own_ids[FORK_EXPEDITION_MAX_LEGIONS], own_count = 0;
+    if (ours) {
+        int stay = 0;
+        for (int i = formation_count() - 1; i > 0; i--) {
+            formation *m = formation_get(i);
+            if (m->in_use && m->is_legion && !m->in_distant_battle && expedition_alive(i)) {
+                m->empire_service = stay >= 3;
+                stay++;
+            }
+        }
+        own_sent = fork_expedition_start("his-filled.svx");
+        for (; own_count < fork_expedition.count; own_count++) {
+            own_ids[own_count] = fork_expedition.legions[own_count].formation_id;
+        }
+        check("the player's legions leave", own_sent > 0, own_sent);
+    }
+    int people = city_population();
+    check("no attack without a city", fork_opponent_attack("nothing.svx", 3) == FORK_OPPONENT_NO_CITY &&
+        !fork_opponent_away() && city_population() == people, 0);
+    double start = seconds();
+    int sent = fork_opponent_attack("his-filled.svx", 3);
+    printf("{\"attack_seconds\":%.3f}\n", seconds() - start);
+    check("he sends three legions", sent > 0 && fork_opponent.count == 3 && city_population() == people, sent);
+    check("a second attack is refused", fork_opponent_attack(0, 1) == FORK_OPPONENT_NOT_NOW, 0);
+    fork_opponent_state gone = fork_opponent;
+    int listed = 0;
+    for (int i = 0; i < gone.count; i++) {
+        listed += gone.legions[i].sent;
+        check("each is a whole legion of his", gone.legions[i].sent == before[gone.legions[i].his_formation_id], gone.legions[i].sent);
+    }
+    visit_while_away(before);
+    // visit_while_away has checked that the rest is all of before minus those away
+    printf("{\"at_home_before\":%d,\"sent\":%d,\"stayed\":%d}\n", all, listed, all - listed);
+    int phase = 0, own_phase = 0, months = 0, visited = 0, most = 0, own_home = 0, imperial = 0;
+    int survivors[FORK_OPPONENT_MAX_LEGIONS] = { 0 };
+    for (int tick = 0; months < 40 && (fork_opponent_away() || fork_expedition.phase); tick++) {
+        if (fork_opponent.phase == FORK_OPPONENT_HERE && defending && tick % 50 == 0) {
+            defend();
+        }
+        int month = game_time_total_months();
+        fork_background_tick();
+        window_city_show();
+        imperial += city_figures_imperial_soldiers();
+        if (fork_opponent.phase != phase) {
+            int left = 0, right = 0;
+            phase = fork_opponent.phase;
+            for (int i = 0; i < fork_opponent.count; i++) {
+                left += survivors[i] = fork_opponent.legions[i].men;
+            }
+            printf("{\"month\":%d,\"his_phase\":%d,\"men\":%d}\n", months, phase, left);
+            if (phase == FORK_OPPONENT_HERE) {
+                int here = his_soldiers_here(&right);
+                check("as many arrive as were sent, one group for each legion, of its kind", here == sent && right == 3, here);
+            }
+            if (saving && phase) {
+                opponent_save_and_load(phase == FORK_OPPONENT_OUT ? "out" : phase == FORK_OPPONENT_HERE ? "here" :
+                    phase == FORK_OPPONENT_HOMEWARD ? "homeward" : "returned");
+                if (phase == FORK_OPPONENT_HERE) {
+                    int here = his_soldiers_here(&right);
+                    check("they are all still there after loading", here == sent && right == 3, here);
+                }
+            }
+        }
+        if (phase == FORK_OPPONENT_HERE && tick % 20 == 0) {
+            int fighting = 0, at = 0;
+            for (unsigned int i = 1; i < figure_count(); i++) {
+                const figure *f = figure_get(i);
+                if (f->state == FIGURE_STATE_ALIVE && !f->is_ghost && !figure_is_dead(f) && fork_opponent_is_his(f) &&
+                    f->action_state == FIGURE_ACTION_150_ATTACK) {
+                    fighting++;
+                    at = f->grid_offset;
+                }
+            }
+            if (fighting >= most + 4 && getenv("FORK_ATTACKCHECK_PICTURES")) {
+                most = fighting;
+                printf("{\"picture\":true,\"fighting\":%d}\n", fighting);
+                picture(at);
+            }
+        }
+        if (game_time_total_months() != month) {
+            months++;
+            int right;
+            printf("{\"month\":%d,\"his_phase\":%d,\"his_men_here\":%d,\"leaving\":%d,\"our_phase\":%d,\"soldiers\":%d,"
+                "\"people\":%d,\"buildings\":%d}\n", months, fork_opponent.phase, his_soldiers_here(&right),
+                fork_opponent.leaving, fork_expedition.phase, city_figures_soldiers(), city_population(), count_buildings(0));
+            if (phase == FORK_OPPONENT_HERE && !visited++) {
+                visit_while_away(before);
+            }
+            if (saving && phase == FORK_OPPONENT_HERE && visited == 2) {
+                opponent_save_and_load("in the middle of the fight");
+            }
+        }
+        int was_away = fork_opponent_away();
+        fork_opponent_on_frame();
+        if (was_away && !fork_opponent_away()) { // his file now, before recruits come in the player's own battle there
+            check("his city's file opens", fork_visit_quietly(0, read_his_city) == 0, 0);
+        }
+        fork_expedition_on_frame();
+        if (fork_visit_active()) {
+            own_battle(own_sent);
+            window_city_show();
+        }
+        if (ours && own_phase == FORK_EXPEDITION_HOMEWARD && !fork_expedition.phase) {
+            for (int i = 0; i < own_count; i++) {
+                own_home += expedition_alive(own_ids[i]);
+            }
+            check("the player's own survivors came home", 1, own_home);
+        } else if (ours && fork_expedition.phase == FORK_EXPEDITION_HOMEWARD && own_phase != FORK_EXPEDITION_HOMEWARD) {
+            int men = 0;
+            for (int i = 0; i < own_count; i++) {
+                men += fork_expedition.legions[i].men;
+            }
+            printf("{\"own_survivors\":%d,\"own_sent\":%d}\n", men, own_sent);
+        }
+        own_phase = fork_expedition.phase;
+    }
+    check("the attack is over", !fork_opponent_away() && !fork_expedition.phase, months);
+    check("Caesar's own soldiers were never counted", !imperial, imperial);
+    for (int i = 0; i < gone.count; i++) {
+        int id = gone.legions[i].his_formation_id;
+        printf("{\"legion\":%d,\"sent\":%d,\"survivors\":%d,\"in_his_file\":%d}\n", id, gone.legions[i].sent, survivors[i], after[id]);
+        check("the legion is back in his file with its survivors", after[id] == survivors[i], after[id]);
+    }
+    int others = 0;
+    for (int i = 1; !ours && i < 1000; i++) {
+        int went = 0;
+        for (int n = 0; n < gone.count; n++) {
+            went |= gone.legions[n].his_formation_id == i;
+        }
+        others += !went && after[i] != before[i];
+    }
+    check("his other legions are as before (not checked when the player's fight there)", !others, others);
+    printf("{\"done\":true,\"failures\":%d}\n", failures);
+    fflush(stdout);
+    exit(failures != 0);
+}
+
 void fork_attackcheck_on_frame(void)
 {
     static int frame;
@@ -896,6 +1168,11 @@ void fork_attackcheck_on_frame(void)
     const char *expedition = getenv("FORK_ATTACKCHECK_EXPEDITION");
     if (his_save && *his_save && expedition && *expedition && frame > 5) {
         check_expeditions(save, his_save);
+        return;
+    }
+    const char *opponent = getenv("FORK_ATTACKCHECK_OPPONENT");
+    if (his_save && *his_save && opponent && *opponent && frame > 5) {
+        check_opponent(save, his_save, opponent);
         return;
     }
     const char *battle = getenv("FORK_ATTACKCHECK_BATTLE");

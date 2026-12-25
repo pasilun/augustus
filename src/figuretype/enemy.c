@@ -15,6 +15,7 @@
 #include "figure/properties.h"
 #include "figure/route.h"
 #include "figuretype/missile.h"
+#include "fork/opponent.h"
 #include "fork/visit.h"
 #include "map/figure.h"
 #include "scenario/gladiator_revolt.h"
@@ -192,6 +193,7 @@ static void enemy_action(figure *f, formation *m)
                 f->direction == DIR_FIGURE_REROUTE ||
                 f->direction == DIR_FIGURE_LOST) {
                 fork_visit_on_fled(f); // fork: 11.6z d
+                fork_opponent_on_fled(f); // fork: 11.6z f
                 f->state = FIGURE_STATE_DEAD;
             }
             break;
@@ -650,7 +652,9 @@ void figure_enemy_gladiator_action(figure *f)
 void figure_enemy_caesar_legionary_action(figure *f)
 {
     formation *m = formation_get(f->formation_id);
-    city_figures_add_imperial_soldier();
+    if (!fork_opponent_is_his(f)) { // fork: 11.6z f, not Caesar's
+        city_figures_add_imperial_soldier();
+    }
     figure_image_increase_offset(f, 12);
     f->cart_image_id = 0;
     f->speed_multiplier = 1;

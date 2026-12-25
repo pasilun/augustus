@@ -36,6 +36,22 @@ typedef struct {
  */
 int fork_visit_go_groups(const char *his_save, const fork_visit_group *groups, int count);
 
+/**
+ * Opens the opponent's city without an attack, runs the action in it, saves it if the action returned more than 0, and
+ * returns to the player's city. No time passes in either.
+ * @return what the action returned, or -1 if a city could not be opened or saved
+ */
+int fork_visit_quietly(const char *his_save, int (*action)(void));
+
+/** Groups of soldiers arrive at the edge of the city on the screen; ids gets their formations, 0 for who didn't come */
+void fork_visit_send_groups(const fork_visit_group *groups, int count, int *ids);
+
+/** @return 1 if the attackers now arriving were sent by a player: exactly these men come, and they aren't Caesar's */
+int fork_visit_sends_soldiers(void);
+
+/** Takes a soldier off the map; whoever fights him is let go */
+void fork_visit_remove_soldier(figure *f);
+
 /** A soldier has fled over the edge of the map: if he is the player's, he lives */
 void fork_visit_on_fled(const figure *f);
 

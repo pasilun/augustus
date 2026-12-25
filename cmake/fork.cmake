@@ -12,6 +12,8 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/visit.c
     ${PROJECT_SOURCE_DIR}/src/fork/expedition.c
     ${PROJECT_SOURCE_DIR}/src/fork/expedition_state.c
+    ${PROJECT_SOURCE_DIR}/src/fork/opponent.c
+    ${PROJECT_SOURCE_DIR}/src/fork/opponent_state.c
     ${PROJECT_SOURCE_DIR}/src/fork/simulate.c
     ${PROJECT_SOURCE_DIR}/src/fork/holding_sim.c
     ${PROJECT_SOURCE_DIR}/src/fork/house_log.c
@@ -85,6 +87,8 @@ macro(fork_setup_targets)
         ${PROJECT_SOURCE_DIR}/src/fork/holding_supply.c
         ${PROJECT_SOURCE_DIR}/src/fork/playlog_line.c
         ${PROJECT_SOURCE_DIR}/src/fork/save_ext.c
+        ${PROJECT_SOURCE_DIR}/src/fork/opponent_state.c
+        ${PROJECT_SOURCE_DIR}/test/fork/test_opponent.c
         ${PROJECT_SOURCE_DIR}/src/fork/expedition_state.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_expedition.c
         ${PROJECT_SOURCE_DIR}/src/fork/text.c

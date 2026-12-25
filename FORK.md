@@ -3517,6 +3517,32 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
 - **Unchanged:** the five visits of 11.6z c pass, now with his defence on; Valentia, 2 years on the autopilot: the three logs are byte-identical to the build before; 491 unit checks pass.
 - **Not checked:** ASan (no such build on this machine), Lugdunum as sender (that save has no soldiers), a fort torn down while its legion is away, an attack on the player's city during the march, men who flee, how the letters look on screen.
 
+### 11.6z f The opponent's legions attack the player's city (25 December)
+
+- **Module** `src/fork/opponent.c/.h`: `fork_opponent_attack(his_save, legions)` returns the soldiers sent, or a reason: attack or visit under way, no city, no legion at home. `opponent_state.c/.h` holds what is remembered, without game code. Nothing in the game calls it yet.
+- **Leaving:** `fork_visit_quietly()` opens his city, runs an action and saves it; no time passes and nothing is shown. His fittest legions (men x morale) go through `expedition.c`, so his own `EXPD` section says who is away and Caesar's battles leave them alone. While they are away, every visit opens `visit/his-city.svx`, whatever save it was given.
+- **Course:** 3 months out, up to 4 in the city, 3 home. They arrive at the player's entry point, one group a legion, by the visit's own way of sending groups (`fork_visit_send_groups`). At a third of those sent, or after 4 months, they flee over the edge of the map as the game's enemies do. Whoever is still there 6 months later is taken off the map and counts as alive; this never happened in the checks. Then the first frame in the city gives his file the survivors.
+- **Not Caesar's men:** they look like his soldiers, but each is marked (`collecting_item_id` = 1, saved, otherwise unused in soldiers), so that favour, Caesar's retreat and his count of the fallen leave them out.
+- **Section** `OPPO`, version 1: phase, months left, leaving, number of legions (int32 each); for each legion eight int32: formation in his city, formation in the player's, kind, trained, morale, sent, men, fled.
+- **An older save loaded:** if the player's game knows of no attack, legions marked as away in his file are home again the next time it is opened for an attack or visit.
+- **Letters:** on its way, arrived, called back, over (or turned back), as custom messages from "the governor of Tarraco".
+- **Hooks:** `game/file.c` (kinds again after a load), `scenario/invasion.c` (exact number, no letter from Caesar), `figuretype/enemy.c` and `figure/figure.c` (not counted as Caesar's, fled), `figure/formation.c` (Caesar's pause and retreat), `figure/formation_enemy.c` (update), `fork.c`.
+- **Check:** `FORK_ATTACKCHECK=<own> FORK_ATTACKCHECK_HIS=<his> FORK_ATTACKCHECK_OPPONENT=<save and load><player's legions march too><player defends>`, e.g. 111; `FORK_ATTACKCHECK_PICTURES=1` for pictures. The check fills his forts (96 men) and uses up the player's spirit of Mars.
+- **Measured, Mediolanum against Valentia, one run of each case, all checks passed.** 96 at home, 48 sent, 48 stayed, 48 arrived in three groups; a visit before and during the fight found those legions gone and the others there; an attack takes 0.7 s to send.
+
+| Case | Survivors, by legion, the same in his file | Player's own expedition |
+| --- | --- | --- |
+| nobody defends | 13, 13, 14 | none |
+| the same, saved and loaded at each stage | 7, 12, 11 | none |
+| both march, nobody defends | 12, 11, 10 | 48 sent, 48 arrived, 38 home |
+| both march, player defends, saved and loaded | 0, 2, 4 | 48 sent, 48 arrived, 38 home |
+| player defends with all his legions | 2, 0, 2 | none |
+
+- In the undefended run the city went from 700 to 665 buildings and from 6,989 to 5,083 people; the same months without an attack were not run, so how much of it is their work isn't known. Saved and loaded, the fight takes another course; the cause was not looked into.
+- **Unchanged:** the checks of (c) and (d) pass, one battle of (e) gives the same lines as the build before, Valentia 2 years on the autopilot: the three logs are byte-identical.
+- **Limits:** javelin throwers, horsemen and archers still fight as infantry, as in (d). If Caesar attacks at the same time, the two armies share the game's one army number for him.
+- **Not checked:** ASan, Caesar attacking at the same time, a blocked entry point, a fort of his destroyed while its legion is away, an older save loaded during an attack, how the letters look on screen, the text of a right click on his soldiers.
+
 ### 11.6z e The opponent's defence: tried, no gain, off (25 December)
 
 - **Cause, measured:** in the grown Valentia only 35 of his 96 places hold a man who can fight. 50 soldiers are left; three of the six legions (5 men each, morale 10 to 20) are away in a distant battle. At home: 16 legionaries, 16 infantry and 3 legionaries, about 80 to 120 tiles from where the attackers come in. Without orders they stay in their forts.

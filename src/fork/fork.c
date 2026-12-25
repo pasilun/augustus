@@ -6,6 +6,8 @@
 #include "fork/ai.h"
 #include "fork/expedition.h"
 #include "fork/expedition_state.h"
+#include "fork/opponent.h"
+#include "fork/opponent_state.h"
 #include "fork/playlog.h"
 #include "fork/simulate.h"
 #include "city/finance.h"
@@ -29,6 +31,7 @@ void fork_init(void)
     initialized = 1;
     fork_meta_register();
     fork_expedition_state_register();
+    fork_opponent_state_register();
     fork_ai_init();
     log_info("Empire fork initialized", FORK_VERSION, 0);
 }
@@ -44,6 +47,7 @@ void fork_on_month_end(void)
 {
     if (!fork_visit_active()) {
         fork_expedition_on_month_end();
+        fork_opponent_on_month_end();
     }
     if (fork_simulate_requested() || fork_visit_active()) {
         return; // a background city is played as Caesar III alone: no citizens or holdings in it
@@ -67,6 +71,7 @@ void fork_on_frame(void)
         fork_ai_poll();
     }
     fork_visit_on_frame();
+    fork_opponent_on_frame(); // before the player's legions open his city
     fork_expedition_on_frame();
     fork_screencheck_on_frame();
     fork_attackcheck_on_frame();

@@ -27,4 +27,24 @@ void fork_expedition_on_frame(void);
 /** The player is back in his own city; the groups in the order they were sent, with who survived */
 void fork_expedition_on_battle_over(const fork_visit_group *groups, int count);
 
+/** A dated letter in the message list; the game's own ones on troops tell of Caesar's battles */
+void fork_expedition_post(const char *title, const char *text);
+
+/** What legion number index of the expedition is as a group of attackers */
+void fork_expedition_group(int index, fork_visit_group *group);
+
+/*
+ * In the opponent's city, while its file is open (opponent.c): his legions leave and come back at once, and the city's
+ * own expedition section remembers in between who is away.
+ */
+
+/** Sends the fittest legions that are at home, at most this many. @return the number of soldiers */
+int fork_expedition_send_fittest(int legions);
+
+/** The legion is back in its fort with this many men; nothing if it isn't away */
+void fork_expedition_take_back(int formation_id, int men, int morale);
+
+/** All who are still away are back without losses, and none is away any more */
+void fork_expedition_take_back_rest(void);
+
 #endif // FORK_EXPEDITION_H

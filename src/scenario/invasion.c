@@ -335,7 +335,7 @@ static int start_invasion(int enemy_type, int amount, int invasion_point, format
     int x, y;
     int orientation;
 
-    if (!fork_visit_active()) { // fork: 11.6z c, the soldiers who were sent are the ones who come
+    if (!fork_visit_sends_soldiers()) { // fork: 11.6z c, the soldiers who were sent are the ones who come
         amount = difficulty_adjust_enemies(amount);
     }
     if (amount >= 150) {
@@ -676,7 +676,7 @@ int scenario_invasion_start_from_caesar(int size)
     }
     int grid_offset = start_invasion(ENEMY_11_CAESAR, size, 0, FORMATION_ATTACK_BEST_BUILDINGS, CAESAR_ATTACK_ARMY_ID);
     if (grid_offset > 0) {
-        if (!fork_visit_active()) { // fork: 11.6z c, they are the player's
+        if (!fork_visit_sends_soldiers()) { // fork: 11.6z c, they are the player's, or 11.6z f, the opponent's
             city_message_post(1, MESSAGE_CAESAR_ARMY_ATTACK, data.last_internal_invasion_id, grid_offset);
         }
         return 1;

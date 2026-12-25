@@ -11,6 +11,7 @@
 #include "city/emperor.h"
 #include "city/finance.h"
 #include "fork/fork.h"
+#include "fork/opponent.h"
 #include "fork/visit.h"
 #include "city/map.h"
 #include "city/message.h"
@@ -481,6 +482,7 @@ int game_file_load_saved_game(const char *filename)
 
     sound_music_update(1);
     fork_visit_on_other_game(); // fork: 11.6z c
+    fork_opponent_on_loaded(); // fork: 11.6z f
     return 1;
 }
 

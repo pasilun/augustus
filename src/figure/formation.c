@@ -365,7 +365,8 @@ void formation_caesar_pause(void)
     formation *m;
     array_foreach(formations, m)
     {
-        if (m->in_use == 1 && m->figure_type == FIGURE_ENEMY_CAESAR_LEGIONARY) {
+        if (m->in_use == 1 && m->figure_type == FIGURE_ENEMY_CAESAR_LEGIONARY &&
+            !fork_attack_get_kind(m->id)) { // fork: 11.6z f, not the opponent's
             m->wait_ticks = 20;
         }
     }
@@ -376,7 +377,8 @@ void formation_caesar_retreat(void)
     formation *m;
     array_foreach(formations, m)
     {
-        if (m->in_use == 1 && m->figure_type == FIGURE_ENEMY_CAESAR_LEGIONARY) {
+        if (m->in_use == 1 && m->figure_type == FIGURE_ENEMY_CAESAR_LEGIONARY &&
+            !fork_attack_get_kind(m->id)) { // fork: 11.6z f, not the opponent's
             m->months_low_morale = 1;
         }
     }

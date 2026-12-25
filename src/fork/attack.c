@@ -152,6 +152,13 @@ void fork_attack_set_kind(int formation_id, fork_attack_kind kind)
     formation_change_morale(m, 100); // up to the most a trained legion of the kind can have
 }
 
+void fork_attack_restore_kind(int formation_id, fork_attack_kind kind)
+{
+    if (formation_id > 0 && formation_id < MAX_ORDERS) {
+        kinds[formation_id] = kind;
+    }
+}
+
 fork_attack_kind fork_attack_get_kind(int formation_id)
 {
     return formation_id > 0 && formation_id < MAX_ORDERS ? kinds[formation_id] : FORK_ATTACK_NONE;

@@ -62,6 +62,8 @@ typedef enum {
 } fork_attack_kind;
 
 void fork_attack_set_kind(int formation_id, fork_attack_kind kind);
+/** After a load: the kind only, morale and training are in the save */
+void fork_attack_restore_kind(int formation_id, fork_attack_kind kind);
 fork_attack_kind fork_attack_get_kind(int formation_id);
 
 /** @return the type whose rules the formation fights by: the fort type of its kind, else its own type */
