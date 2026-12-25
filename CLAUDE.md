@@ -115,8 +115,12 @@ detail fixes) was tried twice and found nothing: single choices looked at a year
 more debt). The planner then played Valentia by hand: quality 90 against 47, with one self-made
 collapse on the way (`tools/agent/PLAYBOOK.md`, FORK.md "11.6r b to e"). What comes next waits for Patrik; no new detail fixes.
 
-**Next up (25 December): the combat session**, for the opponent with a real city. Brief: `tools/agent/PLAN.md` 11.6z "(p) COMBAT SESSION"; starts only on Patrik's yes. What raids showed: the entry
-"(o) built" just above it.
+**Now (25 December, evening): the combat session is running**, for the opponent with a real city. Plan: `tools/agent/PLAN.md` 11.6z "(p) COMBAT SESSION"; how players fight and what pays: `tools/agent/COMBAT.md`;
+what was built: FORK.md "11.6z p1" to "p8".
+
+- *Under way:* the invader gets the same controls as at home (Patrik: "i need parity in controls as the invader"), FORK.md "11.6z p8". Not there or not pushed = not finished: look at `git status` for half-done work first.
+- *Then:* Patrik plays `tools/play/battle.sh 2` again (1 defend, 2 attack, 3 to 5 extra); his orders are logged in `~/.local/share/c3-gov/battles-played/`. After that test F4 (numbers, and a reason to move) and an opponent who reacts.
+- *In force:* no rule of battle changes until the flat field tests are read and Patrik has chosen; small tests, never the full table without his word; a governor knows of absent troops only from a spy who got through; no LLM in the battles.
 
 **The plan from here is three stages** (Patrik, 23 December): it doesn't lose a city, it plays a whole game from an empty map, it governs with a model. Stage 1 is open: PLAN.md "Stage 1",
 first unticked item.
