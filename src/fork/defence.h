@@ -23,4 +23,7 @@ int fork_defence_middle_of_city(int *x, int *y);
 /** For checks: his attack on the player's city is answered as in a duel, when nobody commands */
 void fork_defence_set_everywhere(int on);
 
+/** How strong a legion or a group of attackers is: men, attack and defence of what they fight as, health and morale */
+int fork_defence_strength(const formation *m);
+
 #endif // FORK_DEFENCE_H

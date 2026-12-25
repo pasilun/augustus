@@ -3911,20 +3911,22 @@ Sizes are the scripted ones; what difficulty made of them on the map was not che
 - **What:** an army goes to attack or to raid (`raid_state.c`, section `RAID` version 1; a save without it loads as attack). Raiders pick the warehouse with the highest (worth they can carry + 1) x (tiles to the nearest fort, at most 40, + 1), and choose again if it falls or is emptied. 8 men there for 8 days load one load for every two men, dearest first, and go home. What finds no room at home is lost and named in the letter.
 - **"There" is within 6 tiles.** With 3, a group of 16 often found no open ground near enough, and three groups never did.
 - **Attackers walk through the warehouse they raid** instead of breaking it (by hand: any warehouse). Before this, the target kept changing as raiders reached it and no raid took anything.
-- **Answer** (`defence.c`): when nobody commands the legions, the fit ones march once raiders are within 12 tiles, if they are at least as many. Until then they stay at their forts: the usual line towards the middle of the city is not formed against raiders, since it stood in their way.
+- **Answer** (`defence.c`): when nobody commands the legions, all fit ones march once raiders are within 12 tiles of the store, however few they are (Patrik). The nearest wait up to 3 days for forts at most 15 tiles farther off. With several stores held in a battle by hand, the weakest raiders are answered first, by `fork_defence_strength()`: men, attack and defence, health, morale (training only through morale); that choice is not tested. Until then they stay at their forts: the usual line towards the middle of the city is not formed against raiders, since it stood in their way.
 - **Moves:** "raid" beside "attack" for both models; for the player a list in the window on the empire map; `raid <ids>` in duel.py, `--fake-order raid,raid` for fake minds.
 - **Hook:** `figure/movement.c`, `advance_route_tile()`: `fork_raid_spares()`.
 - **Raids of 48, one run per case** (`FORK_ATTACKCHECK_CONQUEST=raidours,<route>,<men at home>`, `raidhis,<route>,<answer>`):
 
-| Case | Raiders lost | Defenders lost | Loads | Worth, Dn |
-| --- | --- | --- | --- | --- |
-| his city, 96 at home, route 0 | 0 | 0 | 11 | 1,525 |
-| his city, 96 at home, route 1 | 1 | 0 | 14 | 1,900 |
-| player's city, answer on, route 0 | 31 | 13 | 6 | 1,200 |
-| player's city, answer on, route 1 | 34 | 7 | 0 | 0 |
-| player's city, no answer, route 0 | 0 | 0 | 16 | 3,200 |
-| player's city, no answer, route 1 | 1 | 0 | 5 | 1,000 |
+| City, men at home | Route 0: raiders lost / defenders lost / loads taken / stored | Route 1 |
+| --- | --- | --- |
+| his, 16 | 0 / 0 / 11 / 11 | 1 / 0 / 13 / 13 |
+| his, 32 | 0 / 0 / 11 / 11 | 2 / 0 / 13 / 13 |
+| his, 96 | 0 / 0 / 11 / 11 | 1 / 0 / 14 / 14 |
+| player's, 16 | 13 / 6 / 11 / 11 | 22 / 18 / 5 / 5 |
+| player's, 32 | 27 / 6 / 11 / 10 | 36 / 15 / 0 / 0 |
+| player's, 96 | 33 / 13 / 9 / 7 | 37 / 16 / 0 / 0 |
+| player's, no answer (before the change of rule) | 0 / 0 / 16 / 16 | 1 / 0 / 5 / 5 |
 
+  The daily trace shows the legions leaving their forts in every row it was read for (16 and 32 men, both cities). In his city they are still on the way when the raiders leave. Recruits are trained meanwhile, so more than 16 can fall. Loads taken but not stored went with men who fell on the way out.
 - **Checked:** where goods were taken, goods missing = goods carried = goods stored; 96 against 48 still takes the city, both routes; Valentia, 2 years with the setting off, byte-identical; `bench.py unit --force`; a fake duel of 25 months with two raids a side (player 15 loads taken and 15 stored, opponent 15 taken, 13 home and stored; his load fell from 8 to 6 between loading and leaving, when men fell). `adds_up` on a raid line only tests that no more comes home than was taken.
 - **Fails:** `raidhand` (a battle commanded by hand): 9 loads of stone carried, 8 missing in his warehouses. A delivery in the same tick would explain it; not shown.
 - **Fails before this change too:** the loop check ("called home by clicks" and the save on the way), and the panel check with `opponent_attack_after_months` 10 (he comes after 9). With the default setting the panel check passes, for attack and for raid.

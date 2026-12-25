@@ -11,6 +11,7 @@
 #include "figure/formation_layout.h"
 #include "fork/attack.h"
 #include "fork/conquest.h"
+#include "fork/defence.h"
 #include "fork/expedition.h"
 #include "fork/features.h"
 #include "fork/opponent_city.h"
@@ -304,18 +305,37 @@ int fork_raid_spares(building *b)
     return fork_visit_active() && !led ? 1 : fork_raid_is_raid() && (int) building_main(b)->id == fork_raid.store;
 }
 
-int fork_raid_at_store(int *men, int *x, int *y)
+static int strength_at(building *store)
 {
+    int sum = 0;
+    for (int i = 1; i < formation_count(); i++) {
+        const formation *m = formation_get(i);
+        sum += is_group(m) && distance_to(store, m->x_home, m->y_home) <= AROUND ? fork_defence_strength(m) : 0;
+    }
+    return sum;
+}
+
+int fork_raid_at_store(int *x, int *y)
+{
+    static int answered; // in a battle by hand several can be held: the weakest raiders first, and that store until it is free
+    int store = 0, least = 0;
     if (!is_fighting() || fork_raid.over) {
         return 0;
     }
-    int store = 0;
     if (!fork_visit_active() || led) {
         store = fork_raid_is_raid() ? fork_raid.store : 0;
-    } else if (fork_raid.hold_count) {
-        store = fork_raid.holds[0].store;
+    } else {
+        for (int i = 0; i < fork_raid.hold_count; i++) {
+            building *b = building_get(fork_raid.holds[i].store);
+            int strong = count_men(b, AROUND) ? strength_at(b) : 0;
+            if (strong && (!store || strong < least || fork_raid.holds[i].store == answered)) {
+                store = fork_raid.holds[i].store;
+                least = store == answered ? 0 : strong;
+            }
+        }
+        answered = store;
     }
-    if (!store || !(*men = count_men(building_get(store), AROUND))) {
+    if (!store || !count_men(building_get(store), AROUND)) {
         return 0;
     }
     int nearest = -1;

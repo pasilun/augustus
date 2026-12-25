@@ -21,6 +21,8 @@
 #define STEP 4 // the last steps are towards the attackers, so that the men face them
 #define OPEN_GROUND 7 // how far around a place room for the line is counted
 #define MAX_ROUTE 400
+#define TOGETHER 15 // forts at most this much farther off than the nearest one are waited for
+#define TILES_A_DAY 5 // roughly, for men on foot
 #define MORALE_REST 30 // below this a legion goes home
 #define MORALE_FIT 50 // and stays there until it has this much
 
@@ -59,6 +61,13 @@ static int strength(const formation *m)
 {
     const figure_properties *p = figure_properties_for_type(fork_attack_fights_as(m));
     return m->num_figures * (p->attack_value + p->missile_attack_value) * p->max_damage / 100;
+}
+
+int fork_defence_strength(const formation *m)
+{
+    const figure_properties *p = figure_properties_for_type(fork_attack_fights_as(m));
+    int health = m->num_figures * p->max_damage - m->total_damage; // training counts through morale, as in the game
+    return health > 0 ? (p->attack_value + p->missile_attack_value + p->defense_value) * health / 100 * m->morale / 100 : 0;
 }
 
 // may it fight today? A tired legion stays at its fort until it has recovered
@@ -255,32 +264,43 @@ static int wait_at_home(void)
     return 1;
 }
 
-// Raiders are at a warehouse or near it (11.6z o): all who are fit go for them, if they are at least as many. Once on
-// their way they go on, however many fall. @return 0 if the orders against an attack hold
+// Raiders are at a warehouse or near it (11.6z o): every legion fit to fight goes, however few they are (Patrik, 25
+// December). Those in the nearest forts wait a few days for the ones a little farther off, so that they arrive together.
+// @return 0 if the orders against an attack hold
 static int answer_raid(void)
 {
-    static int answering;
-    int raiders = 0, x = 0, y = 0, fit = 0;
-    if (!fork_raid_at_store(&raiders, &x, &y)) {
-        answering = 0;
+    static int days;
+    int x = 0, y = 0, nearest = 0, farthest = 0, fit = 0;
+    if (!fork_raid_at_store(&x, &y)) {
+        days = 0;
         return fork_raid_is_raid() && wait_at_home();
     }
     for (int i = 1; i < formation_count(); i++) {
-        fit += fork_defence_is_fit(formation_get(i)) ? formation_get(i)->num_figures : 0;
+        const formation *m = formation_get(i);
+        int distance = fork_defence_is_fit(m) ? calc_maximum_distance(m->x_home, m->y_home, x, y) : 0;
+        if (fork_defence_is_fit(m) && (!fit++ || distance < nearest)) {
+            nearest = distance;
+        }
     }
-    if (!fit || (!answering && fit < raiders)) {
-        return fork_raid_is_raid() && wait_at_home();
+    for (int i = 1; i < formation_count(); i++) {
+        const formation *m = formation_get(i);
+        int distance = fork_defence_is_fit(m) ? calc_maximum_distance(m->x_home, m->y_home, x, y) : 0;
+        if (distance > farthest && distance <= nearest + TOGETHER) {
+            farthest = distance;
+        }
     }
-    answering = 1;
     line.chosen = 0;
     for (int i = 1; i < formation_count(); i++) {
         formation *m = formation_get(i);
         if (fork_defence_is_fit(m)) {
-            send(m, x, y);
+            if (!m->is_at_fort || calc_maximum_distance(m->x_home, m->y_home, x, y) + days * TILES_A_DAY >= farthest) {
+                send(m, x, y);
+            }
         } else if (m->in_use && m->is_legion && m->num_figures > 0 && !m->in_distant_battle && !m->is_at_fort) {
             formation_legion_return_home(m);
         }
     }
+    days++;
     return 1;
 }
 

@@ -3306,12 +3306,12 @@ static int answered; // days on which legions were out of their forts while raid
 static void print_raid_day(void)
 {
     static int last = -1;
-    int day = game_time_total_months() * 16 + game_time_day(), men = 0, x = 0, y = 0;
+    int day = game_time_total_months() * 16 + game_time_day(), x = 0, y = 0;
     if (day == last) {
         return;
     }
     last = day;
-    int near = fork_raid_at_store(&men, &x, &y), out = 0;
+    int near = fork_raid_at_store(&x, &y), out = 0;
     static char text[3000];
     size_t used = 0;
     *text = 0;
@@ -3325,7 +3325,7 @@ static void print_raid_day(void)
     }
     answered += near && out;
     if (getenv("FORK_ATTACKCHECK_TRACE")) {
-        printf("{\"day\":%d,\"store\":%d,\"held\":%d,\"near\":%d,\"who\":\"%s\"}\n", day % 1600, fork_raid.store, fork_raid_state_days(fork_raid.store), near ? men : 0, text);
+        printf("{\"day\":%d,\"store\":%d,\"held\":%d,\"near\":%d,\"who\":\"%s\"}\n", day % 1600, fork_raid.store, fork_raid_state_days(fork_raid.store), near, text);
     }
 }
 
@@ -3462,7 +3462,7 @@ static void raid_his(const char *his_save, int route, int answer)
         window_city_show();
     }
     check("they are here", fork_opponent.phase == FORK_OPPONENT_HERE, fork_opponent.phase);
-    garrison(96);
+    garrison(answer > 1 ? answer : 96);
     print_stores();
     start = game_time_total_months();
     for (int tick = 0; fork_opponent.phase == FORK_OPPONENT_HERE; tick++) {
@@ -3546,7 +3546,7 @@ static void raid_by_hand(const char *his_save)
 }
 
 // FORK_ATTACKCHECK_CONQUEST=goods | ours,<route>,<defenders or -1> | his,<4 digits, see conquest_his> | battle,<attackers>,<defenders or -1>,<route> (11.6z l)
-// raidhand | raidours,<route>,<his men at home> | raidhis,<route>,<1: the player's legions answer> (11.6z o)
+// raidhand | raidours,<route>,<his men at home> | raidhis,<route>,<0: nobody answers, 1: 96 at home do, else so many> (11.6z o)
 static void check_conquest(const char *his_save, const char *mode)
 {
     int attackers = 48, defenders = -1, route = 0;
