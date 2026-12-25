@@ -9,6 +9,9 @@
 #include "figure/formation_legion.h"
 #include "fork/attack.h"
 #include "fork/defence.h"
+#include "fork/expedition.h"
+#include "fork/expedition_state.h"
+#include "fork/fork.h"
 #include "fork/simulate.h"
 #include "fork/visit.h"
 #include "game/file.h"
@@ -21,6 +24,8 @@
 #include "window/city.h"
 #include "building/building.h"
 #include "city/figures.h"
+#include "city/military.h"
+#include "game/time.h"
 #include "city/finance.h"
 #include "city/gods.h"
 #include "city/population.h"
@@ -623,6 +628,257 @@ static void check_battle(const char *his_save, const char *battle)
     exit(failures != 0);
 }
 
+static int expedition_alive(int id)
+{
+    return formation_get(id)->in_use ? formation_legion_count_alive_soldiers(id) : 0;
+}
+
+static void expedition_save_and_load(void)
+{
+    game_file_write_saved_game("march.svx");
+    fork_new_game(); // forget it, so that it can only come from the file
+    check("the march is saved and loaded", game_file_load_saved_game("march.svx") == FILE_LOAD_SUCCESS &&
+        fork_expedition.phase, fork_expedition.months_left);
+}
+
+// Caesar's battle: the first legion with men is his; prints its men and place every month
+static int walking_men(const int *ids, int count)
+{
+    int walking = 0;
+    for (int i = 0; i < count; i++) {
+        const formation *m = formation_get(ids[i]);
+        for (int n = 0; n < m->num_figures; n++) {
+            int action = figure_get(m->figures[n])->action_state;
+            walking += action == FIGURE_ACTION_87_SOLDIER_GOING_TO_DISTANT_BATTLE ||
+                action == FIGURE_ACTION_88_SOLDIER_RETURNING_FROM_DISTANT_BATTLE;
+        }
+    }
+    return walking;
+}
+
+static int caesars_legion, caesars_series[40], caesars_months;
+static void caesar_month(void)
+{
+    if (caesars_legion && caesars_months < 40) {
+        caesars_series[caesars_months++] = expedition_alive(caesars_legion) * 10 +
+            formation_get(caesars_legion)->in_distant_battle;
+    }
+}
+
+// one expedition from a fresh load; caesar: 0 none, 1 he wins his battle, 2 he loses it, with his legion in it
+static void run_expedition(const char *save, const char *his_save, int saving, int dying, int caesar, int with_ours)
+{
+    int ids[FORK_EXPEDITION_MAX_LEGIONS], sent[FORK_EXPEDITION_MAX_LEGIONS], left[FORK_EXPEDITION_MAX_LEGIONS];
+    int count = 0, home = 0, others = 0, all = 0;
+    printf("{\"expedition\":{\"save_and_load\":%d,\"all_die\":%d,\"caesar\":%d,\"ours\":%d}}\n", saving, dying, caesar,
+        with_ours);
+    game_file_load_saved_game(save);
+    window_city_show();
+    for (int i = 1; i < formation_count(); i++) {
+        formation *m = formation_get(i);
+        if (!m->in_use || !m->is_legion || m->in_distant_battle) {
+            continue;
+        }
+        m->empire_service = 0;
+        all += expedition_alive(i);
+        printf("{\"legion\":%d,\"type\":%d,\"men\":%d,\"morale\":%d,\"trained\":%d}\n", i, m->figure_type,
+            expedition_alive(i), m->morale, m->has_military_training);
+    }
+    caesars_legion = caesars_months = 0;
+    if (caesar) {
+        for (int i = 1; i < formation_count() && !caesars_legion; i++) {
+            if (formation_get(i)->in_use && formation_get(i)->is_legion && expedition_alive(i) >= 4 &&
+                !formation_get(i)->in_distant_battle) {
+                caesars_legion = i;
+            }
+        }
+        city_military_init_distant_battle(caesar == 1 ? 2 : 250);
+        for (int i = 0; i < 16; i++) { // his battle comes while the player's legions are away
+            city_military_process_distant_battle();
+        }
+        formation_get(caesars_legion)->empire_service = 1;
+        formation_legions_dispatch_to_distant_battle();
+        printf("{\"caesars_legion\":%d,\"months_to_battle\":%d}\n", caesars_legion,
+            city_military_months_until_distant_battle());
+    }
+    int stay = 0;
+    for (int i = formation_count() - 1; i > 0; i--) { // the last legion with men stays, all others go
+        formation *m = formation_get(i);
+        if (m->in_use && m->is_legion && !m->in_distant_battle && expedition_alive(i)) {
+            m->empire_service = stay != 0;
+            stay = stay ? stay : i;
+        }
+    }
+    int asked = with_ours ? fork_expedition_start(his_save) : 0;
+    for (int i = 0; i < fork_expedition.count; i++) {
+        ids[count] = fork_expedition.legions[i].formation_id;
+        sent[count] = expedition_alive(ids[count]);
+        home += sent[count++];
+    }
+    for (int i = 1; i < formation_count(); i++) {
+        const formation *m = formation_get(i);
+        others += m->in_use && m->is_legion && !fork_expedition_has(i) && (!m->in_distant_battle || i == caesars_legion) ?
+            expedition_alive(i) : 0;
+    }
+    if (with_ours) {
+        check("sent and stayed are all", asked == home && home + others == all && home > 0, asked);
+        check("a second one is refused", !fork_expedition_start(his_save), 0);
+    }
+    for (int month = 1; month <= (with_ours ? 12 : 6) &&
+            (!with_ours || fork_expedition.phase != FORK_EXPEDITION_ARRIVED); month++) {
+        fork_background_run_month(0);
+        window_city_show();
+        if (caesar && month == 5) { // his march is too long here for a battle in time, so its end is called directly
+            if (caesar == 2) {
+                formation_legions_kill_in_distant_battle(100);
+            } else {
+                formation_legions_kill_in_distant_battle(50);
+                formation_legions_return_from_distant_battle();
+            }
+            formation_calculate_figures();
+        }
+        caesar_month();
+        printf("{\"month_out\":%d,\"still_walking_in_the_city\":%d}\n", month, walking_men(ids, count));
+        if (with_ours && fork_expedition.months_left == 2 && (saving == 1)) {
+            expedition_save_and_load();
+            window_city_show();
+            saving++;
+        }
+    }
+    if (with_ours) {
+        check("none of them is in the city during the battle", !walking_men(ids, count), walking_men(ids, count));
+        int people = city_population(), month = game_time_total_months();
+        fork_expedition_on_frame();
+        check("the battle opens with those who were sent", fork_visit_active() && fork_visit_soldiers() == home,
+            fork_visit_soldiers());
+        int groups = 0, right = 0, formations[FORK_EXPEDITION_MAX_LEGIONS] = { 0 }, expected[FORK_EXPEDITION_MAX_LEGIONS] = { 0 };
+        for (int i = 1; i < formation_count(); i++) {
+            const formation *m = formation_get(i);
+            if (m->in_use && fork_attack_get_kind(i) && groups < count) {
+                int men = 0;
+                for (unsigned int n = 1; n < figure_count(); n++) {
+                    men += figure_get(n)->state == FIGURE_STATE_ALIVE && figure_get(n)->formation_id == i;
+                }
+                right += men == sent[groups];
+                printf("{\"group\":%d,\"kind\":%d,\"men\":%d,\"morale\":%d,\"trained\":%d}\n", i, fork_attack_get_kind(i),
+                    men, m->morale, m->has_military_training);
+                formations[groups++] = i;
+            }
+        }
+        check("one group for each legion, with its men", right == count && groups == count, groups);
+        for (int tick = 0; !dying && tick < 2400 && fork_visit_soldiers(); tick++) {
+            if (tick >= 100 && tick % 50 == 0) {
+                order_all(1);
+            }
+            fork_background_tick();
+        }
+        for (int i = 0; i < count; i++) { // one more falls in the first group, two in the second and so on
+            int fall = i + 1;
+            for (unsigned int n = 1; n < figure_count(); n++) {
+                figure *f = figure_get(n);
+                if (f->state != FIGURE_STATE_ALIVE || f->formation_id != formations[i] || figure_is_dead(f) ||
+                    f->type != FIGURE_ENEMY_CAESAR_LEGIONARY) {
+                    continue;
+                }
+                if (fall-- > 0) {
+                    f->action_state = FIGURE_ACTION_149_CORPSE;
+                } else {
+                    expected[i] += !dying;
+                }
+            }
+        }
+        int survivors = fork_visit_soldiers();
+        if (dying) {
+            for (unsigned int i = 1; i < figure_count(); i++) {
+                figure *f = figure_get(i);
+                if (f->type == FIGURE_ENEMY_CAESAR_LEGIONARY) {
+                    f->action_state = FIGURE_ACTION_149_CORPSE;
+                }
+            }
+            survivors = 0;
+            window_city_show();
+            fork_visit_on_frame();
+        } else if (fork_visit_active()) {
+            survivors = fork_visit_home();
+        }
+        int alive = 0, matching = 0;
+        for (int i = 0; i < count; i++) {
+            left[i] = expedition_alive(ids[i]);
+            matching += left[i] == expected[i];
+            alive += left[i];
+            printf("{\"legion\":%d,\"sent\":%d,\"survivors\":%d,\"remembered\":%d}\n", ids[i], sent[i], left[i],
+                fork_expedition.phase ? fork_expedition.legions[i].men : 0);
+        }
+        check("each legion has the survivors of its own group (value: legions)", matching == count, matching);
+        check("the fallen are gone from their legions", !fork_visit_active() && alive == survivors, alive);
+        check("his own city stood still", city_population() == people && game_time_total_months() == month,
+            city_population());
+        window_city_show();
+        for (int m = 1; alive && m <= FORK_EXPEDITION_MARCH_MONTHS; m++) {
+            fork_background_run_month(0);
+            window_city_show();
+            caesar_month();
+            if (m == 2 && saving) {
+                expedition_save_and_load();
+                window_city_show();
+            }
+        }
+        int same = 0, away = 0;
+        for (int i = 0; i < count; i++) {
+            same += expedition_alive(ids[i]) == left[i];
+            away += formation_get(ids[i])->in_distant_battle;
+        }
+        check("each legion is home with its survivors", !fork_expedition.phase && !away && same == count, same);
+        for (int months = 1; months <= 5; months++) {
+            fork_background_run_month(0);
+            caesar_month();
+            printf("{\"month_back\":%d,\"still_walking_in_the_city\":%d}\n", months, walking_men(ids, count));
+        }
+        check("after five months all are in their forts", !walking_men(ids, count), walking_men(ids, count));
+        if (dying) {
+            for (int months = 0; months < 10; months++) {
+                fork_background_run_month(0);
+            }
+            int recruits = 0;
+            for (int i = 0; i < count; i++) {
+                recruits += expedition_alive(ids[i]);
+            }
+            check("recruits come to the empty forts within a year", recruits > 0, recruits);
+        }
+    }
+    while (caesar && caesars_months < 24) {
+        fork_background_run_month(0);
+        caesar_month();
+    }
+}
+
+// FORK_ATTACKCHECK_EXPEDITION=1: the player's legions go to his city and come home (11.6z d)
+static void check_expeditions(const char *save, const char *his_save)
+{
+    char own[FILE_NAME_MAX];
+    snprintf(own, sizeof(own), "%s", dir_get_file_at_location(save, PATH_LOCATION_SAVEGAME));
+    run_expedition(own, his_save, 0, 0, 0, 1);
+    run_expedition(own, his_save, 1, 0, 0, 1);
+    run_expedition(own, his_save, 0, 1, 0, 1);
+    run_expedition(own, "nothing.svx", 0, 0, 0, 0);
+    for (int caesar = 1; caesar <= 2; caesar++) {
+        int alone[40];
+        run_expedition(own, his_save, 0, 0, caesar, 0);
+        memcpy(alone, caesars_series, sizeof(alone));
+        run_expedition(own, his_save, 0, 0, caesar, 1);
+        int same = 0;
+        for (int i = 0; i < 24; i++) {
+            same += alone[i] == caesars_series[i];
+            printf("%s[%d,%d]", i ? "," : "{\"caesars_men_and_away_alone_and_with_ours\":[", alone[i], caesars_series[i]);
+        }
+        printf("]}\n");
+        check("Caesar's battle goes the same with and without ours (value: months)", same == 24, same);
+    }
+    printf("{\"done\":true,\"failures\":%d}\n", failures);
+    fflush(stdout);
+    exit(failures != 0);
+}
+
 void fork_attackcheck_on_frame(void)
 {
     static int frame;
@@ -635,6 +891,11 @@ void fork_attackcheck_on_frame(void)
     frame++;
     if (months && *months && frame > 5) {
         check_playing_on(his_save, atoi(months));
+        return;
+    }
+    const char *expedition = getenv("FORK_ATTACKCHECK_EXPEDITION");
+    if (his_save && *his_save && expedition && *expedition && frame > 5) {
+        check_expeditions(save, his_save);
         return;
     }
     const char *battle = getenv("FORK_ATTACKCHECK_BATTLE");

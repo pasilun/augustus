@@ -15,6 +15,7 @@
 #include "figure/properties.h"
 #include "figure/route.h"
 #include "figuretype/missile.h"
+#include "fork/visit.h"
 #include "map/figure.h"
 #include "scenario/gladiator_revolt.h"
 #include "scenario/map.h"
@@ -190,6 +191,7 @@ static void enemy_action(figure *f, formation *m)
             if (f->direction == DIR_FIGURE_AT_DESTINATION ||
                 f->direction == DIR_FIGURE_REROUTE ||
                 f->direction == DIR_FIGURE_LOST) {
+                fork_visit_on_fled(f); // fork: 11.6z d
                 f->state = FIGURE_STATE_DEAD;
             }
             break;

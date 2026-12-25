@@ -1,0 +1,223 @@
+#include "fork/expedition.h"
+
+#include "city/message.h"
+#include "core/log.h"
+#include "figure/figure.h"
+#include "figure/formation.h"
+#include "figure/formation_legion.h"
+#include "fork/expedition_state.h"
+#include "graphics/window.h"
+#include "scenario/custom_messages.h"
+#include "scenario/message_media_text_blob.h"
+
+#include <stdio.h>
+#include <string.h>
+
+// a dated letter in the message list; the game's own ones on troops tell of Caesar's battles
+static void post(const char *title, const char *text)
+{
+    custom_message_t *message = custom_messages_create_blank();
+    if (!message) {
+        log_error("Expedition: unable to create the message", 0, 0);
+        return;
+    }
+    message->title = message_media_text_blob_add_encoded(title);
+    message->display_text = message_media_text_blob_add_encoded(text);
+    city_message_post(1, MESSAGE_CUSTOM_MESSAGE, message->id, 0);
+}
+
+// the legion, or 0 if its fort is gone since it left
+static formation *legion_at(int index)
+{
+    int id = fork_expedition.legions[index].formation_id;
+    formation *m = id > 0 && id < formation_count() ? formation_get(id) : 0;
+    return m && m->in_use && m->is_legion && m->in_distant_battle ? m : 0;
+}
+
+static int count_men(void)
+{
+    int men = 0;
+    for (int i = 0; i < fork_expedition.count; i++) {
+        men += fork_expedition.legions[i].men;
+    }
+    return men;
+}
+
+int fork_expedition_has(int formation_id)
+{
+    return fork_expedition_state_has(formation_id);
+}
+
+int fork_expedition_start(const char *his_save)
+{
+    if (fork_expedition.phase || fork_visit_active() || (his_save && strlen(his_save) >= FORK_EXPEDITION_PATH)) {
+        return 0;
+    }
+    fork_expedition_state_reset();
+    int sent = 0;
+    for (int i = 1; i < formation_count() && fork_expedition.count < FORK_EXPEDITION_MAX_LEGIONS; i++) {
+        formation *m = formation_get(i);
+        if (!m->in_use || !m->is_legion || !m->empire_service || !m->is_at_fort || m->in_distant_battle ||
+            m->cursed_by_mars) {
+            continue;
+        }
+        int men = formation_legion_count_alive_soldiers(i);
+        if (men > 0) {
+            fork_expedition_legion *legion = &fork_expedition.legions[fork_expedition.count++];
+            legion->formation_id = i;
+            legion->sent = legion->men = men;
+            formation_legion_dispatch_soldiers(m);
+            sent += men;
+        }
+    }
+    if (!sent) {
+        return 0;
+    }
+    if (his_save) {
+        snprintf(fork_expedition.his_save, FORK_EXPEDITION_PATH, "%s", his_save);
+    }
+    fork_expedition.phase = FORK_EXPEDITION_OUT;
+    fork_expedition.months_left = FORK_EXPEDITION_MARCH_MONTHS;
+    char text[300];
+    snprintf(text, sizeof(text), "%d of your soldiers have left their forts and march on your rival's city. They "
+        "will stand before it %d months after the last man has left. Until they return, your own city must do without "
+        "them.", sent,
+        FORK_EXPEDITION_MARCH_MONTHS);
+    post("Your legions march", text);
+    return sent;
+}
+
+static void march_home(void)
+{
+    if (count_men() <= 0) {
+        fork_expedition_state_reset();
+        return;
+    }
+    fork_expedition.phase = FORK_EXPEDITION_HOMEWARD;
+    fork_expedition.months_left = FORK_EXPEDITION_MARCH_MONTHS;
+}
+
+static void come_home(void)
+{
+    int men = 0, sent = 0;
+    for (int i = 0; i < fork_expedition.count; i++) {
+        formation *m = legion_at(i);
+        sent += fork_expedition.legions[i].sent;
+        if (m) {
+            men += formation_legion_count_alive_soldiers(m->id);
+            formation_legion_return_soldiers(m);
+        }
+    }
+    fork_expedition_state_reset();
+    char text[200];
+    snprintf(text, sizeof(text), "Of the %d soldiers you sent against your rival's city, %d have come home and are on "
+        "their way to their forts.", sent, men);
+    post("Your legions return", text);
+}
+
+// The march begins when the last man is over the edge of the map: from a fort far from it that takes months
+static int still_leaving(void)
+{
+    int leaving = 0;
+    for (int i = 0; i < fork_expedition.count; i++) {
+        const formation *m = legion_at(i);
+        for (int n = 0; m && n < MAX_FORMATION_FIGURES; n++) {
+            figure *f = figure_get(m->figures[n]);
+            if (!m->figures[n] || figure_is_dead(f) || f->action_state == FIGURE_ACTION_89_SOLDIER_AT_DISTANT_BATTLE) {
+                continue;
+            }
+            leaving++;
+            if (f->action_state != FIGURE_ACTION_150_ATTACK) { // whatever held him up, he goes on
+                f->action_state = FIGURE_ACTION_87_SOLDIER_GOING_TO_DISTANT_BATTLE;
+            }
+        }
+    }
+    return leaving;
+}
+
+void fork_expedition_on_month_end(void)
+{
+    if (fork_expedition.phase == FORK_EXPEDITION_OUT && still_leaving()) {
+        return;
+    }
+    switch (fork_expedition_state_month()) {
+        case FORK_EXPEDITION_OUT:
+            post("Your legions have arrived", "Your legions stand before your rival's city and await your orders.");
+            break;
+        case FORK_EXPEDITION_HOMEWARD:
+            come_home();
+            break;
+    }
+}
+
+void fork_expedition_on_frame(void)
+{
+    if (fork_expedition.phase != FORK_EXPEDITION_ARRIVED || fork_visit_active() || !window_is(WINDOW_CITY)) {
+        return;
+    }
+    fork_visit_group groups[FORK_EXPEDITION_MAX_LEGIONS] = { 0 };
+    for (int i = 0; i < fork_expedition.count; i++) {
+        const formation *m = legion_at(i);
+        fork_expedition.legions[i].men = m ? formation_legion_count_alive_soldiers(m->id) : 0;
+        if (m) {
+            // for now javelin throwers, horsemen and archers fight as infantry; the next step gives them their own kind
+            groups[i].kind = m->figure_type == FIGURE_FORT_LEGIONARY ? FORK_ATTACK_LEGIONARY : FORK_ATTACK_INFANTRY;
+            groups[i].soldiers = fork_expedition.legions[i].men;
+            groups[i].trained = m->has_military_training;
+            groups[i].morale = m->morale;
+        }
+    }
+    if (count_men() <= 0) {
+        fork_expedition_state_reset(); // all were lost on the way, or their forts are gone
+        return;
+    }
+    char path[FORK_EXPEDITION_PATH];
+    snprintf(path, sizeof(path), "%s", fork_expedition.his_save); // his city's save has its own expedition section
+    if (!fork_visit_go_groups(*path ? path : 0, groups, fork_expedition.count)) {
+        log_error("Expedition: the opponent's city could not be opened", path, 0);
+        post("Your legions turn back", "Your legions found no way to your rival's city and march home again.");
+        march_home();
+    }
+}
+
+void fork_expedition_on_battle_over(const fork_visit_group *groups, int count)
+{
+    if (fork_expedition.phase != FORK_EXPEDITION_ARRIVED || count != fork_expedition.count) {
+        return;
+    }
+    int arrived = count_men();
+    for (int i = 0; i < count; i++) {
+        formation *m = legion_at(i);
+        int fallen = fork_expedition.legions[i].men - groups[i].soldiers;
+        fork_expedition.legions[i].men = m ? groups[i].soldiers : 0;
+        if (!m) {
+            continue;
+        }
+        for (int n = 0; n < MAX_FORMATION_FIGURES && fallen > 0; n++) {
+            figure *f = figure_get(m->figures[n]);
+            if (m->figures[n] && !figure_is_dead(f)) {
+                f->state = FIGURE_STATE_DEAD;
+                fallen--;
+            }
+        }
+        if (groups[i].soldiers > 0) {
+            formation_change_morale(m, groups[i].morale - m->morale);
+        } else { // as after a lost battle of Caesar's: the fort is empty and takes recruits
+            formation_change_morale(m, -75);
+            m->in_distant_battle = 0;
+            m->is_at_fort = 1;
+        }
+    }
+    formation_calculate_figures();
+    int men = count_men();
+    char text[300];
+    if (men > 0) {
+        snprintf(text, sizeof(text), "The battle in your rival's city is over. %d of your soldiers fell, and %d march "
+            "home. Expect them in %d months.", arrived - men, men, FORK_EXPEDITION_MARCH_MONTHS);
+    } else {
+        snprintf(text, sizeof(text), "All %d soldiers you sent against your rival's city have fallen. Their forts stand "
+            "empty.", arrived);
+    }
+    post(men > 0 ? "Your legions march home" : "Your legions are lost", text);
+    march_home();
+}

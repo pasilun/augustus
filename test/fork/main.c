@@ -6,6 +6,7 @@ int test_checks;
 int main(void)
 {
     test_save_ext();
+    test_expedition();
     test_ai();
     test_m1();
     test_decisions();

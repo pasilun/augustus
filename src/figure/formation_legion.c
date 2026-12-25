@@ -2,6 +2,7 @@
 
 #include "fork/attack.h"
 #include "fork/defence.h"
+#include "fork/expedition.h"
 #include "city/figures.h"
 #include "city/games.h"
 #include "city/military.h"
@@ -238,7 +239,7 @@ void formation_legion_return_home_all(void)
     }
 }
 
-static int dispatch_soldiers(formation *m)
+int formation_legion_dispatch_soldiers(formation *m)
 {
     m->in_distant_battle = 1;
     m->is_at_fort = 0;
@@ -268,8 +269,9 @@ void formation_legions_dispatch_to_distant_battle(void)
     int roman_strength = 0;
     for (int i = 1; i < formation_count(); i++) {
         formation *m = formation_get(i);
-        if (m->in_use && m->is_legion && m->empire_service && m->num_figures > 0) {
-            roman_strength += dispatch_soldiers(m);
+        if (m->in_use && m->is_legion && m->empire_service && m->num_figures > 0 &&
+            !fork_expedition_has(i)) { // fork: 11.6z d, away on the player's own expedition
+            roman_strength += formation_legion_dispatch_soldiers(m);
             num_legions++;
         }
     }
@@ -309,13 +311,13 @@ void formation_legions_kill_in_distant_battle(int kill_percentage)
 {
     for (int i = 1; i < formation_count(); i++) {
         formation *m = formation_get(i);
-        if (m->in_use && m->is_legion && m->in_distant_battle) {
+        if (m->in_use && m->is_legion && m->in_distant_battle && !fork_expedition_has(i)) { // fork: 11.6z d
             kill_soldiers(m, kill_percentage);
         }
     }
 }
 
-static void return_soldiers(formation *m)
+void formation_legion_return_soldiers(formation *m)
 {
     m->in_distant_battle = 0;
     for (int fig = 0; fig < m->num_figures; fig++) {
@@ -333,8 +335,8 @@ void formation_legions_return_from_distant_battle(void)
 {
     for (int i = 1; i < formation_count(); i++) {
         formation *m = formation_get(i);
-        if (m->in_use && m->is_legion && m->in_distant_battle) {
-            return_soldiers(m);
+        if (m->in_use && m->is_legion && m->in_distant_battle && !fork_expedition_has(i)) { // fork: 11.6z d
+            formation_legion_return_soldiers(m);
         }
     }
 }

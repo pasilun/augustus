@@ -10,6 +10,7 @@
 #include "empire/city.h"
 #include "figure/formation.h"
 #include "figure/formation_legion.h"
+#include "fork/expedition.h"
 #include "scenario/distant_battle.h"
 
 void city_military_clear_legionary_legions(void)
@@ -63,7 +64,7 @@ void city_military_update_totals(void)
         if (m->in_use && m->is_legion) {
             city_data.military.total_legions++;
             city_data.military.total_soldiers += m->num_figures;
-            if (m->empire_service && m->num_figures > 0) {
+            if (m->empire_service && m->num_figures > 0 && !fork_expedition_has(i)) { // fork: 11.6z d
                 city_data.military.empire_service_legions++;
             }
 

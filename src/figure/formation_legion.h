@@ -29,6 +29,12 @@ void formation_legion_return_home(formation *m);
 
 void formation_legion_return_home_all(void);
 
+/** Sends one legion out of the city, as to a distant battle. @return its strength there */
+int formation_legion_dispatch_soldiers(formation *m);
+
+/** Lets one legion walk in from the edge of the map to its fort */
+void formation_legion_return_soldiers(formation *m);
+
 void formation_legions_dispatch_to_distant_battle(void);
 
 void formation_legions_kill_in_distant_battle(int kill_percentage);

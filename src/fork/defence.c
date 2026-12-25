@@ -21,7 +21,7 @@
 #define MORALE_REST 30 // below this a legion goes home
 #define MORALE_FIT 50 // and stays there until it has this much
 
-static int active; // off until the rules have shown that they help (FORK.md "11.6z e")
+static int active = 1; // on for visits (planner, 25 December; FORK.md "11.6z e")
 static int last_day = -1;
 static struct {
     int chosen;

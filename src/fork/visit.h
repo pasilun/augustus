@@ -22,6 +22,23 @@ int fork_visit_go(const char *his_save, const int soldiers[FORK_ATTACK_KINDS]);
  */
 int fork_visit_home(void);
 
+/** A legion's soldiers in the opponent's city (11.6z d) */
+typedef struct {
+    fork_attack_kind kind;
+    int soldiers; // at most 16: one group
+    int trained;
+    int morale;
+} fork_visit_group;
+
+/**
+ * As fork_visit_go, with one group for each legion. When the visit ends, fork_expedition_on_battle_over() is told who
+ * survived of each: those standing and those who fled over the edge of the map.
+ */
+int fork_visit_go_groups(const char *his_save, const fork_visit_group *groups, int count);
+
+/** A soldier has fled over the edge of the map: if he is the player's, he lives */
+void fork_visit_on_fled(const figure *f);
+
 /** @return 1 while the city on the screen is the opponent's */
 int fork_visit_active(void);
 

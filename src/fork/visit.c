@@ -9,6 +9,7 @@
 #include "figure/figure.h"
 #include "figure/formation.h"
 #include "fork/attack.h"
+#include "fork/expedition.h"
 #include "game/file.h"
 #include "game/file_io.h"
 #include "game/settings.h"
@@ -23,6 +24,7 @@
 #define FOLDER "visit"
 #define OWN_CITY "own-city.svx"
 #define HIS_CITY "his-city.svx"
+#define MAX_GROUPS 16
 
 static struct {
     int active;
@@ -32,6 +34,12 @@ static struct {
     // the player's, not part of a save: kept here while the other city uses the same variables
     int water_start;
     int tourism_counts[CITY_FINANCE_TOURISM_TYPES];
+    // one for each legion (11.6z d); none when the visit was started with numbers only
+    int group_count;
+    struct {
+        int formation_id;
+        int fled;
+    } groups[MAX_GROUPS];
 } data;
 
 static const char *path_of(const char *name, char *path)
@@ -118,11 +126,55 @@ static int load_own_city(void)
     return 1;
 }
 
-int fork_visit_go(const char *his_save, const int soldiers[FORK_ATTACK_KINDS])
+// INVASION_TYPE_CAESAR without the Emperor's own books: this attack isn't his. Returns the last formation that came
+static int attack_with(int soldiers, fork_attack_kind kind)
+{
+    char before[1000] = { 0 };
+    int last = 0;
+    for (int i = 1; i < formation_count() && i < 1000; i++) {
+        before[i] = formation_get(i)->in_use != 0;
+    }
+    int came = soldiers > 0 && scenario_invasion_start_from_caesar(soldiers);
+    for (int i = 1; came && i < formation_count() && i < 1000; i++) {
+        const formation *m = formation_get(i);
+        if (m->in_use && !before[i] && m->figure_type == FIGURE_ENEMY_CAESAR_LEGIONARY) {
+            fork_attack_set_kind(i, kind);
+            last = i;
+        }
+    }
+    return last;
+}
+
+static void attack_with_groups(const fork_visit_group *groups, int count)
+{
+    data.group_count = count;
+    for (int i = 0, order = 0; i < count; i++) {
+        int id = attack_with(groups[i].soldiers, groups[i].kind);
+        data.groups[i].formation_id = id;
+        if (!id) {
+            continue;
+        }
+        formation *m = formation_get(id);
+        m->has_military_training = groups[i].trained;
+        formation_change_morale(m, groups[i].morale - m->morale);
+        for (unsigned int n = 1; n < figure_count(); n++) { // one group after the other, as in the game's attacks
+            figure *f = figure_get(n);
+            if (f->state == FIGURE_STATE_ALIVE && f->formation_id == id && f->type == FIGURE_ENEMY_CAESAR_LEGIONARY) {
+                f->wait_ticks += 200 * order;
+            }
+        }
+        order++;
+    }
+}
+
+static int start(const char *his_save, const int *soldiers, const fork_visit_group *groups, int count)
 {
     int asked = 0;
-    for (int kind = 1; kind < FORK_ATTACK_KINDS; kind++) {
+    for (int kind = 1; soldiers && kind < FORK_ATTACK_KINDS; kind++) {
         asked += soldiers[kind];
+    }
+    for (int i = 0; i < count; i++) {
+        asked += groups[i].soldiers;
     }
     char path[FILE_NAME_MAX];
     if (data.active || asked <= 0) {
@@ -145,20 +197,10 @@ int fork_visit_go(const char *his_save, const int soldiers[FORK_ATTACK_KINDS])
         load_own_city();
         return 0;
     }
-    // INVASION_TYPE_CAESAR without the Emperor's own books: this attack isn't his
-    for (int kind = 1; kind < FORK_ATTACK_KINDS; kind++) {
-        char before[1000] = { 0 };
-        for (int i = 1; i < formation_count() && i < 1000; i++) {
-            before[i] = formation_get(i)->in_use != 0;
-        }
-        int came = soldiers[kind] > 0 && scenario_invasion_start_from_caesar(soldiers[kind]);
-        for (int i = 1; came && i < formation_count() && i < 1000; i++) {
-            const formation *m = formation_get(i);
-            if (m->in_use && !before[i] && m->figure_type == FIGURE_ENEMY_CAESAR_LEGIONARY) {
-                fork_attack_set_kind(i, kind);
-            }
-        }
+    for (int kind = 1; soldiers && kind < FORK_ATTACK_KINDS; kind++) {
+        attack_with(soldiers[kind], kind);
     }
+    attack_with_groups(groups, count);
     int came = fork_visit_soldiers();
     if (!came) {
         load_own_city();
@@ -176,18 +218,71 @@ int fork_visit_go(const char *his_save, const int soldiers[FORK_ATTACK_KINDS])
     return came;
 }
 
+int fork_visit_go(const char *his_save, const int soldiers[FORK_ATTACK_KINDS])
+{
+    return start(his_save, soldiers, 0, 0);
+}
+
+int fork_visit_go_groups(const char *his_save, const fork_visit_group *groups, int count)
+{
+    return count > 0 && count <= MAX_GROUPS ? start(his_save, 0, groups, count) : 0;
+}
+
+static int group_of(const figure *f)
+{
+    for (int i = 0; i < data.group_count; i++) {
+        if (data.groups[i].formation_id && data.groups[i].formation_id == f->formation_id) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+void fork_visit_on_fled(const figure *f)
+{
+    if (data.active && f->type == FIGURE_ENEMY_CAESAR_LEGIONARY && fork_attack_get_kind(f->formation_id) &&
+        group_of(f) >= 0) {
+        data.groups[group_of(f)].fled++;
+    }
+}
+
+static int count_survivors(fork_visit_group *groups)
+{
+    int fled = 0;
+    for (int i = 0; i < data.group_count; i++) {
+        groups[i].soldiers = data.groups[i].fled;
+        fled += data.groups[i].fled;
+        // the number of a group that is gone may have been given to another
+        groups[i].morale = fork_attack_get_kind(data.groups[i].formation_id) ?
+            formation_get(data.groups[i].formation_id)->morale : 10;
+    }
+    for (unsigned int i = 1; i < figure_count(); i++) {
+        const figure *f = figure_get(i);
+        if (is_soldier(f) && !figure_is_dead(f) && group_of(f) >= 0) {
+            groups[group_of(f)].soldiers++;
+        }
+    }
+    return fled;
+}
+
 int fork_visit_home(void)
 {
     if (!data.active) {
         return -1;
     }
-    int survivors = fork_visit_soldiers();
+    fork_visit_group groups[MAX_GROUPS] = { 0 };
+    int group_count = data.group_count;
+    int survivors = fork_visit_soldiers() + count_survivors(groups);
     remove_soldiers();
     fork_attack_clear_all();
     if (!write_city(HIS_CITY)) {
         log_error("Visit: unable to keep the damage in the opponent's city", 0, 0);
     }
-    return load_own_city() ? survivors : -1;
+    if (!load_own_city()) {
+        return -1;
+    }
+    fork_expedition_on_battle_over(groups, group_count);
+    return survivors;
 }
 
 int fork_visit_active(void)
