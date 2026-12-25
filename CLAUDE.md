@@ -115,6 +115,9 @@ detail fixes) was tried twice and found nothing: single choices looked at a year
 more debt). The planner then played Valentia by hand: quality 90 against 47, with one self-made
 collapse on the way (`tools/agent/PLAYBOOK.md`, FORK.md "11.6r b to e"). What comes next waits for Patrik; no new detail fixes.
 
+**Next up (25 December): the combat session**, for the opponent with a real city. Brief: `tools/agent/PLAN.md` 11.6z "(p) COMBAT SESSION"; starts only on Patrik's yes. What raids showed: the entry
+"(o) built" just above it.
+
 **The plan from here is three stages** (Patrik, 23 December): it doesn't lose a city, it plays a whole game from an empty map, it governs with a model. Stage 1 is open: PLAN.md "Stage 1",
 first unticked item.
 
