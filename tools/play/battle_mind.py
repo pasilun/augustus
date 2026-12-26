@@ -45,6 +45,9 @@ def fake(look, folder, history):
     return {"orders": []}
 
 
+model = "opus"
+
+
 def claude(look, folder, history):
     global child
     n = look["look"]
@@ -61,7 +64,7 @@ def claude(look, folder, history):
             "\n\nNow, as your military panel shows it (at_pixel: the middle of your group in the picture \"Now\"):\n" + json.dumps(look) + "\n\n" + FORM)
     content.append({"type": "text", "text": text})
     message = json.dumps({"type": "user", "message": {"role": "user", "content": content}}) + "\n"
-    command = ["claude", "-p", "--model", "opus", "--effort", "low", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
+    command = ["claude", "-p", "--model", model, "--effort", "low", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
                "--tools", "", "--system-prompt", SYSTEM, "--max-budget-usd", DOLLARS, "--input-format", "stream-json", "--output-format", "stream-json",
                "--verbose"]
     env = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT")}
@@ -155,12 +158,15 @@ def report(log, folder):
 
 
 def main():
+    global model
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--fake", action="store_true")
     p.add_argument("--answers")
+    p.add_argument("--model", default=model, help="what leads red, e.g. sonnet")
     p.add_argument("--report", metavar="LOG")
     p.add_argument("folder")
     a = p.parse_args()
+    model = a.model
     if a.report:
         return report(a.report, a.folder)
     signal.signal(signal.SIGTERM, stop)
