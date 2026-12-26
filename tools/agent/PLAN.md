@@ -422,6 +422,9 @@ Two questions, in this order; places and roads stay with the hands; clear limits
                leading the other side; and the model's pictures kept after a battle (they are deleted now).
              - **The same 20 pictures to Haiku 5.5 (26 December, low effort): plans won/lost/undecided 55/19/26 percent against Opus 5.5's 58/15/28, for $0.023 against $0.69 at list price (30 times less).** Few questions: the difference in plans is within chance. *It sees worse:* one group of archers counted as two (4 of 4), infantry taken for archers in 2 of 4
                (Opus was unsure there too); archers and horsemen that were there were always seen. Not faster: about 5.6 s an answer. *Not tested:* Haiku leading live. `see/ask_haiku.py`, `answers-haiku.json`, `compare.py`.
+             - **After Patrik played it (26 December): "Haiku was fine".** What bothered him was seeing the enemy's orders: p15 (flags stand with his men) and p16 (no legion window for them). Then "during offense we should not have any city controls": p17, sidebar,
+               menus, keys, advisors and building windows shut in battle 2 and in the opponent's city (FORK.md). Overlays stay ("visuals are fine"). *Open:* the empire map in his city still draws an empty trade panel; "identical log" checks of battle 2 hold only with a fixed clock,
+               on the real clock the scripted orders can land a tick apart.
                *Patrik after the equal battles:* "These games were fun!": chasing the bowmen with horses, luring his horses into the infantry; keep him foolable. *His ideas:* the model remembers battles and learns; the whole game through his Claude sign-in (Pro: shares the limits with development; an API key for other players).
              - F4 (defenders in column) waits until then.
              - *Then Patrik chooses:* keep the line rule, soften it or take it back. A stand-off is cured first with a reason to move (raids, trade, food), not with a bonus.

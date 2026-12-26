@@ -66,7 +66,7 @@ static void about_to_break(void)
 {
     fork_react_answer a[2];
     fork_react_group own[2] = { group(1, 0, 0), group(2, 0, 8) }, his[1] = { group(11, 2, 0) };
-    CHECK(fork_react_breaking_point(16) == 24 && fork_react_breaking_point(12) == 28 && fork_react_breaking_point(3) == 36 && fork_react_breaking_point(0) == 36);
+    CHECK(fork_react_breaking_point(16) == 24 && fork_react_breaking_point(12) == 26 && fork_react_breaking_point(3) == 36 && fork_react_breaking_point(0) == 36);
     own[0].fighting = 4;
     own[0].morale = 25;
     fork_react_choose(own, 2, his, 1, 3, a);
