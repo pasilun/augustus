@@ -17,6 +17,7 @@
 #include "figure/trader.h"
 #include "figuretype/depot.h"
 #include "figuretype/trader.h"
+#include "fork/attack.h"
 #include "graphics/button.h"
 #include "graphics/generic_button.h"
 #include "graphics/graphics.h"
@@ -865,6 +866,11 @@ void window_building_play_figure_phrase(building_info_context *c)
 {
     int figure_id = c->figure.figure_ids[c->figure.selected_index];
     figure *f = figure_get(figure_id);
+    if (figure_is_legion(f) && fork_attack_player_commands()) { // fork: 11.6z p16, the enemy's soldiers tell him nothing
+        c->figure.sound_id = 0;
+        c->figure.phrase_id = -1;
+        return;
+    }
     c->figure.sound_id = figure_phrase_play(f);
     c->figure.phrase_id = f->phrase_id;
 }

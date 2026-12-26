@@ -44,7 +44,7 @@
  *   FORK_PLAYBATTLE_LOG     a file for what he orders, one JSON object a line
  *   FORK_PLAYBATTLE_NUMBER  who stands at which end
  *   FORK_PLAYBATTLE_MIND    a folder through which a mind outside the game leads the enemy (battlemind.h)
- *   FORK_PLAYBATTLE_TRY=1 (2: the archers alone, 3: every control, controlcheck.c; 34: beginning with group 4)   tries it without a player: clicks, pictures, and then quits
+ *   FORK_PLAYBATTLE_TRY=1 (2: the archers alone, 3: every control, controlcheck.c; 34: beginning with group 4; 4: right clicks on the enemy and on his own)   tries it without a player: clicks, pictures, and then quits
  */
 
 #define LOOK 13 // ticks between two looks of the enemy's captain, as in the tests
@@ -352,6 +352,26 @@ static void try_archers_alone(void)
     }
 }
 
+static void try_right_clicks(void)
+{
+    fork_battlebench_group_info g;
+    for (int his = 1; his >= 0; his--) {
+        for (int i = 0; fork_battlebench_group(his ? !data.yours : data.yours, i, &g); i++) {
+            int men = g.men, selected;
+            window_city_show();
+            fork_attackcheck_click(first_man(his ? !data.yours : data.yours, i), 0);
+            selected = (int) formation_get_selected() == g.id;
+            say(his ? "a click doesn't select an enemy group" : "a click selects his own", his ? !selected : selected);
+            window_city_show();
+            city_warning_clear_all(); // else the click only takes the warning away
+            fork_attackcheck_click(first_man(his ? !data.yours : data.yours, i), 1);
+            printf("{\"right_click\":\"%s\",\"kind\":\"%s\",\"men\":%d,\"window\":%d}\n", his ? "enemy" : "own", kind_name(g.kind), men, window_is(WINDOW_BUILDING_INFO));
+            picture(his ? "right click on the enemy" : "right click on his own");
+        }
+    }
+    exit(0);
+}
+
 static void try_it(void)
 {
     static int frame, seen, onto, clicked, shot, free_ground, place_of_archers, red_men;
@@ -497,6 +517,9 @@ void fork_playbattle_on_frame(void)
         printf("{\"men_with_those_who_left\":%d}\n", fork_battlebench_men(1, 0));
         exit(0);
     } else if (way && *way == '3') {
+    } else if (way && *way == '4' && frame > 8) {
+        try_right_clicks();
+    } else if (way && *way == '4') {
     } else if (way && *way == '2') {
         try_archers_alone();
     } else if (way) {

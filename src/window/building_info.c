@@ -484,7 +484,7 @@ static void init(int grid_offset)
             figure *f = figure_get(figure_id);
             if (f->state != FIGURE_STATE_DEAD &&
                 f->action_state != FIGURE_ACTION_149_CORPSE &&
-                !f->is_ghost && !fork_attack_hides_standard(f)) { // fork: 11.6z p15
+                !f->is_ghost && !(f->type == FIGURE_FORT_STANDARD && fork_attack_player_commands())) { // fork: 11.6z p15, p16
                 switch (f->type) {
                     case FIGURE_NONE:
                     case FIGURE_EXPLOSION:
@@ -518,7 +518,7 @@ static void init(int grid_offset)
             continue;
         }
         figure *f = figure_get(figure_id);
-        if (f->type == FIGURE_FORT_STANDARD || figure_is_legion(f)) {
+        if ((f->type == FIGURE_FORT_STANDARD || figure_is_legion(f)) && !fork_attack_player_commands()) { // fork: 11.6z p16, not the enemy's
             context.type = BUILDING_INFO_LEGION;
             context.formation_id = f->formation_id;
             const formation *m = formation_get(context.formation_id);

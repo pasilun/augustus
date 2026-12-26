@@ -156,7 +156,7 @@ int fork_attack_leads_itself(formation *m);
 /**
  * While the player leads the attackers, a legion's standard must not show him where it was ordered to (11.6z p15): it is drawn with its
  * men instead. Only what is drawn: the figure itself stays at the order, because attackers looking for room go round it.
- * @return 1 if this figure is such a standard, not to be drawn or clicked
+ * @return 1 if this figure is such a standard, not to be drawn
  */
 int fork_attack_hides_standard(const figure *f);
 

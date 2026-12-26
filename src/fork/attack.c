@@ -391,6 +391,7 @@ const figure *fork_attack_enemy_standard(int grid_offset, int index)
             standard.type = FIGURE_FORT_STANDARD;
             standard.image_offset = (game_time_day() * 50 + game_time_tick()) % 16;
             figure_military_standard_images(&standard, m, m->figure_type);
+            standard.image_id = image_group(GROUP_FIGURE_FORT_STANDARD_POLE); // the pole tells the morale: always the highest
             return &standard;
         }
     }
