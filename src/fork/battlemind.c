@@ -115,12 +115,12 @@ static int take_picture(const char *path, int own)
         return 0;
     }
     int camera_x, camera_y, x, y, width, height;
-    int scale = city_view_get_scale(), selected = formation_get_selected(), commands = fork_attack_player_commands();
+    int scale = city_view_get_scale(), selected = formation_get_selected();
     city_view_get_camera_in_pixels(&camera_x, &camera_y);
     city_view_get_viewport(&x, &y, &width, &height);
     int wide = 135000 / (width > 0 ? width : 1), high = 80000 / (height > 0 ? height : 1); // as the player's view at the start
     formation_set_selected(0);
-    fork_attack_set_player_commands(0); // without the flags that show where he has sent his men
+    fork_attack_hide_own(1); // without the flags that show where he has sent his men
     city_view_set_scale(calc_bound(((wide > high ? wide : high) + 9) / 10 * 10, 100, 200));
     city_view_go_to_grid_offset(fork_battlebench_tile(sum_u / sides, sum_v / sides));
     window_city_draw();
@@ -135,7 +135,7 @@ static int take_picture(const char *path, int own)
         mind.at[i][1] = (row * 15 - top + y) * 100 / percent - y;
     }
     int ok = write_png(path, x, y, width, height);
-    fork_attack_set_player_commands(commands);
+    fork_attack_hide_own(0);
     formation_set_selected(selected);
     city_view_set_scale(scale);
     city_view_set_camera_from_pixel_position(camera_x, camera_y);

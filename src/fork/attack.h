@@ -153,6 +153,19 @@ int fork_attack_mops_up(const formation *m);
 /** Mopping up or on the way home: @return 1 if neither the order nor the enemy AI leads it now */
 int fork_attack_leads_itself(formation *m);
 
+/**
+ * While the player leads the attackers, a legion's standard must not show him where it was ordered to (11.6z p15): it is drawn with its
+ * men instead. Only what is drawn: the figure itself stays at the order, because attackers looking for room go round it.
+ * @return 1 if this figure is such a standard, not to be drawn or clicked
+ */
+int fork_attack_hides_standard(const figure *f);
+
+/** The index-th standard of such a legion that is drawn on this tile, 0 for none */
+const figure *fork_attack_enemy_standard(int grid_offset, int index);
+
+/** For a picture of the field without the player's own standards and highlights */
+void fork_attack_hide_own(int hide);
+
 /** The index-th standard on this tile, only to be drawn or clicked: it isn't among the city's figures. 0 for none */
 const figure *fork_attack_standard(int grid_offset, int index);
 

@@ -10,7 +10,7 @@ MAX_CALLS, SECONDS, DOLLARS = 14, 60, "0.15"
 SYSTEM = ("You command the red defenders in a battle of the city builder Caesar III (Augustus). You see only the screen, as a player does. "
           "Answer with one JSON object and nothing else.")
 RULES = """You lead red; blue is the enemy, led by somebody who thinks and may change his plan. Win: drive the enemy off the field. A battle in which nobody attacks is not a win.
-In the picture your men wear red and the enemy's blue, but the archers and javelins of both sides are pale: at_pixel tells which are yours. The red banners are yours; a banner stands where its group was sent, perhaps among the enemy, not where its men are. His men have no banners.
+In the picture your men wear red and the enemy's blue, but the archers and javelins of both sides are pale: at_pixel tells which are yours. The red banners are yours; each stands among the men of its group. His men have no banners.
 How your soldiers must be used:
 - Keep archers and javelins behind your foot (legionaries, infantry): give them "behind". Never send them forward alone; horsemen or foot cut them down.
 - Advance in column: arrows barely hurt it and it defends better. Your groups start in a double line, so when you first send one forward give it two

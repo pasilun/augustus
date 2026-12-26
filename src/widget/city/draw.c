@@ -818,13 +818,18 @@ static void draw_figures(int x, int y, int grid_offset)
             if (!f->is_ghost || f->height_adjusted_ticks) {
                 city_draw_selected_figure(f, x, y, draw_context.scale, draw_context.selected_figure_coord);
             }
-        } else if (!f->is_ghost && (!draw_context.overlay->show_figure || draw_context.overlay->show_figure(f))) {
+        } else if (!f->is_ghost && !fork_attack_hides_standard(f) && (!draw_context.overlay->show_figure || draw_context.overlay->show_figure(f))) {
             int highlight = f->formation_id > 0 && f->formation_id == draw_context.highlighted_formation;
             city_draw_figure(f, x, y, draw_context.scale, highlight);
         }
         figure_id = f->next_figure_id_on_same_tile;
     }
     const figure *standard; // fork: 11.6z p8, of the player's groups in the opponent's city
+    for (int i = 0; (standard = fork_attack_enemy_standard(grid_offset, i)) != 0; i++) { // fork: 11.6z p15, with its men
+        if (!draw_context.overlay->show_figure || draw_context.overlay->show_figure((figure *) standard)) {
+            city_draw_figure(standard, x, y, draw_context.scale, 0);
+        }
+    }
     for (int i = 0; (standard = fork_attack_standard(grid_offset, i)) != 0; i++) {
         if (!draw_context.overlay->show_figure || draw_context.overlay->show_figure((figure *) standard)) {
             city_draw_figure(standard, x, y, draw_context.scale, 0);

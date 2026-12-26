@@ -43,6 +43,7 @@ static struct {
 static fork_attack_kind kinds[MAX_ORDERS];
 static int player_commands;
 static int his_orders;
+static int own_hidden;
 static int no_line_rule; // set by the battle bench only
 
 // A legion's order stays where it was given though men stand there (formation_legion_move_to), and they walk on into the enemy
@@ -292,7 +293,7 @@ static int standard_place(const formation *m)
 const figure *fork_attack_standard(int grid_offset, int index)
 {
     static figure standard;
-    if (!grid_offset || !fork_attack_blocks_legions()) {
+    if (!grid_offset || own_hidden || !fork_attack_blocks_legions()) {
         return 0;
     }
     for (int i = 1; i < formation_count() && i < MAX_ORDERS; i++) {
@@ -323,8 +324,84 @@ static int attacker(figure *f)
         f->formation_id : 0;
 }
 
+void fork_attack_hide_own(int hide)
+{
+    own_hidden = hide;
+}
+
+// The man who carries the legion's standard: the same one as long as he is alive and near the middle of the men in the field
+static const figure *bearer(const formation *m)
+{
+    static struct {
+        unsigned int man;
+        int tick;
+    } carried[MAX_ORDERS];
+    if (!m->in_use || !m->is_legion || m->is_at_fort || m->id >= MAX_ORDERS) {
+        return 0;
+    }
+    int tick = (game_time_total_months() * 16 + game_time_day()) * 50 + game_time_tick() + 1; // 0: never looked
+    if (carried[m->id].tick != tick) {
+        int x = 0, y = 0, count = 0, best_distance = 0;
+        const figure *best = 0;
+        for (int pass = 0; pass < 2; pass++) {
+            for (int i = 0; i < MAX_FORMATION_FIGURES; i++) {
+                const figure *f = figure_get(m->figures[i]);
+                if (!m->figures[i] || f->state != FIGURE_STATE_ALIVE || figure_is_dead(f) || f->is_ghost || f->formation_id != m->id) {
+                    continue;
+                }
+                if (!pass) {
+                    x += f->x;
+                    y += f->y;
+                    count++;
+                    continue;
+                }
+                int distance = calc_maximum_distance(f->x, f->y, (x + count / 2) / count, (y + count / 2) / count);
+                if (f->id == carried[m->id].man && distance <= 2) {
+                    distance = -1;
+                }
+                if (!best || distance < best_distance) {
+                    best = f;
+                    best_distance = distance;
+                }
+            }
+        }
+        carried[m->id].man = best ? best->id : 0;
+        carried[m->id].tick = tick;
+    }
+    return carried[m->id].man ? figure_get(carried[m->id].man) : 0;
+}
+
+int fork_attack_hides_standard(const figure *f)
+{
+    return player_commands && f->type == FIGURE_FORT_STANDARD && bearer(formation_get(f->formation_id)) != 0;
+}
+
+const figure *fork_attack_enemy_standard(int grid_offset, int index)
+{
+    static figure standard;
+    if (!grid_offset || !player_commands) {
+        return 0;
+    }
+    for (int i = 1; i < formation_count() && i < MAX_ORDERS; i++) {
+        const formation *m = formation_get(i);
+        const figure *man = bearer(m);
+        if (man && man->grid_offset == grid_offset && index-- == 0) {
+            standard = *man; // it moves as smoothly as he does
+            standard.id = 0;
+            standard.type = FIGURE_FORT_STANDARD;
+            standard.image_offset = (game_time_day() * 50 + game_time_tick()) % 16;
+            figure_military_standard_images(&standard, m, m->figure_type);
+            return &standard;
+        }
+    }
+    return 0;
+}
+
 int fork_attack_group_at(int grid_offset)
 {
+    if (own_hidden) {
+        return 0;
+    }
     int id = grid_offset ? map_figure_foreach_until(grid_offset, attacker) : 0;
     const figure *standard = id ? 0 : fork_attack_standard(grid_offset, 0);
     return standard ? standard->formation_id : id;
