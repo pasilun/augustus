@@ -44,7 +44,7 @@
  *   FORK_PLAYBATTLE_LOG     a file for what he orders, one JSON object a line
  *   FORK_PLAYBATTLE_NUMBER  who stands at which end
  *   FORK_PLAYBATTLE_MIND    a folder through which a mind outside the game leads the enemy (battlemind.h)
- *   FORK_PLAYBATTLE_TRY=1 (2: the archers alone, 3: every control, controlcheck.c)   tries it without a player: clicks, pictures, and then quits
+ *   FORK_PLAYBATTLE_TRY=1 (2: the archers alone, 3: every control, controlcheck.c; 34: beginning with group 4)   tries it without a player: clicks, pictures, and then quits
  */
 
 #define LOOK 13 // ticks between two looks of the enemy's captain, as in the tests
@@ -354,7 +354,7 @@ static void try_archers_alone(void)
 
 static void try_it(void)
 {
-    static int frame, seen, onto, clicked, shot, free_ground, place_of_archers;
+    static int frame, seen, onto, clicked, shot, free_ground, place_of_archers, red_men;
     fork_battlebench_group_info g, his;
     int me = data.yours, u = me ? 17 : 8, x, y;
     frame++;
@@ -363,6 +363,7 @@ static void try_it(void)
     formation *m = formation_get(g.id);
     if (frame == 3) {
         say("it starts paused", game_state_is_paused());
+        red_men = fork_battlebench_men(0, 0);
         picture("1-start");
     } else if (frame == 5) {
         fork_attackcheck_click(first_man(me, 0), 0);
@@ -396,7 +397,7 @@ static void try_it(void)
         picture("3-twelve-days");
         if (me) {
             printf("{\"archers_shot\":%d,\"red_men\":%d}\n", shot, fork_battlebench_men(0, 0));
-            say("the archers shoot from their place", shot && fork_battlebench_men(0, 0) < 32);
+            say("the archers shoot from their place", shot && fork_battlebench_men(0, 0) < red_men);
             game_state_toggle_paused();
             fork_battlebench_group(0, 0, &his);
             order_by_clicks(0, first_man(0, 0), "a click on the enemy while paused is an order onto him");
@@ -484,6 +485,11 @@ void fork_playbattle_on_frame(void)
         int ids[10], count = 0;
         while (fork_battlebench_group(1, count, &g)) {
             ids[count++] = g.id;
+        }
+        if (way[1] > '1' && way[1] - '1' < count) {
+            int first = ids[way[1] - '1'];
+            ids[way[1] - '1'] = ids[0];
+            ids[0] = first;
         }
         fork_battlebench_group(0, 0, &g);
         game_state_toggle_paused();

@@ -84,6 +84,7 @@ typedef struct {
     int u, v; // where it stands at first, seen from its own side
     int stage;
     int target;
+    int behind; // a battle to play: its place, tiles behind the others
     int gone_home;
     int over_the_edge; // men who left the field; only a battle to play counts them
     int out; // it has broken once: out of the battle, though its morale rises again on the way home
@@ -633,7 +634,7 @@ static void lead(int side)
     for (int i = 0; i < field.count[side]; i++) {
         unit *w = &field.units[side][i];
         const formation *m = formation_get(w->id);
-        if (!stands(w)) {
+        if (!stands(w) || (has(side, 's') && fork_react_leads(w->id))) {
             continue;
         }
         if (has(side, 'R') && m->morale <= REST_AT) {
@@ -685,6 +686,7 @@ static void lead(int side)
         }
         attack(w, e);
     }
+    react(side);
 }
 
 // ---- the ground and the armies ----
@@ -1298,7 +1300,9 @@ void fork_battlebench_run(const char *text)
 
 // ---- the battles to play (playbattle.c): the player leads one side with the game's controls, a script the other ----
 
-#define MAX_ROSTER 3
+#define MAX_ROSTER 5
+#define ONE_OF_EACH { { FIGURE_FORT_LEGIONARY, 4 }, { FIGURE_FORT_ARCHER, -5, BEHIND }, { FIGURE_FORT_INFANTRY, -5 }, \
+    { FIGURE_FORT_JAVELIN, 4, BEHIND }, { FIGURE_FORT_MOUNTED, 14 } }
 
 static const struct {
     int yours; // the player's side: 0 the city's legions, 1 the attackers
@@ -1306,16 +1310,44 @@ static const struct {
     struct {
         figure_type kind;
         int v;
+        int behind; // tiles behind the others
     } roster[2][MAX_ROSTER];
 } BATTLES[FORK_BATTLES_TO_PLAY] = {
-    { 0, { "-", "Qb" }, { { { FIGURE_FORT_LEGIONARY, 2 }, { FIGURE_FORT_ARCHER, -3 } }, { { FIGURE_FORT_LEGIONARY, 2 }, { FIGURE_FORT_ARCHER, -3 } } } },
-    { 1, { "QSW", "-" }, { { { FIGURE_FORT_LEGIONARY, 4 }, { FIGURE_FORT_ARCHER, -5 } }, { { FIGURE_FORT_LEGIONARY, 4 }, { FIGURE_FORT_ARCHER, -5 } } } },
+    { 0, { "-", "Ht" }, { ONE_OF_EACH, ONE_OF_EACH } },
+    { 1, { "SWBH", "-" }, { ONE_OF_EACH, ONE_OF_EACH } },
     { 0, { "-", "QSW" }, { { { FIGURE_FORT_LEGIONARY, 3 }, { FIGURE_FORT_ARCHER, -4 } }, { { FIGURE_FORT_LEGIONARY, 4 }, { FIGURE_FORT_LEGIONARY, -5 } } } },
     { 0, { "-", "QS" }, { { { FIGURE_FORT_LEGIONARY, 0 }, { FIGURE_FORT_ARCHER, -6 }, { FIGURE_FORT_MOUNTED, 6 } },
         { { FIGURE_FORT_LEGIONARY, 2 }, { FIGURE_FORT_LEGIONARY, -3 } } } },
     { 0, { "-", "Ht" }, { { { FIGURE_FORT_LEGIONARY, 0 }, { FIGURE_FORT_ARCHER, -6 }, { FIGURE_FORT_MOUNTED, 6 } },
         { { FIGURE_FORT_LEGIONARY, 0 }, { FIGURE_FORT_ARCHER, -6 }, { FIGURE_FORT_MOUNTED, 6 } } } },
 };
+
+static int kind_number(figure_type kind) // of fork_attack_kind
+{
+    return kind == FIGURE_FORT_LEGIONARY ? FORK_ATTACK_LEGIONARY : kind == FIGURE_FORT_INFANTRY ? FORK_ATTACK_INFANTRY :
+        kind == FIGURE_FORT_JAVELIN ? FORK_ATTACK_JAVELIN : kind == FIGURE_FORT_MOUNTED ? FORK_ATTACK_MOUNTED : FORK_ATTACK_ARCHER;
+}
+
+// the groups of the save; a kind the city has no legion of is taken by a legion with nothing to do
+static void choose_groups(int battle, int ids[2][MAX_ROSTER])
+{
+    char used[1000] = { 0 };
+    memset(ids, 0, sizeof(int) * 2 * MAX_ROSTER);
+    for (int spare = 0; spare < 2; spare++) {
+        for (int n = 0; n < 2 * MAX_ROSTER; n++) {
+            int side = n / MAX_ROSTER, *id = &ids[side][n % MAX_ROSTER];
+            figure_type kind = BATTLES[battle - 1].roster[side][n % MAX_ROSTER].kind;
+            for (int i = 1; kind && !*id && i < formation_count() && i < 1000; i++) {
+                const formation *m = formation_get(i);
+                if (m->in_use && m->num_figures > 0 && !used[i] && (side ? fork_attack_get_kind(i) != 0 : m->is_legion) &&
+                    (fork_attack_fights_as(m) == kind || (spare && !side))) {
+                    *id = i;
+                    used[i] = 1;
+                }
+            }
+        }
+    }
+}
 
 int fork_battlebench_groups_abroad(int battle, int kind)
 {
@@ -1350,26 +1382,25 @@ int fork_battlebench_line_up(int battle, int number)
         field.y += field.along_x ? 0 : LENGTH - 20;
     }
     clear_ground();
-    int missing = 0;
+    int missing = 0, ids[2][MAX_ROSTER];
+    choose_groups(battle, ids);
     for (int side = 0; side < 2; side++) {
         for (int n = 0; n < MAX_ROSTER; n++) {
             figure_type kind = BATTLES[battle - 1].roster[side][n].kind;
-            int id = 0;
-            for (int i = 1; kind && !id && i < formation_count(); i++) {
-                const formation *m = formation_get(i);
-                if (m->in_use && m->num_figures > 0 && (side ? fork_attack_get_kind(i) != 0 : m->is_legion) && fork_attack_fights_as(m) == kind && !with_id(side, i)) {
-                    id = i;
-                }
-            }
+            int id = ids[side][n];
             missing += kind && !id;
             if (id) {
                 unit *w = &field.units[side][field.count[side]++];
                 w->id = id;
                 w->legion = !side;
                 w->kind = kind;
+                if (fork_attack_fights_as(formation_get(id)) != kind) {
+                    change_kind(w, kind_number(kind));
+                }
                 w->start = alive(w);
                 w->v = BATTLES[battle - 1].roster[side][n].v;
-                put(w, start_u(side), w->v);
+                w->behind = BATTLES[battle - 1].roster[side][n].behind;
+                put(w, start_u(side) - towards(side) * w->behind, w->v);
                 formation *m = formation_get(id);
                 formation_change_morale(m, 80 - m->morale); // the most that all kinds can have
                 if (side && BATTLES[battle - 1].yours) { // without an order it would go for the city, as attackers do
@@ -1444,13 +1475,13 @@ static unit *nearest_of_kind(int side, const unit *w, int kind)
 // into reach of the enemy, and there they stop and shoot
 static void shoot_at(int side, unit *w, const unit *e)
 {
-    int x, y, u, v;
-    if (e && apart(w, e) > (w->stage ? 12 : 11)) {
+    int x, y, u, v, reach = w->kind == FIGURE_FORT_ARCHER ? 11 : 9; // as in lead_throwers
+    if (e && apart(w, e) > (w->stage ? reach + 1 : reach)) {
         w->stage = 0;
         w->target = e->id;
         middle(e, &x, &y);
         to_field(x, y, &u, &v);
-        go_on_field(w, u - towards(side) * 10, v);
+        go_on_field(w, u - towards(side) * (reach - 1), v);
     } else if (e && !w->stage) {
         w->stage = 1;
         w->asked_x = w->asked_y = -99;
@@ -1477,7 +1508,7 @@ static void lead_as_minded(int side)
                 }
             }
         } else if (!w->orders) { // until its first order it stands in the line
-            go_on_field(w, start_u(side) + towards(side) * LINE, w->v);
+            go_on_field(w, start_u(side) + towards(side) * (LINE - w->behind), w->v);
         }
     }
 }
@@ -1488,6 +1519,9 @@ void fork_battlebench_lead_enemy(int battle, int tick)
     no_recruits_and_no_beasts(1);
     for (int i = 1; i < building_count(); i++) { // no fires, no houses falling down
         building_get(i)->fire_risk = building_get(i)->damage_risk = 0;
+    }
+    for (int i = 0; !field.contact && i < MAX_UNITS * 2; i++) {
+        field.contact = i % MAX_UNITS < field.count[i / MAX_UNITS] && fighting(&field.units[i / MAX_UNITS][i % MAX_UNITS]) ? tick : 0;
     }
     if (left(0, 1) && left(1, 1)) {
         if (fork_battlemind_on()) {

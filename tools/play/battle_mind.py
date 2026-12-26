@@ -10,16 +10,19 @@ MAX_CALLS, SECONDS, DOLLARS = 8, 60, "0.15"
 SYSTEM = ("You command the red defenders in a battle of the city builder Caesar III (Augustus). You see only the screen, as a player does. "
           "Answer with one JSON object and nothing else.")
 RULES = """You lead red; blue is the enemy, led by somebody who thinks and may change his plan. Win: drive the enemy off the field. A battle in which nobody attacks is not a win.
-In the picture your men wear red, and the red banners are yours; a banner stands where its group was sent, perhaps among the enemy, not where its men are. The enemy's legionaries wear blue, his archers are pale; his men have no banners.
+In the picture your men wear red and the enemy's blue, but the archers and javelins of both sides are pale: at_pixel tells which are yours. The red banners are yours; a banner stands where its group was sent, perhaps among the enemy, not where its men are. His men have no banners.
 Rules:
 - Legionaries (150 health, attack 10, defence 2) get +5 defence and +4 attack in a column, +2 defence and +4 attack in a line, but only while they stand still and face the enemy; less defence when hit from the side or back. In a column arrows hardly hurt them, in a line they do.
 - Archers (90 health, attack 6) shoot up to 12 tiles, one arrow a day each, by themselves, while they stand and an enemy is within reach.
-- Tiles a day: legionaries 3, archers 4. A tile is about {tile} pixels wide in the picture.
+- Javelins (80 health, attack 4) throw up to 10 tiles, one javelin every two days each, as strong as an arrow.
+- Infantry (110 health, attack 8, defence 1): standing still in a column +3 defence, in a line +1.
+- Horsemen (120 health, attack 8, no defence): fast, good for throwers and for the back of men who fight.
+- Tiles a day: legionaries and infantry 3, the others 4 or more. A tile is about {tile} pixels wide in the picture.
 - Men in a fight ignore orders. A group flees for good when it has lost many men; morale shows how near that is.
 Orders:
 - line: the group takes a wide double line, where it stands (an attack is broken off).
 - column: the same, in a closed column.
-- attack, with a target ("legionaries", "archers" or "any"): it walks into the nearest enemy group of that kind (any, if there is none), fights it until it is beaten and goes on to the next, until it gets another order. It keeps its formation. Archers don't walk in: they stop about 11 tiles from that group and shoot.
+- attack, with a target ("legionaries", "infantry", "horsemen", "javelins", "archers" or "any"): it walks into the nearest enemy group of that kind (any, if there is none), fights it until it is beaten and goes on to the next, until it gets another order. It keeps its formation. Archers and javelins don't walk in: they stop within reach of that group and shoot.
 - back: it walks 8 tiles back, away from the enemy's side, and stands there.
 An order stands until you give another. The battle does not wait: a day takes about 4 seconds, so your orders arrive a few days after the picture. You get a new look every few days, {left} more after this one."""
 FORM = """Answer: {"he": "one sentence: what the enemy does", "orders": [{"group": 1, "do": "line, column, attack or back", "target": "only with attack"}], "why": "one sentence"}
@@ -30,7 +33,8 @@ child = None
 def fake(look, folder, history):
     """A mind: the look (dict), the folder with the pictures and its own earlier answers in, the answer out."""
     if look["look"] == 1:
-        return {"orders": [{"group": 1, "do": "column"}, {"group": 2, "do": "attack", "target": "legionaries"}]}
+        return {"orders": [{"group": 1, "do": "column"}, {"group": 2, "do": "attack", "target": "legionaries"}, {"group": 3, "do": "line"},
+                           {"group": 4, "do": "attack", "target": "infantry"}, {"group": 5, "do": "attack", "target": "archers"}]}
     return {"orders": []}
 
 

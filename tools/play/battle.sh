@@ -19,8 +19,8 @@ list() {
     cat <<'T'
 Every group has 16 men. As red you have the game's own controls for legions: move, formations, back to the fort. As blue you have
 the same: "back to fort" sends a group off over the edge of the map, where it is out of the battle. Blue flags stand where they are sent.
-  1  Defend            you are red, defender: 1 legionaries, 1 archers. He comes with the same: shoots first, then walks in
-  2  Attack            you are blue, attacker: 1 legionaries, 1 archers. He stands with the same in a line (*)
+  1  Defend            you are red, defender: legionaries, infantry, horsemen, javelins and archers, one group each. He comes with the same
+  2  Attack            you are blue, attacker: one group of each kind. He stands with the same in a line, goes for you once the fight has begun (*)
   3  Break his line    you are red, but go to him: 1 legionaries, 1 archers. He stands with 2 legionaries in a line (*)
   4  Break his column  you are red, but go to him: 1 legionaries, 1 horsemen, 1 archers, one group more than he.
                        He stands with 2 legionaries in a column (*)
