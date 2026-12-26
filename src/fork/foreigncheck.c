@@ -143,7 +143,7 @@ void fork_foreigncheck(const char *where)
         window_empire_show();
         window_draw(1);
         window_draw(0);
-        fork_attackcheck_press(560, 628);
+        fork_attackcheck_press(717, 36); // at 1024x768
         fork_attackcheck_check("its trade history too", window_is(WINDOW_EMPIRE) == abroad, window_get_id());
     }
     city();

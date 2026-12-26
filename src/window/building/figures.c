@@ -18,6 +18,7 @@
 #include "figuretype/depot.h"
 #include "figuretype/trader.h"
 #include "fork/attack.h"
+#include "fork/foreign.h"
 #include "graphics/button.h"
 #include "graphics/generic_button.h"
 #include "graphics/graphics.h"
@@ -741,7 +742,7 @@ static void draw_figure_info(building_info_context *c, int figure_id)
         draw_supplier(c, f);
     } else if (type == FIGURE_WORK_CAMP_WORKER || type == FIGURE_WORK_CAMP_SLAVE) {
         draw_monument_worker(c, f);
-    } else if (type == FIGURE_DEPOT_CART_PUSHER) {
+    } else if (type == FIGURE_DEPOT_CART_PUSHER && !fork_foreign_city()) { // fork: 11.6z p17
         draw_depot_cartpusher(c, f);
     } else {
         draw_normal_figure(c, f);
@@ -834,6 +835,10 @@ int window_building_handle_mouse_figure_list(const mouse *m, building_info_conte
     int handled = generic_buttons_handle_mouse(m, c->x_offset, c->y_offset,
         buttons, button_count, &data.focus_button_id);
     data.context_for_callback = 0;
+
+    if (fork_foreign_city()) { // fork: 11.6z p17, no recall of his carts, no orders for a bridge
+        return handled;
+    }
 
     if (f && f->type == FIGURE_DEPOT_CART_PUSHER && !is_depot_cartpusher_recalled(f)) {
         depot_figure_buttons[0].parameter1 = f->id;

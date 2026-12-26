@@ -18,7 +18,7 @@
 #include "figure/formation_legion.h"
 #include "figure/roamer_preview.h"
 #include "fork/attack.h"
-#include "fork/visit.h"
+#include "fork/foreign.h"
 #include "figure/phrase.h"
 #include "game/state.h"
 #include "graphics/button.h"
@@ -557,6 +557,9 @@ static void init(int grid_offset)
         default: context.height_blocks = 22; break;
     }
     adjust_height_for_storage_buildings(&context);
+    if (context.type == BUILDING_INFO_BUILDING && fork_foreign_window(&context)) { // fork: 11.6z p17
+        context.height_blocks = 14;
+    }
     if ((screen_height() <= 600) ||
         (screen_height() <= 720 && b->type == BUILDING_GRAND_TEMPLE_MARS)) { // longest window is mars grand temple at 736px height
         context.height_blocks = calc_bound(context.height_blocks, 0, 26);
@@ -586,6 +589,8 @@ static void draw_background(void)
         window_building_draw_no_people(&context);
     } else if (context.type == BUILDING_INFO_TERRAIN) {
         window_building_draw_terrain(&context);
+    } else if (context.type == BUILDING_INFO_BUILDING && fork_foreign_window(&context)) { // fork: 11.6z p17
+        fork_foreign_draw_building(&context);
     } else if (context.type == BUILDING_INFO_BUILDING) {
         building_type btype = building_get(context.building_id)->type;
         if (building_is_house(btype)) {
@@ -876,6 +881,10 @@ static void draw_foreground(void)
     building *b = building_get(context.building_id);
     // building-specific buttons
     init_context_buttons(&context);
+    if (fork_foreign_window(&context)) { // fork: 11.6z p17, only help and close
+        image_buttons_draw(0, 0, image_buttons_help_advisor_close, 2);
+        return;
+    }
     if (context.type == BUILDING_INFO_BUILDING) {
         int btype = building_get(context.building_id)->type;
 
@@ -1102,9 +1111,10 @@ static int handle_specific_building_info_mouse(const mouse *m)
 static void handle_input(const mouse *m, const hotkeys *h)
 {
     int handled = 0;
-    if (fork_visit_active() && !(context.type == BUILDING_INFO_LEGION && fork_attack_commanded(formation_get(context.formation_id)))) { // fork: 11.6z g, p8, only looking in the opponent's city
-        if (!image_buttons_handle_mouse(m, 0, 0, image_buttons_help_advisor_close, context.advisor_button ? 3 : 2,
-            &focus_image_button_id) && input_go_back_requested(m, h)) {
+    if (fork_foreign_window(&context)) { // fork: 11.6z g, p8, p17, only looking in the opponent's city
+        if (!image_buttons_handle_mouse(m, 0, 0, image_buttons_help_advisor_close, 2, &focus_image_button_id) &&
+            !(context.type == BUILDING_INFO_TERRAIN && context.figure.drawn && window_building_handle_mouse_figure_list(m, &context)) &&
+            input_go_back_requested(m, h)) {
             game_state_set_overlay(original_overlay);
             window_city_show();
         }
@@ -1158,6 +1168,9 @@ static void get_tooltip(tooltip_context *c)
     const uint8_t *precomposed_text = 0;
     building *b = building_get(context.building_id);
     int btype = b->type;
+    if (fork_foreign_window(&context) && !focus_image_button_id) { // fork: 11.6z p17
+        return;
+    }
     if (focus_image_button_id) {
         if (focus_image_button_id == 3) {
             int advisor = image_buttons_help_advisor_close[2].parameter1;

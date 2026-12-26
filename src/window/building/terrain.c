@@ -7,6 +7,7 @@
 #include "core/dir.h"
 #include "core/random.h"
 #include "figure/figure.h"
+#include "fork/foreign.h"
 #include "graphics/lang_text.h"
 #include "graphics/panel.h"
 #include "sound/speech.h"
@@ -100,7 +101,7 @@ void window_building_draw_terrain(building_info_context *c)
         // add roadblock buttons and roadblock functionality 
         // TODO: add to stairs later
 
-        if (c->terrain_type == TERRAIN_INFO_BRIDGE) {
+        if (c->terrain_type == TERRAIN_INFO_BRIDGE && !fork_foreign_city()) { // fork: 11.6z p17
             if (c->show_special_orders) {
                 window_building_draw_roadblock_orders(c);
             } else

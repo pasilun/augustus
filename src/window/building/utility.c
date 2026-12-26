@@ -8,6 +8,7 @@
 #include "city/finance.h"
 #include "core/dir.h"
 #include "core/image.h"
+#include "fork/foreign.h"
 #include "graphics/button.h"
 #include "widget/complex_button.h"
 #include "graphics/generic_button.h"
@@ -322,7 +323,8 @@ void window_building_draw_rubble(building_info_context *c)
     building_type og_type = b->data.rubble.og_type;
     building_type type = og_type == BUILDING_NONE ? b->type : og_type;
 
-    if (building_can_repair_type(type) || building_can_repair_type(og_type)) {
+    if (fork_foreign_city()) { // fork: 11.6z p17, no button to repair it
+    } else if (building_can_repair_type(type) || building_can_repair_type(og_type)) {
         init_repair_building_button(c);
         complex_button_draw(repair_building_button);
     } else if (building_clone_type_from_building_type(type) != BUILDING_NONE) {
