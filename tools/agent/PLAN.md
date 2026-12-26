@@ -414,6 +414,9 @@ Two questions, in this order; places and roads stay with the hands; clear limits
                *Choosing:* won/lost/undecided in percent: the model 58/15/28, "both attack" always 82/18/0, "one charges the shooters" always 68/26/6, column always 35/35/30, line always 24/74/2. So it sees well and chooses too carefully: with legionaries it takes the column against archers (no loss, no win).
                With his own example (archers behind infantry): column twice with legionaries (undecided 8 of 8), with light infantry one charges (lost 8 of 8) and both attack (won 8 of 8).
                *Not tested:* a battle it leads live; the choice was made on day 5, the plans in the table run from day 0. Scripts, pictures and answers: `~/.local/share/c3-gov/attack/bench/see/`. *Next, proposed:* the same questions with a short memory of earlier battles (what he did, what I did, how it ended).
+             - **Patrik against a model, built 26 December (d50d7e0dd, FORK.md "11.6z p10"):** `battle.sh 2 llm`. Opus 5.5 leads red: a picture and its own groups every 4 days (16 s), at most 8 looks, answers in 4 to 7 s, orders of a player for each group; the game never waits. Three trials against the scripted blue: won all
+               (days 13 to 15, 17 to 22 men left against 4), one legion on each enemy group from the first look; 7 to 10 cents a battle at list price. Not known: how it meets a player who changes his plan. The reaction code (p9) is committed; played battles use reaction 1 only, his city still both; conquest, raids and Valentia with
+               the setting off are not checked.
              - F4 (defenders in column) waits until then.
              - *Then Patrik chooses:* keep the line rule, soften it or take it back. A stand-off is cured first with a reason to move (raids, trade, food), not with a bonus.
              - *Not covered:* walls, towers, houses, tired armies, wounded who heal, more than two groups a side.

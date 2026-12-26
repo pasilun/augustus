@@ -119,9 +119,9 @@ collapse on the way (`tools/agent/PLAYBOOK.md`, FORK.md "11.6r b to e"). What co
 what was built: FORK.md "11.6z p1" to "p8".
 
 - *Built (4c2a37ab7):* the invader has the same controls as at home, in battle 2 and in the opponent's city; what still differs: the table in FORK.md "11.6z p8". Not yet tried by Patrik.
-- *Now, half done and not committed:* the opponent's defence reacts when shot at and when a group is about to break. What is there and what is left: PLAN.md "11.6z p9, handed over half done". Don't discard the uncommitted files in `src/fork/` and `test/fork/`.
-- *Then:* Patrik plays `tools/play/battle.sh 2` (new defender) and `2 old` (passive); his orders are logged in `~/.local/share/c3-gov/battles-played/`. After that test F4 (numbers, and a reason to move).
-- *In force:* no rule of battle changes until the flat field tests are read and Patrik has chosen; small tests, never the full table without his word; a governor knows of absent troops only from a spy who got through; no LLM in the battles.
+- *Built (d50d7e0dd):* the defence that reacts (p9) and a model that leads red against the player (p10), `tools/play/battle.sh 2 llm`. Figures and what isn't checked (conquest, raids, Valentia with the setting off): PLAN.md, the notes of 26 December.
+- *Now:* Patrik plays `battle.sh 2 llm`; his orders and the model's thoughts are logged in `~/.local/share/c3-gov/battles-played/`. How he wants to work: tasks of at most 5 minutes, tests of about a minute, always pictures when a test ends.
+- *In force:* no rule of battle changes until the flat field tests are read and Patrik has chosen; small tests, never the full table without his word; a governor knows of absent troops only from a spy who got through. An LLM may lead a battle (Patrik, 26 December).
 
 **The plan from here is three stages** (Patrik, 23 December): it doesn't lose a city, it plays a whole game from an empty map, it governs with a model. Stage 1 is open: PLAN.md "Stage 1",
 first unticked item.
