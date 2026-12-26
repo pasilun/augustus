@@ -1,13 +1,20 @@
 #!/usr/bin/env bash
 # battle.sh <1-5> [old|llm]   a battle on an open field that you lead yourself (FORK.md "11.6z p7"). Without a number: the list.
 # C3_DATA: the Caesar III files (default ~/c3game); they and your settings are only read. The game runs in a temporary folder,
-# which is removed at the end.
+# which is removed at the end. Linux and macOS (bash 3.2, no GNU tools); on a Mac run tools/play/setup_mac.sh first.
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-C3_DATA="$(realpath "${C3_DATA:-$HOME/c3game}")"
-FIELD="$C3_DATA/Mediolanum 09-12-26 18-22.svx"
-LOGS="${XDG_DATA_HOME:-$HOME/.local/share}/c3-gov/battles-played"
+C3_DATA="${C3_DATA:-$HOME/c3game}"
+MINE="${XDG_DATA_HOME:-$HOME/.local/share}/c3-gov"
+LOGS="$MINE/battles-played"
 fail() { echo "battle.sh: $*" >&2; exit 1; }
+if [ "$(uname)" = Darwin ]; then
+    GAME_FILE="$ROOT/build/augustus.app/Contents/MacOS/augustus" # its assets are in the bundle
+    BUILD="tools/play/setup_mac.sh"
+else
+    GAME_FILE="$ROOT/build/augustus"
+    BUILD="cmake --build build -j --target augustus"
+fi
 list() {
     cat <<'T'
 Every group has 16 men. As red you have the game's own controls for legions: move, formations, back to the fort. As blue you have
@@ -33,10 +40,16 @@ OLD="${2:-}"
 case "$OLD" in ""|old|llm) ;; *) fail "after the number only \"old\" or \"llm\" is possible, not \"$OLD\"" ;; esac
 [ "$OLD" != llm ] || [ "$N" = 2 ] || fail "a mind can only lead red in battle 2"
 case "$N" in [1-5]) ;; *) list; fail "there is no battle \"$N\"" ;; esac
-[ -x "$ROOT/build/augustus" ] || fail "the game isn't built: $ROOT/build/augustus is missing (cmake --build build -j --target augustus)"
-[ -e "$ROOT/build/assets" ] || fail "$ROOT/build/assets is missing: it is a link to ../res/assets"
-[ -f "$C3_DATA/c3.eng" ] || fail "no Caesar III files in $C3_DATA (set C3_DATA)"
-[ -f "$FIELD" ] || fail "the save with the field is missing: $FIELD"
+[ -x "$GAME_FILE" ] || fail "the game isn't built: $GAME_FILE is missing ($BUILD)"
+[ "$(uname)" = Darwin ] || [ -e "$ROOT/build/assets" ] || fail "$ROOT/build/assets is missing: it is a link to ../res/assets"
+[ -f "$C3_DATA/c3.eng" ] || [ -f "$C3_DATA/C3.ENG" ] ||
+    fail "no Caesar III files in $C3_DATA. Say where the folder with c3.eng is: C3_DATA=\"/path/to/Caesar 3\" tools/play/battle.sh $N${OLD:+ $OLD}"
+C3_DATA="$(cd "$C3_DATA" && pwd)"
+FIELD="$C3_DATA/Mediolanum 09-12-26 18-22.svx"
+[ -f "$FIELD" ] || FIELD="$MINE/battlefield.svx"
+[ -f "$FIELD" ] || fail "the save with the field is missing: $FIELD (on a Mac tools/play/setup_mac.sh fetches it)"
+PATH="$PATH:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin" # where claude may be
+export PATH
 mkdir -p "$LOGS" || fail "can't make $LOGS"
 DIR="$(mktemp -d "${TMPDIR:-/tmp}/c3-battle.XXXXXX")" || fail "can't make a temporary folder"
 GAME=
@@ -49,7 +62,8 @@ finish() {
 }
 trap finish EXIT
 trap 'exit 130' INT TERM HUP
-mkdir "$DIR/home"
+mkdir -p "$DIR/home/Library/Application Support"
+shopt -s nocasematch # C3.SG2 or c3.sg2
 for f in "$C3_DATA"/*; do # as opponent.sh: only what is never written is a link
     case "$(basename "$f")" in
         *.svx|*.sav|*.ini|*.jsonl|*.exe|*.dll|*.dylib|*.app|visit|config|savegames|screenshots|features.json|keys.json|app) ;;
@@ -72,9 +86,9 @@ if [ "$OLD" = llm ]; then
     MIND=$!
 fi
 cd "$DIR" || exit 1
-env HOME="$DIR/home" XDG_CONFIG_HOME="$DIR/home" XDG_DATA_HOME="$DIR/home" FORK_AI_PROVIDER=mock FORK_PLAYLOG=0 FORK_ATTACKCHECK= \
+env HOME="$DIR/home" CFFIXED_USER_HOME="$DIR/home" XDG_CONFIG_HOME="$DIR/home" XDG_DATA_HOME="$DIR/home" FORK_AI_PROVIDER=mock FORK_PLAYLOG=0 FORK_ATTACKCHECK= \
     FORK_PLAYBATTLE="$N" FORK_PLAYBATTLE_SAVE=field.svx FORK_PLAYBATTLE_LOG="$LOG" FORK_PLAYBATTLE_MIND="$MIND_DIR" FORK_PLAYBATTLE_NUMBER="${NUMBER:-$((RANDOM % 1000))}" \
-    "$ROOT/build/augustus" ${GAME_ARGS:---windowed} "$DIR" > "$DIR/game.log" 2>&1 &
+    "$GAME_FILE" ${GAME_ARGS:---windowed} "$DIR" > "$DIR/game.log" 2>&1 &
 GAME=$!
 wait "$GAME"; code=$?
 GAME=
