@@ -28,7 +28,7 @@ the same: "back to fort" sends a group off over the edge of the map, where it is
                        stop where they reach you, his horsemen go round your back once the fight has begun
   (*) He reacts: he takes cover from arrows, may charge the archers, and draws back a group about to break. With "old" after the
       number he only stands, as before: battle.sh 2 old
-  battle.sh 2 llm: a mind outside the game leads red (battle_mind.py: Claude, at most 8 calls, seconds behind the battle)
+  battle.sh 2 llm: a mind outside the game leads red (battle_mind.py: Claude, at most 14 calls, seconds behind the battle)
 T
 }
 N="${1:-}"

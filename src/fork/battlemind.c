@@ -16,12 +16,14 @@
 
 #define FIRST_LOOK 100 // ticks: day 2
 #define BETWEEN 200 // four days
-#define MAX_LOOKS 8
+#define FIGHTING 100 // two days, once anybody fights
+#define MAX_LOOKS 14
 
 static const char *const LAYOUTS[] = { "column", "line", "line", "single line", "single line", "tortoise", "mop up", "at rest" };
 
 static struct {
     int looks; // written so far
+    int last_look; // tick
     int read[MAX_LOOKS + 1];
     int carried_out; // the newest answer that was followed
     char last[10][40]; // orders, as the mind gave them
@@ -192,6 +194,7 @@ static void write_look(int tick, int side, FILE *log)
     free(text);
     cJSON_Delete(root);
     mind.looks = n;
+    mind.last_look = tick;
     fprintf(log, "{\"day\":%.1f,\"tick\":%d,\"what\":\"his look\",\"look\":%d,\"written\":%d}\n", tick / 50.0, tick, n, ok);
     fflush(log);
 }
@@ -224,13 +227,13 @@ static void log_reading(FILE *log, int tick, int n, const cJSON *answer)
 
 static void carry_out(const cJSON *order, int n, int tick, int side, FILE *log)
 {
-    static const char *const ORDERS[] = { "line", "column", "attack", "back" };
+    static const char *const ORDERS[] = { "line", "column", "attack", "back", "behind" };
     const char *what = cJSON_GetStringValue(cJSON_GetObjectItem(order, "do"));
     const char *target = cJSON_GetStringValue(cJSON_GetObjectItem(order, "target"));
     const cJSON *number = cJSON_GetObjectItem(order, "group");
     int group = cJSON_IsNumber(number) && number->valuedouble >= 1 && number->valuedouble <= 10 ? number->valueint : 0;
     int chosen = -1, kind = kind_from(target);
-    for (int i = 0; what && i < 4; i++) {
+    for (int i = 0; what && i < 5; i++) {
         chosen = strcmp(what, ORDERS[i]) ? chosen : i;
     }
     if (chosen < 0 || !group) {
@@ -288,7 +291,13 @@ static void read_answers(int tick, int side, FILE *log)
 void fork_battlemind_look(int tick, int side, FILE *log)
 {
     read_answers(tick, side, log);
-    if (mind.looks < MAX_LOOKS && tick >= FIRST_LOOK + BETWEEN * mind.looks && (window_is(WINDOW_CITY) || window_is(WINDOW_CITY_MILITARY))) {
+    int fighting = 0;
+    fork_battlebench_group_info g;
+    for (int i = 0; fork_battlebench_group(side, i, &g); i++) {
+        fighting += g.fighting;
+    }
+    int due = mind.looks ? mind.last_look + (fighting ? FIGHTING : BETWEEN) : FIRST_LOOK;
+    if (mind.looks < MAX_LOOKS && tick >= due && (window_is(WINDOW_CITY) || window_is(WINDOW_CITY_MILITARY))) {
         write_look(tick, side, log);
     }
 }

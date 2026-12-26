@@ -37,7 +37,7 @@ int fork_battlebench_line_up(int battle, int number);
 /** The enemy's script gives its orders, and the city is kept quiet; every 13 ticks */
 void fork_battlebench_lead_enemy(int battle, int tick);
 
-enum { FORK_BATTLE_NO_ORDER, FORK_BATTLE_LINE, FORK_BATTLE_COLUMN, FORK_BATTLE_ATTACK, FORK_BATTLE_BACK };
+enum { FORK_BATTLE_NO_ORDER, FORK_BATTLE_LINE, FORK_BATTLE_COLUMN, FORK_BATTLE_ATTACK, FORK_BATTLE_BACK, FORK_BATTLE_BEHIND };
 
 /**
  * An order from the mind that leads a side instead of its script (battlemind.h). kind: whom to attack, a figure_type, 0 for any.

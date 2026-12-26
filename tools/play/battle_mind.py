@@ -6,11 +6,17 @@ battle.sh stops it with the game.
 battle_mind.py --report LOG FOLDER   what the mind saw and ordered, in plain lines, and what its calls would cost at list price."""
 import argparse, base64, json, os, re, signal, subprocess, sys, tempfile, time
 
-MAX_CALLS, SECONDS, DOLLARS = 8, 60, "0.15"
+MAX_CALLS, SECONDS, DOLLARS = 14, 60, "0.15"
 SYSTEM = ("You command the red defenders in a battle of the city builder Caesar III (Augustus). You see only the screen, as a player does. "
           "Answer with one JSON object and nothing else.")
 RULES = """You lead red; blue is the enemy, led by somebody who thinks and may change his plan. Win: drive the enemy off the field. A battle in which nobody attacks is not a win.
 In the picture your men wear red and the enemy's blue, but the archers and javelins of both sides are pale: at_pixel tells which are yours. The red banners are yours; a banner stands where its group was sent, perhaps among the enemy, not where its men are. His men have no banners.
+How your soldiers must be used:
+- Keep archers and javelins behind your foot (legionaries, infantry): give them "behind". Never send them forward alone; horsemen or foot cut them down.
+- Advance in column: arrows barely hurt it and it defends better. Your groups start in a double line, so when you first send one forward give it two
+  orders, "column" and then "attack". Double line only for a group that stands still to throw.
+- Leave no group idle while others fight: every group should be fighting, shooting, guarding your throwers or going round to his.
+- Read the kinds in enemy_in_view; don't guess a kind from the look of a crowd in the picture.
 Rules:
 - Legionaries (150 health, attack 10, defence 2) get +5 defence and +4 attack in a column, +2 defence and +4 attack in a line, but only while they stand still and face the enemy; less defence when hit from the side or back. In a column arrows hardly hurt them, in a line they do.
 - Archers (90 health, attack 6) shoot up to 12 tiles, one arrow a day each, by themselves, while they stand and an enemy is within reach.
@@ -23,9 +29,10 @@ Orders:
 - line: the group takes a wide double line, where it stands (an attack is broken off).
 - column: the same, in a closed column.
 - attack, with a target ("legionaries", "infantry", "horsemen", "javelins", "archers" or "any"): it walks into the nearest enemy group of that kind (any, if there is none), fights it until it is beaten and goes on to the next, until it gets another order. It keeps its formation. Archers and javelins don't walk in: they stop within reach of that group and shoot.
+- behind: it walks to 4 tiles behind your nearest foot group, follows it, and stands there; archers and javelins shoot from there.
 - back: it walks 8 tiles back, away from the enemy's side, and stands there.
-An order stands until you give another. The battle does not wait: a day takes about 4 seconds, so your orders arrive a few days after the picture. You get a new look every few days, {left} more after this one."""
-FORM = """Answer: {"he": "one sentence: what the enemy does", "orders": [{"group": 1, "do": "line, column, attack or back", "target": "only with attack"}], "why": "one sentence"}
+An order stands until you give another. The battle does not wait: a day takes about 4 seconds, so your orders arrive a few days after the picture. You get a new look every 4 days, every 2 once anybody fights, {left} more after this one."""
+FORM = """Answer: {"he": "one sentence: what the enemy does", "orders": [{"group": 1, "do": "line, column, attack, back or behind", "target": "only with attack"}], "why": "one sentence"}
 orders holds only changes; [] if everything goes on as it is."""
 child = None
 

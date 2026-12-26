@@ -1452,7 +1452,7 @@ int fork_battlebench_mind_order(int side, int index, int what, int kind)
         go_on_field(w, u, v);
     } else {
         w->target = 0;
-        w->asked_x = w->asked_y = -99;
+        w->asked_x = w->asked_y = -99; // behind: lead_as_minded moves it
     }
     w->stage = 0;
     minded[index].what = what;
@@ -1490,6 +1490,28 @@ static void shoot_at(int side, unit *w, const unit *e)
     }
 }
 
+// four tiles behind the nearest of its own groups that fights hand to hand, and after it when that one has walked on
+static void keep_behind(int side, unit *w)
+{
+    unit *front = 0;
+    for (int i = 0; i < field.count[side]; i++) {
+        unit *o = &field.units[side][i];
+        if (o != w && stands(o) && !throws(o) && !rides(o) && (!front || apart(w, o) < apart(w, front))) {
+            front = o;
+        }
+    }
+    if (!front) {
+        return;
+    }
+    int x, y, u, v;
+    middle(front, &x, &y);
+    to_field(x, y, &u, &v);
+    to_map(u - towards(side) * 4, v, &x, &y);
+    if (w->asked_x == -99 || calc_maximum_distance(w->asked_x, w->asked_y, x, y) > 2) {
+        go(w, x, y);
+    }
+}
+
 static void lead_as_minded(int side)
 {
     for (int i = 0; i < field.count[side]; i++) {
@@ -1506,6 +1528,10 @@ static void lead_as_minded(int side)
                 } else {
                     attack(w, e);
                 }
+            }
+        } else if (minded[i].what == FORK_BATTLE_BEHIND) {
+            if (!fighting(w)) {
+                keep_behind(side, w);
             }
         } else if (!w->orders) { // until its first order it stands in the line
             go_on_field(w, start_u(side) + towards(side) * (LINE - w->behind), w->v);
