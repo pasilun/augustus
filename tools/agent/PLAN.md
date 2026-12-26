@@ -388,6 +388,14 @@ Two questions, in this order; places and roads stay with the hands; clear limits
                reached the throwers. Bait: javelins draw a group 7 to 8 tiles out, no battle lost by it; horsemen draw nobody.
                *Reaction 2 doesn't help:* with both against 1 alone: 5/0/3 to 3/2/3 and 6/2/0 to 5/3/0 (legionaries), 8/0/0 to 4/0/4 and 6/2/0 to 7/0/1 (infantry). Proposed: keep 1, cut 2.
                *Not checked:* his city's conquest, raids, battle 2 to its end, Valentia with the setting off. Code still not committed.
+             - **Tactics to try next (Patrik, 26 December: "I like these small tests - let's think about more tactics to develop - always show screens when test finish").** One tactic a test, 8 starts, about a minute to run, at most 5 minutes with the building, 2 to 4 pictures to him
+               every time (`battles.py --case A/B --trace N --ground own --pictures DIR`). Orders of a player only. Proposal, he picks; the figure is why it is worth a test:
+               1. *Turn to face* who comes round the side or back (defender; infantry loses 7 of 8 to horsemen behind).
+               2. *Two on one:* one group holds, the free one goes into the side of the same enemy (both; Patrik won battle 1 so; two heavies in front beat or lose at random now).
+               3. *Out of reach:* infantry that can't get at guarded archers steps back out of their 12 tiles, so that the attacker must come (defender; "as Patrik did" 0 of 8).
+               4. *Lure and ambush:* javelins draw a group out (7 to 8 tiles, measured), a legion standing in line waits there (attacker; the answer to the charge).
+               5. *Guarded archers:* legion in line in front, archers behind (attacker; Patrik's own; the scripts of the opponent when he attacks).
+               What we look for: tactics that beat each other in a ring (4 and 5 beat the charge, 3 beats 5?, the charge beats 3?), since choosing and guessing need that. The question marks are guesses.
              - F4 (defenders in column) waits until then.
              - *Then Patrik chooses:* keep the line rule, soften it or take it back. A stand-off is cured first with a reason to move (raids, trade, food), not with a bonus.
              - *Not covered:* walls, towers, houses, tired armies, wounded who heal, more than two groups a side.
