@@ -37,6 +37,14 @@ int fork_battlebench_line_up(int battle, int number);
 /** The enemy's script gives its orders, and the city is kept quiet; every 13 ticks */
 void fork_battlebench_lead_enemy(int battle, int tick);
 
+enum { FORK_BATTLE_NO_ORDER, FORK_BATTLE_LINE, FORK_BATTLE_COLUMN, FORK_BATTLE_ATTACK, FORK_BATTLE_BACK };
+
+/**
+ * An order from the mind that leads a side instead of its script (battlemind.h). kind: whom to attack, a figure_type, 0 for any.
+ * @return 0 if there is no such group or it is out of the battle
+ */
+int fork_battlebench_mind_order(int side, int index, int what, int kind);
+
 /** Men in groups that stand, or all who are alive, also those who have left the field */
 int fork_battlebench_men(int side, int standing);
 

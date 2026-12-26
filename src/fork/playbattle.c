@@ -11,7 +11,10 @@
 #include "figure/formation.h"
 #include "fork/attack.h"
 #include "fork/battlebench.h"
+#include "fork/battlemind.h"
 #include "fork/defence.h"
+#include "fork/features.h"
+#include "fork/react.h"
 #include "fork/simulate.h"
 #include "fork/visit.h"
 #include "game/file.h"
@@ -40,6 +43,7 @@
  *   FORK_PLAYBATTLE_SAVE    the save with the field, in the game's folder
  *   FORK_PLAYBATTLE_LOG     a file for what he orders, one JSON object a line
  *   FORK_PLAYBATTLE_NUMBER  who stands at which end
+ *   FORK_PLAYBATTLE_MIND    a folder through which a mind outside the game leads the enemy (battlemind.h)
  *   FORK_PLAYBATTLE_TRY=1 (2: the archers alone, 3: every control, controlcheck.c)   tries it without a player: clicks, pictures, and then quits
  */
 
@@ -167,6 +171,19 @@ static void log_broken(void)
     }
 }
 
+static void log_reaction(int id, const char *what)
+{
+    fork_battlebench_group_info g;
+    for (int i = 0; fork_battlebench_group(!data.yours, i, &g); i++) {
+        if (g.id == id) {
+            log_head();
+            fprintf(data.log, "\"what\":\"his reaction\",\"group\":%d,\"kind\":\"%s\",\"why\":\"%s\",\"men\":%d,\"fighting\":%d,\"morale\":%d,\"at\":[%d,%d]}\n",
+                i + 1, kind_name(g.kind), what, g.men, g.fighting, formation_get(id)->morale, g.u, g.v);
+            fflush(data.log);
+        }
+    }
+}
+
 static void show_field(void)
 {
     int x, y, width, height;
@@ -218,6 +235,7 @@ static void start(void)
     if (!fork_battlebench_line_up(data.battle, data.number)) {
         stop("a group is missing");
     }
+    fork_react_tell(log_reaction);
     fork_battlebench_lead_enemy(data.battle, 0);
     for (int i = 0; i < 2; i++) { // men who have just come are drawn, and the flags put up, only when time has passed
         fork_background_tick();
@@ -231,8 +249,8 @@ static void start(void)
     city_warning_clear_all();
     show_field();
     log_orders(1);
-    fprintf(data.log, "{\"battle\":%d,\"number\":%d,\"you\":\"%s\",\"places\":\"[tiles from red's start towards blue's, tiles to the side]; blue starts at 26\"}\n", data.battle, data.number,
-        data.yours ? "blue, attacker" : "red, defender");
+    fprintf(data.log, "{\"battle\":%d,\"number\":%d,\"you\":\"%s\",\"reacts\":%d,\"places\":\"[tiles from red's start towards blue's, tiles to the side]; blue starts at 26\"}\n", data.battle, data.number,
+        data.yours ? "blue, attacker" : "red, defender", fork_features.opponent_reacts);
     log_men("start");
 }
 
@@ -318,7 +336,7 @@ static void try_archers_alone(void)
     fork_battlebench_group(1, 1, &g);
     if (++frame == 3) {
         at_start = g.u * 100 + g.v;
-        setting_set_game_speed(500);
+        setting_set_game_speed(getenv("FORK_PLAYBATTLE_TRY_SPEED") ? atoi(getenv("FORK_PLAYBATTLE_TRY_SPEED")) : 500);
         game_state_toggle_paused();
     } else if (!ordered && now() - data.start >= 300) {
         ordered = 1;
@@ -336,7 +354,7 @@ static void try_archers_alone(void)
 
 static void try_it(void)
 {
-    static int frame, seen, onto, shot, free_ground, place_of_archers;
+    static int frame, seen, onto, clicked, shot, free_ground, place_of_archers;
     fork_battlebench_group_info g, his;
     int me = data.yours, u = me ? 17 : 8, x, y;
     frame++;
@@ -367,7 +385,7 @@ static void try_it(void)
     } else if (frame == 60) {
         fork_battlebench_group(me, 0, &g);
         say("nobody moves while paused", now() == data.start);
-        setting_set_game_speed(500);
+        setting_set_game_speed(getenv("FORK_PLAYBATTLE_TRY_SPEED") ? atoi(getenv("FORK_PLAYBATTLE_TRY_SPEED")) : 500);
         game_state_toggle_paused();
     } else if (frame > 60 && !seen && now() - data.start >= 600) {
         seen = 1;
@@ -385,7 +403,8 @@ static void try_it(void)
             game_state_toggle_paused();
             onto = now();
         }
-    } else if (seen && !data.over && (now() - data.start) % 100 < 5 && now() - onto > 400) { // everyone at the nearest, archers if he is out of reach
+    } else if (seen && !data.over && now() - onto > 400 && now() - clicked >= 100) { // everyone at the nearest, archers if he is out of reach
+        clicked = now();
         for (int i = 0; fork_battlebench_group(me, i, &g); i++) {
             int best = 999, at = 0;
             for (int j = 0; fork_battlebench_group(!me, j, &his); j++) {
@@ -447,6 +466,9 @@ void fork_playbattle_on_frame(void)
     }
     if (!data.over && now() - data.last_look >= LOOK) {
         data.last_look = now();
+        if (fork_battlemind_on()) {
+            fork_battlemind_look(now() - data.start, !data.yours, data.log);
+        }
         fork_battlebench_lead_enemy(data.battle, now() - data.start);
         int day = (now() - data.start) / 50;
         if (day != data.last_day) {

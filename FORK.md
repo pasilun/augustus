@@ -4193,3 +4193,22 @@ Who leads attackers (`fork_attack_blocks_legions()`: a visit to the opponent's c
   stands on the same 16 tiles. One group went home, the others stayed; 48 of 48 came back from the visit.
 - **As before:** `formation` and `break`; Valentia two years, setting off, byte-identical; conquest route 0 (45 lost, 2 defenders left, 4 months), raids `raidours,0,96` (7 loads) and `raidhis,0,1` (none).
 - **Not checked:** the hotkey and the advisor's buttons by a press (the advisor was looked at), sounds, the sidebar setting off, the morale of a legion called home once it is in its fort, horsemen in battle 2 (it has none), macOS, ASan.
+
+### 11.6z p9 A defence that reacts (26 December)
+
+A standing captain answers to what a player would see (`react.c`, the choice alone in `react_choose.c`, `test_react.c`): shot at, legionaries go into column and a free group charges the throwers, at most 18 tiles from its place, and comes back
+(`FORK_REACT_SHOT`); a group about to break goes behind the line (`FORK_REACT_BREAKING`). Only a player's orders, no rule of battle. In the opponent's city (`defence.c`, not for raids) and in battles 2 to 4 to play; setting `opponent_reacts`.
+Figures: PLAN.md "p9 measured". The second reaction didn't help: the battles to play use only the first, the opponent's city still has both. `battle.sh 2 old`: he only stands.
+- **Not checked:** conquest of his city, raids, Valentia byte-identical with the setting off, battle 2 with the first reaction alone.
+
+### 11.6z p10 A model leads red against the player (26 December)
+
+`tools/play/battle.sh 2 llm`. The player is blue; Claude leads the two legions through a folder (`FORK_PLAYBATTLE_MIND`), and the script and `react.c` are silent.
+- **The game** (`battlemind.c`, orders in `battlebench.c`): from day 2 every 4 days, at most 8 times, `N.png` (the field with both sides, without the flags that show where blue is sent) and `N.json` (his own groups as in the military panel, with
+  their place in the picture; of blue only kinds and about how many). It never waits. `N.answer.json` is read once; an answer older than one already followed, and anything that can't be read, is ignored and logged. Orders: line, column, attack
+  (a kind), back (8 tiles). Until the first answer red stands in line. The picture is drawn between two frames and the player's view put back before anything is shown.
+- **The mind** (`battle_mind.py`): the `claude` program, Opus at low effort, no tools, an empty folder; the last two pictures, its earlier readings and orders, the rules of the soldiers, and none of our results. 60 s and $0.15 a call at most, one at a
+  time, only the newest look. `MIND_ARGS=--fake` and `--answers FILE` are for tests. After the battle the script prints what it saw, ordered and why, and the cost at list price.
+- **Not checked:** by eye on a real screen that nothing flashes and that view and selection are as before (from the code only), a hitch while a picture is written, macOS, ASan.
+- **Tried** offscreen at speed 60 against the scripted blue of `FORK_PLAYBATTLE_TRY`: 3 battles, all won by red in 13 to 15 days, 4 to 7 s and about 2.5 cents an answer. Each time it sent one legion at the archers and one at the legionaries. In one battle
+  it took its own banners, which stand where a group was sent, for the enemy's; the question now says so, and that sentence hasn't been tried. `back` and broken answers were tried with `--answers`.

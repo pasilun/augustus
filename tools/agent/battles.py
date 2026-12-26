@@ -8,6 +8,7 @@
   battles.py --trace 0 --case ..  start number 0, a line for every day
   battles.py formation kinds      the flat field tests F1 and F2: 16 against 16, 16 starts, a few seconds each
   battles.py break                F3: two groups of 16 against a standing line of two, about 200 battles
+  battles.py react                the same, defenders who react (11.6z p9) against those who only stand, both cities, 8 starts
   battles.py --twice              the same start twice must give the same result
 
 A case is played on open ground in his city (Valentia, infantry) and in the player's (Mediolanum, legionaries), both armies
@@ -167,6 +168,30 @@ def break_line(starts, jobs, out=None):
               f" | {st.median(r['ticks'] / 50 for r in rs):.0f} |{extra}")
 
 
+REACT = collections.OrderedDict([("archers, then a legion", "Qb"), ("two heavies in front", "Q"), ("horsemen behind", "Qr"), ("archers alone", "Qbn"),
+                                 ("as Patrik did", "QbpW"), ("bait: javelins", "Qy"), ("bait: horsemen", "Qz")])
+REACT_COUNTS = ["shields", "charges", "reached", "returned", "rests", "away", "broke", "relieved"]
+
+
+def react(starts, jobs, out=None):
+    """Defenders at home in a line: passive, with reaction 1, with both."""
+    ways = [("passive", "QSW"), ("with 1", "QSWs"), ("with both", "QSWsx")]
+    battles = [(d, a, n) for a in REACT.values() for _, d in ways for n in range(starts)]
+    print("defenders won/lost/undecided, middle men left defenders:attackers, day; reactions in all battles; tiles drawn out of the line")
+    with tempfile.TemporaryDirectory(prefix="battles-") as base, ThreadPoolExecutor(2) as pool:
+        played = dict(zip(SAVES, pool.map(lambda g: play(g, battles, base, max(1, min(jobs, 6) // 2)), SAVES)))
+    for g, ground in (("own", "legionaries"), ("his", "infantry")):
+        for how, a in REACT.items():
+            for way, d in ways:
+                rs = [played[g][f"{n} {d} {a}"][0] for n in range(starts)]
+                if out:
+                    with open(out, "a") as f:
+                        f.writelines(json.dumps(dict(r, city=g)) + "\n" for r in rs)
+                counts = " ".join(f"{k} {sum(r[k] for r in rs)}" for k in REACT_COUNTS if any(r[k] for r in rs))
+                print(f"| {ground:11s} | {how:22s} | {way:9s} | {'/'.join(map(str, wins(rs)))} | {st.median(r['legions_left'] for r in rs):.0f}:{st.median(r['attackers_left'] for r in rs):.0f}"
+                      f" | {st.median(r['ticks'] / 50 for r in rs):.0f} | {counts}{'  drawn ' + spread([r['drawn'] for r in rs]) if 'bait' in how else ''}")
+
+
 def flat(test, starts, jobs, out=None):
     """One group of 16 against one on the open field of map M (FORK.md "11.6z p5")."""
     if test == "formation":
@@ -233,6 +258,9 @@ def main():
     os.environ.setdefault("MALLOC_TRIM_THRESHOLD_", "1000000000")
     if a.cases and a.cases[0] == "break":
         break_line(16, a.jobs, a.out)
+        return
+    if a.cases and a.cases[0] == "react":
+        react(a.starts, a.jobs, a.out)
         return
     if a.cases and a.cases[0] in ("formation", "kinds"):
         for test in a.cases:

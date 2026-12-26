@@ -22,6 +22,9 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/visit.c
     ${PROJECT_SOURCE_DIR}/src/fork/expedition.c
     ${PROJECT_SOURCE_DIR}/src/fork/expedition_state.c
+    ${PROJECT_SOURCE_DIR}/src/fork/battlemind.c
+    ${PROJECT_SOURCE_DIR}/src/fork/react.c
+    ${PROJECT_SOURCE_DIR}/src/fork/react_choose.c
     ${PROJECT_SOURCE_DIR}/src/fork/opponent.c
     ${PROJECT_SOURCE_DIR}/src/fork/opponent_city.c
     ${PROJECT_SOURCE_DIR}/src/fork/opponent_trade.c
@@ -114,6 +117,8 @@ macro(fork_setup_targets)
         ${PROJECT_SOURCE_DIR}/test/fork/test_opponent.c
         ${PROJECT_SOURCE_DIR}/src/fork/features.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_features.c
+        ${PROJECT_SOURCE_DIR}/src/fork/react_choose.c
+        ${PROJECT_SOURCE_DIR}/test/fork/test_react.c
         ${PROJECT_SOURCE_DIR}/src/fork/expedition_state.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_expedition.c
         ${PROJECT_SOURCE_DIR}/src/fork/text.c

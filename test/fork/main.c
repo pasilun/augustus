@@ -9,6 +9,7 @@ int main(void)
     test_expedition();
     test_opponent();
     test_features();
+    test_react();
     test_ai();
     test_m1();
     test_decisions();

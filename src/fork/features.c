@@ -37,6 +37,7 @@ int fork_features_load(const char *path)
         fork_features.opponent_trade_after_months = months->valueint;
     }
     fork_features.opponent_decides = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root, "opponent_decides"));
+    fork_features.opponent_reacts = fork_features.opponent && !cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(root, "opponent_reacts"));
     if (fork_features.opponent_decides) {
         fork_features.opponent_attack_after_months = fork_features.opponent_trade_after_months = 0;
     }

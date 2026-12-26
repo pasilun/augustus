@@ -26,6 +26,7 @@
 #include "fork/opponent_trade.h"
 #include "fork/features.h"
 #include "fork/raid.h"
+#include "fork/react.h"
 #include "fork/simulate.h"
 #include "fork/spy.h"
 #include "fork/visit.h"
@@ -3131,6 +3132,13 @@ static void conquest_battle(const char *his_save, int attackers, int defenders, 
         random_generate_next();
     }
     garrison(defenders);
+    const char *archers = getenv("FORK_ATTACKCHECK_ARCHERS"); // so many of the groups, as archers
+    for (int i = 1, n = archers ? atoi(archers) : 0; n > 0 && i < formation_count(); i++) {
+        if (formation_get(i)->in_use && !formation_get(i)->is_legion && fork_attack_get_kind(i)) {
+            fork_attack_set_kind(i, FORK_ATTACK_ARCHER);
+            n--;
+        }
+    }
     if (defenders >= 0) {
         city_god_spirit_of_mars_mark_used();
     }
@@ -3144,6 +3152,8 @@ static void conquest_battle(const char *his_save, int attackers, int defenders, 
     printf("{\"battle\":{\"attackers\":%d,\"defenders\":%d,\"route\":%d,\"taken\":%d,\"attackers_lost\":%d,\"defenders_left\":%d,"
         "\"months\":%d,\"held\":%d}}\n", attackers, home, route, won, attackers - left, facts.men_home,
         game_time_total_months() - start, most);
+    printf("{\"reactions\":{\"shields\":%d,\"charges\":%d,\"reached\":%d,\"rests\":%d,\"away\":%d,\"relieved\":%d}}\n", fork_react_count.shields,
+        fork_react_count.charges, fork_react_count.reached, fork_react_count.rests, fork_react_count.away, fork_react_count.relieved);
 }
 
 static void live_frame(void)

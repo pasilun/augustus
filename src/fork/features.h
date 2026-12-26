@@ -5,9 +5,9 @@
  * On/off settings for big features (CLAUDE.md "Pace"): features.json in the config directory, next to keys.json:
  *
  *   {"opponent": true, "opponent_save": "/path/to/his start.svx", "opponent_attack_after_months": 0,
- *    "opponent_trade_after_months": 0, "opponent_decides": false}
+ *    "opponent_trade_after_months": 0, "opponent_decides": false, "opponent_reacts": true}
  *
- * A missing file or key means off. No game code here, so that the unit tests can use it.
+ * A missing file or key means off, but opponent_reacts is on with the opponent unless it is false. No game code here, so that the unit tests can use it.
  */
 
 #define FORK_FEATURES_PATH 300
@@ -18,6 +18,7 @@ typedef struct {
     int opponent_attack_after_months; // 0: never. For trying out his attack until something decides on it
     int opponent_trade_after_months; // 0: never. The same for his move against the player's trade
     int opponent_decides; // he decides through tools/agent/opponent.py --mind; the two settings above then do nothing
+    int opponent_reacts; // his captain answers missiles and a group about to break (react.h)
 } fork_features_settings;
 
 extern fork_features_settings fork_features;

@@ -7,8 +7,10 @@
 #include "figure/formation_legion.h"
 #include "fork/attack.h"
 #include "fork/duel.h"
+#include "fork/features.h"
 #include "fork/opponent_state.h"
 #include "fork/raid.h"
+#include "fork/react.h"
 #include "fork/visit.h"
 #include "game/time.h"
 #include "map/grid.h"
@@ -228,6 +230,10 @@ static void give_orders(void)
             }
             continue;
         }
+        if (fork_react_leads(m->id)) { // 11.6z p9
+            place++;
+            continue;
+        }
         int number = throws(m) ? thrower++ : place++;
         int aside = (number + 1) / 2 * (number % 2 ? ABREAST : -ABREAST); // 0, right, left, further right...
         int back = throws(m) ? BEHIND : 0;
@@ -309,11 +315,36 @@ static int answer_raid(void)
     return 1;
 }
 
+// between the day's orders he answers what he sees at the line (11.6z p9)
+static void react(void)
+{
+    int own[FORK_REACT_MAX], enemies[FORK_REACT_MAX], count = 0, enemy_count = 0;
+    if (!fork_features.opponent_reacts || fork_raid_is_raid() || !line.chosen) {
+        fork_react_reset();
+        return;
+    }
+    for (int i = 1; i < formation_count(); i++) {
+        const formation *m = formation_get(i);
+        if (is_attacker(m) && enemy_count < FORK_REACT_MAX) {
+            enemies[enemy_count++] = i;
+        } else if (fork_defence_is_fit(m) && !m->is_at_fort && count < FORK_REACT_MAX) {
+            own[count++] = i;
+        }
+    }
+    int tick = (game_time_total_months() * 16 + game_time_day()) * 50 + game_time_tick();
+    fork_react_look(own, count, enemies, enemy_count, FORK_REACT_SHOT | FORK_REACT_BREAKING, tick);
+}
+
 void fork_defence_update(void)
 {
     // in a duel nobody clicks: the player's soldiers defend his city by the same rules, and go back to their forts after it
     int visit = fork_visit_active() && fork_attack_player_commands();
     int duel = (fork_duel_on() || everywhere) && !fork_visit_active() && fork_opponent.phase >= FORK_OPPONENT_HERE;
+    if (active && visit) {
+        fork_attack_set_his_orders(1);
+        react();
+        fork_attack_set_his_orders(0);
+    }
     if (!active || !(visit || duel) || game_time_day() == last_day) {
         return;
     }
