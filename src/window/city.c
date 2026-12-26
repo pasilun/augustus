@@ -5,6 +5,7 @@
 #include "building/construction.h"
 #include "building/data_transfer.h"
 #include "building/menu.h"
+#include "fork/foreign.h"
 #include "fork/fork.h"
 #include "fork/visit.h"
 #include "building/monument.h"
@@ -748,6 +749,7 @@ static void set_construction_building_type(building_type type, int rotation)
 
 static void handle_hotkeys(const hotkeys *h)
 {
+    h = fork_foreign_keys(h); // fork: 11.6z p17
     if (h->toggle_pause) {
         toggle_pause();
     }

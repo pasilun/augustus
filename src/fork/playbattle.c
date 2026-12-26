@@ -44,7 +44,7 @@
  *   FORK_PLAYBATTLE_LOG     a file for what he orders, one JSON object a line
  *   FORK_PLAYBATTLE_NUMBER  who stands at which end
  *   FORK_PLAYBATTLE_MIND    a folder through which a mind outside the game leads the enemy (battlemind.h)
- *   FORK_PLAYBATTLE_TRY=1 (2: the archers alone, 3: every control, controlcheck.c; 34: beginning with group 4; 4: right clicks on the enemy and on his own)   tries it without a player: clicks, pictures, and then quits
+ *   FORK_PLAYBATTLE_TRY=1 (2: the archers alone, 3: every control, controlcheck.c; 34: beginning with group 4; 4: right clicks on the enemy and on his own; 5: the controls of the city, foreigncheck.c)   tries it without a player: clicks, pictures, and then quits
  */
 
 #define LOOK 13 // ticks between two looks of the enemy's captain, as in the tests
@@ -520,6 +520,17 @@ void fork_playbattle_on_frame(void)
     } else if (way && *way == '4' && frame > 8) {
         try_right_clicks();
     } else if (way && *way == '4') {
+    } else if (way && *way == '5' && frame > 8) { // the city's controls, and then his groups'
+        show_field();
+        fork_foreigncheck(data.yours ? "a battle in which he attacks" : "a battle in which he defends");
+        fork_battlebench_group(data.yours, 0, &g);
+        order_by_clicks(0, fork_battlebench_tile(data.yours ? 17 : 8, 2), "his group is selected and ordered by clicks");
+        show_field();
+        window_city_military_show(g.id);
+        picture("an own group selected");
+        exit(0);
+    } else if (way && *way == '5') {
+        mouse_set_position(300, 300); // at the edge it would scroll the map
     } else if (way && *way == '2') {
         try_archers_alone();
     } else if (way) {

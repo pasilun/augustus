@@ -337,6 +337,7 @@ void fork_controlcheck_visit(const char *his_save)
     }
     try_lists(ids, 3);
     picture("three groups in his city", tile);
+    fork_foreigncheck("the opponent's city");
     try_home(ids[1], ids[0]);
     int morale = formation_get(ids[0])->morale;
     printf("{\"visit_home\":%d,\"morale\":%d}\n", fork_visit_home(), morale);

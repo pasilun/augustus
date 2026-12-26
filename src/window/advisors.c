@@ -15,7 +15,7 @@
 #include "core/calc.h"
 #include "core/image_group.h"
 #include "figure/formation.h"
-#include "fork/visit.h"
+#include "fork/foreign.h"
 #include "game/settings.h"
 #include "game/tutorial.h"
 #include "graphics/generic_button.h"
@@ -194,6 +194,9 @@ void window_advisors_draw_dialog_background(void)
     prepare_advisor_image_ids();
 
     for (int i = 0; i < ADVISOR_MAX; i++) {
+        if (i + 1 < ADVISOR_MAX && !fork_foreign_advisor(i + 1)) { // fork: 11.6z p17
+            continue;
+        }
         int selected = current_advisor && i == (current_advisor % ADVISOR_MAX) - 1;
         image_draw(advisor_image_ids[selected][i], 45 * i + 8, 441, COLOR_MASK_NONE, SCALE_NONE);
     }
@@ -244,7 +247,7 @@ static void handle_input(const mouse *m, const hotkeys *h)
     if (button_id) {
         focus_button_id = 0;
     }
-    if ((!fork_visit_active() || current_advisor == ADVISOR_MILITARY) && // fork: 11.6z g, only looking in the opponent's city
+    if (fork_foreign_advisor(current_advisor) && // fork: 11.6z g, p17, only looking in the opponent's city
         current_advisor_window->handle_mouse && current_advisor_window->handle_mouse(m_dialog)) {
         return;
     }
@@ -257,6 +260,9 @@ static void handle_input(const mouse *m, const hotkeys *h)
 static void button_change_advisor(const generic_button *button)
 {
     int advisor = button->parameter1;
+    if (!fork_foreign_advisor(advisor) && advisor) { // fork: 11.6z p17
+        return;
+    }
     if (advisor) {
         window_advisors_set_advisor(advisor);
         window_invalidate();
@@ -274,6 +280,9 @@ static void button_help(int param1, int param2)
 
 static void get_tooltip(tooltip_context *c)
 {
+    if (focus_button_id && focus_button_id < ADVISOR_MAX && !fork_foreign_advisor(focus_button_id)) { // fork: 11.6z p17
+        return;
+    }
     if (focus_button_id) {
         c->type = TOOLTIP_BUTTON;
         if (focus_button_id == -1) {
@@ -331,7 +340,7 @@ void window_advisors_show_checked(void)
 {
     tutorial_availability avail = tutorial_advisor_empire_availability();
     if (avail == AVAILABLE) {
-        window_advisors_set_advisor(setting_last_advisor());
+        window_advisors_set_advisor(fork_foreign_city() ? ADVISOR_MILITARY : setting_last_advisor()); // fork: 11.6z p17
         window_advisors_show();
     } else {
         city_warning_show(avail == NOT_AVAILABLE ? WARNING_NOT_AVAILABLE : WARNING_NOT_AVAILABLE_YET, NEW_WARNING_SLOT);
@@ -340,6 +349,9 @@ void window_advisors_show_checked(void)
 
 int window_advisors_show_advisor(advisor_type advisor)
 {
+    if (!fork_foreign_advisor(advisor)) { // fork: 11.6z p17
+        return 0;
+    }
     tutorial_availability avail = tutorial_advisor_empire_availability();
     if (avail == NOT_AVAILABLE || avail == NOT_AVAILABLE_YET) {
         city_warning_show(avail == NOT_AVAILABLE ? WARNING_NOT_AVAILABLE : WARNING_NOT_AVAILABLE_YET, NEW_WARNING_SLOT);

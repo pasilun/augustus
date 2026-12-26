@@ -18,6 +18,7 @@
 #include "empire/trade_prices.h"
 #include "empire/type.h"
 #include "fork/opponent_city.h"
+#include "fork/foreign.h"
 #include "fork/visit.h"
 #include "game/system.h"
 #include "game/time.h"
@@ -854,7 +855,7 @@ static void refresh_sidebar_city_entries(void)
         if (!city->in_use || city->type != EMPIRE_CITY_TRADE) continue;
         // apply the chosen filter
         if (!window_empire_sidebar_sort_city_matches_current_filter(city)) continue;
-        if (sidebar_city_count >= MAX_SIDEBAR_CITIES) break;
+        if (sidebar_city_count >= MAX_SIDEBAR_CITIES || fork_foreign_city()) break; // fork: 11.6z p17, his trade
 
         sidebar_city_entry *entry = &sidebar_cities[sidebar_city_count];
         entry->sidebar_item_id = sidebar_city_count;
@@ -1891,6 +1892,9 @@ static void draw_city_info(const empire_object *object)
             lang_text_draw_centered(47, 1, x_offset, y_offset + 42, 240, FONT_NORMAL_GREEN);
             break;
         case EMPIRE_CITY_TRADE:
+            if (fork_foreign_city()) { // fork: 11.6z p17, what he sells and buys
+                break;
+            }
             draw_trade_city_info(object, city);
             break;
     }
@@ -2340,7 +2344,7 @@ static void draw_map(void)
 
 static void draw_map_widget(void)
 {
-    if (!initialise_map_widget()) {
+    if (fork_foreign_city() || !initialise_map_widget()) { // fork: 11.6z p17, the money is the opponent's
         return;
     }
     widget_empire_funds_draw(0, 0);
@@ -2389,8 +2393,10 @@ static void draw_panel_buttons(void)
 {
     image_buttons_draw(data.panel.x_min + 20, data.y_max - 44, image_button_help, 1);
     image_buttons_draw(data.panel.x_max - 44, data.y_max - 44, image_button_return_to_city, 1);
-    image_buttons_draw(data.panel.x_max - 44, data.y_max - 100, image_button_advisor, 1);
-    image_buttons_draw(data.panel.x_min + 24, data.y_max - 100, image_button_show_prices, 1);
+    if (!fork_foreign_city()) { // fork: 11.6z p17
+        image_buttons_draw(data.panel.x_max - 44, data.y_max - 100, image_button_advisor, 1);
+        image_buttons_draw(data.panel.x_min + 24, data.y_max - 100, image_button_show_prices, 1);
+    }
     if (data.selected_button != NO_POSITION) {
         const trade_open_button *btn = &trade_open_buttons[data.selected_button];
         button_border_draw(btn->x - 1, btn->y - 1, btn->width + 2, btn->height + 2, 1);
@@ -2828,7 +2834,9 @@ static void handle_input(const mouse *m, const hotkeys *h)
     if (scroll_get_delta(m, &position, SCROLL_TYPE_EMPIRE)) {
         empire_scroll_map(position.x, position.y);
     }
-    widget_empire_funds_handle_mouse(m, 0, 0);
+    if (!fork_foreign_city()) { // fork: 11.6z p17
+        widget_empire_funds_handle_mouse(m, 0, 0);
+    }
     if (data.is_scrolling) {
         if (m->right.went_up) {
             data.finished_scroll = scroll_drag_end();
@@ -3154,7 +3162,7 @@ static void get_tooltip(tooltip_context *c)
         c->type = TOOLTIP_BUTTON;
         c->text_group = CUSTOM_TRANSLATION;
         c->text_id = TR_TOOLTIP_CHANGE_SIDEBAR_WIDTH;
-    } else if (widget_empire_funds_handle_tooltip(c)) {
+    } else if (!fork_foreign_city() && widget_empire_funds_handle_tooltip(c)) { // fork: 11.6z p17
         return;
     } else if (get_city_name_tooltip(c)) {
         return;
@@ -3190,11 +3198,17 @@ static void button_return_to_city(int param1, int param2)
 
 static void button_advisor(int advisor, int param2)
 {
+    if (fork_foreign_city()) { // fork: 11.6z p17
+        return;
+    }
     window_advisors_show_advisor(advisor);
 }
 
 static void button_show_prices(int param1, int param2)
 {
+    if (fork_foreign_city()) { // fork: 11.6z p17
+        return;
+    }
     window_trade_prices_show(0, 0, screen_width(), screen_height());
 }
 
@@ -3277,6 +3291,9 @@ static void trade_ledger_hover(complex_button *button)
 
 static void trade_ledger_click(complex_button *button)
 {
+    if (fork_foreign_city()) { // fork: 11.6z p17
+        return;
+    }
     window_trade_ledger_show();
 }
 

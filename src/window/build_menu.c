@@ -13,6 +13,7 @@
 #include "core/image.h"
 #include "core/lang.h"
 #include "core/string.h"
+#include "fork/foreign.h"
 #include "game/resource.h"
 #include "graphics/generic_button.h"
 #include "graphics/image.h"
@@ -479,7 +480,7 @@ static void get_tooltip(tooltip_context *c)
 
 void window_build_menu_show(int submenu)
 {
-    if (submenu == SUBMENU_NONE || submenu == data.selected_submenu) {
+    if (fork_foreign_city() || submenu == SUBMENU_NONE || submenu == data.selected_submenu) { // fork: 11.6z p17
         window_build_menu_hide();
         return;
     }

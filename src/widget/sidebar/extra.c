@@ -15,7 +15,7 @@
 #include "core/lang.h"
 #include "core/string.h"
 #include "figure/formation_legion.h"
-#include "fork/visit.h"
+#include "fork/foreign.h"
 #include "game/resource.h"
 #include "game/settings.h"
 #include "game/state.h"
@@ -139,6 +139,9 @@ static int sort_requests(const void *va, const void *vb)
 
 static sidebar_extra_display calculate_displayable_info(sidebar_extra_display info_to_display, int available_height)
 {
+    if (fork_foreign_city()) { // fork: 11.6z p17, the rest is about the opponent's city
+        info_to_display &= SIDEBAR_EXTRA_DISPLAY_GAME_SPEED;
+    }
     if (data.is_collapsed || !config_get(CONFIG_UI_SIDEBAR_INFO) || info_to_display == SIDEBAR_EXTRA_DISPLAY_NONE) {
         return SIDEBAR_EXTRA_DISPLAY_NONE;
     }
@@ -783,7 +786,7 @@ static void confirm_send_goods(int accepted, int checked)
 
 static void button_handle_request(const generic_button *button)
 {
-    if (fork_visit_active()) { // fork: 11.6z g
+    if (fork_foreign_city()) { // fork: 11.6z g, p17
         return;
     }
     int index = button->parameter1;

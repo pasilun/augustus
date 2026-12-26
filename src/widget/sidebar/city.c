@@ -6,6 +6,7 @@
 #include "city/warning.h"
 #include "core/config.h"
 #include "core/direction.h"
+#include "fork/foreign.h"
 #include "game/campaign.h"
 #include "game/orientation.h"
 #include "game/state.h"
@@ -131,9 +132,9 @@ static void draw_sidebar_remainder(int x_offset, int is_collapsed)
 static void draw_number_of_messages(int x_offset)
 {
     int messages = city_message_count();
-    int show_messages = game_campaign_is_original() || messages > 0 || scenario_intro_message();
+    int show_messages = !fork_foreign_city() && (game_campaign_is_original() || messages > 0 || scenario_intro_message()); // fork: 11.6z p17
     buttons_build_expanded[13].enabled = show_messages;
-    buttons_build_expanded[14].enabled = city_message_problem_area_count();
+    buttons_build_expanded[14].enabled = city_message_problem_area_count() && !fork_foreign_city(); // fork: 11.6z p17
     if (show_messages) {
         int width = text_get_number_width(messages, '@', "", FONT_SMALL_PLAIN);
         text_draw_number(messages, '@', "", (x_offset + 100) - width, 452, FONT_SMALL_PLAIN, COLOR_BLACK); //top
@@ -144,8 +145,22 @@ static void draw_number_of_messages(int x_offset)
     }
 }
 
+static void enable_building_buttons(void);
+
+static void lock_city_buttons(void) // fork: 11.6z p17, grey in the opponent's city
+{
+    static int locked;
+    if (locked != fork_foreign_city()) {
+        locked = fork_foreign_city();
+        enable_building_buttons();
+    }
+    buttons_top_expanded[1].enabled = fork_foreign_empire_map();
+    buttons_top_expanded[1].static_image = !fork_foreign_empire_map(); // the game has no grey picture of it
+}
+
 static void draw_buttons_collapsed(int x_offset)
 {
+    lock_city_buttons(); // fork: 11.6z p17
     int asclepius = config_get(CONFIG_UI_DRAW_ASCLEPIUS);
     buttons_build_collapsed[4].assetlist_name = asclepius ? "UI" : 0;
     buttons_build_collapsed[4].image_name = asclepius ? "Asclepius Button" : 0;
@@ -155,13 +170,18 @@ static void draw_buttons_collapsed(int x_offset)
 
 static void draw_buttons_expanded(int x_offset)
 {
+    lock_city_buttons(); // fork: 11.6z p17
     int asclepius = config_get(CONFIG_UI_DRAW_ASCLEPIUS);
     buttons_build_expanded[4].assetlist_name = asclepius ? "UI" : 0;
     buttons_build_expanded[4].image_name = asclepius ? "Asclepius Button" : 0;
-    buttons_build_expanded[12].enabled = game_can_undo();
+    buttons_build_expanded[12].enabled = game_can_undo() && !fork_foreign_city(); // fork: 11.6z p17
     image_buttons_draw(x_offset, 24, buttons_overlays_collapse_sidebar, 2);
     image_buttons_draw(x_offset, 24, buttons_build_expanded, 15);
     image_buttons_draw(x_offset, 24, buttons_top_expanded, 6);
+    if (!fork_foreign_empire_map()) { // fork: 11.6z p17
+        const image_button *empire = &buttons_top_expanded[1];
+        graphics_shade_rect(x_offset + empire->x_offset, 24 + empire->y_offset, empire->width, empire->height, 9);
+    }
 }
 
 static void draw_collapsed_background(void)
@@ -198,12 +218,12 @@ static void enable_building_buttons(void)
 {
     for (int i = 0; i < 12; i++) {
         buttons_build_expanded[i].enabled = 1;
-        if (building_menu_count_items(buttons_build_expanded[i].parameter1) <= 0) {
+        if (fork_foreign_city() || building_menu_count_items(buttons_build_expanded[i].parameter1) <= 0) { // fork: 11.6z p17
             buttons_build_expanded[i].enabled = 0;
         }
 
         buttons_build_collapsed[i].enabled = 1;
-        if (building_menu_count_items(buttons_build_collapsed[i].parameter1) <= 0) {
+        if (fork_foreign_city() || building_menu_count_items(buttons_build_collapsed[i].parameter1) <= 0) { // fork: 11.6z p17
             buttons_build_collapsed[i].enabled = 0;
         }
     }

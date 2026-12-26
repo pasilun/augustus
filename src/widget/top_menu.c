@@ -12,6 +12,7 @@
 #include "core/calc.h"
 #include "core/config.h"
 #include "core/lang.h"
+#include "fork/foreign.h"
 #include "game/campaign.h"
 #include "game/file.h"
 #include "game/settings.h"
@@ -130,6 +131,10 @@ static menu_item menu_advisors[] = {
     {4, 12, menu_advisors_go_to, ADVISOR_CHIEF},
 };
 
+static menu_item menu_advisors_abroad[] = { // fork: 11.6z p17
+    {4, 2, menu_advisors_go_to, ADVISOR_MILITARY},
+};
+
 static menu_bar_item menu[] = {
     {1, menu_file, 6},
     {2, menu_options, 7},
@@ -220,8 +225,19 @@ static void set_text_for_warnings(void)
     menu_update_text(&menu[INDEX_HELP], 2, setting_warnings() ? 6 : 5);
 }
 
+static void set_advisors(void) // fork: 11.6z p17
+{
+    menu_item *items = fork_foreign_city() ? menu_advisors_abroad : menu_advisors;
+    if (menu[3].items != items) {
+        menu[3].items = items;
+        menu[3].num_items = fork_foreign_city() ? 1 : 13;
+        menu[3].calculated_width_blocks = menu[3].calculated_height_blocks = 0;
+    }
+}
+
 static void init(void)
 {
+    set_advisors(); // fork: 11.6z p17
     set_text_for_monthly_autosave();
     set_text_for_yearly_autosave();
     set_text_for_tooltips();
@@ -560,6 +576,23 @@ char widget_top_menu_get_cosmetic_day_of_month(void)
     return cosmetic_day;
 }
 
+static void draw_only_date(widget_layout_case_t layout, font_t font, color_t color) // fork: 11.6z p17, the numbers are the opponent's
+{
+    data.funds.end = data.funds.start = data.population.end = data.population.start = data.personal.end = data.personal.start = 0;
+    if (layout == WIDGET_LAYOUT_NONE) {
+        data.date.start = data.menu_end;
+        data.date.end = data.date.start + DATE_FIELD_WIDTH - BLACK_PANEL_BLOCK_WIDTH;
+        lang_text_draw_month_year_max_width(game_time_month(), game_time_year(), data.date.start, 5,
+            DATE_FIELD_WIDTH - BLACK_PANEL_BLOCK_WIDTH, font, color);
+        return;
+    }
+    int x = data.date.start + data.extra_space / 2;
+    top_menu_black_panel_draw(data.date.start, 0, DATE_FIELD_WIDTH + data.extra_space);
+    text_draw_number(widget_top_menu_get_cosmetic_day_of_month(), 0, "", x + PANEL_MARGIN, 5, font, color);
+    lang_text_draw_month_year_max_width(game_time_month(), game_time_year(), x + BLACK_PANEL_BLOCK_WIDTH + 14, 5,
+        DATE_FIELD_WIDTH - BLACK_PANEL_BLOCK_WIDTH - 14, font, color);
+}
+
 void widget_top_menu_draw(int force)
 {
     // Skip redraw if nothing changed
@@ -589,6 +622,10 @@ void widget_top_menu_draw(int force)
     font_t font = (layout == WIDGET_LAYOUT_NONE) ? FONT_NORMAL_GREEN : FONT_NORMAL_PLAIN;
     color_t pop_color = (layout == WIDGET_LAYOUT_NONE) ? COLOR_MASK_NONE : COLOR_WHITE;
     color_t date_color = (layout == WIDGET_LAYOUT_NONE) ? COLOR_MASK_NONE : COLOR_FONT_YELLOW;
+    if (fork_foreign_city()) { // fork: 11.6z p17
+        draw_only_date(layout, font, date_color);
+        return;
+    }
     int treasury = city_finance_treasury();
     color_t treasury_color = (treasury < 0) ? COLOR_FONT_RED : COLOR_WHITE;
 

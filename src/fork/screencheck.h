@@ -32,6 +32,9 @@ void fork_controlcheck_visit(const char *his_save);
 /** On the field of a battle to play, with FORK_PLAYBATTLE_TRY=3. The groups are to stand in formation at the tile; a legion then takes their place */
 void fork_controlcheck_field(const int *ids, int count, int tile, int legion);
 
+/** foreigncheck.c: every control of the city by mouse and key; abroad nothing may happen (11.6z p17). FORK_PLAYBATTLE_TRY=5 */
+void fork_foreigncheck(const char *where);
+
 /** All legions at home with 16 trained men each */
 void fork_attackcheck_fill_forts(void);
 

@@ -23,7 +23,7 @@
 #include "core/config.h"
 #include "core/image.h"
 #include "figure/formation.h"
-#include "fork/visit.h"
+#include "fork/foreign.h"
 #include "game/undo.h"
 #include "graphics/window.h"
 #include "map/aqueduct.h"
@@ -652,7 +652,7 @@ int building_construction_can_rotate(void)
 
 void building_construction_set_type(building_type type, int setup_rotation)
 {
-    if (type != BUILDING_NONE && fork_visit_active()) { // fork: 11.6z g, the opponent's city
+    if (type != BUILDING_NONE && fork_foreign_city()) { // fork: 11.6z g, p17, the opponent's city
         city_warning_show(WARNING_NOT_AVAILABLE, NEW_WARNING_SLOT);
         return;
     }

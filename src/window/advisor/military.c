@@ -7,6 +7,7 @@
 #include "core/calc.h"
 #include "figure/formation_legion.h"
 #include "fork/attack.h"
+#include "fork/foreign.h"
 #include "graphics/button.h"
 #include "graphics/generic_button.h"
 #include "graphics/image.h"
@@ -124,7 +125,8 @@ static int draw_background(void)
         food_text = TR_ADVISOR_LEGION_MONTHS_FOOD_STORED;
     }
 
-    if (num_legions <= 0) {
+    if (fork_foreign_city()) { // fork: 11.6z p17, the totals are the opponent's
+    } else if (num_legions <= 0) {
         image_draw(image_group(GROUP_BULLET), bullet_x, 359, COLOR_MASK_NONE, SCALE_NONE);
         lang_text_draw(51, enemy_text_id, text_x, 358, FONT_NORMAL_BLACK);
 
