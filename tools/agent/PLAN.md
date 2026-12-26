@@ -431,6 +431,16 @@ Two questions, in this order; places and roads stay with the hands; clear limits
       - *His city four years (Jan 48 BC), people:* alone 7,129; Haiku 7,286 and 7,193; Sonnet 7,314 and 6,983; Opus 7,190. No clear difference, few runs (`account/years.py`). So a yearly plan doesn't make the city better than the autopilot, whichever model.
       - *Real game, 16 months, Haiku:* 8 questions, $0.012; 9 of 17 orders carried out, farms and an academy refused for lack of room and asked for again. **Open:** he sees no map. *Proposal:* a picture of his city and a list of free plots in the yearly question; mark: at least 8 of 10 orders carried out.
       - *Open:* no Mac yet (saves not in c3-data, `flock` and `realpath -m`); nobody has played it; share of the plan's usage an hour not measured.
+      - **15 years without war** (Patrik: "First see how he can maintain a city or even grow it in a longer test"; Valentia from 5,451 people, 5 games with Haiku's yearly plan, autopilot alone gives the same game twice; `account/years15.py`, no quarterly moves, so no money spent on the player):
+
+        | | People, highest | People, year 15 | House level | Prosperity | Treasury (21,123 at the start) |
+        | --- | --- | --- | --- | --- | --- |
+        | alone | 7,642 | 6,898 | 6.3 | 35 | 583 |
+        | Haiku, 5 games | 7,884 to 8,184 | 6,828 to 8,095, mean 7,483 | 7.2 to 8.3 | 37 to 47 | 1,120 to 4,026 |
+
+        *Holds, doesn't keep growing:* no collapse (largest fall in 12 months 7.3%), growth for 6 to 9 years, one game of five still at its peak at the end, the others 4 to 17% below. *Why:* exports fall from about 9,000 Dn a year to 2,000 to 4,000, wages stay about 9,000, food is at 0 to 1 months all the time.
+        He answers late and with tax (7 to 12-16%). Of 520 orders 63% are services, 12% food or income; 356 (68%) were carried out. $0.04 a game.
+        *Seen in the question:* he gets last year's books only, nothing that shows a trend. *Cause of the falling exports not looked for.* *Proposal:* a table of the last years (people, exports, net, food) and free plots in the yearly question, then the same test; mark: year 15 not under the peak by more than 5% in 4 of 5 games, treasury over 5,000.
                *Patrik after the equal battles:* "These games were fun!": chasing the bowmen with horses, luring his horses into the infantry; keep him foolable. *His ideas:* the model remembers battles and learns; the whole game through his Claude sign-in (Pro: shares the limits with development; an API key for other players).
              - F4 (defenders in column) waits until then.
              - *Then Patrik chooses:* keep the line rule, soften it or take it back. A stand-off is cured first with a reason to move (raids, trade, food), not with a bonus.
