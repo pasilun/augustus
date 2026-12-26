@@ -425,6 +425,12 @@ Two questions, in this order; places and roads stay with the hands; clear limits
              - **After Patrik played it (26 December): "Haiku was fine".** What bothered him was seeing the enemy's orders: p15 (flags stand with his men) and p16 (no legion window for them). Then "during offense we should not have any city controls": p17, sidebar,
                menus, keys, advisors and building windows shut in battle 2 and in the opponent's city (FORK.md). Overlays stay ("visuals are fine"). *Open:* the empire map in his city still draws an empty trade panel; "identical log" checks of battle 2 hold only with a fixed clock,
                on the real clock the scripted orders can land a tick apart.
+    - **(q) The opponent on Patrik's Claude account** (26 December: "back to powering the opponents city building and decisions using my Claude account").
+      - *Built (e323bbd03, FORK.md "11.6z q1"):* `tools/play/opponent.sh [haiku|sonnet|opus]`, `again` goes on. Sign-in only, Haiku by default, a pause of 15 minutes when usage is out, a report afterwards.
+      - *Same 8 saved questions:* Haiku and Sonnet 5.6 all usable; list price yearly/quarterly Haiku $0.0036/$0.0010, Sonnet $0.061/$0.019, Opus (long3) $0.113/$0.036.
+      - *His city four years (Jan 48 BC), people:* alone 7,129; Haiku 7,286 and 7,193; Sonnet 7,314 and 6,983; Opus 7,190. No clear difference, few runs (`account/years.py`). So a yearly plan doesn't make the city better than the autopilot, whichever model.
+      - *Real game, 16 months, Haiku:* 8 questions, $0.012; 9 of 17 orders carried out, farms and an academy refused for lack of room and asked for again. **Open:** he sees no map. *Proposal:* a picture of his city and a list of free plots in the yearly question; mark: at least 8 of 10 orders carried out.
+      - *Open:* no Mac yet (saves not in c3-data, `flock` and `realpath -m`); nobody has played it; share of the plan's usage an hour not measured.
                *Patrik after the equal battles:* "These games were fun!": chasing the bowmen with horses, luring his horses into the infantry; keep him foolable. *His ideas:* the model remembers battles and learns; the whole game through his Claude sign-in (Pro: shares the limits with development; an API key for other players).
              - F4 (defenders in column) waits until then.
              - *Then Patrik chooses:* keep the line rule, soften it or take it back. A stand-off is cured first with a reason to move (raids, trade, food), not with a bonus.
