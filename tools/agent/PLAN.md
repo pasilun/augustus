@@ -417,6 +417,9 @@ Two questions, in this order; places and roads stay with the hands; clear limits
              - **Patrik against a model, built 26 December (d50d7e0dd, FORK.md "11.6z p10"):** `battle.sh 2 llm`. Opus 5.5 leads red: a picture and its own groups every 4 days (16 s), at most 8 looks, answers in 4 to 7 s, orders of a player for each group; the game never waits. Three trials against the scripted blue: won all
                (days 13 to 15, 17 to 22 men left against 4), one legion on each enemy group from the first look; 7 to 10 cents a battle at list price. Not known: how it meets a player who changes his plan. The reaction code (p9) is committed; played battles use reaction 1 only, his city still both; conquest, raids and Valentia with
                the setting off are not checked.
+             - **Patrik's first battle against the model (26 December, log 08-39-13): "he won easily", day 17, 19 men against 5.** The model put both legions in column at once (day 3), one at the legionaries, one at the archers, and kept to it; it read him rightly each time. He stood in line at his start with the archers behind the legion; his arrows killed
+               about one man before contact on day 9. *Mostly the match, not the mind:* two legions against one legion and archers, and arrows do next to nothing to a column (bench: "both attack" won 8 of 8 against archers behind infantry). *Proposed:* equal armies, battle 5 (legionaries, horsemen, archers each) with the model
+               leading the other side; and the model's pictures kept after a battle (they are deleted now).
              - F4 (defenders in column) waits until then.
              - *Then Patrik chooses:* keep the line rule, soften it or take it back. A stand-off is cured first with a reason to move (raids, trade, food), not with a bonus.
              - *Not covered:* walls, towers, houses, tired armies, wounded who heal, more than two groups a side.
