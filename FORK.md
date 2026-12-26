@@ -4212,5 +4212,7 @@ Figures: PLAN.md "p9 measured". The second reaction didn't help: the battles to 
 - **Not checked:** by eye on a real screen that nothing flashes and that view and selection are as before (from the code only), a hitch while a picture is written, macOS, ASan.
 - **Tried** offscreen at speed 60 against the scripted blue of `FORK_PLAYBATTLE_TRY`: 3 battles, all won by red in 13 to 15 days, 4 to 7 s and about 2.5 cents an answer. Each time it sent one legion at the archers and one at the legionaries. In one battle
   it took its own banners, which stand where a group was sent, for the enemy's; the question now says so, and that sentence hasn't been tried. `back` and broken answers were tried with `--answers`.
+- **p11, equal armies** (Patrik, 26 December): battles 1 and 2 to play are legionaries and archers against the same, in mirrored places (`battles.py` untouched). Archers a model sends to attack stop 11 tiles from that group and shoot. After
+  `2 llm` the pictures and answers stay beside the log in `<log>-mind/` (about 8 MB). Tried offscreen to a result: 1, 2, `2 old` and `2 llm` with `--fake`; no real model call.
 - **On a Mac:** `tools/play/setup_mac.sh` (checks what is needed and prints the install line, fetches the save from the private `c3-data`, builds), then `battle.sh` as on Linux. The game gets `CFFIXED_USER_HOME` as well, since macOS doesn't
   take the folder for settings from `HOME`. Written and tried on Linux with a pretended `uname`; **no Mac has run it**, and CI last built macOS on 3 December.

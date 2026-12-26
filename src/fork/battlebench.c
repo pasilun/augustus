@@ -1308,8 +1308,8 @@ static const struct {
         int v;
     } roster[2][MAX_ROSTER];
 } BATTLES[FORK_BATTLES_TO_PLAY] = {
-    { 0, { "-", "Qb" }, { { { FIGURE_FORT_LEGIONARY, 2 }, { FIGURE_FORT_LEGIONARY, -3 } }, { { FIGURE_FORT_LEGIONARY, 2 }, { FIGURE_FORT_ARCHER, -3 } } } },
-    { 1, { "QSW", "-" }, { { { FIGURE_FORT_LEGIONARY, 4 }, { FIGURE_FORT_LEGIONARY, -5 } }, { { FIGURE_FORT_LEGIONARY, 2 }, { FIGURE_FORT_ARCHER, -5 } } } },
+    { 0, { "-", "Qb" }, { { { FIGURE_FORT_LEGIONARY, 2 }, { FIGURE_FORT_ARCHER, -3 } }, { { FIGURE_FORT_LEGIONARY, 2 }, { FIGURE_FORT_ARCHER, -3 } } } },
+    { 1, { "QSW", "-" }, { { { FIGURE_FORT_LEGIONARY, 4 }, { FIGURE_FORT_ARCHER, -5 } }, { { FIGURE_FORT_LEGIONARY, 4 }, { FIGURE_FORT_ARCHER, -5 } } } },
     { 0, { "-", "QSW" }, { { { FIGURE_FORT_LEGIONARY, 3 }, { FIGURE_FORT_ARCHER, -4 } }, { { FIGURE_FORT_LEGIONARY, 4 }, { FIGURE_FORT_LEGIONARY, -5 } } } },
     { 0, { "-", "QS" }, { { { FIGURE_FORT_LEGIONARY, 0 }, { FIGURE_FORT_ARCHER, -6 }, { FIGURE_FORT_MOUNTED, 6 } },
         { { FIGURE_FORT_LEGIONARY, 2 }, { FIGURE_FORT_LEGIONARY, -3 } } } },
@@ -1423,6 +1423,7 @@ int fork_battlebench_mind_order(int side, int index, int what, int kind)
         w->target = 0;
         w->asked_x = w->asked_y = -99;
     }
+    w->stage = 0;
     minded[index].what = what;
     minded[index].kind = kind;
     return 1;
@@ -1440,6 +1441,24 @@ static unit *nearest_of_kind(int side, const unit *w, int kind)
     return best ? best : nearest(side, w, 1);
 }
 
+// into reach of the enemy, and there they stop and shoot
+static void shoot_at(int side, unit *w, const unit *e)
+{
+    int x, y, u, v;
+    if (e && apart(w, e) > (w->stage ? 12 : 11)) {
+        w->stage = 0;
+        w->target = e->id;
+        middle(e, &x, &y);
+        to_field(x, y, &u, &v);
+        go_on_field(w, u - towards(side) * 10, v);
+    } else if (e && !w->stage) {
+        w->stage = 1;
+        w->asked_x = w->asked_y = -99;
+        middle(w, &x, &y);
+        go(w, x, y);
+    }
+}
+
 static void lead_as_minded(int side)
 {
     for (int i = 0; i < field.count[side]; i++) {
@@ -1450,7 +1469,12 @@ static void lead_as_minded(int side)
         if (minded[i].what == FORK_BATTLE_ATTACK) {
             if (fighting(w) <= alive(w) / 2) {
                 unit *e = with_id(!side, w->target);
-                attack(w, e && stands(e) ? e : nearest_of_kind(side, w, minded[i].kind));
+                e = e && stands(e) ? e : nearest_of_kind(side, w, minded[i].kind);
+                if (throws(w)) {
+                    shoot_at(side, w, e);
+                } else {
+                    attack(w, e);
+                }
             }
         } else if (!w->orders) { // until its first order it stands in the line
             go_on_field(w, start_u(side) + towards(side) * LINE, w->v);

@@ -327,7 +327,7 @@ static void order_by_clicks(int group, int tile, const char *what)
     }
 }
 
-// FORK_PLAYBATTLE_TRY=2, battle 2: nothing is ordered for six days, then only the archers shoot, first at one legion, then at the other
+// FORK_PLAYBATTLE_TRY=2, battle 2: nothing is ordered for six days, then only the archers shoot, first at his archers, then at his legionaries
 static void try_archers_alone(void)
 {
     static int frame, ordered, at_start;
@@ -342,11 +342,11 @@ static void try_archers_alone(void)
         ordered = 1;
         say("blue stands still for six days without an order", abs(g.u * 100 + g.v - at_start) <= 101);
         printf("{\"archers_at\":[%d,%d]}\n", g.u, g.v);
-        order_by_clicks(1, fork_battlebench_tile(14, -5), "the archers go to the first legion");
+        order_by_clicks(1, fork_battlebench_tile(14, -5), "the archers go to his archers");
     } else if (ordered == 1 && fork_battlebench_group(0, 1, &his) && his.broken && now() - data.start > 1900) {
         ordered = 2; // long after the first has broken
         fork_battlebench_group(0, 0, &his);
-        order_by_clicks(1, fork_battlebench_tile(his.u + 9, his.v), "the archers go to the second legion");
+        order_by_clicks(1, fork_battlebench_tile(his.u + 9, his.v), "the archers go to his legionaries");
     } else if (data.over) {
         exit(0);
     }

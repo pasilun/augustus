@@ -19,8 +19,8 @@ list() {
     cat <<'T'
 Every group has 16 men. As red you have the game's own controls for legions: move, formations, back to the fort. As blue you have
 the same: "back to fort" sends a group off over the edge of the map, where it is out of the battle. Blue flags stand where they are sent.
-  1  Defend            you are red, defender: 2 legionaries. He comes with 1 legionaries, 1 archers: shoots first, then walks in
-  2  Attack            you are blue, attacker: 1 legionaries, 1 archers. He stands with 2 legionaries in a line (*)
+  1  Defend            you are red, defender: 1 legionaries, 1 archers. He comes with the same: shoots first, then walks in
+  2  Attack            you are blue, attacker: 1 legionaries, 1 archers. He stands with the same in a line (*)
   3  Break his line    you are red, but go to him: 1 legionaries, 1 archers. He stands with 2 legionaries in a line (*)
   4  Break his column  you are red, but go to him: 1 legionaries, 1 horsemen, 1 archers, one group more than he.
                        He stands with 2 legionaries in a column (*)
@@ -97,6 +97,7 @@ if [ -n "${KEEP:-}" ]; then # for tests
     mkdir -p "$KEEP" && find "$DIR" -maxdepth 2 -name "*.png" -exec cp {} "$KEEP/" \; ; cp "$DIR/game.log" "$KEEP/"
     [ -z "$MIND_DIR" ] || cp -r "$MIND_DIR" "$DIR/mind.log" "$KEEP/"
 fi
+[ -z "$MIND_DIR" ] || cp -r "$MIND_DIR" "${LOG%.jsonl}-mind" # its pictures and answers
 result="$(grep '"result"' "$LOG" 2>/dev/null | tail -1)"
 [ -n "$result" ] || result="The battle was not fought to its end."
 echo "$result"
