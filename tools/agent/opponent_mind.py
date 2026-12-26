@@ -5,12 +5,17 @@ In the visit folder the game writes `view` and this program `orders`; FORK.md ha
 read from the view, so nothing else the game might put there can reach a question."""
 import contextlib, json, os, random, re, shutil, subprocess, tempfile, threading, time
 
-SETTINGS = {"model": "claude-opus-5-6", "effort": "medium", "small_limit": 4.00, "yearly_limit": 4.50, "small_budget": 0.25,
+# small_model and yearly_model: None is the same as model. limit_minutes: how long nothing is asked once the account's usage is out or
+# nobody is signed in; 0: that is a wrong answer like any other (duel.py, which stops the game then)
+SETTINGS = {"model": "claude-haiku-5-5", "small_model": None, "yearly_model": None, "limit_minutes": 15, "effort": "medium", "small_limit": 4.00, "yearly_limit": 4.50, "small_budget": 0.25,
             "yearly_budget": 0.50, "small_seconds": 120, "yearly_seconds": 300,
             "events": ["army_seen", "battle_over", "spy_caught", "trade_ended", "trade_hurt", "spy_report", "treasury_fell"]}
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 SCREENS = ("status", "military", "finance", "labour", "trade", "ratings", "stores", "housing")     # his own, read after a month
 NOTE_WORDS = 150
+NOT_SERVED = re.compile(r"hit your .*limit|usage limit|out of usage|not logged in|run /login|invalid api key|oauth token|authentication|"
+                        r"credit balance|rate.?limit|program can't be started", re.I)      # as the claude program says it
+NOT_FOR_IT = ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")  # the last two would bill the API
 LOST_AFTER = 2              # months without the game's answer after which an order counts as lost
 ORDERS_ALLOWED = {"build", "drag", "clear_for", "replace_houses", "demolish", "aqueduct", "labour", "festival", "open_route",
                   "trade", "storage", "switch", "tax", "wages"}
@@ -302,6 +307,15 @@ def check_yearly(text):
     return {**out, "aim": clean(d.get("aim", ""), 300), "settings": settings, "orders": orders}
 
 
+def child_env():
+    """For the claude program: it has to use the account it is signed in to."""
+    return {k: v for k, v in os.environ.items() if k not in NOT_FOR_IT}
+
+
+def model_for(settings, kind):
+    return settings.get(kind + "_model") or settings["model"]
+
+
 class Claude:
     """One question through the claude command line, as in 11.6t. The question goes in on stdin, from an empty folder."""
     name = "claude"
@@ -311,15 +325,14 @@ class Claude:
 
     def ask(self, kind, system, text, moves):
         limit = self.s[kind + "_budget"]
-        cmd = ["claude", "-p", "--model", self.s["model"], "--effort", self.s["effort"], "--setting-sources", "", "--strict-mcp-config",
+        cmd = ["claude", "-p", "--model", model_for(self.s, kind), "--effort", self.s["effort"], "--setting-sources", "", "--strict-mcp-config",
                "--disable-slash-commands", "--tools", "", "--system-prompt", system, "--max-budget-usd", str(limit),
                "--output-format", "json"]
-        env = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT")}
         empty = tempfile.mkdtemp(prefix="governor-", dir="/tmp")
         try:
             if self.stopped:
                 return {"error": "stopped", "cost": 0}
-            self.process = subprocess.Popen(cmd, cwd=empty, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            self.process = subprocess.Popen(cmd, cwd=empty, env=child_env(), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                             stderr=subprocess.DEVNULL, text=True)
             try:
                 out = self.process.communicate(text, timeout=self.s[kind + "_seconds"])[0]
@@ -333,7 +346,8 @@ class Claude:
                 return {"error": "the claude program gave no result (%s)" % self.process.returncode, "cost": limit, "guessed": True}
             if d.get("is_error") or not isinstance(d.get("result"), str):
                 return {"error": clean(d.get("result") or d.get("subtype"), 200), "cost": cost}
-            return {"text": d["result"], "cost": cost, "usage": {k: v for k, v in d.get("usage", {}).items() if isinstance(v, int)}}
+            used = d.get("modelUsage") or {}        # what really answered
+            return {"text": d["result"], "cost": cost, "answered_by": max(used, key=lambda k: used[k].get("outputTokens", 0), default=None), "usage": {k: v for k, v in d.get("usage", {}).items() if isinstance(v, int)}}
         except OSError as e:
             return {"error": "the claude program can't be started: %s" % e.strerror, "cost": 0}
         finally:
@@ -388,7 +402,8 @@ class Fake:
 
 
 NEW_STATE = {"notes": "", "past": [], "quarter": None, "year": None, "event_month": None, "event_seen": 0, "news": [], "order": 0,
-             "waiting": None, "settings": {}, "plan": None, "plan_result": "", "treasury": None, "screens": {}, "played": 0, "queue": [], "spied": None}
+             "waiting": None, "settings": {}, "plan": None, "plan_result": "", "treasury": None, "screens": {}, "played": 0, "queue": [], "spied": None,
+             "book": []}      # book: every plan and move with its reason, for the report after the game; no question has it
 
 
 class Mind:
@@ -401,6 +416,7 @@ class Mind:
         self.model = model or {"claude": Claude, "fake": Fake}[who](self.s)
         self.folder, self.own, self.state, self.view, self.call = folder, None, None, None, None
         self.turn, self.lock = None, contextlib.nullcontext
+        self.closed_until = 0               # real time; a new start asks once more
 
     # --- files in the state dir
     def use(self, own):
@@ -465,8 +481,7 @@ class Mind:
         """(directive file or None, months at most) for the next play. The plan's orders are given in its first month only; if the
         save is further on than this memory, the program was killed after that month, and they are not given again."""
         if self.state["plan"] and months > self.state["played"]:
-            self.state["plan_result"] += "\n" + self.replies(self.state["plan"])
-            self.state["plan"] = None
+            self.plan_done()
         if not self.state["settings"] and not self.state["plan"]:
             return None, 3
         d = dict(self.state["settings"])
@@ -480,11 +495,19 @@ class Mind:
         st, before = self.state, self.state["treasury"]
         st["screens"], st["played"], st["treasury"] = screens, result["months"], result["treasury"]
         if st["plan"]:
-            st["plan_result"] += "\n" + self.replies(st["plan"])
-            st["plan"] = None
+            self.plan_done()
         elif before and result["treasury"] is not None and before >= 1000 and result["treasury"] < before * 2 / 3:
             self.happened({"kind": "treasury_fell", "before": before, "after": result["treasury"]})
         self.save()
+
+    def plan_done(self):
+        st = self.state
+        text = self.replies(st["plan"])
+        st["plan_result"] += "\n" + text
+        entry = next((b for b in reversed(st["book"]) if b["kind"] == "plan"), None)
+        if entry:
+            entry["result"] = text
+        st["plan"] = None
 
     def replies(self, plan):
         """What the game answered to the plan's orders, from the autopilot's own log."""
@@ -535,12 +558,17 @@ class Mind:
         self.state["waiting"] = None
         if self.state["past"]:
             self.state["past"][-1]["result"] = text.strip()
+        entry = next((b for b in reversed(self.state["book"]) if b["kind"] == "move"), None)
+        if entry:
+            entry["result"] = text.strip()
 
     # --- questions and answers
     def ask(self, kind, wrong=None):
         st, view = self.state, self.view
         if kind == "small" and st["waiting"]:
             return                          # one order at a time: the game's answer comes with the next view
+        if time.time() < self.closed_until:
+            return                          # it stays due; the autopilot goes on alone
         spent = self.spent()
         if spent >= self.s[kind + "_limit"]:
             self.note("no %s question: $%.2f spent in the last hour" % (kind, spent))
@@ -588,9 +616,13 @@ class Mind:
                 wrong = str(e)
         with open(os.path.join(self.own, "mind.jsonl"), "a") as f:
             f.write(json.dumps({"time": time.strftime("%F %T"), "date": call["date"], "month": call["month"], "kind": kind,
-                                "second": call["second"], "model": self.s["model"] if self.model.name == "claude" else self.model.name, "seconds": call["seconds"], **a, "wrong": wrong,
+                                "second": call["second"], "model": a.get("answered_by") or model_for(self.s, kind) if self.model.name == "claude" else self.model.name, "seconds": call["seconds"], **a, "wrong": wrong,
                                 "used": d, "question": call["text"]}) + "\n")
         self.look()                         # months may have passed meanwhile
+        if a.get("error") and self.s["limit_minutes"] and NOT_SERVED.search(a["error"]):
+            self.closed_until = time.time() + self.s["limit_minutes"] * 60
+            return self.note("the account doesn't answer (%s): the autopilot goes on alone, nothing is asked before %s" % (
+                a["error"], time.strftime("%H:%M", time.localtime(self.closed_until))))
         if wrong:
             if not call["second"]:
                 return self.ask(kind, wrong)
@@ -601,6 +633,7 @@ class Mind:
             st["settings"].update(d["settings"])
             st["plan"] = d["orders"] or None
             st["plan_result"] = "%s: %s" % (call["date"], d["aim"])
+            st["book"].append({"kind": "plan", "date": call["date"], "aim": d["aim"], "reason": d["reason"], "orders": len(d["orders"]), "result": ""})
         elif d["move"]:
             self.order(d, call)
         self.done(kind)
@@ -616,6 +649,7 @@ class Mind:
         what = {"attack": "attack with legions " + ", ".join(map(str, ids)), "raid": "raid with legions " + ", ".join(map(str, ids)), "squeeze": "squeeze on %s at %s" % (m.get("good"), m.get("city")),
                 "blockade": "blockade at %s" % m.get("city"), "spy": "a spy", "home": "call the men home"}[m["kind"]]
         st["past"] = (st["past"] + [{"date": call["date"], "what": what, "result": "Under way." if now else "It was too late for it."}])[-30:]
+        st["book"].append({"kind": "move", "date": call["date"], "what": what, "reason": d["reason"], "result": st["past"][-1]["result"]})
         if now:
             st["order"] += 1
             st["waiting"] = {"order": st["order"], "month": self.view["month"]}

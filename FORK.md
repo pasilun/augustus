@@ -4243,3 +4243,17 @@ Figures: PLAN.md "p9 measured". The second reaction didn't help: the battles to 
   Festival, gifts, donations, wages, labour priority, prices and resource settings are reached only through the windows that are shut.
   Tried with real mouse and keys (`foreigncheck.c`): `FORK_PLAYBATTLE_TRY=5` in battle 2 and, the other way round, in battle 1, and `FORK_ATTACKCHECK_CONQUEST=controls` in his city. Battle 2, `NUMBER=4`, `TRY=1`, speed 60, to its result: logs byte-identical
   before and after, but only with a fixed clock (a preloaded `SDL_GetTicks`, 50 ms a drawn frame). On the real clock that test's orders can land a tick apart, so its logs differ from run to run. **Not checked:** the collapsed sidebar, touch, rubble, a bridge and a depot's cart by a click, letters that pop up in his city, other window sizes, a real screen, ASan.
+
+### 11.6z q1 The opponent thinks on the player's Claude account (26 December)
+
+- **To play:** `tools/play/opponent.sh [haiku|sonnet|opus]`, later `opponent.sh again [model]`; Haiku without a word. It calls `tools/agent/opponent.sh` with the two saves of `duel/long3`: "Mediolanum 11-12-26 11-23" for the player, "Valentia 20-12-26 13-34" for the opponent, both in `C3_DATA`
+  (`PLAYER_SAVE`, `OPPONENT_SAVE` name others). Games lie in `~/.local/share/c3-gov/opponent-played/<date>/`, the model in `<date>.settings.json`.
+- **Afterwards** `opponent_report.py` prints, and keeps in `report.txt`: each year's aim, reason and orders carried out, each move against the player with its reason, questions, seconds, list price, failures. It reads the new `book` in `mind.json`, which is in no question and nowhere in the game.
+  "Carried out" is counted from the game's own reply lines, by their wording (`carried_out`). A game loaded from an earlier save has only that course's book.
+- **Models:** `SETTINGS["model"]` is `claude-haiku-5-5`; `small_model` and `yearly_model` raise one question alone. `mind.jsonl` names the model that answered, from the claude program's own figures. `duel.py` keeps Opus as its default.
+- **The sign-in:** `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` are taken out of the claude program's environment, here and in `battle_mind.py`.
+- **Usage out, or not signed in** (`NOT_SERVED`, by the program's words): no second try, nothing is asked for `limit_minutes` (15) real minutes, the question stays due, `mind.log` and the report say so. `duel.py` sets 0 and stops the game as before.
+- **Tried, the real game offscreen, 16 months, 7 s a month, Haiku:** 8 questions, all usable, 61 s, $0.012 at list price; 3 spies and a squeeze, all carried out; yearly orders 4 of 8 and 5 of 9 carried out. What failed was mostly farms and an academy he wanted where there was no room, asked for again a year later.
+  While he thought about January (14 s) the player's month went on, and his city caught up the month after. With the fake model and a limit after three answers: 12 months, one failed call at a time, his city level with the clock. `again` with the fake model.
+- `FORK_ATTACKCHECK_PICTURES=1` with `FORK_ATTACKCHECK_MIND` takes the player's city and the empire map halfway.
+- **Not tried:** a real limit in this game (the words are those of `duel/long1` and of the program without a sign-in), Sonnet or Opus through the script, play by hand, a Mac. The script refuses there: `tools/agent/opponent.sh` and `opponent.py` look for `build/augustus`, not the bundle, and use `flock` and `realpath -m`.

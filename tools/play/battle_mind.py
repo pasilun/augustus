@@ -67,7 +67,8 @@ def claude(look, folder, history):
     command = ["claude", "-p", "--model", model, "--effort", "low", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
                "--tools", "", "--system-prompt", SYSTEM, "--max-budget-usd", DOLLARS, "--input-format", "stream-json", "--output-format", "stream-json",
                "--verbose"]
-    env = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT")}
+    env = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT",
+           "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}  # the sign-in, never a key that would bill the API
     began, result, error = time.time(), {}, None
     with tempfile.TemporaryDirectory(prefix="mind-") as empty:
         child = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env=env, cwd=empty)

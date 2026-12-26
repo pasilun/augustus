@@ -2737,6 +2737,13 @@ static void check_mind(const char *settings)
         mind_look();
         printf("{\"month\":%d,\"clock\":%d,\"his_month\":%d,\"people\":%d,\"treasury\":%d,\"men\":%d,\"away\":%d,\"own_men\":%d}\n", month,
             fork_opponent_city.months, him.month, him.people, him.treasury, him.men, him.legions_away, own_men());
+        if (getenv("FORK_ATTACKCHECK_PICTURES") && month == months / 2) { // the player's city, and his on the empire map
+            window_city_show();
+            screenshot();
+            select_city(fork_opponent_city_id());
+            screenshot();
+            window_city_show();
+        }
         if (back && !went_back && month == back) {
             usleep(1500000); // he is up to date, and nothing more is on its way
             mind_look();

@@ -59,6 +59,9 @@ class PlayerGame(opponent.Game):
                     FORK_AI_PROVIDER="mock")
 
 
+MODEL = "claude-opus-5-6"           # for test games; a player's own game has opponent_mind.SETTINGS
+
+
 class Paused(Exception):
     """The model of one side doesn't answer any more."""
 
@@ -377,8 +380,8 @@ class Duel:
         self.again() if a.again else self.begin()
         models = self.st.setdefault("models", {})           # --again keeps them
         for side, model in (("player", a.mind_player), ("opponent", a.mind_opponent)):
-            models[side] = model or models.get(side) or om.SETTINGS["model"]
-        settings = {"small_limit": 1e9, "yearly_limit": 1e9, "total_limit": a.max_usd,
+            models[side] = model or models.get(side) or MODEL
+        settings = {"limit_minutes": 0, "small_limit": 1e9, "yearly_limit": 1e9, "total_limit": a.max_usd,
                     "total_files": [os.path.join(self.program, "costs.jsonl"), os.path.join(self.player, "costs.jsonl")]}
         if a.mind == "fake":
             settings.update(fake_cost=a.fake_cost, fake_quiet=a.fake_quiet, fake_never=list(om.ARMY) if a.fake_peace else [],

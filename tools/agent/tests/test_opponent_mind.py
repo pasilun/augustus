@@ -1,7 +1,7 @@
-import json, os, sys, tempfile, time, unittest
+import json, os, sys, tempfile, time, unittest, unittest.mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.dirname(HERE), HERE]
-import opponent_mind as om
+import opponent_mind as om, opponent_report
 import standin_game as game
 
 SCREENS = {"status": "Date: Dec 53 BC (month 1 of your governorship). Treasury 21123 Dn.\nPeople 5451",
@@ -123,6 +123,53 @@ class Test(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.t.name, "orders")))
         with open(os.path.join(self.own, "mind.log")) as f:
             self.assertEqual(len(f.readlines()), 2)
+
+    def test_account_is_out(self):
+        for text in ("You've hit your 5-hour limit \u00b7 resets 10:50am", "Not logged in \u00b7 Please run /login", "usage limit reached (fake)"):
+            self.own = os.path.join(self.t.name, "state", "%d.svx" % len(text))
+            t = Told({"error": text, "cost": 0}); m = self.mind(t)
+            self.run_month(m, 0)
+            for i in range(1, 6):           # one call, no second try, the months go on
+                self.run_month(m, i)
+            self.assertEqual([k for k, _ in t.asked], ["yearly"]); self.assertEqual(m.state["played"], 5)
+            with open(os.path.join(self.own, "mind.log")) as f:
+                self.assertIn("goes on alone", f.read())
+            m.closed_until = 0              # the wait is over: what was due is asked, each once
+            self.run_month(m, 6)
+            self.assertEqual([k for k, _ in t.asked], ["yearly", "yearly", "small"])
+        t = Told({"error": "usage limit", "cost": 0}); self.own += "2"; m = self.mind(t, limit_minutes=0)       # duel.py
+        self.run_month(m, 0); self.run_month(m, 1)
+        self.assertEqual(len(t.asked), 3)
+
+    def test_models_and_sign_in(self):
+        bin = os.path.join(self.t.name, "bin"); os.makedirs(bin)
+        with open(os.path.join(bin, "claude"), "w") as f:
+            f.write("""#!%s
+import json, os, sys
+m = sys.argv[sys.argv.index("--model") + 1]
+keys = [k for k in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN") if k in os.environ]
+print(json.dumps({"total_cost_usd": 0, "result": json.dumps(keys), "modelUsage": {"helper": {"outputTokens": 1}, m + "-real": {"outputTokens": 9}}}))
+""" % sys.executable)
+        os.chmod(f.name, 0o755)
+        with unittest.mock.patch.dict(os.environ, {"PATH": bin, "ANTHROPIC_API_KEY": "x", "ANTHROPIC_AUTH_TOKEN": "x"}):
+            ask = lambda kind, **s: om.Claude({**om.SETTINGS, **s}).ask(kind, "", "", [])
+            self.assertEqual((ask("small")["text"], ask("small")["answered_by"]), ("[]", "claude-haiku-5-5-real"))
+            self.assertEqual(ask("yearly", yearly_model="b")["answered_by"], "b-real")
+            self.assertEqual(ask("small", yearly_model="b", model="a")["answered_by"], "a-real")
+
+    def test_report(self):
+        t = Told({"reason": "Hunger.", "notes": "n", "aim": "Food.", "orders": [{"do": "tax", "value": 9}, {"do": "build"}]},
+                 '{"move": 4, "reason": "I know nothing of him.", "notes": "n"}')
+        m = self.mind(t)
+        self.run_month(m, 0); self.run_month(m, 1)
+        os.makedirs(os.path.join(self.own, "run"))
+        with open(os.path.join(self.own, "run", "actions.jsonl"), "w") as f:
+            f.write(json.dumps({"orders": [{"do": "tax", "value": 9}, {"do": "build"}], "reply": "- tax set to 9%.\n- no plot for Wheat within 9 tiles of (1,1).\n"
+                                "  why: mostly water\n- wheat_farm: 0 of 1 placed near (1,1)."}) + "\n")
+        self.run_month(m, 2, answer={"order": 1, "ok": True, "text": "300 Dn paid."})
+        text = opponent_report.report(os.path.join(self.t.name, "state"))
+        for part in ("Food.", "Hunger.", "1 of 2 orders", "I know nothing of him.", "300 Dn paid.", "2 questions"):
+            self.assertIn(part, text)
 
     def test_limits(self):
         t = Told(); m = self.mind(t)
