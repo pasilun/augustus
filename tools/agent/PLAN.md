@@ -396,6 +396,9 @@ Two questions, in this order; places and roads stay with the hands; clear limits
                4. *Lure and ambush:* javelins draw a group out (7 to 8 tiles, measured), a legion standing in line waits there (attacker; the answer to the charge).
                5. *Guarded archers:* legion in line in front, archers behind (attacker; Patrik's own; the scripts of the opponent when he attacks).
                What we look for: tactics that beat each other in a ring (4 and 5 beat the charge, 3 beats 5?, the charge beats 3?), since choosing and guessing need that. The question marks are guesses.
+             - **Narrowed (Patrik, 26 December: "Sure about the 5? Let's narrow it to bows infantry and horses").** The five above wait. Only archers, infantry and horsemen, one group of 16 each, 16 starts on two maps, sides swapped, 24 s: horsemen beat infantry who walk in 63 of 64, and archers 64 of 64;
+               infantry who walk in beat archers 62 of 64; archers who may shoot beat infantry who only stand 26 of 32, 6 undecided, none lost. Infantry who stand hold horsemen off best, still not enough: in column 18 won, 44 lost, 2 undecided; in a double line 22 to 42.
+               *So:* nothing beats horsemen one against one, no ring yet. *Next question, one test:* do infantry who stand and archers behind them stop horsemen (two groups against two: horsemen + horsemen, and horsemen + infantry)? Needs a small addition to the bench.
              - F4 (defenders in column) waits until then.
              - *Then Patrik chooses:* keep the line rule, soften it or take it back. A stand-off is cured first with a reason to move (raids, trade, food), not with a bonus.
              - *Not covered:* walls, towers, houses, tired armies, wounded who heal, more than two groups a side.
