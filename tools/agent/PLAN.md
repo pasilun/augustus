@@ -383,6 +383,11 @@ Two questions, in this order; places and roads stay with the hands; clear limits
                before believing "no gain", and how often a group near breaking gets away (men in a fight ignore orders). One round of repair, no tuning until he wins.
                *Left, 2 the checks:* `formation` and `break` as before with the passive defender; Valentia two years byte-identical with the setting off; conquest 96 against 48 on both routes, five starts each, limit seven months (can his city still be taken?); one raid in each
                city; battle 2 to its end offscreen. Then FORK.md "11.6z p9", one commit, push, and Patrik plays `battle.sh 2` against `battle.sh 2 old`.
+             - **p9 measured, 26 December (`battles.py react`, 8 starts, one minute; the work is back in the session before, "Continue here"; Patrik: "15-20 is too long", so tasks of at most 5 minutes).** Defenders won/lost/undecided, passive against reaction 1:
+               legionaries: archers then a legion 0/8/0 to 8/0/0; archers alone 0/8/0 to 8/0/0; as Patrik did 0/8/0 to 5/0/3. Infantry: 0/8/0 to 6/2/0; 0/8/0 to 8/0/0; as Patrik did 0/8/0 both. No throwers (heavies in front, horsemen behind): the same. Every charge
+               reached the throwers. Bait: javelins draw a group 7 to 8 tiles out, no battle lost by it; horsemen draw nobody.
+               *Reaction 2 doesn't help:* with both against 1 alone: 5/0/3 to 3/2/3 and 6/2/0 to 5/3/0 (legionaries), 8/0/0 to 4/0/4 and 6/2/0 to 7/0/1 (infantry). Proposed: keep 1, cut 2.
+               *Not checked:* his city's conquest, raids, battle 2 to its end, Valentia with the setting off. Code still not committed.
              - F4 (defenders in column) waits until then.
              - *Then Patrik chooses:* keep the line rule, soften it or take it back. A stand-off is cured first with a reason to move (raids, trade, food), not with a bonus.
              - *Not covered:* walls, towers, houses, tired armies, wounded who heal, more than two groups a side.
