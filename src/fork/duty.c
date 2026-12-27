@@ -48,6 +48,13 @@ int duty_on(void)
     return v && strcmp(v, "1") == 0;
 }
 
+/** The screens answer; with "look" they do and the builds stay as they were. */
+static int look_on(void)
+{
+    const char *v = getenv("FORK_DUTY");
+    return duty_on() || (v && strcmp(v, "look") == 0);
+}
+
 duty_kind_of duty_kind(int type)
 {
     switch (type) {
@@ -167,9 +174,9 @@ static building *nearest_house(int x, int y)
     return best;
 }
 
-int duty_aim(int x, int y)
+static int aim(int x, int y)
 {
-    building *h = duty_on() ? nearest_house(x, y) : 0;
+    building *h = nearest_house(x, y);
     if (!h) {
         return 0;
     }
@@ -182,6 +189,11 @@ int duty_aim(int x, int y)
     }
     walk(from_house, tail);
     return 1;
+}
+
+int duty_aim(int x, int y)
+{
+    return duty_on() && aim(x, y);
 }
 
 int duty_steps_to(int x, int y)
@@ -365,12 +377,12 @@ void duty_why(const char *name, int x, int y, char *buf, size_t size)
 {
     int type = controls_type_named(name);
     append(buf, size, "WHY %s (%d,%d): ", name, x, y);
-    if (!duty_on() || duty_kind(type) != DUTY_SERVICE) {
-        append(buf, size, "BUILD - %s.\n", !duty_on() ? "the check is switched off" : !type ? "no building has that name" :
+    if (!look_on() || duty_kind(type) != DUTY_SERVICE) {
+        append(buf, size, "BUILD - %s.\n", !look_on() ? "the check is switched off" : !type ? "no building has that name" :
             "its walkers do not serve houses, so its reach is not judged");
         return;
     }
-    if (!duty_aim(x, y)) {
+    if (!aim(x, y)) {
         append(buf, size, "BUILD - the city has no house.\n");
         return;
     }
@@ -447,11 +459,11 @@ void duty_idle(char *buf, size_t size)
     static char lines[32768];
     lines[0] = 0;
     int n = 0, workers = 0, city_net = 0;
-    if (duty_on()) {
+    if (look_on()) {
         number_networks();
         city_net = main_net();
     }
-    for (int i = 1; duty_on() && i < building_count(); i++) {
+    for (int i = 1; look_on() && i < building_count(); i++) {
         building *b = building_get(i);
         if (!working_type(b) || b != building_main(b) || duty_kind(b->type) == DUTY_NONE) {
             continue;

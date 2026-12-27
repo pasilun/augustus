@@ -1,5 +1,6 @@
 #include "fork/screencheck.h"
 
+#include "building/building.h"
 #include "city/message.h"
 #include "core/dir.h"
 #include "core/log.h"
@@ -10,6 +11,7 @@
 #include "game/file.h"
 #include "graphics/screenshot.h"
 #include "graphics/window.h"
+#include "map/sprite.h"
 #include "scenario/request.h"
 #include "window/city.h"
 
@@ -89,6 +91,30 @@ static int start_request(void)
     return scenario_request_force_start(id) ? id : -1;
 }
 
+/**
+ * A fountain's water is a frame of its animation, and only tiles on the screen advance. One built while nothing was drawn
+ * is still at frame 0, no water. Dry ones stay dry: building_animation_offset checks workers and water first.
+ */
+static void start_fountains(void)
+{
+    int fountains = 0, no_water = 0, no_workers = 0, unstarted = 0;
+    for (int i = 1; i < building_count(); i++) {
+        building *b = building_get(i);
+        if (b->state != BUILDING_STATE_IN_USE || b->type != BUILDING_FOUNTAIN) {
+            continue;
+        }
+        fountains++;
+        no_water += !b->has_water_access;
+        no_workers += b->has_water_access && b->num_workers <= 0;
+        if (!map_sprite_animation_at(b->grid_offset)) {
+            unstarted += b->has_water_access && b->num_workers > 0;
+            map_sprite_animation_set(b->grid_offset, 1);
+        }
+    }
+    printf("[fork screencheck] fountains: %d, no water access %d, water but no workers %d, working but never drawn %d\n",
+        fountains, no_water, no_workers, unstarted);
+}
+
 void fork_screencheck_on_frame(void)
 {
     if (!data.checked_env) {
@@ -124,6 +150,8 @@ void fork_screencheck_on_frame(void)
             break;
         case STEP_CITY:
             if (data.cityshot && ready()) {
+                window_city_show(); // a pop-up may have opened with the save; the picture needs the city window
+                start_fountains();
                 graphics_save_screenshot(SCREENSHOT_FULL_CITY);
                 printf("[fork screencheck] cityshot done\n");
                 fflush(stdout);

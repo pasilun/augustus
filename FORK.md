@@ -4267,6 +4267,7 @@ Figures: PLAN.md "p9 measured". The second reaction didn't help: the battles to 
 - `look why NAME x y`: one line, BUILD, WORKERS, STOCK, GROW or OK. `look idle`: every service, producer and workshop that can't do its job, and why. Both read the city and leave the game's own road networks alone.
 - **Off by default, on with `FORK_DUTY=1`** (`autopilot.py --duty` sets it and asks `why` and `idle`). Not kept for the autopilot (11.6z q3c): nine starts, four cities, average quality 42.3 without
   and 42.1 with it. Off, `why` always says BUILD, `idle` is empty, `"reach"` and the build notes are as before the change.
+- **`FORK_DUTY=look`:** `look why` and `look idle` answer as with 1; builds, `check`, `"reach"` and the notes are as with it off.
 - Switched off, Valentia, 1 year: `history`, `decisions` and `actions.jsonl` byte-identical to the code before.
 - Seen in `opus-trade/end.svx`: 45 idle buildings with 340 workers, 21 of them markets.
 - **Not judged:** roadblocks, and the way a walker really takes: 20 steps is what it can reach, not what it does. A clay pit that feeds a workshop directly reads as idle if its roads have no warehouse. `clear_for` and `replace_houses` don't ask for reach.
