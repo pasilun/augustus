@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """ap/loop.py helpers and the entry point. python3 tools/agent/tests/test_loop.py"""
-import json, os, re, sys, tempfile, unittest
+import io, json, os, re, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import autopilot
 from ap import loop, directive
@@ -115,5 +115,76 @@ class TLoop(unittest.TestCase):
             finally:
                 loop.load_directive = real
             self.assertEqual(len(calls), 2)       # at the start, and once at month 12
+class TDuty(unittest.TestCase):
+    """The governor asks the game before it builds, and looks after what it built. The game's side is canned text."""
+    def game(self, answer):
+        self.asked, self.acts, saved = [], [], (loop.c3, loop.scan_map)
+        def c3(env, *a):
+            if a[0] == "act":
+                o = json.loads(a[1])["orders"][0]
+                self.acts.append(o)
+                return "1. built market (1 of 1 placed)\n" if o["do"] == "check" else "- built market\n" if o["do"] == "build" else "- clear_land: 1 of 1 placed\n"
+            self.asked.append(a)
+            return answer(*a)
+        loop.c3 = c3
+        loop.scan_map = lambda env, *a: {(x, y): "." if x < 50 else "M" for x in range(60) for y in range(60)}
+        self.addCleanup(lambda: (setattr(loop, "c3", saved[0]), setattr(loop, "scan_map", saved[1])))
+    def want(self, code, zones, tried):
+        self.game(lambda *a: "WHY market (5,6): %s - a reason\n" % code)
+        out, pending = io.StringIO(), []
+        o = {"key": "k", "kind": "service", "opts": ["market", "well"], "people": 9, "xys": [(5, 6)]}
+        got = loop.run_want({}, out, pending, 8, 24, tried, {}, o, 0, zones)
+        return got, [json.loads(l) for l in out.getvalue().splitlines()]
+    def test_only_build_builds(self):
+        for code in ("WORKERS", "STOCK", "GROW", "OK"):
+            zones, tried = {}, set()
+            got, rows = self.want(code, zones, tried)
+            self.assertEqual((got, self.acts, tried), ((0, 0), [], set()), code)          # may be asked again next quarter
+            self.assertEqual([(r["outcome"], r["reason"]) for r in rows], [("not built", "WHY market (5,6): %s - a reason" % code)])
+            self.assertEqual(zones, {"grow_q": 8} if code == "GROW" else {})
+        tried = set()
+        self.assertEqual(self.want("BUILD", {}, tried)[0], (1, 0))
+        self.assertEqual((self.asked, len(tried)), ([("look", "why", "market", "5", "6")], 1))
+        self.assertEqual(self.want("OK", None, set())[0], (1, 0)); self.assertEqual(self.asked, [])        # --no-duty: not asked
+    def test_idle_twice_is_cleared_unless_the_start_had_it(self):
+        text = ["Idle: 1 buildings, 5 workers.\n- market at (1,1): no houses in reach\n"]
+        self.game(lambda *a: text[0] if a[1] == "idle" else "")
+        out, state = io.StringIO(), {}
+        loop.idle_round({}, out, 0, state)
+        text[0] += ("- market at (2,2): no houses in reach\n- doctor at (3,3): no road to the city\n- market at (4,4): no stock\n"
+                    "- market at (55,5): no houses in reach\n")          # (55,5): a building stood there at the start
+        loop.idle_round({}, out, 2, state); self.assertEqual(self.acts, [])
+        loop.idle_round({}, out, 4, state)
+        self.assertEqual([(o["what"], o["x1"], o["y1"]) for o in self.acts], [("clear_land", 2, 2), ("clear_land", 3, 3)])
+        rows = [json.loads(l) for l in out.getvalue().splitlines()]
+        self.assertEqual([r["outcome"] for r in rows if r["q"] == 4], ["idle", "cleared", "cleared", "idle", "idle"])
+        text[0] = "Idle: 12 buildings, 60 workers.\n" + "".join("- market at (%d,9): no houses in reach\n" % x for x in range(12))
+        loop.idle_round({}, out, 6, state); self.acts.clear(); loop.idle_round({}, out, 8, state)
+        self.assertEqual(len(self.acts), 10)
+    def test_useless_is_remembered_while_its_ruin_lies_there(self):
+        idle, ruin = ["- market at (2,2): no houses in reach\n"], ["- market at (2,2), 2x2: 40 Dn, 5 workers\n"]
+        self.game(lambda *a: idle[0] if a[1] == "idle" else ruin[0])
+        state = {}
+        loop.idle_round({}, io.StringIO(), 0, state); idle[0] = "Idle: 0 buildings, 0 workers.\n"
+        loop.idle_round({}, io.StringIO(), 2, state); self.assertEqual(state["useless"], {("market", 2, 2)})
+        ruin[0] = ""; loop.idle_round({}, io.StringIO(), 4, state); self.assertEqual(state["useless"], set())
+    def test_no_duty_asks_nothing_and_tells_the_game(self):
+        real, seen = autopilot.build_parser, {}
+        for flags in ([], ["--no-duty"]):
+            looks, envs = [], []
+            def game(city, d):
+                g = fake_game(city, d)
+                return lambda env, *a: looks.append(a[1] if a[0] == "look" else "") or envs.append(env.get("FORK_DUTY")) or g(env, *a)
+            class Parser:
+                def parse_args(self, argv): return real().parse_args(argv + flags)
+            autopilot.build_parser = Parser
+            try:
+                with tempfile.TemporaryDirectory() as d:
+                    f = os.path.join(d, "dir.json"); json.dump({}, open(f, "w")); play("Valentia", d, f, game=game)
+            finally:
+                autopilot.build_parser = real
+            seen[bool(flags)] = ({"why", "idle"} & set(looks), set(envs))
+        self.assertEqual(seen[False][0], {"why", "idle"})
+        self.assertEqual(seen[True], (set(), {"0"}))
 if __name__ == "__main__":
     unittest.main()

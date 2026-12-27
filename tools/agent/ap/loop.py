@@ -103,9 +103,40 @@ def try_build(env, fixes, pending, q, kind, key, b, x, y, people, cult):
         return True
     fixes.write(json.dumps({"q": q, "kind": kind, "key": key, "b": b, "xy": [x, y], "outcome": "refused", "reason": r.strip()[:160]}) + "\n"); fixes.flush()
     return False
-def run_want(env, fixes, pending, q, m, tried, banned, o, cult0):
+def why_not(env, fixes, q, kind, key, b, x, y, zones):
+    """Asks the game whether a new `b` would help the house at (x, y): None = build it, else the logged reason not to. A game that
+    gives no WHY line builds as before. GROW: food is what is missing, so the farms hand is told."""
+    text = c3(env, "look", "why", b, str(x), str(y)).strip()
+    code = re.search(r"^WHY .*?\(\d+,\d+\): ([A-Z]+)\b", text, re.M)
+    if not code or code[1] == "BUILD":
+        return None
+    if code[1] == "GROW":
+        zones["grow_q"] = q
+    fixes.write(json.dumps({"q": q, "kind": kind, "key": key, "b": b, "xy": [x, y], "outcome": "not built", "reason": text[:160]}) + "\n"); fixes.flush()
+    return text
+def idle_round(env, fixes, q, state):
+    """Twice a year: what stands idle. What no house or road reaches in two readings in a row is cleared, 10 at most, but nothing
+    that stood on the map at the start (state["start"], the first map; a tile it doesn't show counts as the start's)."""
+    rows = hands.idle(c3(env, "look", "idle"))
+    useless = {r[:3] for r in rows if r[3] in hands.USELESS}
+    if "seen" not in state:
+        state["seen"], state["kept"] = set(), {r[:3] for r in rows}
+        state["start"] = scan_map(env, 0, 162, 40)
+    ours = lambda r: r[:3] not in state["kept"] and state["start"].get(r[1:3], "#") in hands.OPEN_LAND
+    gone = [r for r in rows if r[:3] in useless & state["seen"] and ours(r)][:10]
+    for r in rows:
+        reply = act(env, [{"do": "drag", "what": "clear_land", "x1": r[1], "y1": r[2], "x2": r[1], "y2": r[2]}]).strip()[:160] if r in gone else None
+        out = "idle" if reply is None else "cleared" if replies.verdict(reply) == replies.OK else "not cleared"
+        fixes.write(json.dumps({"q": q, "kind": "idle", "key": r[0], "xy": [r[1], r[2]], "outcome": out, "reason": r[3], "reply": reply}) + "\n")
+    fixes.flush()
+    # one that fell since is in no new reading: remembered as long as its ruin lies there
+    fallen = set(hands.fallen(c3(env, "look", "ruins")))
+    state["seen"] = useless
+    state["useless"] = useless | state.get("useless", set()) & fallen
+def run_want(env, fixes, pending, q, m, tried, banned, o, cult0, zones=None):
     """Carry out one build want: each anchor not tried or banned in turn, each option dry-run with `check` and built (a service
-    stops at its first success, the entertainment bundle builds every option it can). Returns (built, refused)."""
+    stops at its first success, the entertainment bundle builds every option it can). With `zones` (duty on) the game is asked first
+    whether a new one would help; an anchor where it would not may be asked about again next quarter. Returns (built, refused)."""
     key, kind, opts, people = o["key"], o["kind"], o["opts"], o["people"]
     bkey = key if kind != "entertainment" else "entertainment"
     built = refused = 0
@@ -116,13 +147,18 @@ def run_want(env, fixes, pending, q, m, tried, banned, o, cult0):
         tried.add(k)
         ok = False
         for b in opts:
-            if try_build(env, fixes, pending, q, kind, bkey, b, x, y, people, cult0):
+            if zones is not None and why_not(env, fixes, q, kind, bkey, b, x, y, zones):
+                tried.discard(k)
+                if kind != "entertainment":
+                    break               # the other options are for a plot refused, not for a service that isn't missing
+            elif try_build(env, fixes, pending, q, kind, bkey, b, x, y, people, cult0):
                 built += 1; ok = True
                 if kind != "entertainment":
                     break
             else:
                 refused += 1
         if ok:
+            tried.add(k)
             break
     return built, refused
 def judge(pending, fixes, q, gs, cult, stats, banned):
@@ -165,7 +201,9 @@ def run(a):
         json.dump(P, f, indent=1)
     feasts = policy.festival_months(P["festivals_a_year"])
     env = dict(os.environ, FORK_AGENT_DIR=os.path.abspath(a.dir))
-    subprocess.run([os.path.join(HERE, "start.sh"), a.save, a.dir], capture_output=True)      # returns when the game is ready
+    if a.no_duty:
+        env["FORK_DUTY"] = "0"
+    subprocess.run([os.path.join(HERE, "start.sh"), a.save, a.dir], capture_output=True, env=dict(os.environ, FORK_DUTY="0") if a.no_duty else None)      # returns when the game is ready
     rat = c3(env, "look", "ratings")
     tg = {k: int(v) for k, v in re.findall(r"- (Culture|Prosperity|Peace|Favour) \d+/(\d+)", rat)}
     pm = re.search(r"Population (\d+)/(\d+)", rat)
@@ -180,6 +218,7 @@ def run(a):
     tax_prev, homes_tried = {}, set()
     district = {"plan": None, "stage": 0, "taken": set(), "closed": a.no_districts}
     zones = {}          # when farms and an industry block were last built
+    idle = {}           # what stands idle, and what stood at the start
     pending, stats, banned = [], {}, {}
     pend_new, last_gift, crime_q, sick_q, bk, last_row = [], -99, 0, 0, None, None
     seen_msgs, last_people = set(), None
@@ -207,7 +246,7 @@ def run(a):
                 if "sent" in r.lower() or ("gift" in r.lower() and "refus" not in r.lower() and "savings" not in r.lower()):
                     last_gift = m; break
         elif o.get("do") == "want":           # a build want: dry-run, build, remembered for judge()
-            b_, r_ = run_want(env, fixes, pending, m // 3, m, tried, banned, o, cult0[0])
+            b_, r_ = run_want(env, fixes, pending, m // 3, m, tried, banned, o, cult0[0], None if a.no_duty else zones)
             built += b_; refused += r_
             r = "built %d, refused %d" % (b_, r_)
         elif o.get("do") == "first_of":       # the first order the game accepts
@@ -282,6 +321,8 @@ def run(a):
         inc_log.flush()
         pend_new = pend_new + new
         crime_q += sum(1 for x in new if x["kind"] == "crime"); sick_q += sum(1 for x in new if x["name"] == "sickness")
+        if m % 6 == 0 and not (a.no_duty or a.no_build):
+            idle_round(env, fixes, m // 3, idle)
         # --- monthly hands: favour, labour priority, gods, curses, and the scripted invasions (quarterly, or at once on an enemy message)
         hs = hist_last(a.dir); tre = hs.get("treasury", 0)
         lab_t = look("labour")
@@ -292,7 +333,7 @@ def run(a):
             cands += hands.gods(look("religion"), yearly=(m % 12 in feasts), treasury=tre, months_since_limit=DIRECTIVE["festival_months"])
         cands += hands.curse(new, tre, look)
         if not a.no_build:
-            cands += hands.ruins(look("ruins"), tre)
+            cands += hands.ruins(look("ruins"), tre, idle.get("useless", ()))
         if m % 3 == 0 or any(x["kind"] == "invasion" for x in new):
             cands += hands.defence(look("scenario"), new, hs.get("year", 0), hs.get("month", 0), lab_t, look("housing"), look("military"))
         led_h = ledger.for_arbiter(last_row, tre, DIRECTIVE) if last_row else {"treasury": tre, "unemployed": int(un[1]) if un else 0, "last_net": None}

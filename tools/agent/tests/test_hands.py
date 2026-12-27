@@ -399,6 +399,15 @@ class T(unittest.TestCase):
         self.assertEqual([o["what"] for o in few.orders if o["what"] != "clear_land"], ["fountain", "engineers_post"])
         self.assertEqual(hands.ruins(t, hands.RUINS_FLOOR), []); self.assertEqual(hands.ruins(t, -200), [])                 # never into debt
         self.assertEqual(arbiter.choose([c], {"treasury": 1000, "spare": 0}, DEFAULT)["picks"], [c])                        # may spend the reserve
+        kept, = hands.ruins(t, 5000, {("temple_mars", 40, 50), ("housing", 9, 9)})                                          # nobody reached it: stays down
+        self.assertEqual([o["what"] for o in kept.orders if o["what"] != "clear_land"], ["fountain", "engineers_post", "weapons_workshop", "housing"])
+    def test_a_house_that_lacks_only_food_makes_food_short(self):
+        def look(*a):
+            return {"housing": "Food: 9 months in store. 2 farms or wharves (2 fully staffed)", "labour": "50 unemployed (9%)",
+                    "sites": "- (5,5): fits now, road beside it; houses 9 tiles\n"}.get(a[0], "")
+        self.assertEqual(hands.farms(look, {}, 8), [])
+        self.assertEqual(len(hands.farms(look, {"grow_q": 7}, 8)), 1)
+        self.assertEqual(hands.farms(look, {"grow_q": 6}, 8), [])
     def test_hands_off(self):
         from ap import directive
         d, bad = directive.validate({})

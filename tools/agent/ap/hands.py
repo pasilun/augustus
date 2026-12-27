@@ -467,14 +467,14 @@ def _reach(name, x, y):
 FARMS = ("wheat_farm", "vegetable_farm", "fruit_farm", "pig_farm")
 def farms(look, state, q, district_plan=None, low=3):
     """Food: under `low` months in store, or fewer than a year ago, with every farm staffed: two farms on land that takes them, plus a granary for a district
-    that has none. No months at all is survival; otherwise it needs idle hands. At most once a year."""
+    that has none. A house that lacks only food (state["grow_q"], this quarter or the last) counts as food being short. No months at all is survival; otherwise it needs idle hands. At most once a year."""
     hou = look("housing")
     months = re.search(r"Food: (\d+) months in store", hou)
     if not months:
         return []
     seen = state.setdefault("food_months", {})       # by quarter: the same season a year ago is the fair comparison
     seen[q] = int(months[1])
-    falling = q - 4 in seen and seen[q] < seen[q - 4]
+    falling = q - 4 in seen and seen[q] < seen[q - 4] or q - state.get("grow_q", -99) <= 1
     if q - state.get("farms_q", -99) < 4:
         return []
     lab = look("labour")
@@ -699,13 +699,23 @@ RUINS_FLOOR = 500       # Dn that putting ruins back leaves in the treasury
 RUINS_FIRST = (("reservoir", "fountain", "well"), ("engineers_post", "prefecture"), ("farm", "granary", "market", "wharf"),
                ("forum", "workshop", "mine", "quarry", "pit", "timber", "warehouse", "dock"), ("housing",),
                ("temple", "doctor", "hospital", "bath", "barber", "school", "library", "academy", "theater", "colosseum", "gladiator", "lion", "actor", "chariot"))
-def ruins(text, treasury):
+USELESS = ("no houses in reach", "no road to the city")      # reasons in `look idle` that time doesn't mend
+OPEN_LAND = ".,mkt="       # letters of the map where no building stands
+def idle(text):
+    """[(name, x, y, reason)] from `look idle`."""
+    return [(n, int(x), int(y), why) for n, x, y, why in re.findall(r"^- (.+?) at \((\d+),(\d+)\): (.+?)\.?$", text or "", re.M)]
+def fallen(text):
+    """[(name, x, y)] from `look ruins`."""
+    return [(n, int(x), int(y)) for n, x, y in re.findall(r"^- (.+?) at \((\d+),(\d+)\),", text or "", re.M)]
+def ruins(text, treasury, useless=()):
     """Puts back what burnt or collapsed (survival), from `look ruins`: the game remembers what stood where until the rubble is cleared, so
-    a deliberate removal is never undone. Water first, then the posts against fire and collapse, food, what earns money (tax and
+    a deliberate removal is never undone, and what stood where no house or road reached it (`useless`) stays down. Water first, then the posts against fire and collapse, food, what earns money (tax and
     exports pay for the rest), houses, services;
     as much as the treasury pays for above RUINS_FLOOR, the others next month."""
     rows = []
     for name, x, y, side, cost, workers in re.findall(r"^- (\S+) at \((\d+),(\d+)\), (\d+)x\d+: (\d+) Dn, (\d+) workers", text or "", re.M):
+        if (name, int(x), int(y)) in useless:
+            continue
         rank = next((i for i, names in enumerate(RUINS_FIRST) if any(n in name for n in names)), len(RUINS_FIRST))
         rows.append((rank, int(cost), name, int(x), int(y), int(side), int(workers)))
     left, orders, n, hires = treasury - RUINS_FLOOR, [], 0, 0
