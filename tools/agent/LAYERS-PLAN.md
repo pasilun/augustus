@@ -181,3 +181,19 @@ The tasks themselves are done by Claude and also use the limit. Two can run at o
 1. The bench command with three starts, and today's figures for all eight stages.
 2. The placing and honesty tests, with today's figures.
 3. The one way to find a place, first for workshops and farms, tried at stages 4 and 6.
+
+---
+
+# Log
+
+**Night to 28 December** (Patrik: "you can run the full plan - skip the 5 min limit - and I'll evaluate on the morning"). Held back for him: Sonnet, Opus and the twelve-year game, rules of battle, the steps where he plays.
+
+- **1.1 Test bench, done** (4ed487101). `tools/agent/stages.py keep | asks | replay | place | honest | picture`; the steward lives in `tools/agent/steward/`, same games as before to the decimal. Baseline outside the repo in `c3-runs/base-1228`.
+  *Today's steward: 37% of 552 single asks end as a working building* (granary 96%, homes 42, farm 40, raw material 39, service 39, workshop 19, warehouse 12). Causes: no road to the city 76, supplier too far 74, no plot 72.
+  *Honesty:* "food" without workers builds anyway, a new town without money spends what there is. *Noise:* with asks the three starts differ by up to 9 points of quality, so only large gains show there; placing is the sharper test.
+- **3.2 Tricks against code, done** (052f1fc64, 58dc4f411). `battles.py tricks`. Of 8 battles the trick wins, legionaries / infantry: bait 7 / 0, bowmen left alone 4 / 3, horsemen at his throwers 0 / 1, feints 0 / 0.
+  Two general ways tried: *looks before he charges* only swapped the two cities (removed); *helps a threatened group* makes him stronger in a frontal fight but not easier to fool (stays, off: `opponent_helps`, **Patrik decides**). Two misses, so stopped.
+- **3.1** "About to break" shows no gain here either (+0.2 men). Not removed: **Patrik decides.**
+- **3.3 A model in the real war, built, off** (e7d7290e5, `opponent_leads`, `LEADS_BATTLES=1 tools/play/opponent.sh`). Every fallback to code works, no visible wait on a software screen. **Haiku lost all four battles, 48 against 48; code won the same two set-ups.**
+  About $0.016 and 5 seconds an answer. *Why, read from two battles:* he sends groups in one at a time, horsemen first and alone, and pulls the battered ones back one by one. The idea "fight together" is missing. Not tried yet.
+- **3.4 Memory:** not started, since the model has to fight well first.
