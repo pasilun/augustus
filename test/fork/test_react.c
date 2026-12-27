@@ -88,8 +88,28 @@ static void about_to_break(void)
     CHECK(a[0].mode == FORK_REACT_NONE);
 }
 
+static void threatened(void)
+{
+    fork_react_answer a[2];
+    fork_react_group own[2] = { group(1, 0, 0), group(2, 0, 16) }, his[2] = { group(11, 8, 0), group(12, 8, 2) };
+    fork_react_choose(own, 2, his, 2, FORK_REACT_SHOT, a);
+    CHECK(a[1].mode == FORK_REACT_NONE);
+    fork_react_choose(own, 2, his, 1, FORK_REACT_HELP, a); // one against one: it can handle that
+    CHECK(a[1].mode == FORK_REACT_NONE);
+    fork_react_choose(own, 2, his, 2, FORK_REACT_HELP, a);
+    CHECK(a[0].mode == FORK_REACT_NONE && a[1].mode == FORK_REACT_HELPING && a[1].target == 1);
+    own[1].mode = FORK_REACT_HELPING;
+    own[1].target = 1;
+    fork_react_choose(own, 2, his, 2, FORK_REACT_HELP, a);
+    CHECK(a[1].mode == FORK_REACT_HELPING);
+    his[0].out = his[1].out = 1;
+    fork_react_choose(own, 2, his, 2, FORK_REACT_HELP, a);
+    CHECK(a[1].mode == FORK_REACT_RETURN);
+}
+
 void test_react(void)
 {
     shot_at();
     about_to_break();
+    threatened();
 }

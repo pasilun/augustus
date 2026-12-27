@@ -332,7 +332,8 @@ static void react(void)
         }
     }
     int tick = (game_time_total_months() * 16 + game_time_day()) * 50 + game_time_tick();
-    fork_react_look(own, count, enemies, enemy_count, FORK_REACT_SHOT | FORK_REACT_BREAKING, tick);
+    fork_react_look(own, count, enemies, enemy_count, FORK_REACT_SHOT | FORK_REACT_BREAKING |
+        (fork_features.opponent_helps ? FORK_REACT_HELP : 0), tick);
 }
 
 void fork_defence_update(void)

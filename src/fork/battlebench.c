@@ -57,9 +57,11 @@
  *      y  the second is javelin throwers, z horsemen: they come to 7 tiles, and ride or run away when somebody comes for them
  *         (z: after two days); the legionaries wait at 12 tiles and walk in when somebody has, or after PATIENCE ticks
  *   s  with S: he reacts to being shot at     x  and to a group about to break (react.h, 11.6z p9)
+ *      g  and a free group goes to one that is threatened by more than it can handle
  * Tricks against a captain who stands (battles.py tricks); when the trick is over, or after PATIENCE ticks, the other letters lead on:
  *   I  bait: the archers go within reach of his line on the side of his horsemen, the heavy groups wait beside them and fall upon
  *      whoever comes for the archers
+ *      d  the heavy groups wait 8 tiles behind the archers instead
  *   U  the archers go there alone, the others wait at their start
  *   V  the horsemen go along at the end away from his horsemen, and when the line is near they ride past and go for his throwers
  *   l  its throwers go and shoot when no heavy group is left; without it both sides' throwers may wait for ever
@@ -487,7 +489,8 @@ static unit *with_id(int side, int id)
 static void react(int side)
 {
     int own[MAX_UNITS], enemies[MAX_UNITS], count = 0, enemy_count = 0;
-    int what = (has(side, 's') ? FORK_REACT_SHOT : 0) | (has(side, 'x') ? FORK_REACT_BREAKING : 0);
+    int what = (has(side, 's') ? FORK_REACT_SHOT : 0) | (has(side, 'x') ? FORK_REACT_BREAKING : 0) |
+        (has(side, 'g') ? FORK_REACT_HELP : 0);
     for (int i = 0; i < field.count[side]; i++) {
         const unit *w = &field.units[side][i];
         if (w->start && !w->out && w->orders) {
@@ -696,7 +699,7 @@ static int lead_shown_archers(int side, unit *w)
             attack(w, lured);
         }
     } else { // at both sides of the archers, the third behind them
-        go_on_field(w, u - towards(side) * (w->v ? 2 : 6), v + w->v);
+        go_on_field(w, u - towards(side) * (has(side, 'd') ? 8 : w->v ? 2 : 6), v + w->v);
     }
     return 1;
 }
@@ -791,7 +794,7 @@ static void lead(int side)
     for (int i = 0; i < field.count[side]; i++) {
         unit *w = &field.units[side][i];
         const formation *m = formation_get(w->id);
-        if (!stands(w) || (has(side, 's') && fork_react_leads(w->id))) {
+        if (!stands(w) || ((has(side, 's') || has(side, 'g')) && fork_react_leads(w->id))) {
             continue;
         }
         if (has(side, 'R') && m->morale <= REST_AT) {
@@ -1451,6 +1454,9 @@ void fork_battlebench_run(const char *text)
         const fork_react_counts *c = &fork_react_count;
         printf(",\"shields\":%d,\"charges\":%d,\"reached\":%d,\"returned\":%d,\"rests\":%d,\"away\":%d,\"broke\":%d,\"relieved\":%d,\"drawn\":%d", c->shields,
             c->charges, c->reached, c->returned, c->rests, c->away, c->broke, c->relieved, field.drawn);
+        if (has(0, 'g')) {
+            printf(",\"helps\":%d", c->helps);
+        }
         printf(",\"struck\":%d,\"behind\":%d,\"met\":%d,\"shooting\":%d", field.struck, field.behind, field.met, field.shooting);
     }
     if (blow.men && only_legionaries) {
@@ -1533,8 +1539,9 @@ int fork_battlebench_line_up(int battle, int number)
     memset(&field, 0, sizeof(field));
     for (int side = 0; side < 2; side++) {
         static char script[2][20];
-        snprintf(script[side], sizeof(script[side]), "%s%s", BATTLES[battle - 1].script[side],
-            fork_features.opponent_reacts && strchr(BATTLES[battle - 1].script[side], 'S') ? "s" : ""); // "x" was measured not to help (11.6z p9)
+        snprintf(script[side], sizeof(script[side]), "%s%s%s", BATTLES[battle - 1].script[side],
+            fork_features.opponent_reacts && strchr(BATTLES[battle - 1].script[side], 'S') ? "s" : "",
+            fork_features.opponent_helps && strchr(BATTLES[battle - 1].script[side], 'S') ? "g" : ""); // "x" was measured not to help (11.6z p9)
         field.script[side] = script[side];
     }
     fork_react_reset();

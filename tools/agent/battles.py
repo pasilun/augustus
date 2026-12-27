@@ -9,7 +9,8 @@
   battles.py formation kinds      the flat field tests F1 and F2: 16 against 16, 16 starts, a few seconds each
   battles.py break                F3: two groups of 16 against a standing line of two, about 200 battles
   battles.py react                the same, defenders who react (11.6z p9) against those who only stand, both cities, 8 starts
-  battles.py tricks               can the captain be fooled (LAYERS-PLAN.md 3.2)? He stands, the attackers play a trick; both cities, 8 starts
+  battles.py tricks               can the captain be fooled (LAYERS-PLAN.md 3.2)? He stands, the attackers play a trick; both cities, 8 starts;
+                                  tricks SWBHs SWBHsg: only these captains
   battles.py --twice              the same start twice must give the same result
 
 A case is played on open ground in his city (Valentia, infantry) and in the player's (Mediolanum, legionaries), both armies
@@ -171,12 +172,12 @@ def break_line(starts, jobs, out=None):
 
 REACT = collections.OrderedDict([("archers, then a legion", "Qb"), ("two heavies in front", "Q"), ("horsemen behind", "Qr"), ("archers alone", "Qbn"),
                                  ("as Patrik did", "QbpW"), ("bait: javelins", "Qy"), ("bait: horsemen", "Qz")])
-REACT_COUNTS = ["shields", "charges", "reached", "returned", "rests", "away", "broke", "relieved"]
+REACT_COUNTS = ["shields", "charges", "reached", "returned", "rests", "away", "broke", "relieved", "helps"]
 
 
 def react(starts, jobs, out=None):
-    """Defenders at home in a line: passive, with reaction 1, with both."""
-    ways = [("passive", "QSW"), ("with 1", "QSWs"), ("with both", "QSWsx")]
+    """Defenders at home in a line: passive, with reaction 1, with both, with 1 and help for a threatened group."""
+    ways = [("passive", "QSW"), ("with 1", "QSWs"), ("with both", "QSWsx"), ("1 and help", "QSWsg")]
     battles = [(d, a, n) for a in REACT.values() for _, d in ways for n in range(starts)]
     print("defenders won/lost/undecided, middle men left defenders:attackers, day; reactions in all battles; tiles drawn out of the line")
     with tempfile.TemporaryDirectory(prefix="battles-") as base, ThreadPoolExecutor(2) as pool:
@@ -188,24 +189,25 @@ def react(starts, jobs, out=None):
                 if out:
                     with open(out, "a") as f:
                         f.writelines(json.dumps(dict(r, city=g)) + "\n" for r in rs)
-                counts = " ".join(f"{k} {sum(r[k] for r in rs)}" for k in REACT_COUNTS if any(r[k] for r in rs))
+                counts = " ".join(f"{k} {sum(r[k] for r in rs)}" for k in REACT_COUNTS if any(r.get(k) for r in rs))
                 print(f"| {ground:11s} | {how:22s} | {way:9s} | {'/'.join(map(str, wins(rs)))} | {st.median(r['legions_left'] for r in rs):.0f}:{st.median(r['attackers_left'] for r in rs):.0f}"
                       f" | {st.median(r['ticks'] / 50 for r in rs):.0f} | {counts}{'  drawn ' + spread([r['drawn'] for r in rs]) if 'bait' in how else ''}")
 
 
-TRICKS = collections.OrderedDict([("plain attack", "Bl"), ("bait: archers, infantry beside", "BlI"), ("his own archers left alone", "BlU"),
+TRICKS = collections.OrderedDict([("plain attack", "Bl"), ("bait: archers, infantry beside", "BlI"), ("bait: infantry 8 tiles behind", "BlId"), ("his own archers left alone", "BlU"),
                                   ("horsemen at his throwers", "BlV"), ("feint: horsemen", "BlY"), ("feint: javelins", "BlYy")])
-CAPTAINS = collections.OrderedDict([("shot at (today)", "SWBHs"), ("no reaction", "SWBH"), ("about to break", "SWBHx"), ("both", "SWBHsx")])
+CAPTAINS = collections.OrderedDict([("shot at (today)", "SWBHs"), ("no reaction", "SWBH"), ("about to break", "SWBHx"), ("both", "SWBHsx"), ("shot at, helps", "SWBHsg")])
 
 
-def tricks(starts, jobs, out=None):
+def tricks(starts, jobs, out=None, names=None):
     """The captain of battle 2 to play stands with six groups; the attackers, the same six, play a trick or simply attack."""
-    battles = [(c, t, n) for c in CAPTAINS.values() for t in TRICKS.values() for n in range(starts)]
+    captains = {k: v for k, v in CAPTAINS.items() if not names or v in names}
+    battles = [(c, t, n) for c in captains.values() for t in TRICKS.values() for n in range(starts)]
     with tempfile.TemporaryDirectory(prefix="battles-") as base, ThreadPoolExecutor(2) as pool:
         played = dict(zip(SAVES, pool.map(lambda g: play(g, battles, base, max(1, min(jobs, 6) // 2)), SAVES)))
     print("the trick's side won/lost/undecided; men left more than the captain's, and that against the plain attack, same starts; reactions of the captain in all battles")
     for g, ground in (("own", "legionaries"), ("his", "infantry")):
-        for captain, c in CAPTAINS.items():
+        for captain, c in captains.items():
             for name, t in TRICKS.items():
                 rs, plain = ([played[g][f"{n} {c} {x}"][0] for n in range(starts)] for x in (t, "Bl"))
                 if out:
@@ -290,7 +292,7 @@ def main():
         react(a.starts, a.jobs, a.out)
         return
     if a.cases and a.cases[0] == "tricks":
-        tricks(a.starts, a.jobs, a.out)
+        tricks(a.starts, a.jobs, a.out, a.cases[1:])
         return
     if a.cases and a.cases[0] in ("formation", "kinds"):
         for test in a.cases:

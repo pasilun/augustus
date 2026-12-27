@@ -34,7 +34,7 @@ static int in_line(const fork_react_group *g)
 
 static int is_free(const fork_react_group *g)
 {
-    return in_line(g) && !g->fighting && !g->waits && g->mode != FORK_REACT_RELIEVE;
+    return in_line(g) && !g->fighting && !g->waits && g->mode != FORK_REACT_RELIEVE && g->mode != FORK_REACT_HELPING;
 }
 
 // can the others hold the enemy's heavy groups near the line if this one goes?
@@ -55,9 +55,57 @@ static int can_go(const fork_react_group *own, int count, const fork_react_group
     return ours >= theirs;
 }
 
+// the strength of the enemies who are near this group and nearer to it than to any other
+static int threat(const fork_react_group *own, int count, const fork_react_group *enemies, int enemy_count, int who)
+{
+    int sum = 0;
+    for (int j = 0; j < enemy_count; j++) {
+        const fork_react_group *e = &enemies[j];
+        int way = distance(own[who].x, own[who].y, e->x, e->y), closest = way <= NEAR;
+        for (int i = 0; i < count; i++) {
+            closest &= i == who || own[i].out || own[i].men <= 0 || own[i].mode == FORK_REACT_HELPING ||
+                distance(own[i].x, own[i].y, e->x, e->y) >= way;
+        }
+        sum += closest && !e->out && e->men > 0 && !e->throws ? e->strength : 0;
+    }
+    return sum;
+}
+
+static void choose_help(const fork_react_group *own, int count, const fork_react_group *enemies, int enemy_count, fork_react_answer *answers)
+{
+    int worst = 0, target = -1, best = -1, best_way = 0;
+    for (int i = 0; i < count; i++) {
+        const fork_react_group *g = &own[i];
+        if (g->out || g->men <= 0 || g->mode == FORK_REACT_CHARGE || g->mode == FORK_REACT_REST) {
+            continue;
+        }
+        int more = threat(own, count, enemies, enemy_count, i) - (g->throws ? 0 : g->strength); // throwers can't hold anybody
+        if (more > worst) {
+            worst = more;
+            target = i;
+        }
+    }
+    for (int i = 0; target >= 0 && i < count; i++) {
+        const fork_react_group *g = &own[i];
+        int way = distance(g->place_x, g->place_y, own[target].x, own[target].y);
+        if (i != target && is_free(g) && answers[i].mode != FORK_REACT_CHARGE && way <= FORK_REACT_BOUND &&
+            g->morale > fork_react_breaking_point(g->men) && !threat(own, count, enemies, enemy_count, i)) {
+            way += g->rides ? 0 : 100;
+            if (best < 0 || way < best_way) {
+                best = i;
+                best_way = way;
+            }
+        }
+    }
+    if (best >= 0) {
+        answers[best].mode = FORK_REACT_HELPING;
+        answers[best].target = own[target].id;
+    }
+}
+
 void fork_react_choose(const fork_react_group *own, int count, const fork_react_group *enemies, int enemy_count, int what, fork_react_answer *answers)
 {
-    int charging = 0, shooter = 0;
+    int charging = 0, shooter = 0, helping = 0;
     for (int i = 0; i < count; i++) {
         const fork_react_group *g = &own[i];
         answers[i].mode = g->mode;
@@ -81,6 +129,13 @@ void fork_react_choose(const fork_react_group *own, int count, const fork_react_
         } else if (g->mode == FORK_REACT_REST) {
             if (g->morale >= FIT_AGAIN) {
                 answers[i].mode = FORK_REACT_RETURN;
+            }
+        } else if (g->mode == FORK_REACT_HELPING) {
+            const fork_react_group *other = find(own, count, g->target);
+            if (!g->fighting && (!other || !threat(own, count, enemies, enemy_count, other - own))) {
+                answers[i].mode = FORK_REACT_RETURN;
+            } else {
+                helping = 1;
             }
         } else if (!g->throws && what & FORK_REACT_SHOT) {
             if (by && g->shields && g->mode == FORK_REACT_NONE) {
@@ -111,6 +166,9 @@ void fork_react_choose(const fork_react_group *own, int count, const fork_react_
             answers[best].mode = FORK_REACT_CHARGE;
             answers[best].target = shooter;
         }
+    }
+    if (what & FORK_REACT_HELP && !helping) {
+        choose_help(own, count, enemies, enemy_count, answers);
     }
     for (int i = 0; what & FORK_REACT_BREAKING && i < count; i++) {
         const fork_react_group *g = &own[i];

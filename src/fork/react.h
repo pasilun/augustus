@@ -8,6 +8,7 @@
 
 #define FORK_REACT_SHOT 1 // shot at: legionaries into column, a free group charges the throwers
 #define FORK_REACT_BREAKING 2 // about to break: back behind the line, a free group takes its place
+#define FORK_REACT_HELP 4 // a free group goes to one that is threatened by more than it can handle
 
 #define FORK_REACT_MAX 32 // groups on a side
 #define FORK_REACT_BOUND 18 // a charge goes at most this far from the group's place; arrows reach 12
@@ -18,7 +19,8 @@ enum {
     FORK_REACT_CHARGE,
     FORK_REACT_RETURN, // on its way back to its place
     FORK_REACT_REST, // behind the line
-    FORK_REACT_RELIEVE // in the place of one that rests
+    FORK_REACT_RELIEVE, // in the place of one that rests
+    FORK_REACT_HELPING // beside one that is threatened
 };
 
 // a group as a player sees it on the field
@@ -46,13 +48,14 @@ typedef struct {
 /** Morale at which the next death makes a group of so many men break */
 int fork_react_breaking_point(int men);
 
-/** No game code: which group does what. what: FORK_REACT_SHOT, FORK_REACT_BREAKING or both */
+/** No game code: which group does what. what: the FORK_REACT_ bits above */
 void fork_react_choose(const fork_react_group *own, int count, const fork_react_group *enemies, int enemy_count, int what, fork_react_answer *answers);
 
 typedef struct {
     int shields, charges, reached, returned; // reached: hand to hand with the throwers
     int rests, away, broke; // rests: ordered back; away: got there unbroken; broke: broke before that
     int relieved;
+    int helps;
 } fork_react_counts;
 
 extern fork_react_counts fork_react_count; // since the game started, for tests

@@ -199,6 +199,11 @@ static void begin(formation *m, struct state *s, const fork_react_group *g, fork
         fork_react_count.relieved++;
         give_order(m, s, other->place_x, other->place_y, tick);
         say(m->id, "takes the place of the one that goes back");
+    } else if (a.mode == FORK_REACT_HELPING) {
+        const fork_react_group *other = with_id(own, count, a.target);
+        fork_react_count.helps++;
+        give_order(m, s, other->x, other->y, tick);
+        say(m->id, "goes to one that is threatened by too many");
     }
 }
 
