@@ -6,6 +6,7 @@ How good is the steward? The same games every time: Valentia at eight stages, ea
   harm     the large city is misruled (granaries shut, high tax, no wages) until a third of its people are gone; then three years alone: does it rise again?
   replay   four five-year courses that Sonnet chose for the grown city
   place    23 single buildings, a few in each copy of the city, then two months (four where there are homes): has each a road, workers, and houses or a supplier in reach?
+  bad      ten buildings put in bad places on purpose in the city, three months later: are they mended or gone, and does all that worked still stand?
   honest   what can't be done (no such ground, no workers, no money): is it refused, with the true reason, and nothing built?
 stages.py picture FOLDER    the end cities of a run (keep, else the first test there) on one sheet: FOLDER/cities.png
 --against prints the difference to an older run. Better or worse is a change of the average greater than the spread between the
@@ -47,7 +48,7 @@ REPLAYS = {
               "homes=0 work=1500 food=800 houses=5000 safety=200 tax=8 wages=30", "homes=1500 work=1000 food=800 houses=6000 safety=300 tax=8 wages=30",
               "homes=1500 work=0 food=0 houses=5000 safety=500 tax=9 wages=30"]}
 REPLAY_DELAY = 15
-HARMED = "7-large"
+ONLY = {"harm": "7-large", "bad": "5-city"}      # these tests are played at one stage
 # ---- place: one building an ask, the raw material before its workshop
 KIND = {"homes": ["housing"], "farm": [places.FARM], "raw material": [raw for raw, _ in places.MADE_OF.values()],
         "workshop": [shop for _, shop in places.MADE_OF.values()], "warehouse": ["warehouse"], "granary": ["granary"],
@@ -246,6 +247,47 @@ def play_place(city, job):
     return finish(city, job, dict(asked=asked, free=free))
 
 
+BAD = (["library", "market", "doctor", "barber", "theater"], ["school", "baths", "wine_workshop", "clay_pit", "pottery_workshop"])
+
+
+def play_bad(city, job):
+    """Five services by a street as far from the houses as there is one; five more buildings in reach, but with their piece of road torn up."""
+    first, bad = city.grid(), {}
+    houses = [k for k, c in first.items() if c in "hHg"]
+    near = lambda x, y: min(max(abs(x - a), abs(y - b)) for a, b in houses)
+    for names, far in zip(BAD, (True, False)):
+        for what in names:
+            grid, streets = city.grid(), city.grid("roads")
+            head = city.look("overlay", "fit_" + what, 0, 0, 0, 0)
+            size = int(re.search(r"\((\d)x\d,", head)[1])
+            plots = [k for k, c in city.grid("fit_" + what).items() if c != "."]
+            by = lambda p: any(streets.get(z) == "=" for z in places.beside(*p, size))
+            plots = sorted(plots, key=lambda p: -near(*p)) if far else sorted((p for p in plots if near(*p) > 3), key=lambda p: near(*p))
+            for p in [p for p in plots if by(p) == far][:40]:
+                if any(x[0] for x in city.do([{"do": "build", "what": what, "x": p[0], "y": p[1]}])):
+                    new = {k for k, c in city.grid().items() if c == "=" and grid[k] != "="}
+                    if far or new:
+                        city.do([{"do": "drag", "what": "clear_land", "x1": x, "y1": y, "x2": x, "y2": y} for x, y in new])
+                        bad[(what, *p)] = size
+                        break
+                    city.do([{"do": "drag", "what": "clear_land", "x1": p[0], "y1": p[1], "x2": p[0], "y2": p[1]}])
+    idle, seen = [], []
+    for month in range(1, 4):
+        city.step(month)
+        idle = facts.idle(city.look("idle"))
+        seen.append(set(idle))
+    with open(city.path("fixes.jsonl")) as f:
+        down = [(r["key"], *r["xy"]) for r in map(json.loads, f) if r["outcome"] == "pulled down"]
+    grid = city.grid()
+    state = {k: "gone" if k in down or grid[k[1:]] not in BUILDING else "idle: " + idle[k] if k in idle else "mended" for k in bad}
+    return finish(city, job, dict(bad=[[*k, v] for k, v in state.items()], down=len(down), wrong=[k for k in down if not any(k in s for s in seen)]))
+
+
+def bad_table(games, old):
+    return ["%s+%d: %d bad ones: %s; pulled down in all %d, of which working before: %d" % (
+        g["stage"], g["start"], len(g["bad"]), top(collections.Counter(b[-1] for b in g["bad"])), g["down"], len(g["wrong"])) for g in games]
+
+
 def town_taken(grid, parts):
     """The share of a drawn town's house lots where something stands already."""
     lots = [z for part in parts for o in part if o.get("what") == "housing" for z in
@@ -283,7 +325,7 @@ def money(city):
     return int(re.search(r"treasury (-?\d+)", city.look("finance"))[1])
 
 
-PLAY = {"keep": play_course, "harm": play_harm, "asks": play_course, "replay": play_course, "place": play_place, "honest": play_honest}
+PLAY = {"keep": play_course, "harm": play_harm, "asks": play_course, "replay": play_course, "place": play_place, "bad": play_bad, "honest": play_honest}
 
 
 def play(job):
@@ -303,7 +345,7 @@ def jobs_for(test, stages, starts, years, out):
     jobs, batches = [], range(len(BATCHES)) if test == "place" else [None]
     for name, stage, courses, delay, normal in \
             [("replay " + r, "6-grown", c, REPLAY_DELAY, 5) for r, c in REPLAYS.items()] if test == "replay" else \
-            [(s, s, ASKS[s] if test == "asks" else ["homes=0"], 0, 3) for s in stages if test != "harm" or s == HARMED]:
+            [(s, s, ASKS[s] if test == "asks" else ["homes=0"], 0, 3) for s in stages if s == ONLY.get(test, s)]:
         jobs += [dict(test=test, name=name, stage=stage, courses=courses, delay=delay + n, start=n, years=years or normal, batch=b,
                       folder=os.path.join(out, "games", "%s %s+%d" % (test, name, n) + ("" if b is None else " %d" % b))) for n in starts for b in batches]
     return jobs
@@ -405,7 +447,7 @@ def honest_table(games, old):
     return out
 
 
-TABLE = {"keep": course_table, "harm": course_table, "asks": course_table, "replay": course_table, "place": place_table, "honest": honest_table}
+TABLE = {"keep": course_table, "harm": course_table, "asks": course_table, "replay": course_table, "place": place_table, "bad": bad_table, "honest": honest_table}
 
 
 def report(test, games, against):

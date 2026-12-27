@@ -700,8 +700,6 @@ RUINS_FLOOR = 500       # Dn that putting ruins back leaves in the treasury
 RUINS_FIRST = (("reservoir", "fountain", "well"), ("engineers_post", "prefecture"), ("farm", "granary", "market", "wharf"),
                ("forum", "workshop", "mine", "quarry", "pit", "timber", "warehouse", "dock"), ("housing",),
                ("temple", "doctor", "hospital", "bath", "barber", "school", "library", "academy", "theater", "colosseum", "gladiator", "lion", "actor", "chariot"))
-USELESS = ("no houses in reach", "no road to the city")      # reasons in `look idle` that time doesn't mend
-OPEN_LAND = ".,mkt="       # letters of the map where no building stands
 def idle(text):
     """[(name, x, y, reason)] from `look idle`."""
     return [(n, int(x), int(y), why) for n, x, y, why in re.findall(r"^- (.+?) at \((\d+),(\d+)\): (.+?)\.?$", text or "", re.M)]

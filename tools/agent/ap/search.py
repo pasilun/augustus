@@ -156,6 +156,8 @@ def find(city, what, near=None, reserve=0):
     plots = [k for k, c in city.grid("fit_" + what).items() if c != "." and grid[k] in GROUND.get(what, grid[k])]
     if not plots:
         return None, "no land here suits it"
+    bad = city.failed(what)
+    plots = [(x, y) for x, y in plots if not any(max(abs(x - a), abs(y - b)) < size for a, b in bad)]
     houses = [k for k, c in grid.items() if c in "hHg"]
     beauty = looks(houses, points, reach, size)
     free = {k for k, c in grid.items() if c in ".,mt"}
@@ -193,6 +195,16 @@ def find(city, what, near=None, reserve=0):
         if len(taken) >= TRIES:
             break
     return None, "the game refused the best plots: " + last if last else "no free plot that a road of %d tiles can join to the city" % (most // WALK)
+
+
+def join(city, x, y, size):
+    """Orders for the shortest road from a building that stands to the city's streets, or none."""
+    grid, roads = city.grid(), city.grid("roads")
+    free = {k for k, c in grid.items() if c in ".,mt" or roads.get(k) == "-"}        # over a road that joins nothing it goes too
+    dist, before = cheapest({k: 0 for k, c in roads.items() if c == "="}, grid, free, LONGEST)
+    gate = min((z for z in beside(x, y, size) if z in dist), key=dist.get, default=None)
+    path = path_to(gate, before) if gate else []
+    return drags({z for z in path if grid[z] == "t"}, path)
 
 
 def for_houses(city, what, near, houses, street):

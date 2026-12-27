@@ -2,7 +2,7 @@
 import json, os, re, shutil, signal, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
-from ap import loop
+from ap import care, loop
 WRITTEN = (".ini", ".inf", ".jsonl")     # the game writes these beside its data, so each game gets its own
 
 
@@ -110,6 +110,9 @@ class City:
     def plan(self, orders):
         """The game's answer to each step of one plan, carried out in order on a copy of the city."""
         return [ln for ln in self.order([{"do": "check", "plan": orders}]).splitlines() if re.match(r"\d+\. ", ln)]
+
+    def failed(self, what):
+        return care.failed(self.dir, what)
 
     def snapshot(self, name):
         loop.c3_call(self.env, "snapshot", name)

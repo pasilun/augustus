@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from ap import search
 
 
-def city(rows, size=1, need="", points=0, stores="", chain="", treasury=1000, refuse=()):
+def city(rows, size=1, need="", points=0, stores="", chain="", treasury=1000, refuse=(), failed=()):
     """A city from a drawing: = is the city's road, - a road that does not join it, h a house, t a tree, . clear land, anything else is in the way."""
     grid = {(x, y): c for y, row in enumerate(rows) for x, c in enumerate(row)}
     fits = {(x, y): "0" if all(grid.get(z, "#") in ".t" for z in search.square(x, y, size)) else "." for x, y in grid}
@@ -21,7 +21,7 @@ def city(rows, size=1, need="", points=0, stores="", chain="", treasury=1000, re
         at = (orders[-1]["x"], orders[-1]["y"])
         return ["%d. done for 4 Dn." % i for i in range(1, len(orders))] + \
             ["9. it at (%d,%d): not built: rock." % at if at in refuse else "9. built it at (%d,%d) for 50 Dn." % at]
-    return types.SimpleNamespace(look=look, plan=plan, tried=tried, grid=lambda o=None: fits if o and o.startswith("fit_") else maps.get(o, {}))
+    return types.SimpleNamespace(look=look, plan=plan, tried=tried, failed=lambda what: failed, grid=lambda o=None: fits if o and o.startswith("fit_") else maps.get(o, {}))
 
 
 class Search(unittest.TestCase):
@@ -46,6 +46,11 @@ class Search(unittest.TestCase):
     def test_the_road_that_joins_nothing_does_not_count(self):
         c = city(["-----#=====", "......#....", "......#...."], stores="Granary 1 at (0,1), workers 6/6.")
         self.assertIsNone(search.find(c, "wheat_farm")[0])
+
+    def test_not_where_one_was_pulled_down(self):
+        rows = ["....", "====", "hh.."]
+        first = search.find(city(rows), "library")[1]
+        self.assertNotEqual(search.find(city(rows, failed=[first]), "library")[1], first)
 
     def test_true_reasons(self):
         rows = ["......", "======"]

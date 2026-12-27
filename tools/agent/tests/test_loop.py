@@ -149,31 +149,9 @@ class TDuty(unittest.TestCase):
         self.assertEqual(self.want("BUILD", {}, tried)[0], (1, 0))
         self.assertEqual((self.asked, len(tried)), ([("look", "why", "market", "5", "6")], 1))
         self.assertEqual(self.want("STOCK", None, set())[0], (1, 0)); self.assertEqual(self.asked, [])        # without --duty: not asked
-    def test_idle_twice_is_cleared_unless_the_start_had_it(self):
-        text = ["Idle: 1 buildings, 5 workers.\n- market at (1,1): no houses in reach\n"]
-        self.game(lambda *a: text[0] if a[1] == "idle" else "")
-        out, state = io.StringIO(), {}
-        loop.idle_round({}, out, 0, state)
-        text[0] += ("- market at (2,2): no houses in reach\n- doctor at (3,3): no road to the city\n- market at (4,4): no stock\n"
-                    "- market at (55,5): no houses in reach\n")          # (55,5): a building stood there at the start
-        loop.idle_round({}, out, 2, state); self.assertEqual(self.acts, [])
-        loop.idle_round({}, out, 4, state)
-        self.assertEqual([(o["what"], o["x1"], o["y1"]) for o in self.acts], [("clear_land", 2, 2), ("clear_land", 3, 3)])
-        rows = [json.loads(l) for l in out.getvalue().splitlines()]
-        self.assertEqual([r["outcome"] for r in rows if r["q"] == 4], ["idle", "cleared", "cleared", "idle", "idle"])
-        text[0] = "Idle: 12 buildings, 60 workers.\n" + "".join("- market at (%d,9): no houses in reach\n" % x for x in range(12))
-        loop.idle_round({}, out, 6, state); self.acts.clear(); loop.idle_round({}, out, 8, state)
-        self.assertEqual(len(self.acts), 10)
-    def test_useless_is_remembered_while_its_ruin_lies_there(self):
-        idle, ruin = ["- market at (2,2): no houses in reach\n"], ["- market at (2,2), 2x2: 40 Dn, 5 workers\n"]
-        self.game(lambda *a: idle[0] if a[1] == "idle" else ruin[0])
-        state = {}
-        loop.idle_round({}, io.StringIO(), 0, state); idle[0] = "Idle: 0 buildings, 0 workers.\n"
-        loop.idle_round({}, io.StringIO(), 2, state); self.assertEqual(state["useless"], {("market", 2, 2)})
-        ruin[0] = ""; loop.idle_round({}, io.StringIO(), 4, state); self.assertEqual(state["useless"], set())
     def test_duty_is_off_unless_asked_for(self):
         real_parser = autopilot.build_parser
-        for flags, asked, told in ([], set(), None), (["--duty"], {"why", "idle"}, "1"):
+        for flags, asked, told in ([], set(), None), (["--duty"], {"why"}, "1"):
             looks, started = [], []
             def game(city, d):
                 g = fake_game(city, d)
@@ -188,6 +166,6 @@ class TDuty(unittest.TestCase):
                     f = os.path.join(d, "dir.json"); json.dump({}, open(f, "w")); play("Valentia", d, f, game=game)
             finally:
                 autopilot.build_parser, loop.subprocess.run = real_parser, run
-            self.assertEqual(({"why", "idle"} & set(looks), started), (asked, [told]))
+            self.assertEqual(({"why"} & set(looks), started), (asked, [told]))
 if __name__ == "__main__":
     unittest.main()

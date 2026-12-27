@@ -5,7 +5,7 @@ budgets are shared), executed pick by pick; decisions.jsonl has every pick and r
 import atexit
 import json, os, re, subprocess, sys, time, types
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-from . import screens, incidents, ledger, arbiter, directive, hands, policy, replies, search
+from . import screens, incidents, ledger, arbiter, directive, hands, policy, replies, search, care
 PROFILE = {}        # C3_PROFILE=1: what was asked of the game -> [calls, seconds]
 
 
@@ -56,11 +56,14 @@ ACTLOG = [None]
 RESERVE = 500                            # Dn a building leaves in the treasury, as in the game's own plays (plays.c)
 def searched(o):
     return o.get("do") == "build" and o.get("reach") and search.knows(o["type"])
+def city_of(env):
+    """The game as ap/search.py and ap/care.py ask for it."""
+    plan = lambda steps: [ln for ln in c3(env, "act", json.dumps({"orders": [{"do": "check", "plan": steps}]})).splitlines() if re.match(r"\d+\. ", ln)]
+    return types.SimpleNamespace(look=lambda *a: c3(env, "look", *map(str, a)), grid=lambda overlay=None: scan_map(env, 0, 162, 40, overlay), plan=plan,
+                                 folder=env.get("FORK_AGENT_DIR", ""), failed=lambda what: care.failed(env.get("FORK_AGENT_DIR", ""), what))
 def placed(env, o):
     """An order to build near a house becomes the orders for the best place in the city (ap/search.py): (orders, what to report if there is none)."""
-    plan = lambda steps: [ln for ln in c3(env, "act", json.dumps({"orders": [{"do": "check", "plan": steps}]})).splitlines() if re.match(r"\d+\. ", ln)]
-    city = types.SimpleNamespace(look=lambda *a: c3(env, "look", *map(str, a)), grid=lambda overlay=None: scan_map(env, 0, 162, 40, overlay), plan=plan)
-    orders, at = search.find(city, o["type"], (o["x"], o["y"]), RESERVE)
+    orders, at = search.find(city_of(env), o["type"], (o["x"], o["y"]), RESERVE)
     return (orders, "") if orders else ([], "- %s: not built: %s.\n" % (o["type"], at))
 def act(env, orders):
     r = ""
@@ -123,25 +126,6 @@ def why_not(env, fixes, q, kind, key, b, x, y, zones):
         zones["grow_q"] = q
     fixes.write(json.dumps({"q": q, "kind": kind, "key": key, "b": b, "xy": [x, y], "outcome": "not built", "reason": text[:160]}) + "\n"); fixes.flush()
     return text
-def idle_round(env, fixes, q, state):
-    """Twice a year: what stands idle. What no house or road reaches in two readings in a row is cleared, 10 at most, but nothing
-    that stood on the map at the start (state["start"], the first map; a tile it doesn't show counts as the start's)."""
-    rows = hands.idle(c3(env, "look", "idle"))
-    useless = {r[:3] for r in rows if r[3] in hands.USELESS}
-    if "seen" not in state:
-        state["seen"], state["kept"] = set(), {r[:3] for r in rows}
-        state["start"] = scan_map(env, 0, 162, 40)
-    ours = lambda r: r[:3] not in state["kept"] and state["start"].get(r[1:3], "#") in hands.OPEN_LAND
-    gone = [r for r in rows if r[:3] in useless & state["seen"] and ours(r)][:10]
-    for r in rows:
-        reply = act(env, [{"do": "drag", "what": "clear_land", "x1": r[1], "y1": r[2], "x2": r[1], "y2": r[2]}]).strip()[:160] if r in gone else None
-        out = "idle" if reply is None else "cleared" if replies.verdict(reply) == replies.OK else "not cleared"
-        fixes.write(json.dumps({"q": q, "kind": "idle", "key": r[0], "xy": [r[1], r[2]], "outcome": out, "reason": r[3], "reply": reply}) + "\n")
-    fixes.flush()
-    # one that fell since is in no new reading: remembered as long as its ruin lies there
-    fallen = set(hands.fallen(c3(env, "look", "ruins")))
-    state["seen"] = useless
-    state["useless"] = useless | state.get("useless", set()) & fallen
 def run_want(env, fixes, pending, q, m, tried, banned, o, cult0, zones=None):
     """Carry out one build want: each anchor not tried or banned in turn, each option dry-run with `check` and built (a service
     stops at its first success, the entertainment bundle builds every option it can). With `zones` (duty on) the game is asked first
@@ -334,8 +318,9 @@ def run(a):
         inc_log.flush()
         pend_new = pend_new + new
         crime_q += sum(1 for x in new if x["kind"] == "crime"); sick_q += sum(1 for x in new if x["name"] == "sickness")
-        if m % 6 == 0 and a.duty and not a.no_build:
-            idle_round(env, fixes, m // 3, idle)
+        if not a.no_build:
+            for name, x, y, why, done in care.monthly(city_of(env), lambda orders: act(env, orders), idle):
+                fixes.write(json.dumps({"q": m // 3, "kind": "idle", "key": name, "xy": [x, y], "outcome": done, "reason": why, "month": m}) + "\n")
         # --- monthly hands: favour, labour priority, gods, curses, and the scripted invasions (quarterly, or at once on an enemy message)
         hs = hist_last(a.dir); tre = hs.get("treasury", 0)
         lab_t = look("labour")
