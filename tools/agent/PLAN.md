@@ -483,13 +483,14 @@ Two questions, in this order; places and roads stay with the hands; clear limits
           What holds the city back most, with the number of people it concerns; what lies unused (money, workers, goods); the last years side by side; the list from A. With it a playbook of principles only: earn first, build whole towns early, food and jobs with the homes, surroundings, look again after two months. No coordinates.
         *Order and proof:* A, then B, each on the autopilot alone without a model, judged by guard 3 (the cities it changes, nine starts). Two not kept: stop and report. C can only be judged with a model, so it goes into the test below. Unit tests each time; workers' tasks of at most 5 minutes.
         *Not in it:* new building types, special rules for markets or statues, ready-made towns with fixed places for more cities, war.
-        - [ ] **D. The Sonnet test.** *Question:* can Sonnet, with A to C, run the city nearly as well as Opus? Valentia, same start, brief and tools as the two games, savings refused, trade first, ten years.
-          1. *Haiku first,* one game (about 10 minutes, under $1): shows what the improvements alone give (62 before) and that everything runs.
-          2. *Sonnet 5.6 to year 4,* then a stop by itself. At year 4 Opus had 72, Haiku 47. Under 55: stop there and report.
-          3. *Sonnet to year 10.* Marks set now: 85 or more: good enough to be the opponent; 70 to 85: better than Haiku, Patrik chooses; under 70: not worth its price.
-          *Cost, a guess:* about $5 at list price and half an hour, from Opus's $9.55 at half the price a token, if Sonnet uses as many. It counts against the Pro plan's limits; share read before, at year 4 and after; stop at 80% of the 5-hour limit.
+        - [ ] **D. The Sonnet test.** *Question:* can Sonnet, with A to C, run the city nearly as well as Opus? Valentia, same start, brief and tools as the two games, savings refused, trade first.
+          *Shortened (Patrik, 27 December: "Can we make the test shorter?"): three years, not ten.* The two games had already parted then: quality over the third year Opus 66, Haiku 49 (year 2: 55 and 47, too close).
+          1. *Haiku and Sonnet 5.6 at the same time,* three years each. Haiku shows what A to C give alone (49 before).
+          2. *Marks set now, year 3:* Sonnet 62 or more: near Opus; 55 to 62: Patrik chooses; under 55: not worth its price.
+          3. The games stay paused, so the better one can play on to year 10 if Patrik wants. Three years can't show what came late: food running short, exports falling, upkeep.
+          *Cost, a guess:* Opus needed 14 minutes and about $2.85 for its first three years; Sonnet at half the price about $1.40, Haiku cents. Usage of the Pro plan read before and after; stop at 80% of the 5-hour limit.
           *Weak point:* one game each. The same code differs by up to 14 points between starts, so a smaller gap proves nothing; and Opus's 98 was played without A to C.
-          *Report:* whole-city pictures at year 4 and 10, two close-ups, a table beside Haiku and Opus, records checked for savings.
+          *Report:* a whole-city picture and two close-ups of each city at year 3, a table beside Haiku and Opus, records checked for savings.
         *After it, only if Sonnet passes:* the same in one other city, to see that nothing was learnt for Valentia only; then this way of governing into `opponent.sh`, which today asks one question a year.
       - *What makes a governor march, asked with the real question of Jan 191 from long3* (the absent troops were written in by hand):
            - 48 answers, four a side for each: today's rules; what each kind of soldier is worth; what raiders break; a deadline after which Caesar picks the better city; fast recruits; all together. **No march in any.** The reason stays "96 match mine".
