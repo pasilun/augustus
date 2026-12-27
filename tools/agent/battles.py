@@ -9,6 +9,7 @@
   battles.py formation kinds      the flat field tests F1 and F2: 16 against 16, 16 starts, a few seconds each
   battles.py break                F3: two groups of 16 against a standing line of two, about 200 battles
   battles.py react                the same, defenders who react (11.6z p9) against those who only stand, both cities, 8 starts
+  battles.py tricks               can the captain be fooled (LAYERS-PLAN.md 3.2)? He stands, the attackers play a trick; both cities, 8 starts
   battles.py --twice              the same start twice must give the same result
 
 A case is played on open ground in his city (Valentia, infantry) and in the player's (Mediolanum, legionaries), both armies
@@ -192,6 +193,32 @@ def react(starts, jobs, out=None):
                       f" | {st.median(r['ticks'] / 50 for r in rs):.0f} | {counts}{'  drawn ' + spread([r['drawn'] for r in rs]) if 'bait' in how else ''}")
 
 
+TRICKS = collections.OrderedDict([("plain attack", "Bl"), ("bait: archers, infantry beside", "BlI"), ("his own archers left alone", "BlU"),
+                                  ("horsemen at his throwers", "BlV"), ("feint: horsemen", "BlY"), ("feint: javelins", "BlYy")])
+CAPTAINS = collections.OrderedDict([("shot at (today)", "SWBHs"), ("no reaction", "SWBH"), ("about to break", "SWBHx"), ("both", "SWBHsx")])
+
+
+def tricks(starts, jobs, out=None):
+    """The captain of battle 2 to play stands with six groups; the attackers, the same six, play a trick or simply attack."""
+    battles = [(c, t, n) for c in CAPTAINS.values() for t in TRICKS.values() for n in range(starts)]
+    with tempfile.TemporaryDirectory(prefix="battles-") as base, ThreadPoolExecutor(2) as pool:
+        played = dict(zip(SAVES, pool.map(lambda g: play(g, battles, base, max(1, min(jobs, 6) // 2)), SAVES)))
+    print("the trick's side won/lost/undecided; men left more than the captain's, and that against the plain attack, same starts; reactions of the captain in all battles")
+    for g, ground in (("own", "legionaries"), ("his", "infantry")):
+        for captain, c in CAPTAINS.items():
+            for name, t in TRICKS.items():
+                rs, plain = ([played[g][f"{n} {c} {x}"][0] for n in range(starts)] for x in (t, "Bl"))
+                if out:
+                    with open(out, "a") as f:
+                        f.writelines(json.dumps(dict(r, city=g)) + "\n" for r in rs)
+                w, l, u = wins(rs)
+                gain = [side_of(r, 1) - side_of(p, 1) for r, p in zip(rs, plain)]
+                came = [r["came"] // 50 for r in rs if r.get("came")]
+                counts = " ".join(f"{k} {sum(r[k] for r in rs)}" for k in REACT_COUNTS if any(r.get(k) for r in rs))
+                print(f"| {ground:11s} | {captain:15s} | {name:33s} | {l}/{w}/{u} | {st.mean(side_of(r, 1) for r in rs):+4.0f} | " + (f"{st.mean(gain):+4.0f} +-{st.stdev(gain) / len(gain) ** 0.5:2.0f}"
+                      if t != "Bl" and starts > 1 else "        ") + f" | {counts}" + (f"; came to it in {len(came)}, day {spread(came)}, of them left {spread([r['lured_left'] for r in rs if r['came']])}" if came else ""))
+
+
 def flat(test, starts, jobs, out=None):
     """One group of 16 against one on the open field of map M (FORK.md "11.6z p5")."""
     if test == "formation":
@@ -261,6 +288,9 @@ def main():
         return
     if a.cases and a.cases[0] == "react":
         react(a.starts, a.jobs, a.out)
+        return
+    if a.cases and a.cases[0] == "tricks":
+        tricks(a.starts, a.jobs, a.out)
         return
     if a.cases and a.cases[0] in ("formation", "kinds"):
         for test in a.cases:

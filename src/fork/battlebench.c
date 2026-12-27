@@ -57,6 +57,13 @@
  *      y  the second is javelin throwers, z horsemen: they come to 7 tiles, and ride or run away when somebody comes for them
  *         (z: after two days); the legionaries wait at 12 tiles and walk in when somebody has, or after PATIENCE ticks
  *   s  with S: he reacts to being shot at     x  and to a group about to break (react.h, 11.6z p9)
+ * Tricks against a captain who stands (battles.py tricks); when the trick is over, or after PATIENCE ticks, the other letters lead on:
+ *   I  bait: the archers go within reach of his line on the side of his horsemen, the heavy groups wait beside them and fall upon
+ *      whoever comes for the archers
+ *   U  the archers go there alone, the others wait at their start
+ *   V  the horsemen go along at the end away from his horsemen, and when the line is near they ride past and go for his throwers
+ *   l  its throwers go and shoot when no heavy group is left; without it both sides' throwers may wait for ever
+ *   Y  feint: the horsemen (with y the javelin throwers) show themselves at one end, all heavy groups strike the other end first
  * To make the two sides equal one rule at a time (test only):
  *   j  its legionaries throw no javelins
  *   h  attackers set off each by his own clock, as in play; without it D gives them one clock before contact
@@ -107,6 +114,8 @@ static struct {
     int struck, behind, met; // Q: when the horsemen strike or the legionaries walk in, tiles behind the line, enemies left then
     int line, drawn; // the bait: where the line stood, and how far a group came out of it
     int shooting; // ticks in which the archers of Q have an arrow on the way
+    int came, trick_over; // a trick: when somebody came for the bait or the horsemen met his throwers, and when it ended
+    int lured_id, lured_left; // who came, and the men it had left when the trick ended
 } field;
 
 static int has(int side, char letter)
@@ -358,7 +367,7 @@ static int line_is_near(int side) // or in the fight
 static void lead_throwers(int side, unit *w)
 {
     const unit *e = nearest(side, w, 1);
-    if (chosen_kind(side) || has(side, 'Q') || has(side, 't')) {
+    if (chosen_kind(side) || has(side, 'Q') || has(side, 't') || (has(side, 'l') && !heavy_stand(side))) {
         const formation *m = formation_get(w->id);
         int reach = w->kind == FIGURE_FORT_ARCHER ? 11 : 9; // their missiles reach less than 12 and 10 tiles
         if (!e || fighting(w)) {
@@ -624,6 +633,154 @@ static void lead_pair(int side)
     }
 }
 
+static unit *of_kind(int side, figure_type kind)
+{
+    for (int i = 0; i < field.count[side]; i++) {
+        if (field.units[side][i].kind == kind && stands(&field.units[side][i])) {
+            return &field.units[side][i];
+        }
+    }
+    return 0;
+}
+
+static int end_with_horsemen(int side) // 1 or -1: the end of the enemy's line where his horsemen are
+{
+    const unit *e = of_kind(!side, FIGURE_FORT_MOUNTED);
+    int x, y, u, v = 1;
+    if (e) {
+        middle(e, &x, &y);
+        to_field(x, y, &u, &v);
+    }
+    return v < 0 ? -1 : 1;
+}
+
+static void end_trick(const unit *lured)
+{
+    field.trick_over = field.tick;
+    field.lured_left = lured ? alive(lured) : 0;
+}
+
+// I and U. @return 1 if the trick leads this group
+static int lead_shown_archers(int side, unit *w)
+{
+    unit *bait = of_kind(side, FIGURE_FORT_ARCHER), *lured = with_id(!side, field.lured_id);
+    if (bait && !bait->from_tick && formation_get(bait->id)->missile_fired) {
+        bait->from_tick = field.tick;
+    }
+    for (int i = 0; bait && !lured && i < field.count[!side]; i++) {
+        unit *e = &field.units[!side][i];
+        if (stands(e) && !throws(e) && apart(e, bait) <= 6) {
+            lured = e;
+            field.lured_id = e->id;
+            field.came = field.tick;
+        }
+    }
+    int alone = has(side, 'U');
+    if (!bait || (lured && (alone || !stands(lured) || apart(lured, bait) > CHARGE_FROM)) || field.tick > PATIENCE + (bait->from_tick ? bait->from_tick : PATIENCE)) {
+        end_trick(lured);
+        return 0;
+    }
+    if (!field.line) {
+        field.line = start_u(!side) + towards(!side) * LINE;
+        field.drawn = end_with_horsemen(side); // the side on which they show themselves
+    }
+    int u = field.line - towards(side) * 10, v = field.drawn * 8;
+    if (w == bait) {
+        go_on_field(w, u - (lured ? towards(side) * 9 : 0), v);
+    } else if (alone) {
+        go_on_field(w, start_u(side), w->v);
+    } else if (throws(w) || rides(w)) {
+        go_on_field(w, u - towards(side) * 9, v + (rides(w) ? 5 : -5));
+    } else if (lured) {
+        if (fighting(w) <= alive(w) / 2) {
+            attack(w, lured);
+        }
+    } else { // at both sides of the archers, the third behind them
+        go_on_field(w, u - towards(side) * (w->v ? 2 : 6), v + w->v);
+    }
+    return 1;
+}
+
+static int lead_trick(int side, unit *w)
+{
+    if (field.trick_over) {
+        return 0;
+    }
+    if (has(side, 'I') || has(side, 'U')) {
+        return lead_shown_archers(side, w);
+    }
+    int x, y, u, v;
+    middle(w, &x, &y);
+    to_field(x, y, &u, &v);
+    if (has(side, 'V') && rides(w)) {
+        unit *e = 0;
+        for (int i = 0; i < field.count[!side]; i++) {
+            unit *o = &field.units[!side][i];
+            e = stands(o) && throws(o) && (!e || apart(w, o) < apart(w, e)) ? o : e;
+        }
+        if (!e) {
+            end_trick(0);
+            return 0;
+        }
+        field.drawn = field.drawn ? field.drawn : -end_with_horsemen(side);
+        int ex, ey, eu, ev, edge = field.drawn * (HALF_WIDTH - 3);
+        middle(e, &ex, &ey);
+        to_field(ex, ey, &eu, &ev);
+        if (!w->stage && abs(v - edge) <= 2 && line_is_near(side)) {
+            w->stage = 1;
+        } else if (w->stage == 1 && abs(u - eu) <= 2) {
+            w->stage = 2;
+        }
+        if (w->stage < 2) { // beside the line, past the end of his, then in
+            go_on_field(w, w->stage ? eu : line_u(side), edge);
+        } else if (fighting(w) <= alive(w) / 2) {
+            attack(w, e);
+        }
+        field.came = !field.came && w->stage == 2 && fighting(w) && apart(w, e) <= 4 ? field.tick : field.came;
+        return 1;
+    }
+    if (has(side, 'Y')) {
+        field.drawn = field.drawn ? field.drawn : end_with_horsemen(side);
+        if (!field.line) {
+            field.line = start_u(!side) + towards(!side) * LINE;
+        }
+        if (field.contact && field.tick > field.contact + 100) {
+            end_trick(0);
+            return 0;
+        }
+        if (w->kind == (has(side, 'y') ? FIGURE_FORT_JAVELIN : FIGURE_FORT_MOUNTED)) {
+            const unit *e = nearest(side, w, 1);
+            int close = e && !throws(e) && apart(w, e) <= 5;
+            field.came = close && !field.came ? field.tick : field.came;
+            go_on_field(w, field.line - towards(side) * (close || field.came ? 20 : 8), field.drawn * 10);
+            return 1;
+        }
+        if (!throws(w) && !rides(w) && fighting(w) <= alive(w) / 2) {
+            unit *end = 0;
+            int best = 0;
+            for (int i = 0; i < field.count[!side]; i++) {
+                unit *e = &field.units[!side][i];
+                if (stands(e) && !throws(e) && !rides(e)) {
+                    middle(e, &x, &y);
+                    to_field(x, y, &u, &v);
+                    if (!end || -v * field.drawn > best) {
+                        end = e;
+                        best = -v * field.drawn;
+                    }
+                }
+            }
+            attack(w, end);
+            return end != 0;
+        }
+    }
+    return 0;
+}
+
+static int plays_trick(int side)
+{
+    return strpbrk(field.script[side], "IUVY") != 0;
+}
+
 static void lead(int side)
 {
     if (has(side, 'Q')) {
@@ -649,6 +806,9 @@ static void lead(int side)
             continue;
         }
         if (has(side, 'P') && field.tick < i * 200) {
+            continue;
+        }
+        if (plays_trick(side) && lead_trick(side, w)) {
             continue;
         }
         if (throws(w)) {
@@ -1283,7 +1443,11 @@ void fork_battlebench_run(const char *text)
         printf(",\"posture\":[[%d,%d,%d,%d,%d],[%d,%d,%d,%d,%d]]", posture.deep[0], posture.wide[0], posture.halted[0], posture.moved[0], posture.morale[0],
             posture.deep[1], posture.wide[1], posture.halted[1], posture.moved[1], posture.morale[1]); // tiles deep and wide, halted, tiles walked in a day, morale
     }
-    if (has(0, 'Q')) {
+    if (plays_trick(1)) {
+        const unit *lured = with_id(0, field.lured_id);
+        printf(",\"came\":%d,\"trick_over\":%d,\"lured\":%d,\"lured_left\":%d", field.came, field.trick_over, lured ? lured->kind : 0, field.lured_left);
+    }
+    if (has(0, 'Q') || has(0, 's') || has(0, 'x')) {
         const fork_react_counts *c = &fork_react_count;
         printf(",\"shields\":%d,\"charges\":%d,\"reached\":%d,\"returned\":%d,\"rests\":%d,\"away\":%d,\"broke\":%d,\"relieved\":%d,\"drawn\":%d", c->shields,
             c->charges, c->reached, c->returned, c->rests, c->away, c->broke, c->relieved, field.drawn);
