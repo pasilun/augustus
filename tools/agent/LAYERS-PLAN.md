@@ -1,0 +1,183 @@
+# Plan: building and testing the four parts
+
+27 December 2026, waits for Patrik's yes. Why each part exists, its job and its limits: `LAYERS.md`. This file says in which order we build, how we test, and when we stop.
+
+**The aim:** a mighty opponent with a real city, who arrives after the campaign and pushes Patrik to play better. He governs by understanding the game, not by a long list of rules.
+
+**The plan in four phases**
+
+| Phase | Question it answers | Uses a model | Ends with |
+| --- | --- | --- | --- |
+| 1. Steward | Can code keep any city working and build what it is asked for? | no | eight stages of Valentia hold, asks are carried out |
+| 2. Governor | Can one mind run city and war, and does Patrik change what he does? | Haiku | **Patrik plays** a short war |
+| 3. Captain | Is a battle led by a model more fun in the real war? | Haiku | **Patrik plays** the same battle against both |
+| 4. Whole game | Does it hold for years, in more than one city? | Haiku | **Patrik plays** a whole evening |
+
+Phase 3 touches other files than phase 1 and 2, so it can move earlier if Patrik wants battles sooner.
+
+## Rules for the work
+
+- One task at most 5 minutes, one question per test, a test about a minute. Pictures when a test ends.
+- Every step starts by measuring how it is today, and ends with **keep, tune or cut**.
+- **Same games every time:** eight stages of Valentia, each from three starts (now, one month later, two months later). The spread between the starts is the noise. *Clearly worse* or *better* means more than that noise.
+- One change at a time. Two changes in a row that don't help: stop, rethink, tell Patrik.
+- Mistakes are mended in one of the general ways (finding a place, checking after a month, refusing honestly), never with a rule for one building or one spot.
+- No cheating (`LAYERS.md`). No rule of battle changes until Patrik has read the field tests.
+- Everything new has its own setting and can be switched off. Old saves load.
+- Haiku first. Sonnet, Opus and the twelve-year game only with Patrik's yes. Stop at 80% of the five-hour limit.
+- The game's own code changes only where a step says so; then unit tests, self-test `--quick`, and the stress test if the talk between game and program changed.
+
+---
+
+## Phase 1: the steward
+
+### 1.1 The test bench
+**Because** the tests lie in loose folders outside the repo, and one run each can't tell a gain from chance.
+**Build:** one command that runs all eight stages from three starts and prints one table: people, quality, idle buildings, sold, result of the year, with a picture sheet on request. Stages 1 to 6 are read from `test/fork-saves`; 7 and 8 stay outside the repo.
+Two new tests: *placing* (20 asks at each stage, then two months) and *honesty* (asks that can't be done).
+**Done when:** the same run twice gives the same table, the noise is known for each stage, and today's steward has a figure in every test.
+
+### 1.2 One way to find a place
+**Because** workshops stand 80 tiles from their farms, and 13 to 21 buildings stand idle in the five-year Sonnet cities; most have no houses in reach or no road to the city.
+**Build:** one function for all buildings. It asks: what does this building take in, whom does it serve, how long is the walk by road (stairs included)? The shortest total wins. The five hands and the monthly rules all use it; their own searches go.
+**Test:** placing; three years alone at eight stages; the four Sonnet courses replayed.
+**Marks:** 95% of what is built works; under 5 new idle buildings in five years; no stage clearly worse; more goods sold in total.
+
+### 1.3 The check after a month
+**Because** no way of choosing is right every time.
+**Build:** each month he looks at what he built a month ago. Idle: mended once (road, workers, supply). Still idle the month after: pulled down and noted, so that he doesn't build it there again.
+**Test:** as 1.2, plus ten buildings put in bad places on purpose.
+**Marks:** all ten mended or gone within three months; no working building pulled down; under 5 idle in all at stages 1 to 7, stage 7's old ones included.
+
+### 1.4 Rescue
+**Because** the collapsed city sinks further in his hands (3,629 to 2,246 people, 67 to 223 idle buildings). That is the worst result we have.
+**First:** find the cause. Known: most of the idle lack workers or storage on their roads. *Guess:* too many workplaces share too few people, so nothing gets enough.
+**Build:** a general answer, probably: when people are too few, close what matters least, so that food, water and safety are fully staffed; open again as people return.
+**Test:** stage 8, and stage 7 with a third of its people gone.
+**Marks:** people and quality rise again within three years, no debt. The healthy stages unchanged.
+
+### 1.5 Asks as results
+**Because** the governor asks for sums ("2,000 for homes") and can't see what he gets.
+**Build:** asks such as "homes for 500", "40 loads of oil a year", "a doctor for every house". The steward works out the chain, the workers, the places and the cost, and answers in one line: done, or what stopped him.
+**Test:** placing with whole chains; honesty.
+**Marks:** 8 of 10 possible asks reached within a year, or an honest reason given; every impossible ask refused with the right reason and nothing built.
+
+### 1.6 Only keep, don't grow
+**Because** he and the governor both decide about farms, workshops, houses and tax today, and undo each other.
+**Build:** growing leaves the monthly rules. Then the other rules are switched off one at a time.
+**Note on the test:** from here on "three years alone" only has to hold the city. Growth is judged with one fixed list of asks per stage, the same before and after.
+**Marks:** alone, no stage loses quality; with the asks, no stage clearly worse than before; a rule nobody misses is removed. We expect clearly fewer than today's 30 or so.
+
+### 1.7 Small cities and any map
+**Because** a village stands still (1,240 to 1,269 people in three years; Patrik reached 2,432 in about the same time), and new towns only fit Valentia, where they were drawn by hand.
+**Build:** a general town: finds open ground, lays roads and blocks, adds water, food and services by the way of 1.2.
+**Test:** stages 1 to 3 with the fixed asks; a new town at stage 6; the same in Tarsus and Lugdunum.
+**Marks:** the village reaches 2,000 people in three years; a new town of 1,000 people is full within a year on all three maps, with no idle buildings; no collapse.
+
+**End of phase 1.** Report: eight cities before and after, in one picture and one table. Patrik says keep, tune or cut.
+
+---
+
+## Phase 2: the governor
+
+### 2.1 One mind
+**Because** city and war have a mind each today, and the one in the game doesn't know how to run a city.
+**Build:** one page, one table, one notebook. In January he sets asks, tax and wages; each quarter, or when something happens, he makes one move or none. He may look at screens and pictures, and try a year on a copy of his own city first.
+**Test:** two Haiku games of five years from stage 6, without war.
+**Marks:** quality 75, under 10% without work, no loss in the last year, no collapse; at most 100,000 tokens a game.
+**If Haiku misses:** first see what he misread and make the page clearer. Then ask Patrik about Sonnet, which reached the marks with trials.
+
+### 2.2 Does he find faults?
+**Test:** four games of two years with a planted fault (a dock without workers, a cut road, workshops far away, a tax far too high). He is told only that a figure is worse.
+**Mark:** 3 of 4 found and mended.
+
+### 2.3 Does Patrik change him?
+**Test:** one saved moment, four answers each: a threat, a trade blockade, a warehouse raid, nothing. The year after each answer is played by code only.
+**Marks:** a clear turn in at least 3 of 4 each time (soldiers after a threat, other goods or routes after a blockade, guards after a raid), at most 1 of 4 with nothing. The city's quality stays at 80% or more.
+
+### 2.4 Character
+**Build:** two short profiles, for example the soldier and the trader. A character and a past, never orders.
+**Test:** the same moment, four answers each.
+**Mark:** someone who sees only the decisions can tell them apart in 6 of 8.
+
+### 2.5 In the game
+**Build:** he takes over in `opponent.sh`. The old January plan and its code go once Patrik says keep.
+**Test:** one war from a saved moment until the men are home, two games.
+**Marks:** nothing hangs, neither side sees the other's orders, both cities live, and he never knows of absent troops without a spy.
+
+**End of phase 2: Patrik plays** one to two hours. *Marks:* he changed his plans because of the governor at least twice, and wants to go on.
+
+---
+
+## Phase 3: the captain
+
+### 3.1 Clean up
+Keep the reaction "shot at"; cut "about to break", which showed no gain. *Waits for Patrik's word.*
+**Test:** the battle bench, before and after. **Mark:** no line changes for the worse.
+
+### 3.2 Can be fooled, but not always
+**Test:** a bait for his horsemen, bowmen left alone, a feint at one side, played by script, 8 starts each, first against code and then two battles each against Haiku.
+**Mark:** against code each trick works in 2 to 6 of 8. If one always works, he learns to see that danger, as a general lesson and not as a rule for that trick.
+
+### 3.3 A model in the real war
+**Build:** the model may lead in both cities, as a choice; code takes over when an answer is late.
+**Test:** four battles, two in each city, equal armies.
+**Marks:** no order lost, no pause Patrik would notice, neither side above 7 of 10 in the bench. Tokens for each battle are written down.
+
+### 3.4 Memory between battles (only if Patrik still wants it)
+He keeps three lines after each battle. **Test:** the same trick in three battles in a row. **Mark:** he falls for it less often the third time.
+
+**End of phase 3: Patrik plays** the same battle twice, once against code and once against the model, without being told which. *Mark:* he prefers the model. Otherwise code stays, and we save the cost.
+
+---
+
+## Phase 4: the whole game
+
+### 4.1 A second city
+Lugdunum or Tarsus as the governor's city. **Test:** 2.1 again there. **Mark:** better than the same city without asks, no collapse.
+
+### 4.2 The long game
+Twelve years, model against model (`duel.py`). *Costs about 21 minutes and about $7 at list price, so only with Patrik's yes.*
+**Marks:** no city collapses by its own fault, both sides change course at least three times because of the other, no pause.
+
+### 4.3 What it costs to play
+Measure how much of the five-hour limit an hour of play takes. **Mark:** an evening of three hours fits in one limit on Pro.
+Before a release: ask Anthropic whether the game may use the player's own Claude account.
+
+**End: Patrik plays** a whole evening from a grown city.
+
+---
+
+## What it takes
+
+| Phase | Tasks of at most 5 minutes (guess) | Model use (guess, from earlier games) |
+| --- | --- | --- |
+| 1 | about 25 | none in the tests |
+| 2 | about 15 | about 6 long games and 24 single decisions |
+| 3 | about 8 | about 12 battles |
+| 4 | about 6 | 2 long games, the twelve-year game if chosen |
+
+The tasks themselves are done by Claude and also use the limit. Two can run at once when they touch different files.
+
+## When we stop and ask Patrik
+
+- At the end of every phase, with pictures, one table and one question.
+- When two changes in a row don't help.
+- When a mark, a test city or the aim should change, or when a paid or large run is needed.
+- When a rule of the game or of battle would have to change.
+
+## What could go wrong
+
+| Risk | What we do |
+| --- | --- |
+| One way to find a place is slower or worse for some buildings | the old search stays behind a setting until all eight stages hold |
+| Tuned to Valentia only | step 1.7 tests two other maps before the governor is built |
+| One mind gets too much to read | page and table have a fixed length; what is added must replace something |
+| Haiku can't govern | known by 2.1, before anything else rests on it |
+| We dig into details again | the general ways only, and stop after two misses |
+
+## First three tasks after a yes
+
+1. The bench command with three starts, and today's figures for all eight stages.
+2. The placing and honesty tests, with today's figures.
+3. The one way to find a place, first for workshops and farms, tried at stages 4 and 6.

@@ -203,9 +203,4 @@ Taxes at a fixed rate are the main figure, quality the check. Haiku first in A; 
 
 ## Order of work
 
-1. **Steward:** measure today's (A, C, D), then the one way to find a place and the check after a month. Everything above him stands on this.
-2. **Steward:** take growing out of the monthly rules; asks as results.
-3. **Governor:** one mind with the new steward (A, C, D), Haiku first.
-4. **Steward and governor:** a town on any map, then a second city (B).
-5. **Captain:** a model in the war between the cities, as a choice.
-6. **Patrik plays** a whole evening.
+The full plan, step by step with tests and marks: `LAYERS-PLAN.md`.
