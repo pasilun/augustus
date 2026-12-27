@@ -554,7 +554,23 @@ Two questions, in this order; places and roads stay with the hands; clear limits
              | both | 54 | 47 | 7,425 Dn | +2,311 |
 
              Farms need workshops beside them. The change cost under 600 Dn. Routes are still less than half full; how much oil the houses take was not measured.
-           - [ ] *Proposed for the steward's hands, no new rules for the governor:* put a workshop near its raw material, let roads use the stairs, and let a road be as long as it pays back.
+           - [x] *May a governor look for itself?* (Patrik: "why is sonnet blindly trusting steward? It could look for itself"). Until now it couldn't: its program showed only the table. New (`look-base`, outside the repo): 15 screens and 3 pictures a year, direct orders as a player gives them (no gifts, no savings), a notebook. Two Sonnet games, two years from the best Sonnet city, told only that trade fell while the city grew. Steward's faults left in.
+
+             | Year 2 | Sold abroad | Year | Quality | Taxes at 8% |
+             | --- | --- | --- | --- | --- |
+             | nothing done | 4,508 Dn | -490 | 86.5 | 11,503 |
+             | governor 1 | 4,597 Dn | -1,397 | 81.6 | 12,440 |
+             | governor 2 | 5,444 Dn | **+2,188** | 85.3 | 12,941 |
+
+             Governor 2 found the far workshops from the screens and one picture, moved them and made 45 loads of oil instead of 28. Governor 1 blamed the single dock, moved stocks about and gained nothing. **One of two finds it**; neither saw the land behind the stairs. One run each. 117,000 and 122,000 tokens, 2 to 3 minutes.
+           - *What holds sales back beyond production* (one year followed month by month in governor 2's city): 30 loads of oil made by November, 4 sold, 5 in store, so the houses took nearly all the rest. Pottery: 28 to 38 loads in store all year, 20 of 40 sold; one dock serves both sea routes. Why the pottery doesn't leave is not known; no second dock plot was offered.
+           - *Tool faults:* `sites` offers warehouse plots that the game then refuses without a reason; the route counters read 0 in January, when the governor looks.
+           - *Idle buildings:* the four five-year Sonnet cities end with 13 to 21 buildings that do nothing (82 to 159 workers), governor 1's city with 28: markets, libraries and doctors with no house in reach or no road.
+           - [ ] **Simplify the steward** (Patrik: "simplify and generalize the steward so it makes fewer mistakes and is easier for sonnet to handle"). *Proposal, waits for Patrik.* Today: about 2,200 lines with some 30 rules, plus five hands and two hand-drawn towns, and at least three separate ways to find a plot. The faults found today come from placing, not from what was wanted. Three principles instead:
+             1. *One placer for everything.* A building is told where it takes from and whom it serves; the plot with the shortest walks wins, road and stairs included. Covers workshops at their farms, services at their houses, stores between both.
+             2. *Look after a month.* What stands idle is mended once, else pulled down. No rule per kind of building.
+             3. *The governor asks for results, not sums:* "oil 40 loads", "homes for 1,500", "no house without a doctor". The steward works out the chain and the cost, and answers in one line: done, or what stopped it.
+             First step, smallest test: the five hands on the one placer, the four Sonnet courses replayed without a model. Marks: under 5 idle buildings, quality no worse in any game, more sold abroad. Then results instead of sums, with Sonnet. The new towns and the old 30 rules after that, one at a time.
            - *A collapse is still possible with the rule:* in a trial, work and houses first and the town in year 2 gave quality 23.5 and no taxes in year 2.
            - [ ] *Next, proposed:* a second city, two Sonnet and two Haiku games with trials. First the steward must be able to lay a new town on any map: both towns are drawn by hand for Valentia (`town.py`, `town2.py`). Open: looking ahead lets the opponent see more than the player.
         *After it, only if Sonnet passes:* the same in one other city, to see that nothing was learnt for Valentia only; then this way of governing into `opponent.sh`, which today asks one question a year.
