@@ -373,6 +373,25 @@ static int working_type(const building *b) // in use, and a monument only when i
         (!building_monument_is_monument(b) || b->monument.phase == MONUMENT_FINISHED);
 }
 
+static int shown_net;
+
+void duty_roads_begin(void)
+{
+    number_networks();
+    shown_net = main_net();
+}
+
+char duty_road_char(int x, int y)
+{
+    if (!carts_pass(x, y)) {
+        return '.';
+    }
+    if (net_of[map_grid_offset(x, y)] != shown_net) {
+        return '-';
+    }
+    return is_road(x, y) ? '=' : '#';
+}
+
 void duty_why(const char *name, int x, int y, char *buf, size_t size)
 {
     int type = controls_type_named(name);

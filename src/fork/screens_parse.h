@@ -13,7 +13,7 @@
 #define SCREENS_MAX_LOOKS_DEFAULT 4   /**< looks a turn before the model must give orders (FORK_SIM_LOOKS) */
 #define SCREENS_MAX_PER_LOOK 6        /**< screens one look may open */
 #define SCREENS_RECT_MAX 40           /**< the largest map or overlay rectangle, in tiles a side */
-#define SCREENS_NAME_LENGTH 24
+#define SCREENS_NAME_LENGTH 40
 
 typedef enum {
     SCREEN_NONE = 0,

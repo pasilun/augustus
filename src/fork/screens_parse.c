@@ -54,7 +54,7 @@ int screens_is_advisor(const char *name)
 
 int screens_is_overlay(const char *name)
 {
-    return name && in_list(name, OVERLAYS, COUNT(OVERLAYS));
+    return name && (in_list(name, OVERLAYS, COUNT(OVERLAYS)) || strcmp(name, "roads") == 0 || strncmp(name, "fit_", 4) == 0);
 }
 
 // Splits on spaces, commas, colons and brackets; lower-cases words. Returns the number of tokens.
@@ -339,7 +339,7 @@ const char *screens_menu(void)
         "rectangle, the middle of the city). Names: water, fire, damage, crime, desirability, tax, problems, "
         "temple_ceres, temple_neptune, temple_mercury, temple_mars, temple_venus, religion, market, school, "
         "library, academy, barber, bathhouse, doctor, hospital, theater, amphitheater, colosseum, hippodrome, "
-        "entertainment, education, health.\n"
+        "entertainment, education, health, roads (which belong to the city's network), fit_NAME (where a building fits).\n"
         "- \"map x1 y1 x2 y2\": that rectangle of the text map, one letter a tile.\n"
         "- \"building x y\": what right-clicking that tile shows (a house: people, level, what it lacks to grow or why "
         "it will decline, the services that reach it; a workplace: workers, risks, stock).\n"

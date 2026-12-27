@@ -35,6 +35,8 @@ int controls_build_type(int type, int x, int y, char *report, size_t size);
 void controls_suggest(int type, int x, int y, char *report, size_t size);
 
 /** The sites screen for a building type, if the province allows it. */
+/** For the overlay fit_NAME: 0-9, the tiles of trees to clear (9 or more) before the type fits with its north corner at x,y; '.' never. */
+char controls_plot_char(int type, int x, int y);
 int controls_sites_for_type(int type, char *buf, size_t size);
 
 /**

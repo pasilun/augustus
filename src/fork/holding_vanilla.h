@@ -32,6 +32,8 @@ void holding_vanilla_city_window(int *x0, int *y0, int *x1, int *y1);
 const char *holding_vanilla_why_not_clear(int x, int y, int size);
 /** The plot is clear and the game would place the type there. */
 int holding_vanilla_fits(building_type type, int x, int y, int size);
+/** The side of the plot a building takes. A warehouse's own part is one tile of its nine. */
+int holding_vanilla_size(building_type type);
 int holding_vanilla_land_suits(building_type type, int x, int y);
 /** Why the game would not place the type at x,y (its whole footprint, a fort's ground too), or 0 if the land allows it. */
 const char *holding_vanilla_why_not(building_type type, int x, int y, int size);

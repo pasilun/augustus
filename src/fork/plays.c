@@ -81,8 +81,7 @@ static const char *good_name(resource_type r)
 
 static int size_of(building_type t)
 {
-    const building_properties *p = building_properties_for_type(t);
-    return p && p->size > 0 ? p->size : 1;
+    return holding_vanilla_size(t);
 }
 
 static int needs_workers(building_type t)
@@ -1596,7 +1595,8 @@ static void recipe_step(const cJSON *step, int tx, int ty, char *report, size_t 
         must_reach.y = y;
         must_reach.refused = 0;
         must_reach.on = cJSON_IsTrue(reach) && !on_road && duty_kind(t) == DUTY_SERVICE && duty_aim(x, y);
-        if (on_road || s == 1) { // tile by tile, nearest first, on clear land or on road tiles
+        int by_tile = on_road || (s == 1 && !needs_workers(t)); // what needs workers needs a road, whatever its size
+        if (by_tile) { // tile by tile, nearest first, on clear land or on road tiles
             for (int r = 0; r <= radius && placed < count; r++) {
                 for (int dy = -r; dy <= r && placed < count; dy++) {
                     for (int dx = -r; dx <= r && placed < count; dx++) {
@@ -1620,7 +1620,10 @@ static void recipe_step(const cJSON *step, int tx, int ty, char *report, size_t 
                         building_construction_update(px, py, offset);
                         building_construction_place();
                         building_construction_clear_type();
-                        placed += city_finance_treasury() < before;
+                        if (city_finance_treasury() < before) {
+                            placed++;
+                            append(report, size, "- built %s at (%d,%d) for %d Dn.\n", tname, px, py, before - city_finance_treasury());
+                        }
                     }
                 }
             }
@@ -1638,13 +1641,13 @@ static void recipe_step(const cJSON *step, int tx, int ty, char *report, size_t 
         if (refused) {
             append(report, size, "- %s refused: no free plot from which its walkers reach (%d,%d) by road.\n", tname, x, y);
         }
-        if (!placed && !(on_road || s == 1) && city_finance_treasury() <= RESERVE) {
+        if (!placed && !by_tile && city_finance_treasury() <= RESERVE) {
             append(report, size, "- %s: nothing built: this kind of build keeps a reserve of %d Dn in the treasury (only %d "
                 "now); the plain {\"do\":\"build\",\"what\":NAME,\"x\":..,\"y\":..} has no reserve.\n", tname, RESERVE,
                 city_finance_treasury());
         }
         append(report, size, "- %s: %d of %d placed near (%d,%d).\n", tname, placed, count, x, y);
-        if (placed < count && s > 1 && !on_road && !refused) {
+        if (placed < count && !by_tile && !refused) {
             explain_no_plot((building_type) t, x, y, radius, report, size);
         }
     } else if (strcmp(what, "clear_for") == 0) {

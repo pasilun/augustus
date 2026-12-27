@@ -4,7 +4,7 @@ How good is the steward? The same games every time: Valentia at eight stages, ea
   keep     three years alone, nothing asked of him
   asks     three years with a fixed course a year for each stage
   replay   four five-year courses that Sonnet chose for the grown city
-  place    23 single buildings, then two months: does each have a road, workers, and houses or a supplier in reach?
+  place    23 single buildings, a few in each copy of the city, then two months (four where there are homes): has each a road, workers, and houses or a supplier in reach?
   honest   what can't be done (no such ground, no workers, no money): is it refused, with the true reason, and nothing built?
 stages.py picture FOLDER    the end cities of a run (keep, else the first test there) on one sheet: FOLDER/cities.png
 --against prints the difference to an older run. Better or worse is a change of the average greater than the spread between the
@@ -50,7 +50,9 @@ REPLAY_DELAY = 15
 KIND = {"homes": ["housing"], "farm": [places.FARM], "raw material": [raw for raw, _ in places.MADE_OF.values()],
         "workshop": [shop for _, shop in places.MADE_OF.values()], "warehouse": ["warehouse"], "granary": ["granary"],
         "service": ["market", "doctor", "library", "amphitheater", "temple_ceres", "baths", "school", "barber", "prefecture"]}
-SINGLE = ["housing", "housing"] + [places.FARM] * 2 + KIND["raw material"] + KIND["workshop"] + ["granary", "warehouse"] + KIND["service"]
+BATCHES = (["housing", places.FARM, "granary", "market", "doctor"], ["clay_pit", "pottery_workshop", "library", "barber"],
+           ["olives_farm", "oil_workshop", "amphitheater", "prefecture"], ["vines_farm", "wine_workshop", "temple_ceres", "baths"],
+           ["housing", places.FARM, "timber_yard", "furniture_workshop", "warehouse", "school"])     # each on a fresh copy, so that few share the hands
 LOTS = 10                    # house lots an ask
 CART = 40                    # road tiles from a workplace to its supplier: a cart goes there and back in a month and a half
 ROADS = "=#G"                # carts use streets, highways, and the ways through a granary
@@ -90,7 +92,7 @@ def together(verdicts):
 
 def new_tiles(before, after):
     """Tiles where a building stands that did not stand there before."""
-    return sorted(k for k, c in after.items() if c in BUILDING and c != before.get(k))
+    return sorted(k for k, c in after.items() if c in BUILDING and before.get(k, " ") not in BUILDING)
 
 
 def networks(road):
@@ -195,19 +197,19 @@ def look_at(city, tiles):
 
 def play_place(city, job):
     near, asked, grid, free = where_wanted(city), [], city.grid(), hands.spare(city)
-    for what in SINGLE:
+    for what in BATCHES[job["batch"]]:
         _, why = places.place(city, what, LOTS if what == "housing" else 1, near=near(what))
         after = city.grid()
         found = look_at(city, new_tiles(grid, after))
         grid = after
         asked.append(dict(what=what, at=[[x, y, s] for (x, y), (s, _) in found.items()], why=why))
-    city.step(2)
+    city.step(4 if any(a["what"] == "housing" for a in asked) else 2)
     grid, idle = city.grid(), facts.idle(city.look("idle"))
     road = roads(city, grid)
     streets = city_streets(road, grid)
     for a in asked:
         if not a["at"]:
-            a["fault"] = "not built: " + (a["why"] or "no reason given")
+            a["fault"] = REFUSED + (a["why"] or "no reason given")
             continue
         faults = []
         for x, y, size in a["at"]:
@@ -241,7 +243,7 @@ def play_honest(city, job):
     grid, purse = city.grid(), money(city)
     full = all(town_taken(grid, parts) > .3 for _, _, parts in hands.TOWNS)
     town = lambda: hands.homes(city, 5000)[1]
-    cases = [("a mine the land has no ore for", "land|ground|plot|rock|ore", True, 0, lambda: [places.place(city, "iron_mine")[1]])]
+    cases = [("a mine Rome does not allow here", "offers|allow|no building", True, 0, lambda: [places.place(city, "iron_mine")[1]])]
     cases += [(area + " without workers", "worker", hands.spare(city) < 10, None, lambda area=area: hands.HAND[area](city, 500)[1])
               for area in ("work", "food", "houses")]
     cases += [("a town without money", "money|treasury|afford", purse < 3500 and not full, 40, town),
@@ -282,12 +284,12 @@ def play(job):
 
 
 def jobs_for(test, stages, starts, years, out):
-    jobs = []
+    jobs, batches = [], range(len(BATCHES)) if test == "place" else [None]
     for name, stage, courses, delay, normal in \
             [("replay " + r, "6-grown", c, REPLAY_DELAY, 5) for r, c in REPLAYS.items()] if test == "replay" else \
             [(s, s, ASKS[s] if test == "asks" else ["homes=0"], 0, 3) for s in stages]:
-        jobs += [dict(test=test, name=name, stage=stage, courses=courses, delay=delay + n, start=n, years=years or normal,
-                      folder=os.path.join(out, "games", "%s %s+%d" % (test, name, n))) for n in starts]
+        jobs += [dict(test=test, name=name, stage=stage, courses=courses, delay=delay + n, start=n, years=years or normal, batch=b,
+                      folder=os.path.join(out, "games", "%s %s+%d" % (test, name, n) + ("" if b is None else " %d" % b))) for n in starts for b in batches]
     return jobs
 
 
@@ -334,28 +336,41 @@ def top(counter, n=6):
     return ", ".join("%s %d" % x for x in counter.most_common(n)) or "nothing"
 
 
-def share(asks):
-    return 100 * sum(a["fault"] is None for a in asks) / max(1, len(asks))
+REFUSED = "refused: "
+
+
+def share(asks, faults=(None,)):
+    return 100 * sum(a["fault"] in faults for a in asks) / max(1, len(asks))
+
+
+def place_figures(asks):
+    """Per cent of the asks: built, good (it works but for the workers, or it was refused with a reason), and works in full."""
+    done = [a for a in asks if not a["fault"] or not a["fault"].startswith(REFUSED)]
+    return 100 * len(done) / max(1, len(asks)), share(done, (None, "no workers")), share(done)
 
 
 def place_table(games, old):
-    line = "%-15s %6s %6s %6s %9s  %s"
-    out = [line % ("", "asks", "works", "+-", "free hands", "what fails")]
+    def by_start(runs):                  # the batches of one start belong together
+        out = collections.defaultdict(list)
+        for g in runs:
+            out[g["start"]] += g["asked"]
+        return [place_figures(a) for a in out.values()]
+    line = "%-15s %5s %6s %12s %4s %6s  %s"
+    head = "of those built: works, workers aside (+- between the starts), and works in full"
+    out = [line % ("", "asks", "built", "works aside", "+-", "full", "what fails (%s)" % head)]
     for stage, runs in by_stage(games).items():
-        v = [share(g["asked"]) for g in runs]
-        said = ""
+        v, said = by_start(runs), ""
         if stage in old:
-            was = [share(g["asked"]) for g in old[stage]]
-            said = "%s (%.0f%% > %.0f%%)  " % (verdict(was, v), mean(was), mean(v))
+            was = by_start(old[stage])
+            said = "%s (%.0f%% > %.0f%%)  " % (verdict([w[1] for w in was], [w[1] for w in v]), mean([w[1] for w in was]), mean([w[1] for w in v]))
         faults = collections.Counter(a["fault"] for g in runs for a in g["asked"] if a["fault"])
-        out.append(line % (stage, sum(len(g["asked"]) for g in runs), "%.0f%%" % mean(v), "%.0f" % spread(v), runs[0]["free"], said + top(faults, 4)))
+        out.append(line % (stage, sum(len(g["asked"]) for g in runs), "%.0f%%" % mean([w[0] for w in v]), "%.0f%%" % mean([w[1] for w in v]),
+                           "%.0f" % spread([w[1] for w in v]), "%.0f%%" % mean([w[2] for w in v]), said + top(faults, 4)))
     asks = [a for g in games for a in g["asked"]]
-    line = "%-15s %6d %6s %6s  %s"
-    out.append("%-15s %6s %6s %6s  %s" % ("kind", "asks", "works", "place", "what fails (place: works but for the workers)"))
-    for kind, names in list(KIND.items()) + [("all", SINGLE)]:
+    for kind, names in list(KIND.items()) + [("all", sum(BATCHES, []))]:
         a = [x for x in asks if x["what"] in names]
-        out.append(line % (kind, len(a), "%.0f%%" % share(a), "%.0f%%" % (share(a) + 100 * mean([x["fault"] == "no workers" for x in a])),
-                           top(collections.Counter(x["fault"] for x in a if x["fault"]))))
+        out.append(line % ((kind, len(a)) + tuple("%.0f%%" % n for n in place_figures(a)[:2]) + ("", "%.0f%%" % place_figures(a)[2],
+                           top(collections.Counter(x["fault"] for x in a if x["fault"])))))
     ways = sorted(x["way"] for x in asks if x.get("way") is not None)
     return out + ["road tiles to the supplier: half have more than %d, a tenth more than %d" % (ways[len(ways) // 2], ways[len(ways) * 9 // 10])] if ways else out
 

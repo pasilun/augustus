@@ -98,6 +98,9 @@ static char building_char(building *b)
 char holding_vanilla_tile_char(int x, int y)
 {
     int offset = map_grid_offset(x, y);
+    if (map_terrain_is(offset, TERRAIN_AQUEDUCT) && map_terrain_is(offset, TERRAIN_ROAD | TERRAIN_HIGHWAY)) {
+        return map_terrain_is(offset, TERRAIN_ROAD) ? '=' : '#'; // people walk below it
+    }
     int id = map_building_at(offset);
     if (id) {
         building *b = building_get(id);
@@ -120,14 +123,19 @@ char holding_vanilla_tile_char(int x, int y)
     if (map_terrain_is(offset, TERRAIN_ROCK)) {
         return '^';
     }
+    if (map_terrain_is(offset, TERRAIN_ELEVATION) && !map_terrain_is(offset, TERRAIN_ACCESS_RAMP)) {
+        return 'b'; // a cliff, also where trees stand on it: they can't be cleared
+    }
     if (map_terrain_is(offset, TERRAIN_TREE | TERRAIN_SHRUB)) {
         return 't';
     }
     if (map_terrain_is(offset, TERRAIN_RUBBLE)) {
         return 'x';
     }
-    if (map_terrain_is(offset, TERRAIN_BUILDING | TERRAIN_GARDEN | TERRAIN_WALL | TERRAIN_ELEVATION |
-        TERRAIN_ACCESS_RAMP)) {
+    if (map_terrain_is(offset, TERRAIN_ACCESS_RAMP)) {
+        return '/';
+    }
+    if (map_terrain_is(offset, TERRAIN_BUILDING | TERRAIN_GARDEN | TERRAIN_WALL)) {
         return 'b';
     }
     if (map_terrain_is(offset, TERRAIN_HIGHWAY)) {
@@ -198,7 +206,7 @@ static void overlay_map(char *buf, size_t size)
     map_window(&x0, &y0, &x1, &y1);
     append(buf, size, "Map of the city, x %d-%d (columns), y %d-%d (rows). Each row starts with its y; the two header "
         "lines give each column's x (tens, then units).\nLegend: . clear land, , clear land a fountain would water "
-        "(reservoir range), m meadow, = road, # highway (not clear land), k marsh or beach, a aqueduct, ~ water, ^ rock, t trees, x ruin, h house with water, "
+        "(reservoir range), m meadow, = road, # highway (not clear land), k marsh or beach, a aqueduct, / stairs up a cliff, ~ water, ^ rock, t trees, x ruin, h house with water, "
         "H house that will decline for lack of water, g house that needs better water to grow, W well, F fountain, R reservoir, P prefecture, E engineer, M market, G granary, "
         "S warehouse, D health, T temple, X forum/senate, f farm, I industry, b other building.\n", x0, x1, y0, y1);
     append(buf, size, "     ");
@@ -513,6 +521,12 @@ const char *holding_vanilla_why_not(building_type type, int x, int y, int size)
     return holding_vanilla_land_suits(type, x, y) ? 0 : "the game does not allow it on this land";
 }
 
+int holding_vanilla_size(building_type type)
+{
+    const building_properties *p = building_properties_for_type(type);
+    return type == BUILDING_WAREHOUSE ? 3 : p && p->size > 0 ? p->size : 1;
+}
+
 int holding_vanilla_fits(building_type type, int x, int y, int size)
 {
     return !holding_vanilla_why_not(type, x, y, size);
@@ -552,7 +566,7 @@ static int plot_value(building_type type, int x, int y)
 // first among equals. Returns its value, or -2 when nothing fits.
 static int find_plot(building_type type, int ax, int ay, int radius, int *out_x, int *out_y)
 {
-    int size = building_properties_for_type(type)->size;
+    int size = holding_vanilla_size(type);
     int best = -2;
     for (int r = 0; r <= radius; r++) {
         for (int dy = -r; dy <= r; dy++) {
@@ -614,7 +628,7 @@ static void report_water(int x, int y, building_type type, char *report, size_t 
 static void place_at(building_type type, const char *name, int ax, int ay, int x, int y, char *report, size_t size)
 {
     int cost = model_get_building(type)->cost;
-    int bsize = building_properties_for_type(type)->size;
+    int bsize = holding_vanilla_size(type);
     building_construction_set_type(type, 0);
     int ok = building_construction_place_building(type, x, y, 1);
     building_construction_clear_type();

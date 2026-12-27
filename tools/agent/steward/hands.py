@@ -24,6 +24,10 @@ def spare(city):
     return facts.spare_workers(city.look("labour"))
 
 
+def purse(city):
+    return int(re.search(r"treasury (-?\d+)", city.look("finance"))[1])
+
+
 def counted(names):
     return ["%d %s" % (n, k.replace("_", " ")) for k, n in names.items() if n]
 
@@ -33,11 +37,14 @@ def homes(city, money):
     for name, need, parts in TOWNS:
         if name in done or money - spent < need:
             continue
+        if purse(city) < need:
+            out.append("not enough money in the treasury for a new town (%d Dn)" % need)
+            break
         cost = sum(x[3] for part in parts for x in city.do(part))
         spent += cost
         done.append(name)
         city.remember("towns", done)
-        out.append("a new town for %d Dn" % cost)
+        out.append("a new town for %d Dn" % cost if cost else "no free ground for a new town")
     if money - spent >= 100:
         lots, why = places.place(city, "housing", min(40, (money - spent) // 15))
         cost = sum(x.cost for x in lots)
@@ -74,8 +81,11 @@ def work(city, money):
 
 def food(city, money):
     spent, out = 0, []
-    if not city.recall("granaries") and money >= 200:
+    if not city.recall("granaries") and money >= 200 and spare(city) >= 20:
+        old = re.findall(r"Granary \d+ at \((\d+),(\d+)\)", city.look("stores"))
         new, _ = places.place(city, "granary", 2)
+        if new:                          # the old ones, among the houses, fetch the food from them, eight loads at a time
+            city.do([{"do": "storage", "x": int(x), "y": int(y), "good": f, "set": "get"} for x, y in old for f in ("wheat", "vegetables", "fruit")])
         city.remember("granaries", 1)
         spent += 100 * len(new)
         out.append("%d granaries beside the farms" % len(new))

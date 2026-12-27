@@ -1146,12 +1146,17 @@ static const char *overlay_legend(const char *name)
         return "on houses: how many gods' temples reach it (0-5)";
     } else if (strcmp(name, "entertainment") == 0 || strcmp(name, "education") == 0 || strcmp(name, "health") == 0) {
         return "on houses: its level of that service (higher is better; 0 none)";
+    } else if (strcmp(name, "roads") == 0) {
+        return "= road of the city's network, # highway or stairs of it (carts pass), - road that does not join it";
     }
     return "on houses: access to that service in tens (0-9; 0 none: no walker has passed lately)";
 }
 
 static char overlay_char(const char *name, int x, int y)
 {
+    if (strcmp(name, "roads") == 0) {
+        return duty_road_char(x, y);
+    }
     int offset = map_grid_offset(x, y);
     char letter = holding_vanilla_tile_char(x, y);
     if (strcmp(name, "desirability") == 0) {
@@ -1227,18 +1232,22 @@ static void grid_header(char *buf, size_t size, const screen_look *l)
 
 static void grid(char *buf, size_t size, const screen_look *l, const char *overlay)
 {
+    int fit = overlay && strncmp(overlay, "fit_", 4) == 0 ? controls_type_named(overlay + 4) : 0;
+    if (overlay && strcmp(overlay, "roads") == 0) {
+        duty_roads_begin();
+    }
     grid_header(buf, size, l);
     for (int y = l->y0; y <= l->y1; y++) {
         append(buf, size, "y%3d ", y);
         for (int x = l->x0; x <= l->x1; x++) {
-            append(buf, size, "%c", overlay ? overlay_char(overlay, x, y) : holding_vanilla_tile_char(x, y));
+            append(buf, size, "%c", fit ? controls_plot_char(fit, x, y) : overlay ? overlay_char(overlay, x, y) : holding_vanilla_tile_char(x, y));
         }
         append(buf, size, "\n");
     }
 }
 
 static const char *MAP_LEGEND =
-    ". clear land, , clear land in a reservoir's range, m meadow, = road, # highway (not clear land), k marsh or beach, a aqueduct, ~ water, ^ rock, t trees, "
+    ". clear land, , clear land in a reservoir's range, m meadow, = road, # highway (not clear land), k marsh or beach, a aqueduct, / stairs up a cliff, ~ water, ^ rock, t trees, "
     "x ruin, h house, H house that will decline for lack of water, g house that needs better water to grow, W well, "
     "F fountain, R reservoir, P prefecture, E engineer, M market, G granary, S warehouse, D health, T temple, "
     "X forum/senate, f farm, I industry, b other building";
@@ -1459,6 +1468,17 @@ int screens_render(const screen_look *in, char *buf, size_t size)
                 append(buf, size, "Map, x %d-%d, y %d-%d (rows start with y; the header gives x, tens then units). "
                     "Legend: %s.\n", l.x0, l.x1, l.y0, l.y1, MAP_LEGEND);
                 grid(buf, size, &l, 0);
+            } else if (strncmp(l.name, "fit_", 4) == 0) {
+                int type = controls_type_named(l.name + 4);
+                if (!type) {
+                    append(buf, size, "The game offers no building called '%s' here.\n", l.name + 4);
+                    break;
+                }
+                append(buf, size, "Plots for %s (%dx%d, %d Dn, %d workers, desirability %d within %d tiles), x %d-%d, y %d-%d. Legend, for its "
+                    "north corner: 0 fits, 1-9 fits after clearing that many tiles of trees (9 or more), . does not fit.\n", l.name + 4,
+                    holding_vanilla_size(type), holding_vanilla_size(type), model_get_building(type)->cost, model_get_building(type)->laborers,
+                    model_get_building(type)->desirability_value, model_get_building(type)->desirability_range, l.x0, l.x1, l.y0, l.y1);
+                grid(buf, size, &l, l.name);
             } else {
                 append(buf, size, "Overlay %s, x %d-%d, y %d-%d. Legend: %s; other tiles as on the map (= road, "
                     "b building, v vacant lot, ~ water, t trees, . clear).\n", l.name, l.x0, l.x1, l.y0, l.y1,

@@ -45,6 +45,10 @@ int duty_plot_reaches(int x, int y, int size);
 /** After a build: one line "  note: ..." if the building cannot do its job as things stand. */
 void duty_note(int type, int x, int y, int size, char *report, size_t rsize);
 
+/** For the overlay "roads": numbers the road networks once, then a letter for each tile. */
+void duty_roads_begin(void);
+char duty_road_char(int x, int y);
+
 void duty_why(const char *name, int x, int y, char *buf, size_t size);
 void duty_idle(char *buf, size_t size);
 

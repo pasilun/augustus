@@ -107,6 +107,10 @@ class City:
             out += [ln for ln in self.order([{"do": "check", "plan": orders[i:i + 12]}]).splitlines() if re.match(r"\d+\. |- (?!check)", ln)]
         return out
 
+    def plan(self, orders):
+        """The game's answer to each step of one plan, carried out in order on a copy of the city."""
+        return [ln for ln in self.order([{"do": "check", "plan": orders}]).splitlines() if re.match(r"\d+\. ", ln)]
+
     def snapshot(self, name):
         loop.c3_call(self.env, "snapshot", name)
         return self.path("snap-%s.svx" % name)

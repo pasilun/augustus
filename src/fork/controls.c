@@ -351,7 +351,7 @@ const char *controls_menu(void)
     for (int i = 0; i < names.n_types; i++) {
         const named_type *n = &names.types[i];
         if (!n->drag) {
-            append(menu, sizeof(menu), " %s (%d, %d);", n->name, building_properties_for_type(n->type)->size,
+            append(menu, sizeof(menu), " %s (%d, %d);", n->name, holding_vanilla_size(n->type),
                 model_get_building(n->type)->cost);
         }
     }
@@ -444,7 +444,7 @@ static void suggest(building_type type, int x, int y, int size, char *report, si
 
 void controls_suggest(int type, int x, int y, char *report, size_t size)
 {
-    suggest((building_type) type, x, y, building_properties_for_type((building_type) type)->size, report, size);
+    suggest((building_type) type, x, y, holding_vanilla_size((building_type) type), report, size);
 }
 
 #define JOIN_ROAD_REACH 4 // a missing road this short is laid by the build order itself
@@ -516,7 +516,7 @@ static int placed_workers; // the workers the buildings placed since the last re
 
 static void build(const named_type *n, int x, int y, char *report, size_t size)
 {
-    int bsize = building_properties_for_type(n->type)->size;
+    int bsize = holding_vanilla_size(n->type);
     int cost = model_get_building(n->type)->cost;
     if (city_finance_treasury() < cost) {
         append(report, size, "- %s at (%d,%d): not enough money (%d Dn).\n", n->name, x, y, cost);
@@ -826,7 +826,7 @@ int controls_sites(const char *what, int has_tile, int cx, int cy, char *buf, si
         append(buf, size, "Sites: no building called '%s' that is placed on a plot.\n", what);
         return 1;
     }
-    int bsize = building_properties_for_type(n->type)->size;
+    int bsize = holding_vanilla_size(n->type);
     int industry = model_get_building(n->type)->laborers > 0 && !building_is_house(n->type) &&
         (resource_get_data(RESOURCE_NONE) || 1) && building_menu_for_type(n->type) >= BUILD_MENU_INDUSTRY &&
         building_menu_for_type(n->type) <= BUILD_MENU_WORKSHOPS;
@@ -901,6 +901,15 @@ int controls_sites(const char *what, int has_tile, int cx, int cy, char *buf, si
             industry && s->house < 6 ? " (it would lower their desirability)" : "");
     }
     return 1;
+}
+
+char controls_plot_char(int type, int x, int y)
+{
+    int bsize = holding_vanilla_size(type), clear = plot_state(x, y, bsize);
+    if (clear < 0 || !(clear ? holding_vanilla_land_suits(type, x, y) : holding_vanilla_fits(type, x, y, bsize))) {
+        return '.';
+    }
+    return (char) ('0' + (clear > 9 ? 9 : clear));
 }
 
 int controls_build_type(int type, int x, int y, char *report, size_t size)

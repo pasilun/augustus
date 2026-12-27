@@ -81,18 +81,8 @@ class T(unittest.TestCase):
         self.assertEqual(facts.idle("Idle: 1 buildings, 0 workers.\n- wheat_farm at (62,119): no road to the city\n"),
                          {("wheat_farm", 62, 119): "no road to the city"})
 
-    def test_farm_plots(self):
-        grid = {(x, y): "." for x in range(12) for y in range(12)}
-        grid.update({(x, 0): "=" for x in range(12)})
-        grid[(5, 7)] = "m"
-        x, y, clear, path, new = next(places.farm_plots(grid))
-        self.assertTrue(x - 1 <= 5 <= x + 3 and y - 1 <= 7 <= y + 3)   # a meadow within a tile
-        self.assertEqual(len(new), y - 1)                              # straight up to the road
-        self.assertEqual((clear, path[0][1]), (set(), 0))
-        self.assertIsNone(next(places.farm_plots({k: "." if c == "m" else c for k, c in grid.items()}), None))
-
     def test_drags(self):
-        self.assertEqual(places.drags({(3, 1), (4, 1), (6, 1)}, [(0, 0), (0, 1), (0, 2), (1, 2)]),
+        self.assertEqual(places.search.drags({(3, 1), (4, 1), (6, 1)}, [(0, 0), (0, 1), (0, 2), (1, 2)]),
                          [{"do": "drag", "what": "clear_land", "x1": 3, "y1": 1, "x2": 4, "y2": 1}, {"do": "drag", "what": "clear_land", "x1": 6, "y1": 1, "x2": 6, "y2": 1},
                           {"do": "drag", "what": "road", "x1": 0, "y1": 0, "x2": 0, "y2": 2}, {"do": "drag", "what": "road", "x1": 0, "y1": 2, "x2": 1, "y2": 2}])
 
