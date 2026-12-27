@@ -529,7 +529,22 @@ Two questions, in this order; places and roads stay with the hands; clear limits
            - [x] *Four Haiku games* (marks: quality 75, under 10% without work, no yearly loss at the end; none met all): page and table only 5.0 and 4.5, both collapsed; may also try two courses three years ahead 4.6 (collapsed) and **72.9** (7,607 people, 4% without work, -491 Dn in year 5). In the collapsed game the trials showed the collapse from year 1 on in both courses; Haiku took the less bad one instead of a third.
            - [x] *A fault in the new hands:* they went around the steward's own rule to build nothing the city can't staff. With the rule back the courses of the three collapsed games were replayed without a model: 5.0 -> 73.7, 4.5 -> 51.8, 4.6 -> 49.6; the balanced course 78.6 -> 80.3. The same yearly figures, not new decisions: Haiku has not yet played with the rule.
            - [x] *Taxes as the measure of a good city* (Patrik). 44 city-years, ten games, at a fixed rate: correlation with quality 0.92 (0.83 without collapsed cities); with next year's change in quality 0.56, quality itself 0.40. They fell to near nothing one to two years before a crash. Catches: a higher rate lifts them; they dip in the year a town is built.
-           - [ ] *Next, proposed:* four Haiku games with the rule in place and taxes three years ahead at a fixed rate as the main number; "do nothing" always shown beside the trials. Same marks; two with trials, two without. Then a second city. Open: looking ahead lets the opponent see more than the player.
+           - [x] *Four Sonnet games* (Patrik: "Try sonnet"), 27 December, evening. Staffing rule in place, taxes at a fixed 8% as the first row, "nothing extra" shown beside the trials. Valentia, five years, same marks; no collapse, the two with trials met every mark:
+
+             | Game | Quality | People | Without work | Last year | Taxes at 8% (start 8,073) |
+             | --- | --- | --- | --- | --- | --- |
+             | table 1 | 78.6 | 9,210 | 15% | -1,336 | 10,758 |
+             | table 2 | 73.9 | 8,724 | 11% | +1,668 | 10,765 |
+             | trials 1 | **85.0** | 9,259 | 3% | +433 | 13,404 |
+             | trials 2 | 76.8 | 8,137 | 1% | +1,591 | 13,676 |
+             | balanced course, no model | 80.3 | 9,173 | 1% | -1,816 | 13,234 |
+
+           - *What it doesn't show:* that Sonnet beats Haiku, since Haiku never played with the rule and this table (its old courses replayed with the rule gave 74, 52 and 50); nor that a model beats a good fixed course by much. One city, and the balanced course was found by hand on this same city.
+           - *Cost:* 81,000 to 92,000 tokens a game, 1.5 minutes with the table only, 5 to 6 with trials. All four together, with the planner's own work: 40% to 44% of the 5-hour limit on Pro.
+           - *Fault found:* the table crashed when shown again before a year was played, so table 1 chose its first year blind. Fixed.
+           - *Seen in all four:* trade falls from 8,500 to 5,200-6,200 Dn while the city grows. Oil and wine workshops stand idle for lack of olives and grapes, no fertile plot is left, and the houses use more of the goods (the last part is a guess). The safety hand spent nothing in any year ("no place with much crime") although up to 1,149 Dn a year was stolen. The tax rate in the table was one point above the one set in some years. "No more work to be had" lumps three reasons together.
+           - *A collapse is still possible with the rule:* in a trial, work and houses first and the town in year 2 gave quality 23.5 and no taxes in year 2.
+           - [ ] *Next, proposed:* a second city, two Sonnet and two Haiku games with trials. First the steward must be able to lay a new town on any map: both towns are drawn by hand for Valentia (`town.py`, `town2.py`). Open: looking ahead lets the opponent see more than the player.
         *After it, only if Sonnet passes:* the same in one other city, to see that nothing was learnt for Valentia only; then this way of governing into `opponent.sh`, which today asks one question a year.
       - *What makes a governor march, asked with the real question of Jan 191 from long3* (the absent troops were written in by hand):
            - 48 answers, four a side for each: today's rules; what each kind of soldier is worth; what raiders break; a deadline after which Caesar picks the better city; fast recruits; all together. **No march in any.** The reason stays "96 match mine".
