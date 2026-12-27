@@ -105,10 +105,10 @@ def try_build(env, fixes, pending, q, kind, key, b, x, y, people, cult):
     return False
 def why_not(env, fixes, q, kind, key, b, x, y, zones):
     """Asks the game whether a new `b` would help the house at (x, y): None = build it, else the logged reason not to. A game that
-    gives no WHY line builds as before. GROW: food is what is missing, so the farms hand is told."""
+    gives no WHY line builds as before, and so does OK: the house itself says that it lacks the service. GROW: food is what is missing, so the farms hand is told."""
     text = c3(env, "look", "why", b, str(x), str(y)).strip()
     code = re.search(r"^WHY .*?\(\d+,\d+\): ([A-Z]+)\b", text, re.M)
-    if not code or code[1] == "BUILD":
+    if not code or code[1] not in ("GROW", "STOCK", "WORKERS"):
         return None
     if code[1] == "GROW":
         zones["grow_q"] = q

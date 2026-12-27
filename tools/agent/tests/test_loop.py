@@ -135,17 +135,18 @@ class TDuty(unittest.TestCase):
         o = {"key": "k", "kind": "service", "opts": ["market", "well"], "people": 9, "xys": [(5, 6)]}
         got = loop.run_want({}, out, pending, 8, 24, tried, {}, o, 0, zones)
         return got, [json.loads(l) for l in out.getvalue().splitlines()]
-    def test_only_build_builds(self):
-        for code in ("WORKERS", "STOCK", "GROW", "OK"):
+    def test_grow_stock_and_workers_stop_a_build(self):
+        for code in ("WORKERS", "STOCK", "GROW"):
             zones, tried = {}, set()
             got, rows = self.want(code, zones, tried)
             self.assertEqual((got, self.acts, tried), ((0, 0), [], set()), code)          # may be asked again next quarter
             self.assertEqual([(r["outcome"], r["reason"]) for r in rows], [("not built", "WHY market (5,6): %s - a reason" % code)])
             self.assertEqual(zones, {"grow_q": 8} if code == "GROW" else {})
+        self.assertEqual(self.want("OK", {}, set())[0], (1, 0)); self.assertTrue(self.acts[-1]["reach"])     # the house's word counts
         tried = set()
         self.assertEqual(self.want("BUILD", {}, tried)[0], (1, 0))
         self.assertEqual((self.asked, len(tried)), ([("look", "why", "market", "5", "6")], 1))
-        self.assertEqual(self.want("OK", None, set())[0], (1, 0)); self.assertEqual(self.asked, [])        # --no-duty: not asked
+        self.assertEqual(self.want("STOCK", None, set())[0], (1, 0)); self.assertEqual(self.asked, [])        # --no-duty: not asked
     def test_idle_twice_is_cleared_unless_the_start_had_it(self):
         text = ["Idle: 1 buildings, 5 workers.\n- market at (1,1): no houses in reach\n"]
         self.game(lambda *a: text[0] if a[1] == "idle" else "")
