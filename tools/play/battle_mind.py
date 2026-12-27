@@ -3,11 +3,13 @@
 this answers with N.answer.json: {"he": "...", "orders": [{"group": 1, "do": "line|column|attack|back", "target": "archers"}], "why": "..."}.
 Without an option Claude answers, through the claude program. --answers: a JSON list of texts, one a look, written as they are (a test).
 battle.sh stops it with the game.
+battle_mind.py --war [--fake | --answers FILE] VISIT   leads his soldiers in the war between the cities: every folder battle-N that the game makes
+in VISIT from now on is a battle, with a look for each side of the war ("you" in N.json).
 battle_mind.py --report LOG FOLDER   what the mind saw and ordered, in plain lines, and what its calls would cost at list price."""
 import argparse, base64, json, os, re, signal, subprocess, sys, tempfile, time
 
 MAX_CALLS, SECONDS, DOLLARS = 14, 60, "0.15"
-SYSTEM = ("You command the red defenders in a battle of the city builder Caesar III (Augustus). You see only the screen, as a player does. "
+SYSTEM = ("You command {side} in a battle of the city builder Caesar III (Augustus). You see only the screen, as a player does. "
           "Answer with one JSON object and nothing else.")
 RULES = """You lead red; blue is the enemy, led by somebody who thinks and may change his plan. Win: drive the enemy off the field. A battle in which nobody attacks is not a win.
 In the picture your men wear red and the enemy's blue, but the archers and javelins of both sides are pale: at_pixel tells which are yours. The red banners are yours; each stands among the men of its group. His men have no banners.
@@ -34,7 +36,27 @@ Orders:
 An order stands until you give another. The battle does not wait: a day takes about 4 seconds, so your orders arrive a few days after the picture. You get a new look every 4 days, every 2 once anybody fights, {left} more after this one."""
 FORM = """Answer: {"he": "one sentence: what the enemy does", "orders": [{"group": 1, "do": "line, column, attack, back or behind", "target": "only with attack"}], "why": "one sentence"}
 orders holds only changes; [] if everything goes on as it is."""
+WAR = {
+    "defend your city": ("the red defenders", "You lead red, the legions of your city; blue is the enemy, who attacks it, led by somebody who thinks and may change his plan. Win: "
+        "drive him out before he holds the middle of your city.\nIn the picture your men wear red and the enemy's blue, but the archers and javelins of both sides are pale: "
+        "at_pixel tells which are yours. The red banners are yours; each stands among the men of its group. His men have no banners."),
+    "attack his city": ("the blue attackers", "You lead blue, inside the enemy's city; red are its legions, led by somebody who thinks and may change his plan. Win: drive his legions off, "
+        "so that your men can hold the middle of his city.\nIn the picture your men wear blue and the enemy's red, but the archers and javelins of both sides are pale: "
+        "at_pixel tells which are yours. The red banners are the enemy's; each stands among the men of its group. Your men have no banners."),
+}
+WAR_ORDERS = "\nA group whose last_order is \"none\" is led by your captain, by simple rules; as soon as you give it an order it is yours. A group without at_pixel is outside the picture."
 child = None
+
+
+def words(look):
+    """The system prompt and the rules: those of the field, or of the side he has in the war."""
+    if look.get("you") not in WAR:
+        return SYSTEM.format(side="the red defenders"), RULES
+    side, first = WAR[look["you"]]
+    rest = RULES[RULES.index("\nHow your soldiers must be used:"):].replace(
+        "Your groups start in a double line, so when you first send one forward give it two\n  orders, \"column\" and then \"attack\".",
+        "A group that is in a line gets two\n  orders, \"column\" and then \"attack\", when you send it forward.")
+    return SYSTEM.format(side=side), first + rest + WAR_ORDERS
 
 
 def fake(look, folder, history):
@@ -48,9 +70,15 @@ def fake(look, folder, history):
 model = "opus"
 
 
+def tokens(result):
+    usage = result.get("usage") or {}
+    return {"in": sum(usage.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")), "out": usage.get("output_tokens") or 0}
+
+
 def claude(look, folder, history):
     global child
     n = look["look"]
+    system, rules = words(look)
     content = []
     for i in (n - 1, n):
         picture = os.path.join(folder, f"{i}.png")
@@ -60,12 +88,12 @@ def claude(look, folder, history):
                 data = base64.b64encode(f.read()).decode()
             content.append({"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": data}})
     before = "\n".join(f"day {h['day']}: he: {h.get('he', '')} | your orders: {json.dumps(h['orders'])}" for h in history) or "none, this is your first"
-    text = (RULES.replace("{left}", str(MAX_CALLS - n)).replace("{tile}", str(look["tile_pixels"])) + "\n\nYour earlier looks:\n" + before +
+    text = (rules.replace("{left}", str(MAX_CALLS - n)).replace("{tile}", str(look["tile_pixels"])) + "\n\nYour earlier looks:\n" + before +
             "\n\nNow, as your military panel shows it (at_pixel: the middle of your group in the picture \"Now\"):\n" + json.dumps(look) + "\n\n" + FORM)
     content.append({"type": "text", "text": text})
     message = json.dumps({"type": "user", "message": {"role": "user", "content": content}}) + "\n"
     command = ["claude", "-p", "--model", model, "--effort", "low", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
-               "--tools", "", "--system-prompt", SYSTEM, "--max-budget-usd", DOLLARS, "--input-format", "stream-json", "--output-format", "stream-json",
+               "--tools", "", "--system-prompt", system, "--max-budget-usd", DOLLARS, "--input-format", "stream-json", "--output-format", "stream-json",
                "--verbose"]
     env = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT",
            "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}  # the sign-in, never a key that would bill the API
@@ -87,7 +115,7 @@ def claude(look, folder, history):
         if event.get("type") == "result":
             result = event
     with open(os.path.join(folder, "calls.jsonl"), "a") as f:
-        f.write(json.dumps({"look": n, "seconds": round(time.time() - began, 1), "dollars": result.get("total_cost_usd", 0),
+        f.write(json.dumps({"look": n, "seconds": round(time.time() - began, 1), "dollars": result.get("total_cost_usd", 0), "usage": tokens(result),
                             "models": list(result.get("modelUsage", {}))}) + "\n")
     found = re.search(r"\{.*\}", result.get("result") or "", re.S)
     if error or not found:
@@ -104,9 +132,9 @@ def stop(*_):
     os._exit(0)
 
 
-def lead(mind, folder):
-    done, calls, history, parent = 0, 0, [], os.getppid()
-    while os.getppid() == parent and os.path.isdir(folder) and calls < MAX_CALLS:
+def lead(mind, folder, parent, over=lambda: False):
+    done, calls, history = 0, 0, []
+    while os.getppid() == parent and os.path.isdir(folder) and calls < MAX_CALLS and not over():
         n = done + 1
         while os.path.exists(os.path.join(folder, f"{n + 1}.json")):
             n += 1  # only the newest look counts
@@ -130,6 +158,20 @@ def lead(mind, folder):
             f.write(answer)
         os.replace(path + ".tmp", path)
         print(f"look {n}: {answer} after {time.time() - began:.1f} s", flush=True)
+
+
+def war(mind, visit, parent):
+    def battle(n):
+        return os.path.join(visit, f"battle-{n}")
+    n = 1
+    while os.path.isdir(battle(n)):
+        n += 1  # of an earlier evening
+    while os.getppid() == parent:
+        if os.path.isdir(battle(n)):
+            print(f"battle {n}", flush=True)
+            lead(mind, battle(n), parent, lambda: os.path.isdir(battle(n + 1)))
+            n += 1
+        time.sleep(0.5)
 
 
 def lines(path):
@@ -165,6 +207,7 @@ def main():
     p.add_argument("--answers")
     p.add_argument("--model", default=model, help="what leads red, e.g. sonnet")
     p.add_argument("--report", metavar="LOG")
+    p.add_argument("--war", action="store_true")
     p.add_argument("folder")
     a = p.parse_args()
     model = a.model
@@ -177,7 +220,7 @@ def main():
         with open(a.answers) as f:
             texts = json.load(f)
         mind = lambda look, *_: texts[look["look"] - 1] if look["look"] <= len(texts) else '{"orders": []}'
-    lead(mind, a.folder)
+    (war if a.war else lead)(mind, a.folder, os.getppid())
 
 
 main()

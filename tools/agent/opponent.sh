@@ -5,6 +5,7 @@
 # the settings. The given saves and the player's own game folder are never changed. The opponent's program keeps the real HOME, so
 # that the claude command line finds its sign-in by itself; only the game gets a HOME of its own.
 # C3_DATA: the Caesar III files (default ~/c3game). C3_SETTINGS: where augustus.ini and augustus-hotkeys.ini are (default C3_DATA).
+# LEADS_BATTLES=1: a model also leads his soldiers in battle (opponent_leads in features.json); BATTLE_MODEL: which, haiku without a word.
 # MIND: claude (default) or fake. MIND_SETTINGS: a JSON file for opponent.py --mind-settings.
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -36,15 +37,16 @@ else
     for f in augustus.ini augustus-hotkeys.ini; do [ -f "$SETTINGS/$f" ] && cp "$SETTINGS/$f" "$DIR/"; done
     cp "$1" "$DIR/start.svx" && cp "$2" "$DIR/opponent-start.svx" || fail "can't copy the saves"
     chmod u+w "$DIR"/*.svx
-    python3 -c 'import json,sys; print(json.dumps({"opponent": True, "opponent_decides": True, "opponent_save": sys.argv[1]}))' \
-        "$DIR/opponent-start.svx" > "$DIR/features.json"
+    python3 -c 'import json,sys; print(json.dumps({"opponent": True, "opponent_decides": True, "opponent_save": sys.argv[1], "opponent_leads": sys.argv[2] == "1"}))' \
+        "$DIR/opponent-start.svx" "${LEADS_BATTLES:-0}" > "$DIR/features.json"
 fi
 exec 9> "$DIR/running"
 flock -n 9 || fail "a game is already running in $DIR"
-GAME= PROGRAM=
+GAME= PROGRAM= LEADER=
 finish() {
     trap - EXIT INT TERM HUP
     [ -n "$GAME" ] && kill "$GAME" 2>/dev/null
+    [ -n "$LEADER" ] && kill "$LEADER" 2>/dev/null && wait "$LEADER" 2>/dev/null
     [ -n "$PROGRAM" ] && kill "$PROGRAM" 2>/dev/null && wait "$PROGRAM" 2>/dev/null
 }
 trap finish EXIT
@@ -54,6 +56,11 @@ rm -f visit/clock visit/view visit/orders     # of the last time: the game write
 python3 "$ROOT/tools/agent/opponent.py" follow "$DIR/visit" "$DIR/program" --mind "$MIND" \
     ${MIND_SETTINGS:+--mind-settings "$MIND_SETTINGS"} >> program.log 2>&1 9>&- &
 PROGRAM=$!
+if grep -q '"opponent_leads": *true' "$DIR/features.json"; then # a model leads his soldiers in battle
+    [ "$MIND" = fake ] && LEADS=--fake || LEADS="--model ${BATTLE_MODEL:-haiku}"
+    python3 "$ROOT/tools/play/battle_mind.py" --war $LEADS "$DIR/visit" >> battles.log 2>&1 9>&- &
+    LEADER=$!
+fi
 env HOME="$DIR/home" XDG_CONFIG_HOME="$DIR/home" XDG_DATA_HOME="$DIR/home" "$ROOT/build/augustus" ${GAME_ARGS:-} "$DIR" > game.log 2>&1 9>&- &
 GAME=$!
 echo "The game runs in $DIR. Load \"start\" from the menu; saves go there too."

@@ -15,6 +15,7 @@ void fork_battlebench_run(const char *field);
 // ---- the same field and scripts for playbattle.c, where the player leads one side ----
 
 #define FORK_BATTLES_TO_PLAY 5
+#define FORK_BATTLE_GROUPS 16 // the most on a side
 
 typedef struct {
     int id;
@@ -44,6 +45,25 @@ enum { FORK_BATTLE_NO_ORDER, FORK_BATTLE_LINE, FORK_BATTLE_COLUMN, FORK_BATTLE_A
  * @return 0 if there is no such group or it is out of the battle
  */
 int fork_battlebench_mind_order(int side, int index, int what, int kind);
+
+// ---- the war between the two cities, in which a mind may lead the opponent's soldiers (battlemind.h) ----
+
+/**
+ * The legions of the open city and the groups that attack it become the two sides; nobody is moved. side: the mind's own
+ */
+void fork_battlebench_war_begin(int side);
+
+/** @return 0 if no enemy is near a group of this side; else u and v are the middle of the fight */
+int fork_battlebench_war_middle(int side, int *u, int *v);
+
+/** Every 13 ticks: groups with an order from the mind follow it, the others are led by code */
+void fork_battlebench_war_lead(int side);
+
+/** The mind's orders are forgotten: code leads all */
+void fork_battlebench_war_release(void);
+
+/** @return 1 if this formation follows an order of the mind, so that code leaves it alone */
+int fork_battlebench_war_leads(int formation_id);
 
 /** Men in groups that stand, or all who are alive, also those who have left the field */
 int fork_battlebench_men(int side, int standing);

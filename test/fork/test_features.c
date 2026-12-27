@@ -18,7 +18,7 @@ static int load(const char *text)
 static int all_off(void)
 {
     return !fork_features.opponent && !*fork_features.opponent_save && !fork_features.opponent_attack_after_months &&
-        !fork_features.opponent_trade_after_months && !fork_features.opponent_reacts && !fork_features.opponent_helps;
+        !fork_features.opponent_trade_after_months && !fork_features.opponent_reacts && !fork_features.opponent_helps && !fork_features.opponent_leads;
 }
 
 void test_features(void)
@@ -36,7 +36,8 @@ void test_features(void)
         "\"opponent_trade_after_months\": 4}") == 1 && fork_features.opponent_decides);
     CHECK(!fork_features.opponent_attack_after_months && !fork_features.opponent_trade_after_months);
     CHECK(load("{\"opponent\": true}") == 1 && fork_features.opponent_reacts && !fork_features.opponent_helps);
-    CHECK(load("{\"opponent\": true, \"opponent_helps\": true}") == 1 && fork_features.opponent_helps);
+    CHECK(load("{\"opponent\": true, \"opponent_helps\": true}") == 1 && fork_features.opponent_helps && !fork_features.opponent_leads);
+    CHECK(load("{\"opponent\": true, \"opponent_leads\": true}") == 1 && fork_features.opponent_leads);
     CHECK(load("{\"opponent\": true, \"opponent_reacts\": false}") == 1 && !fork_features.opponent_reacts);
     CHECK(load("{\"opponent_reacts\": true}") == 1 && all_off());
     CHECK(load("{\"opponent\": tru") == -1 && all_off());

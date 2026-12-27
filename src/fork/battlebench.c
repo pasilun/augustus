@@ -13,6 +13,7 @@
 #include "figure/route.h"
 #include "fork/attack.h"
 #include "fork/battlemind.h"
+#include "fork/defence.h"
 #include "fork/features.h"
 #include "fork/react.h"
 #include "fork/screencheck.h"
@@ -72,7 +73,8 @@
  * Orders are only a player's: move, home. All stand in columns.
  */
 
-#define MAX_UNITS 8
+#define MAX_UNITS FORK_BATTLE_GROUPS
+#define IN_BENCH 8
 #define LOOK 13 // ticks; a day has 50, so about four looks a day
 #define LIMIT 2400 // three months
 #define APART 26 // tiles between the two armies at the start
@@ -107,6 +109,7 @@ static struct {
     int x, y, along_x, sign; // the middle of the legions' start, and the direction to the attackers
     unit units[2][MAX_UNITS];
     int count[2];
+    int war; // in a city, not on the bench's field
     const char *script[2];
     int contact;
     int tick;
@@ -239,6 +242,16 @@ static void go(unit *w, int x, int y)
         formation_legion_move_to(formation_get(w->id), &tile);
         fork_attack_set_his_orders(0);
         done = m->standard_x == x && m->standard_y == y && !m->is_at_fort;
+        for (int n = 0; field.war && !done && n < 81; n++) { // a house stands there: a tile beside it
+            map_tile near = { x + n % 9 - 4, y + n / 9 - 4, 0 };
+            if (map_grid_is_inside(near.x, near.y, 1)) {
+                near.grid_offset = map_grid_offset(near.x, near.y);
+                fork_attack_set_his_orders(1);
+                formation_legion_move_to(formation_get(w->id), &near);
+                fork_attack_set_his_orders(0);
+                done = m->standard_x == near.x && m->standard_y == near.y && !m->is_at_fort;
+            }
+        }
     } else {
         for (int back = 0; back <= 9 && !done; back += 3) { // others stand there: a little nearer
             int far = calc_maximum_distance(here_x, here_y, x, y);
@@ -1349,7 +1362,7 @@ void fork_battlebench_run(const char *text)
     for (int i = 1; i < formation_count(); i++) {
         const formation *m = formation_get(i);
         int legion = m->in_use && m->is_legion, side = !legion;
-        if (m->num_figures > 0 && (legion || (m->in_use && fork_attack_get_kind(i))) && field.count[side] < MAX_UNITS) {
+        if (m->num_figures > 0 && (legion || (m->in_use && fork_attack_get_kind(i))) && field.count[side] < IN_BENCH) {
             unit *w = &field.units[side][field.count[side]++];
             w->id = i;
             w->legion = legion;
@@ -1595,7 +1608,7 @@ int fork_battlebench_line_up(int battle, int number)
 // ---- orders from a mind ----
 
 static struct {
-    int what, kind;
+    int what, kind, side;
 } minded[MAX_UNITS];
 
 int fork_battlebench_mind_order(int side, int index, int what, int kind)
@@ -1618,7 +1631,7 @@ int fork_battlebench_mind_order(int side, int index, int what, int kind)
     } else if (what == FORK_BATTLE_BACK) {
         to_field(x, y, &u, &v);
         u -= towards(side) * 8;
-        u = side ? calc_bound(u, 0, APART + BEHIND) : calc_bound(u, -BEHIND, APART);
+        u = field.war ? u : side ? calc_bound(u, 0, APART + BEHIND) : calc_bound(u, -BEHIND, APART);
         w->asked_x = w->asked_y = -99;
         go_on_field(w, u, v);
     } else {
@@ -1628,6 +1641,7 @@ int fork_battlebench_mind_order(int side, int index, int what, int kind)
     w->stage = 0;
     minded[index].what = what;
     minded[index].kind = kind;
+    minded[index].side = side;
     return 1;
 }
 
@@ -1704,10 +1718,97 @@ static void lead_as_minded(int side)
             if (!fighting(w)) {
                 keep_behind(side, w);
             }
-        } else if (!w->orders) { // until its first order it stands in the line
+        } else if (!w->orders && !field.war) { // until its first order it stands in the line
             go_on_field(w, start_u(side) + towards(side) * (LINE - w->behind), w->v);
         }
     }
+}
+
+// ---- the war between the cities ----
+
+#define SEES 20 // tiles from a group to an enemy: both are in a picture of the middle between them
+
+static int out_of_sight(const unit *w, const unit *e)
+{
+    return !stands(w) || !stands(e) || apart(w, e) > SEES;
+}
+
+void fork_battlebench_war_begin(int side)
+{
+    int sum[2][3] = { { 0 } };
+    memset(&field, 0, sizeof(field));
+    memset(minded, 0, sizeof(minded));
+    field.war = 1;
+    field.script[0] = field.script[1] = "-";
+    for (int i = 1; i < formation_count(); i++) {
+        const formation *m = formation_get(i);
+        int of = !m->is_legion;
+        if (!m->in_use || m->num_figures <= 0 || m->in_distant_battle || field.count[of] >= MAX_UNITS ||
+            (of ? !fork_attack_get_kind(i) : side == 0 && !fork_defence_is_fit(m))) {
+            continue;
+        }
+        unit *w = &field.units[of][field.count[of]++];
+        w->id = i;
+        w->legion = !of;
+        w->kind = fork_attack_fights_as(m);
+        w->start = alive(w);
+        int x, y;
+        middle(w, &x, &y);
+        sum[of][0] += x;
+        sum[of][1] += y;
+        sum[of][2]++;
+    }
+    if (sum[0][2] && sum[1][2]) {
+        field.x = sum[0][0] / sum[0][2];
+        field.y = sum[0][1] / sum[0][2];
+    }
+}
+
+int fork_battlebench_war_middle(int side, int *u, int *v)
+{
+    const unit *own = 0, *enemy = 0;
+    mark_broken();
+    for (int i = 0; i < field.count[side]; i++) {
+        for (int j = 0; j < field.count[!side]; j++) {
+            const unit *w = &field.units[side][i], *e = &field.units[!side][j];
+            if (!out_of_sight(w, e) && (!own || apart(w, e) < apart(own, enemy))) {
+                own = w;
+                enemy = e;
+            }
+        }
+    }
+    if (!own) {
+        return 0;
+    }
+    int own_x, own_y, x, y;
+    middle(own, &own_x, &own_y);
+    middle(enemy, &x, &y);
+    int dx = (x - own_x) * towards(side), dy = (y - own_y) * towards(side);
+    field.along_x = abs(dx) >= abs(dy);
+    field.sign = (field.along_x ? dx : dy) < 0 ? -1 : 1;
+    to_field((x + own_x) / 2, (y + own_y) / 2, u, v);
+    return 1;
+}
+
+void fork_battlebench_war_lead(int side)
+{
+    lead_as_minded(side);
+}
+
+void fork_battlebench_war_release(void)
+{
+    memset(minded, 0, sizeof(minded));
+}
+
+int fork_battlebench_war_leads(int formation_id)
+{
+    for (int i = 0; field.war && i < 2 * MAX_UNITS; i++) {
+        const unit *w = &field.units[i / MAX_UNITS][i % MAX_UNITS];
+        if (w->id == formation_id && minded[i % MAX_UNITS].what && minded[i % MAX_UNITS].side == i / MAX_UNITS) {
+            return i % MAX_UNITS < field.count[i / MAX_UNITS] && stands(w);
+        }
+    }
+    return 0;
 }
 
 void fork_battlebench_lead_enemy(int battle, int tick)

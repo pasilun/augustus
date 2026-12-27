@@ -5,6 +5,7 @@
 #include "core/log.h"
 #include "core/dir.h"
 #include "fork/ai.h"
+#include "fork/battlemind.h"
 #include "fork/conquest.h"
 #include "fork/conquest_state.h"
 #include "fork/raid_state.h"
@@ -97,6 +98,7 @@ void fork_on_frame(void)
     fork_opponent_on_frame(); // before the player's legions open his city
     fork_spy_on_frame();
     fork_expedition_on_frame();
+    fork_battlemind_on_frame();
     fork_screencheck_on_frame();
     fork_attackcheck_on_frame();
     fork_framelog_on_frame();

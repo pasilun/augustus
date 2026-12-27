@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # battle.sh <1-5> [old|llm]   a battle on an open field that you lead yourself (FORK.md "11.6z p7"). Without a number: the list.
+# HELPS=true battle.sh 2: he also sends a free group to one that is threatened by too many (11.6z, not judged yet)
 # C3_DATA: the Caesar III files (default ~/c3game); they and your settings are only read. The game runs in a temporary folder,
 # which is removed at the end. Linux and macOS (bash 3.2, no GNU tools); on a Mac run tools/play/setup_mac.sh first.
 set -u
@@ -74,7 +75,7 @@ done
 for f in augustus.ini augustus-hotkeys.ini; do [ -f "$C3_DATA/$f" ] && cp "$C3_DATA/$f" "$DIR/"; done
 cp "$FIELD" "$DIR/field.svx" && chmod u+w "$DIR/field.svx" || fail "can't copy the save"
 if [ "$OLD" = old ]; then REACTS=false; else REACTS=true; fi
-echo "{\"opponent\": true, \"opponent_reacts\": $REACTS}" > "$DIR/features.json"
+echo "{\"opponent\": true, \"opponent_reacts\": $REACTS, \"opponent_helps\": ${HELPS:-false}}" > "$DIR/features.json"
 LOG="$LOGS/$(date +%Y-%m-%d_%H-%M-%S)-battle-$N.jsonl"
 echo "Battle $N starts paused: give your orders, then unpause (P). Your orders and the men left each day are written to $LOG."
 MIND_DIR=

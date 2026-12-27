@@ -8,6 +8,7 @@
 #include "figure/formation.h"
 #include "figure/formation_legion.h"
 #include "fork/attack.h"
+#include "fork/battlebench.h"
 #include "fork/conquest_state.h"
 #include "fork/defence.h"
 #include "fork/expedition.h"
@@ -151,7 +152,7 @@ void fork_conquest_lead(void)
     int x = 0, y = 0;
     for (int i = 1; fork_conquest.place && i < formation_count(); i++) {
         const formation *m = formation_get(i);
-        if (!m->in_use || m->is_legion || m->num_figures <= 0 || !fork_attack_get_kind(i)) {
+        if (!m->in_use || m->is_legion || m->num_figures <= 0 || !fork_attack_get_kind(i) || fork_battlebench_war_leads(i)) {
             continue;
         }
         if (fork_conquest_state_too_few(m->num_figures, count_defenders(m))) {

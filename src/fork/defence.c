@@ -6,6 +6,7 @@
 #include "figure/formation.h"
 #include "figure/formation_legion.h"
 #include "fork/attack.h"
+#include "fork/battlebench.h"
 #include "fork/duel.h"
 #include "fork/features.h"
 #include "fork/opponent_state.h"
@@ -224,6 +225,10 @@ static void give_orders(void)
         if (!m->in_use || !m->is_legion || m->num_figures <= 0 || m->in_distant_battle) {
             continue;
         }
+        if (fork_battlebench_war_leads(m->id)) { // the model does
+            place++;
+            continue;
+        }
         if (!line.chosen || !fork_defence_is_fit(m)) {
             if (!m->is_at_fort) {
                 formation_legion_return_home(m);
@@ -327,7 +332,7 @@ static void react(void)
         const formation *m = formation_get(i);
         if (is_attacker(m) && enemy_count < FORK_REACT_MAX) {
             enemies[enemy_count++] = i;
-        } else if (fork_defence_is_fit(m) && !m->is_at_fort && count < FORK_REACT_MAX) {
+        } else if (fork_defence_is_fit(m) && !m->is_at_fort && !fork_battlebench_war_leads(i) && count < FORK_REACT_MAX) {
             own[count++] = i;
         }
     }

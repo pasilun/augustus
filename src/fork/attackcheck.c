@@ -10,6 +10,7 @@
 #include "figure/formation_legion.h"
 #include "fork/absence.h"
 #include "fork/attack.h"
+#include "fork/battlemind.h"
 #include "fork/battlebench.h"
 #include "city/victory.h"
 #include "fork/conquest.h"
@@ -3056,6 +3057,17 @@ static void print_groups(int day)
     printf("]}\n");
 }
 
+// a frame of the game with a mind beside it: FORK_ATTACKCHECK_PACE=<ms a tick>, 80 is about the speed of play
+static void minded_frame(void)
+{
+    const char *pace = getenv("FORK_ATTACKCHECK_PACE");
+    if (pace) {
+        window_city_show();
+        fork_battlemind_on_frame();
+        usleep((unsigned int) atoi(pace) * 1000);
+    }
+}
+
 static int conquer(int route, int came, int pictures)
 {
     int nearest = 999, tick;
@@ -3071,6 +3083,7 @@ static int conquer(int route, int came, int pictures)
             fork_conquest_lead();
         }
         fork_background_tick();
+        minded_frame();
         for (unsigned int i = 1; tick % 50 == 0 && tick >= 800 && i < figure_count(); i++) {
             const figure *f = figure_get(i);
             int distance = fork_conquest_is_attacker(f) ? fork_conquest_state_distance(f->x, f->y) : 999;
@@ -3372,6 +3385,37 @@ static void conquest_his(const char *his_save, const char *mode)
     }
     check("and plays on", game_time_total_months() == until && city_victory_state() != VICTORY_STATE_LOST && !fork_conquest.taken,
         city_population());
+}
+
+// he attacks with 48 men, and the player's legions, so many men, defend by the rules of defence.c
+static void attack_minded(const char *his_save, int defenders)
+{
+    game_file_write_saved_game("minded-own.svx");
+    game_file_load_saved_game(his_save);
+    fill_forts();
+    fork_background_tick();
+    game_file_write_saved_game("his-filled.svx");
+    game_file_load_saved_game("minded-own.svx");
+    window_city_show();
+    fill_forts();
+    city_god_spirit_of_mars_mark_used();
+    garrison(defenders);
+    int start = game_time_total_months(), sent = fork_opponent_attack("his-filled.svx", 3), here = 0, left = 0, days = 0;
+    check("he sends 48", sent == 48, sent);
+    fork_defence_set_everywhere(1);
+    while (game_time_total_months() < start + 14 && !fork_conquest.taken && fork_opponent.phase != FORK_OPPONENT_HOMEWARD && fork_opponent_away()) {
+        fork_background_tick();
+        if (fork_opponent.phase == FORK_OPPONENT_HERE) {
+            if (!here++) {
+                garrison(defenders); // nobody new in the months of the march
+            }
+            minded_frame();
+            left = fork_opponent.legions[0].men + fork_opponent.legions[1].men + fork_opponent.legions[2].men;
+            days = fork_conquest.days > days ? fork_conquest.days : days;
+        }
+    }
+    printf("{\"minded\":{\"his_men\":%d,\"his_left\":%d,\"defenders\":%d,\"defenders_left\":%d,\"days_here\":%d,\"held\":%d,\"taken\":%d}}\n", sent, left,
+        defenders, city_figures_soldiers(), here / 50, days, fork_conquest.taken);
 }
 
 // ---- raids on warehouses (11.6z o) ----
@@ -3714,6 +3758,7 @@ static void raid_by_hand(const char *his_save)
 
 // FORK_ATTACKCHECK_CONQUEST=goods | ours,<route>,<defenders or -1> | his,<4 digits, see conquest_his> | battle,<attackers>,<defenders or -1>,<route> (11.6z l)
 // raidhand | raidours,<route>,<his men at home> | raidhis,<route>,<0: nobody answers, 1: 96 at home do, else so many> (11.6z o)
+// minded,<defenders> (attack_minded; with FORK_ATTACKCHECK_PACE a mind may lead his men, here and in battle: opponent_leads)
 static void check_conquest(const char *his_save, const char *mode)
 {
     int attackers = 48, defenders = -1, route = 0;
@@ -3724,6 +3769,8 @@ static void check_conquest(const char *his_save, const char *mode)
         conquest_ours(route, defenders);
     } else if (!strncmp(mode, "his,", 4) && strlen(mode) == 8) {
         conquest_his(his_save, mode + 4);
+    } else if (sscanf(mode, "minded,%d", &defenders) == 1) {
+        attack_minded(his_save, defenders);
     } else if (!strcmp(mode, "controls")) {
         fork_controlcheck_visit(his_save);
     } else if (!strcmp(mode, "raidhand")) {
