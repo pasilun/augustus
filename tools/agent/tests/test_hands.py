@@ -6,9 +6,13 @@ from ap.directive import DEFAULT
 
 class T(unittest.TestCase):
     def test_labour(self):
-        t = "- Food Production: no priority, need 122, have 90\n- Industry and Commerce: no priority, need 80, have 10\n- Prefectures: priority, need 36, have 20\n- Water Services: no priority, need 20, have 20"
-        c = hands.labour(t)
-        self.assertEqual(len(c), 1); self.assertEqual(c[0].orders[0]["sector"], "food"); self.assertEqual(c[0].cls, "survival")
+        t = ("- Industry and Commerce: priority, need 80, have 80\n- Food Production: priority, need 122, have 90\n- Prefectures: priority, need 36, have 36\n"
+             "- Military: no priority, need 40, have 0\n- Governance/Religion: no priority, need 30, have 0\n")
+        c, = hands.labour(t)
+        self.assertEqual([o["sector"] for o in c.orders], ["industry", "religion", "food", "fire"])      # each goes before those set earlier
+        self.assertEqual(c.cls, "survival")
+        self.assertEqual(hands.labour(t.replace("need 80, have 80", "need 80, have 0")), [])             # the short ones come last already
+        self.assertEqual(hands.labour(t.replace("have 90", "have 122").replace("need 30, have 0", "need 30, have 30")), [])
     def test_gods(self):
         t = "- Ceres: mood 76/100, coverage 100%, wrath bolts 0, 36 months since a festival.\n- Mars: mood 30/100, coverage 100%, wrath bolts 0, 2 months since a festival.\n- Venus: mood 50/100, coverage 100%, wrath bolts 0, 20 months since a festival."
         c = hands.gods(t)
@@ -401,6 +405,13 @@ class T(unittest.TestCase):
         self.assertEqual(arbiter.choose([c], {"treasury": 1000, "spare": 0}, DEFAULT)["picks"], [c])                        # may spend the reserve
         kept, = hands.ruins(t, 5000, {("temple_mars", 40, 50), ("housing", 9, 9)})                                          # nobody reached it: stays down
         self.assertEqual([o["what"] for o in kept.orders if o["what"] != "clear_land"], ["fountain", "engineers_post", "weapons_workshop", "housing"])
+    def test_a_ruin_that_could_not_be_put_back_is_owed(self):
+        line = "- granary at (5,6), 3x3: 100 Dn, 6 workers"
+        once, = hands.ruins("", 5000, owed={line: 1})
+        self.assertEqual((once.key, once.orders[1]), (("ruins", line), {"do": "build", "what": "granary", "x": 5, "y": 6}))
+        twice, = hands.ruins(line + "\n", 5000, owed={line: 2})                                                             # named once, though its rubble lies there still
+        self.assertEqual(twice.orders[1:], [{"do": "build", "type": "granary", "x": 5, "y": 6, "reach": True}])            # then wherever it does best
+        self.assertEqual(hands.ruins("", 5000, owed={line: hands.RETURNS + 1}), [])
     def test_a_house_that_lacks_only_food_makes_food_short(self):
         def look(*a):
             return {"housing": "Food: 9 months in store. 2 farms or wharves (2 fully staffed)", "labour": "50 unemployed (9%)",
@@ -476,8 +487,8 @@ class T(unittest.TestCase):
         self.assertEqual(hands.food(look(sup, short), 5000), [])                          # farms short of workers: the labour hand's job
         self.assertEqual(hands.food(look(sup, staffed), 1000), [])                        # treasury under the reserve
         self.assertEqual(hands.food(lambda *a: "- Pottery: x" if a[0] == "supply" else staffed, 5000), [])   # food is not short
-        lab = "- Food Production: no priority, need 122, have 90"
-        self.assertEqual(hands.labour(lab)[0].orders[0]["sector"], "food")                # the farms-short answer
+        lab = "- Food Production: no priority, need 122, have 90\n- Industry and Commerce: no priority, need 9, have 9"
+        self.assertEqual(hands.labour(lab)[0].orders[-1]["sector"], "food")               # the farms-short answer
     def test_fixtures(self):
         fx = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "test", "fork-saves", "fixtures")
         for c in ("Lugdunum", "Tarsus"):

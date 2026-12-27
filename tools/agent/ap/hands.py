@@ -3,16 +3,17 @@ Every candidate says why it exists in its name, so decisions.jsonl reads like a 
 import re
 from .arbiter import Cand
 from . import land, planner, replies
-CRITICAL = {"Food Production": "food", "Prefectures": "fire", "Engineering": "collapse", "Water Services": "water",
-            "Health and Education": "health"}
+SECTORS = {"Water Services": "water", "Prefectures": "fire", "Engineering": "collapse", "Food Production": "food", "Governance/Religion": "religion",
+           "Health and Education": "health", "Industry and Commerce": "industry", "Entertainment": "entertainment"}      # what a city needs, first to last
 def labour(text):
-    """A critical sector short of workers and without priority gets priority (survival): a farm without workers starves the city."""
-    out = []
-    for name, state, need, have in re.findall(r"^- ([A-Za-z &/]+?): (priority|no priority), need (\d+), have (\d+)", text, re.M):
-        if name in CRITICAL and state == "no priority" and int(need) > int(have):
-            out.append(Cand("labour priority %s (%s of %s)" % (name, have, need), "survival", 0, 0, 10.0,
-                            [{"do": "labour", "sector": CRITICAL[name], "priority": 2}], supplies="services"))
-    return out
+    """When hands are short, the sectors get them in the order of SECTORS (survival), so that no sector stands empty while a less needed one is full."""
+    rows = {name: (int(need), int(have)) for name, need, have in re.findall(r"^- ([A-Za-z &/]+?): (?:no )?priority, need (\d+), have (\d+)", text, re.M)}
+    rows = [(SECTORS[n], *rows[n]) for n in SECTORS if n in rows]
+    short = next((i for i, (_, need, have) in enumerate(rows) if have < need), len(rows))
+    if not any(have for _, _, have in rows[short + 1:]):
+        return []
+    return [Cand("labour: %s is short (%d of %d) while less needed work has hands" % (rows[short][0], rows[short][2], rows[short][1]), "survival", 0, 0, 10.0,
+                 [{"do": "labour", "sector": n, "priority": 1} for n, _, _ in rows[::-1]], supplies="services")]
 def gods(text, yearly=False, treasury=None, yearly_reserve=1200, months_since_limit=12):
     """Festivals (survival). A god's mood falls with the months since its last festival and a low mood gathers wrath (Ceres' wrath
     cursed Lugdunum's farms and wiped the city). Emergency: any god under mood 40, or under 55 a year after its last festival.
@@ -707,29 +708,41 @@ def idle(text):
 def fallen(text):
     """[(name, x, y)] from `look ruins`."""
     return [(n, int(x), int(y)) for n, x, y in re.findall(r"^- (.+?) at \((\d+),(\d+)\),", text or "", re.M)]
-def ruins(text, treasury, useless=()):
+RETURNS = 3             # how often one that the game refused is tried again, by then on the best plot instead of the old one
+def ruins(text, treasury, useless=(), owed={}):
     """Puts back what burnt or collapsed (survival), from `look ruins`: the game remembers what stood where until the rubble is cleared, so
     a deliberate removal is never undone, and what stood where no house or road reached it (`useless`) stays down. Water first, then the posts against fire and collapse, food, what earns money (tax and
     exports pay for the rest), houses, services;
-    as much as the treasury pays for above RUINS_FLOOR, the others next month."""
-    rows = []
+    as much as the treasury pays for above RUINS_FLOOR, the others next month. `owed`: what was cleared but could not be built then (somebody stood
+    there), {its line: how often it was tried}; the ruins no longer tell of it."""
+    rows, tried = [], {}
+    for line, n in owed.items():
+        if line not in (text or ""):
+            text = "%s\n%s" % (text, line)
+        tried[tuple(fallen(line)[0])] = n
     for name, x, y, side, cost, workers in re.findall(r"^- (\S+) at \((\d+),(\d+)\), (\d+)x\d+: (\d+) Dn, (\d+) workers", text or "", re.M):
         if (name, int(x), int(y)) in useless:
             continue
         rank = next((i for i, names in enumerate(RUINS_FIRST) if any(n in name for n in names)), len(RUINS_FIRST))
         rows.append((rank, int(cost), name, int(x), int(y), int(side), int(workers)))
-    left, orders, n, hires = treasury - RUINS_FLOOR, [], 0, 0
+    left, orders, lines, n, hires = treasury - RUINS_FLOOR, [], [], 0, 0
     for rank, cost, name, x, y, side, workers in sorted(rows):
+        again = tried.get((name, x, y), 0)
+        if again > RETURNS:
+            continue
         price = cost + 3 * side * side          # the rubble costs a little to clear
         if price > left:
             continue
         left -= price; n += 1; hires += workers
         box = {"x1": x, "y1": y, "x2": x + side - 1, "y2": y + side - 1}
         orders.append({"do": "drag", "what": "clear_land", **box})
-        orders.append({"do": "drag", "what": "housing", **box} if name == "housing" else {"do": "build", "what": name, "x": x, "y": y})
+        orders.append({"do": "drag", "what": "housing", **box} if name == "housing" else {"do": "build", "what": name, "x": x, "y": y} if again < 2 else
+                      _reach(name, x, y))
+        lines.append("- %s at (%d,%d), %dx%d: %d Dn, %d workers" % (name, x, y, side, side, cost, workers))
     if not orders:
         return []
-    return [Cand("put back %d of %d ruins" % (n, len(rows)), "survival", treasury - RUINS_FLOOR - left, hires, 1000.0, orders, supplies="services")]
+    return [Cand("put back %d of %d ruins" % (n, len(rows)), "survival", treasury - RUINS_FLOOR - left, hires, 1000.0, orders, supplies="services",
+                 key=("ruins", *lines))]
 WRATH = {41: "ceres", 42: "neptune", 43: "mercury", 44: "mars", 45: "venus", 81: "neptune", 82: "mars"}
 def curse(new_messages, treasury, look=None):
     """A god's wrath arrived this month (survival): a festival for that god at once (large when the treasury is 2,000 or more, else

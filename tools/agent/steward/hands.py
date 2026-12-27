@@ -198,9 +198,9 @@ def year(city, course, start, months):
     return month, f, ["%s: %d Dn: %s" % (a, spent[a], ", ".join(dict.fromkeys(did[a])) or "nothing") for a in AREAS if course.get(a)]
 
 
-def play(city, courses, years):
-    """Some years under one course a year, the last one again when they run out; returns the facts, first today's, and the reports."""
-    told, said, month = [facts.facts(city)], [], 0
+def play(city, courses, years, month=0):
+    """Some years from `month` under one course a year, the last one again when they run out; returns the facts, first today's, and the reports."""
+    told, said = [facts.facts(city)], []
     for y in range(years):
         month, f, report = year(city, parse(courses[min(y, len(courses) - 1)]), month, 12 if month else 11)
         told.append(f)

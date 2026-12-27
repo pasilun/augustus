@@ -226,6 +226,7 @@ def run(a):
     district = {"plan": None, "stage": 0, "taken": set(), "closed": a.no_districts}
     zones = {}          # when farms and an industry block were last built
     idle = {}           # what stands idle, and what stood at the start
+    owed = {}           # what fell and was cleared, but could not be put back yet -> how often it was tried
     pending, stats, banned = [], {}, {}
     pend_new, last_gift, crime_q, sick_q, bk, last_row = [], -99, 0, 0, None, None
     seen_msgs, last_people = set(), None
@@ -282,6 +283,11 @@ def run(a):
             built += replies.OK in got
             if replies.OK in got or replies.MONEY not in got:
                 homes_tried.update(hands.home_tiles(c))
+        elif c.key is not None and c.key[0] == "ruins":
+            for line, reply in zip(c.key[1:], each[1::2]):       # each ruin has two orders: clear, then build
+                stands = replies.verdict(reply) == replies.OK
+                owed.pop(line, None) if stands else owed.update({line: owed.get(line, 0) + 1})
+                built += stands
         elif c.key is not None and c.key[0] in ("rebuild", "posts"):
             built += replies.OK in [replies.verdict(x) for x in each]
         elif c.key is not None and c.key[0] == "statues":
@@ -340,7 +346,7 @@ def run(a):
             cands += hands.gods(look("religion"), yearly=(m % 12 in feasts), treasury=tre, months_since_limit=DIRECTIVE["festival_months"])
         cands += hands.curse(new, tre, look)
         if not a.no_build:
-            cands += hands.ruins(look("ruins"), tre, idle.get("useless", ()))
+            cands += hands.ruins(look("ruins"), tre, idle.get("useless", ()), owed)
         if m % 3 == 0 or any(x["kind"] == "invasion" for x in new):
             cands += hands.defence(look("scenario"), new, hs.get("year", 0), hs.get("month", 0), lab_t, look("housing"), look("military"))
         led_h = ledger.for_arbiter(last_row, tre, DIRECTIVE) if last_row else {"treasury": tre, "unemployed": int(un[1]) if un else 0, "last_net": None}

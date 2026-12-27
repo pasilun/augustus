@@ -102,7 +102,7 @@ class TFixtures(unittest.TestCase):
         dec = choose(cs, led, DEFAULT)
         self.assertEqual(len([n for n in names(dec) if n.startswith("service")]), 1)
         self.assertEqual([n.split()[0] for n in names(dec)].count("festival"), 1)
-        self.assertTrue(any(n.startswith("labour priority") for n in names(dec)))
+        self.assertTrue(any(n.startswith("labour") for n in names(dec)))
     def test_tarsus_three_gating_picks_when_the_directive_allows(self):
         led, cs = fixture("Tarsus")
         led["spare"] = 100      # workers are not what this one is about
