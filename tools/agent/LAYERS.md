@@ -1,91 +1,180 @@
-# The layers: who decides what, and why each one exists
+# The four parts: why each exists, what it does, how we test it
 
-Read from the code on 27 December 2026. Each layer decides less often and more broadly than the one below it. "Today" is what is built;
-the last section is a proposal that waits for Patrik.
+27 December 2026. Replaces the first version with seven layers (in git, `557520a1c`): Patrik asked "Do we need all layers?", and four are enough.
+**Built** means it exists today. **To do** waits for Patrik's yes on this document. Marks without a source are proposals.
 
-| Layer | Purpose in one line | Decides | Who |
-| --- | --- | --- | --- |
-| 7. Battle | wins the fight once the armies meet | every few days of a battle | code, or a model |
-| 6. Opponent | gives the player somebody to beat | every quarter, and when something happens | a model |
-| 5. Governor | chooses where the city is going | once a year | a model |
-| 4. Builder | turns a wish into buildings in good places | when asked, within the year | code |
-| 3. Caretaker | keeps what exists working | every month and quarter | code |
-| 2. Eyes and hands | lets a program see and do what a player can | never | code in the game |
-| 1. The game | the world and its rules | all the time | Caesar III |
+| Part | Purpose | Decides | Who | Was |
+| --- | --- | --- | --- | --- |
+| **Game** | the world, its screens and its orders | nothing for anyone | Caesar III | layers 1, 2 |
+| **Steward** | keeps the city working, builds what he is asked for | how and where | code | 3, 4 |
+| **Opponent** | governs his city and deals with the player | what and why | a model | 5, 6 |
+| **Captain** | leads the soldiers once a battle starts | every few days of a battle | code, or a model | 7 |
 
-"Steward" has meant layers 3 and 4 together.
+**The rule that divides them:** the opponent decides *what*, the steward decides *how and where*, the game decides *what happens*.
+Every job has one owner. When something goes wrong we mend its owner and don't add a rule to another part.
+
+---
 
 ## 1. The game
 
-- **Purpose:** the one truth. It decides every effect; nobody above may bend it.
-- **Does:** workers, carts, walkers, houses, prices, gods, battles.
-- **Good to know:** a cart takes its load to the nearest workshop with room, however far; walkers and carts may use the stairs in the cliffs.
+**Why it exists.** It is the one truth, and the same for both sides. If a program could do more than a player, beating it would mean nothing; if it could do less, it would be no opponent.
 
-## 2. Eyes and hands
+**Its job**
+- Shows a program every screen a player has, as text or as a picture.
+- Takes the orders a player can give with the mouse, and refuses the others with a reason.
+- Plays an order on a copy first when asked (a dry run).
 
-- **Purpose:** the same screens and the same mouse as a player, as text, so that no program cheats and none has to click.
-- **Does:** `look` (advisors, map, a building, a chain of goods, trade routes), `act` (build, roads, trade, tax and so on), `check` (a dry run on a copy), snapshots.
-- **Does not:** choose anything. It refuses what a player could not do and says why.
-- **Where:** `src/fork/agent.c`, `screens.c`, `controls.c`.
-- **Known faults:** `sites` offers warehouse plots that are then refused without a reason; stairs look like buildings on the text map.
+**Not its job:** choosing, helping, or inventing events.
 
-## 3. Caretaker
+**To do**
+1. A plot it offers must be a plot it accepts (warehouses are offered, then refused without a reason).
+2. The text map shows stairs as stairs; today they look like buildings.
+3. Sales of each good for last year, not only this year's counter, which reads 0 every January.
 
-- **Purpose:** hundreds of small duties a year that can't wait for a yearly decision and are not worth a model's time.
-- **Does each month:** Caesar's requests, who gets workers first, gods, putting back what fell, attacks.
-- **Does each quarter:** water, health, crime, food, trade settings, wages; tax once a year.
-- **Also does today, though it is not care:** new farms, workshops, services, culture, forums, homes and whole districts. This is left from the time when it had to play the game alone.
-- **How:** about 30 rules (`hands.py`) each propose something; one judge (`arbiter.py`) spends money and workers on them, survival first, and builds little in a loss year. 15 settings (`policy.py`).
-- **Where:** `tools/agent/ap/`, about 2,200 lines.
+**How we test it**
 
-## 4. Builder
+| Test | Mark | Takes | Exists |
+| --- | --- | --- | --- |
+| Unit tests, `fork_tests` and `bench.py unit` | all pass | seconds | yes |
+| *Offered means accepted:* every plot offered for ten kinds of building in the bench cities, by dry run | 100% accepted | about a minute (guess) | no |
+| `stress.py`: six games at once, 20,000 calls each | no wrong answer | when `agent.c` or `loop.c3` changes | yes |
+| Self-test `--quick` | passes | seconds | yes |
 
-- **Purpose:** exact work on the map, which models do badly: the right plot, the road to it, workers for it.
-- **Does:** five hands, one each for homes, work, food, houses and safety. Each gets a sum of money for the year and picks buildings and places.
-- **Rule in force:** nothing is built that the city has no workers for.
-- **Where:** only in the test setup, outside the repo (`c3-runs/course-base/steward.py`, `skills.py`, two towns drawn by hand for Valentia).
-- **Known faults:** workshops far from their farms, services with no house in reach, no way up the stairs, no new town on any other map.
+---
 
-## 5. Governor
+## 2. The steward
 
-- **Purpose:** judgement: what limits the city now, what will limit it next, what to aim for.
-- **Sees:** one page on how a city works and one table of the whole city, taxes first.
-- **Decides:** the yearly course: money for each of the five hands, tax and wages.
-- **Tried beside it:** testing courses on a copy first (all marks met in both Sonnet games); looking at screens and pictures and giving direct orders (one of two found the steward's fault).
-- **Where:** only in the test setup (`gov`, `PAGE.md`).
+**Why he exists.** A city needs hundreds of small decisions a year. A model would be too slow and use too much of the player's Claude limit, it is poor at exact work on the map, and fires don't wait for a yearly decision.
 
-## 6. Opponent
+**Why one steward and not a caretaker and a builder.** Putting back a burnt workshop and building a new one are the same work: find a good spot, see that there are workers, see that it runs. Two pieces of code that both place buildings is what we have today, and they undo each other.
 
-- **Purpose:** the reason to play better: a rival with a real city who trades, spies, marches and can be beaten.
-- **Decides each quarter, and at once after an army is seen, a battle, a caught spy, or lost trade:** one move against the player, or none.
-- **Decides each January:** an aim for his own city, five settings for the caretaker and up to 12 building orders. He sees screens as text, no map.
-- **The player** meets him through letters, trade, spies and battles, and never sees his orders.
-- **Where:** `tools/agent/opponent.py`, `opponent_mind.py`, `tools/play/opponent.sh`. Runs on the player's own Claude account, Haiku unless another is chosen.
-- **Not joined yet:** his January plan is an older way to govern than layer 5.
+**His job**
+- *Keeps:* repairs, fire, water, workers, gods, Caesar's requests, food in store.
+- *Builds:* what he is asked for as a result ("40 loads of oil", "homes for 1,500 people", "a doctor for every house"). He works out the whole chain, the places and the cost.
+- *Looks after:* a month later he checks what he built. What stands idle is mended once, otherwise pulled down.
+- *Answers honestly* in one line: done, or what stopped him.
 
-## 7. Battle
+**Not his job:** making the city grow on his own, choosing its direction, changing the tax he was given.
 
-- **Purpose:** a fight worth leading: he can be fooled, but not for free.
-- **When his city and the player's meet:** code leads his soldiers, in attack (`attack.c`) and in defence (`defence.c`, `react.c`).
-- **On the open field (`battle.sh 2 llm`):** a model leads red. It sees the picture only, looks again every few days of battle, at most 14 times, and gives each group an order.
-- **Not joined yet:** the model doesn't lead battles in the war between the cities.
+**Three principles instead of some 30 rules**
+1. *One way to find a place.* A building knows what it takes in and whom it serves. The spot with the shortest walks between them wins; roads and stairs count.
+2. *Nothing without workers.* In force today; its absence made three of four Haiku cities collapse.
+3. *Look after a month.* Catches mistakes we haven't thought of.
 
-## Where two layers do the same job today
+**What we know today:** 13 to 21 idle buildings in each of the four five-year Sonnet cities; workshops 80 tiles from their farms; new towns only on Valentia's map, drawn by hand.
 
-| Job | Done by | What goes wrong |
+**To do**
+1. The one way to find a place, used by all five hands.
+2. The check after a month.
+3. Take growing out of the monthly rules: farms, workshops, culture, forums, homes, districts, tax. Then switch the remaining rules off one at a time and drop those nobody misses.
+4. Asks as results instead of sums of money.
+5. A new town on any map.
+6. Move him from the test folder into the repo.
+
+**How we test him.** No model is needed, so these cost nothing and give the same answer every time.
+
+| Test | Question | Mark | Takes | Exists |
+| --- | --- | --- | --- | --- |
+| A. *Placing:* 20 asks in each bench city, then two months | does what he builds work? | 95% have a road, workers, and supply or houses in reach | a minute or less (guess) | no |
+| B. *Honesty:* asks that can't be done (no workers, no land, no money) | does he say so? | every one refused with the right reason, nothing built | seconds | no |
+| C. *Keeping:* five years with no asks, all bench cities | does he keep a city alive? | no collapse; quality at the end at least as at the start; under 5 idle buildings | about a minute | the runs yes, the idle count no |
+| D. *Replay:* the four Sonnet courses again | is the city better for the same wishes? | under 5 idle; quality no worse in any; more sold abroad in total | about a minute | yes |
+| E. *Which rules matter:* C with one rule off at a time | what can go? | a rule stays only if a city gets clearly worse without it | a few minutes | no |
+
+Before any change A, C and D are run on today's steward, so that there is something to compare with.
+
+---
+
+## 3. The opponent
+
+**Why he exists.** He is the reason to play better: a rival with a real city who can be threatened, squeezed, fooled and beaten.
+
+**Why one mind and not a governor and an opponent.** When the player threatens him, the same person must feel the threat and move money from trade to soldiers. Two minds would have to tell each other. The governor was a part of his own only because we tested city building alone.
+
+**His job**
+- *Each January:* looks at his city and decides the year: a few asks to the steward, tax and wages.
+- *Each quarter, and at once when something happens:* one move against the player, or none: trade, a spy, legions, a raid.
+- *When a figure looks wrong:* looks for himself, at a few screens and pictures a year.
+- *Remembers:* a short notebook in his own words.
+
+**Not his job:** choosing building places, daily upkeep, leading soldiers in a fight.
+
+**Limits**
+- He knows only what a governor in his place would know. That the player's troops are away he learns from a spy who got through.
+- No money from savings or gifts; trade before big building.
+- **One page and one table.** Detail rules made earlier versions narrow-minded. What he needs to know more, he looks up.
+- Haiku unless another is chosen, on the player's own account.
+
+**What we know today:** four Sonnet games of five years without a collapse, both with trials met every mark. Asked to find a fault of the steward's, one of two did. Threatened by letter, four of four built a second fort and none of eight others did (11.6v, a different setup). Haiku hasn't played with the staffing rule.
+
+**To do**
+1. One page, one table and one notebook for city and war together; the yearly course replaces his old January plan.
+2. Asks as results, once the steward takes them.
+3. A few looks and pictures a year.
+4. A short profile that gives him a character.
+5. *For Patrik to decide:* may he try courses on a copy first? It helped, but a player can't do it.
+
+**How we test him.** Smallest first; the next only when the one before holds.
+
+| Test | Question | Mark | Size | Exists |
+| --- | --- | --- | --- | --- |
+| A. *City:* five years, no war | can he govern? | quality 75 in Valentia, under 10% without work, no loss in the last year; no collapse in any game | 2 games, 80,000 to 90,000 tokens and 1.5 to 6 minutes each | yes |
+| B. *Second city:* the same elsewhere | or is it only Valentia? | better than the same city with no asks | 2 games | needs a town on any map |
+| C. *Fault:* a planted fault, told only that a figure is wrong | does he find causes? | 3 of 4 | 4 games of two years, about 120,000 tokens each | yes, 1 of 2 so far |
+| D. *Influence:* one saved moment, with a threat, with a blockade, with nothing | does what the player does change him? | clear turn in 3 of 4 when threatened, at most 1 of 4 when not | 12 single decisions | the threat part was run once |
+| E. *Both at once:* A again, with moves against him | does the war make him forget his city? | no collapse, quality at least 80% of A | 2 games | no |
+| F. *Patrik plays* an evening | is he fun? | he changed his plans because of the opponent at least twice; the moves felt aimed at him; he wants to go on | an evening | `opponent.sh`, with the old January plan |
+
+Taxes at a fixed rate are the main figure, quality the check. Haiku first in A; Sonnet or Opus only with Patrik's yes.
+
+---
+
+## 4. The captain
+
+**Why he exists.** A battle needs orders every few days; the opponent thinks once a quarter. Code leads for free, and a model can lead when the player wants a harder or less predictable fight.
+
+**His job:** line up, choose targets, answer the player's moves, know when to give up.
+
+**Not his job:** whether to march. That is the opponent's.
+
+**Limits**
+- Only orders a player can give, and only what a player can see. Neither side sees the other's orders.
+- No bonus. No rule of battle changes until Patrik has read the field tests and chosen.
+- Good but possible to fool: the fun was hunting his bowmen with horsemen and luring his horsemen into infantry.
+
+**What we know today:** the model leads only on the open field (`battle.sh 2 llm`); Patrik won easily, and called it fun. Between the cities code leads.
+
+**To do**
+1. Let a model lead in the war between the cities, as a choice.
+2. Decide which of the two built reactions stay: answering when shot at, and pulling back a breaking group (the second showed no gain).
+3. *Perhaps:* he remembers earlier battles.
+
+**How we test him**
+
+| Test | Question | Mark | Takes | Exists |
+| --- | --- | --- | --- | --- |
+| A. *Bench:* `battles.py`, equal armies, both ways | does a move pay? | wins 7 or 8 of 8 starts | seconds to a minute, free | yes |
+| B. *Tricks:* a bait, and archers left alone, played by script | can he be fooled, but not always? | each trick works at least 2 and at most 6 of 8 | about a minute, free with code | the scripts in part |
+| C. *Same rules:* the same battle with sides changed | is it fair? | neither side above 7 of 10 | about a minute | yes |
+| D. *Patrik plays* one battle in each city | is it fun? | he can say why he won or lost; the captain did one thing he would have done himself | 20 minutes | yes |
+
+---
+
+## All four together
+
+| Test | Question | When |
 | --- | --- | --- |
-| Tax | governor sets it, caretaker changes it in the autumn | the table shows 9% when 8% was ordered |
-| Farms and workshops | caretaker and builder | the caretaker is the likely cause of far workshops coming back after Sonnet had moved them (not confirmed) |
-| Services for houses | caretaker and builder | 13 to 21 buildings a city stand idle after five years; which of the two built them was not counted |
-| Finding a plot | at least three ways: the nearest from a list, a road search, the game's own "in reach"; and towns drawn by hand | each has its own mistakes |
-| Governing a city | layer 5's yearly course and layer 6's January plan | what the tests improve doesn't reach the opponent |
+| *One war:* from a saved moment, until the men are home | do the parts hand over to each other? | when steward and opponent each pass A; about 2 minutes, about $0.60 at list price |
+| *Long game:* `duel.py`, twelve years, model against model | does it hold for years? | once at the end, only with Patrik's yes: 21 minutes, about $7 at list price |
+| *Patrik plays* | the only test that counts | end of every step |
 
-## Proposal, waits for Patrik
+**Rules for every test:** one question each, one change at a time, the same start, a comparison with "nothing done", the smallest run that answers. Pictures when it ends. What one run shows is called a hint. Two misses in a row: stop and rethink.
 
-One owner for each job:
+## Order of work
 
-- **Caretaker:** only keeps what exists working. It no longer grows the city.
-- **Builder:** the only one that places new buildings, with one way to find a plot: the shortest walks between what a building needs and whom it serves. It checks after a month and mends or removes what stands idle.
-- **Governor:** the only one who decides direction and tax. Asks for results ("40 loads of oil", "homes for 1,500") and may look for itself.
-- **Opponent:** uses the same governor for his own city and adds the war.
-- **What it costs:** a city without a governor is kept alive but doesn't grow.
+1. **Steward:** measure today's (A, C, D), then the one way to find a place and the check after a month. Everything above him stands on this.
+2. **Steward:** take growing out of the monthly rules; asks as results.
+3. **Opponent:** one mind with the new steward (A, C, D), Haiku first.
+4. **Steward and opponent:** a town on any map, then a second city (B).
+5. **Captain:** a model in the war between the cities, as a choice.
+6. **Patrik plays** a whole evening.
