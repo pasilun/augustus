@@ -208,3 +208,6 @@ The tasks themselves are done by Claude and also use the limit. Two can run at o
   | alone for three years: new idle, quality | 24.7, 31.4 | 16.9, 32.4 (nearly all idle ones in the collapsed city) |
   *Worse:* two other cities under the monthly rules, Mediolanum 59.2 to 54.2 and Syracusae 14.5 to 13.4 in quality after five years; all cities together 215.8 to 212.1, inside the noise of 6. Cause not known; to be looked at again in 1.7.
   *Slip:* two test runs used `~/c3game` itself. Checked: no file new or changed, only the folder's time stamp.
+- **3.3 again, Haiku's battle text rewritten once** (1303a5afb). The planner's idea "strike all together" was wrong as worded: on the bench, two equal armies, whoever strikes a line standing in column loses 16 of 16, and the side that stood in column won all 32.
+  The text now says: stay together, stand in column if he comes to you, otherwise send everybody at once, horsemen last, never call a group out of a fight. The same four war battles: 1 of 4 won (0 before), open field 1 of 1. *Four battles prove nothing*, and code still does better.
+  In the battle he won he gave three orders and left the line to code. *Guess:* a model that gives a few orders on top of code is the way, rather than one that leads everything. `opponent_leads` stays off. **Phase 3 rests here until Patrik has seen it.**
