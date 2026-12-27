@@ -542,7 +542,19 @@ Two questions, in this order; places and roads stay with the hands; clear limits
            - *What it doesn't show:* that Sonnet beats Haiku, since Haiku never played with the rule and this table (its old courses replayed with the rule gave 74, 52 and 50); nor that a model beats a good fixed course by much. One city, and the balanced course was found by hand on this same city.
            - *Cost:* 81,000 to 92,000 tokens a game, 1.5 minutes with the table only, 5 to 6 with trials. All four together, with the planner's own work: 40% to 44% of the 5-hour limit on Pro.
            - *Fault found:* the table crashed when shown again before a year was played, so table 1 chose its first year blind. Fixed.
-           - *Seen in all four:* trade falls from 8,500 to 5,200-6,200 Dn while the city grows. Oil and wine workshops stand idle for lack of olives and grapes, no fertile plot is left, and the houses use more of the goods (the last part is a guess). The safety hand spent nothing in any year ("no place with much crime") although up to 1,149 Dn a year was stolen. The tax rate in the table was one point above the one set in some years. "No more work to be had" lumps three reasons together.
+           - *Seen in all four:* trade falls from 8,500 to 5,200-6,200 Dn while the city grows. Oil and wine workshops stand idle for lack of olives and grapes, the steward finds no plot (wrong, see below), and the houses use more of the goods (the last part is a guess). The safety hand spent nothing in any year ("no place with much crime") although up to 1,149 Dn a year was stolen. The tax rate in the table was one point above the one set in some years. "No more work to be had" lumps three reasons together.
+           - [x] *Why not more olives?* (Patrik, 27 December). "No fertile plot is left" above was wrong: it was the steward's own message. In the best Sonnet city 552 of 567 free fertile tiles are on open ground a road can be drawn to on the map. Causes, all in the test tools: (1) the work hand takes a plot only within 3 tiles of a road, the food hand stops at 40 new road tiles, and both read the stairs in the cliffs as a wall, though the game lets carts use them (`road_network.c`); trees that can't be cleared also made the game refuse whole plans. (2) The new oil and wine workshops were put at the far edge of the map, some 80 tiles from the farms. A cart goes to the nearest workshop with room (`industry.c`), so when the near ones are full it walks there, and the farm stands finished until it is back: 8 of 11 farms stood at 100%.
+             Two years on copies, one run each, loads made and money in year 2:
+
+             | Copy | Olives | Oil | Sold abroad | Year |
+             | --- | --- | --- | --- | --- |
+             | as it was, 8 olive farms | 36 | 33 | 4,508 Dn | -490 |
+             | 3 more behind the stairs | 38 | 25 | 6,205 Dn | +586 |
+             | 3 more workshops near the farms, one of the far ones gone | 40 | 39 | 5,667 Dn | +1,713 |
+             | both | 54 | 47 | 7,425 Dn | +2,311 |
+
+             Farms need workshops beside them. The change cost under 600 Dn. Routes are still less than half full; how much oil the houses take was not measured.
+           - [ ] *Proposed for the steward's hands, no new rules for the governor:* put a workshop near its raw material, let roads use the stairs, and let a road be as long as it pays back.
            - *A collapse is still possible with the rule:* in a trial, work and houses first and the town in year 2 gave quality 23.5 and no taxes in year 2.
            - [ ] *Next, proposed:* a second city, two Sonnet and two Haiku games with trials. First the steward must be able to lay a new town on any map: both towns are drawn by hand for Valentia (`town.py`, `town2.py`). Open: looking ahead lets the opponent see more than the player.
         *After it, only if Sonnet passes:* the same in one other city, to see that nothing was learnt for Valentia only; then this way of governing into `opponent.sh`, which today asks one question a year.
