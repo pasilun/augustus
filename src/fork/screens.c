@@ -5,6 +5,7 @@
 #include "fork/holding_sim.h"
 #include "fork/holding_vanilla.h"
 #include "fork/controls.h"
+#include "fork/duty.h"
 
 #include "building/building.h"
 #include "building/industry.h"
@@ -1475,7 +1476,11 @@ int screens_render(const screen_look *in, char *buf, size_t size)
             routes(buf, size);
             break;
         case SCREEN_SITES:
-            if (strcmp(l.name, "chain") == 0) {
+            if (strcmp(l.name, "why") == 0) {
+                duty_why(l.what, l.x0, l.y0, buf, size);
+            } else if (strcmp(l.name, "idle") == 0) {
+                duty_idle(buf, size);
+            } else if (strcmp(l.name, "chain") == 0) {
                 resource_type good = RESOURCE_NONE;
                 for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX && good == RESOURCE_NONE; r++) {
                     char low[32];

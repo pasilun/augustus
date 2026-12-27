@@ -52,6 +52,7 @@ Caesar III assets and no network. CI runs them on Linux and macOS
 | `src/ai/provider_decisions.c` | Provider `jev`: OpenRouter's Decisions API (`/api/alpha/decisions`), DECIDE only, fails closed |
 | `src/fork/spend_meter.c` | The spend meter: a developer's display only (`FORK_SPEND_METER=1`); one message when the hourly AI limit is reached |
 | `src/fork/playlog.c`, `playlog_line.c` | The play log: one JSON line per notable event in `fork_play.jsonl`, for the Playtest Log |
+| `src/fork/duty.c`, `duty_choose.c` | Can a building do its job where it stands: the build step's `"reach"`, the note after a build, the screens `why` and `idle` (11.6z q2). No hook into upstream files |
 
 ### Configuration
 
@@ -4257,3 +4258,13 @@ Figures: PLAN.md "p9 measured". The second reaction didn't help: the battles to 
   While he thought about January (14 s) the player's month went on, and his city caught up the month after. With the fake model and a limit after three answers: 12 months, one failed call at a time, his city level with the clock. `again` with the fake model.
 - `FORK_ATTACKCHECK_PICTURES=1` with `FORK_ATTACKCHECK_MIND` takes the player's city and the empire map halfway.
 - **Not tried:** a real limit in this game (the words are those of `duel/long1` and of the program without a sign-in), Sonnet or Opus through the script, play by hand, a Mac. The script refuses there: `tools/agent/opponent.sh` and `opponent.py` look for `build/augustus`, not the bundle, and use `flock` and `realpath -m`.
+
+### 11.6z q2 Buildings that can do their job (27 December)
+
+- `src/fork/duty.c`, for all types: a **service** needs houses within 2 tiles of a road at most 20 road steps from it; a **producer** a granary (food) or warehouse on its roads; a **workshop** a warehouse. Everything else is never judged.
+- The step `{"do":"build","type":..,"reach":true}` takes only a plot from which the house at, or nearest, the target is reached; none: "refused", nothing built. A plot whose road is still to be laid is judged from the nearest road.
+- A plain build still builds; the answer, also in `check`, gets a `  note: ...` line when the building can't do its job.
+- `look why NAME x y`: one line, BUILD, WORKERS, STOCK, GROW or OK. `look idle`: every service, producer and workshop that can't do its job, and why. Both read the city and leave the game's own road networks alone.
+- `FORK_DUTY=0`: as before. Valentia, 1 year: `history`, `decisions` and `actions.jsonl` byte-identical to the code before.
+- Seen in `opus-trade/end.svx`: 45 idle buildings with 340 workers, 21 of them markets.
+- **Not judged:** roadblocks, and the way a walker really takes: 20 steps is what it can reach, not what it does. A clay pit that feeds a workshop directly reads as idle if its roads have no warehouse. `clear_for` and `replace_houses` don't ask for reach.

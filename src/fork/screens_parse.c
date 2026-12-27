@@ -184,6 +184,15 @@ int screens_parse_look(const char *text, screen_look *out, char *error, size_t e
             return 0;
         }
         snprintf(out->what, sizeof(out->what), "%s", tokens[t]);
+    } else if (strcmp(first, "idle") == 0) {
+        out->kind = SCREEN_SITES; // drawn by duty.c, as "why" is
+    } else if (strcmp(first, "why") == 0) {
+        out->kind = SCREEN_SITES;
+        if (t >= n || is_number(tokens[t]) || n_numbers < 2) {
+            note(error, error_size, "'%s': name the building and the house's tile, e.g. \"why market 45 52\"", text);
+            return 0;
+        }
+        snprintf(out->what, sizeof(out->what), "%s", tokens[t]);
     } else if (strcmp(first, "sites") == 0 || strcmp(first, "site") == 0 || strcmp(first, "plots") == 0) {
         out->kind = SCREEN_SITES;
         if (t >= n || is_number(tokens[t])) {
@@ -339,6 +348,10 @@ const char *screens_menu(void)
         "needing a road, or after clearing trees, with the road, warehouse and houses near each.\n"
         "- \"chain GOOD\": one good step by step: producers, workshops (workers, road, raw stock, production, whether "
         "a warehouse on its road network takes what it makes), warehouses, markets.\n"
+        "- \"why NAME x y\": why the house at (or nearest) x y lacks that service, the first broken link: BUILD (none "
+        "reaches it by road), WORKERS, STOCK (market without food, a granary on its roads has some), GROW (no food "
+        "there either) or OK.\n"
+        "- \"idle\": every service, producer and workshop that cannot do its job, and why.\n"
         "- \"routes\": the empire map: each trade city, open or not and its cost, what it buys and sells and how "
         "much a year, and the prices.\n";
 }

@@ -3,6 +3,7 @@
 #include "fork/plays.h"
 
 #include "fork/controls.h"
+#include "fork/duty.h"
 #include "fork/holding_play.h"
 #include "fork/holding_sim.h"
 #include "fork/holding_vanilla.h"
@@ -305,6 +306,26 @@ static void list_road_plots(building_type t, int cx, int cy, int radius, int mai
     }
 }
 
+// For a build step with "reach": the walkers of a service must reach this house by road (duty.c)
+static struct { int on, x, y, refused; } must_reach;
+
+// A plot whose road is still to be laid is judged from the road it will be joined to: the nearest, as connect() has it
+static int joined_plot_reaches(int x, int y, int s, int main_net)
+{
+    for (int r = 1; r <= JOIN_REACH; r++) {
+        for (int ty = y - r; ty < y + s + r; ty++) {
+            for (int tx = x - r; tx < x + s + r; tx++) {
+                if (map_grid_is_inside(tx, ty, 1) && map_terrain_is(map_grid_offset(tx, ty), TERRAIN_ROAD) &&
+                    map_road_network_get(map_grid_offset(tx, ty)) == main_net) {
+                    int steps = duty_steps_to(tx, ty);
+                    return steps >= 0 && steps + r <= DUTY_STEPS;
+                }
+            }
+        }
+    }
+    return 0;
+}
+
 static int find_site(building_type t, int cx, int cy, int radius, int main_net, int *ox, int *oy)
 {
     int size = size_of(t), fallback = 0, fx = 0, fy = 0;
@@ -321,6 +342,11 @@ static int find_site(building_type t, int cx, int cy, int radius, int main_net, 
                 }
                 if (needs_workers(t) && main_net &&
                     (plot_is_bad(x, y, size) || (plot_network(x, y, size) != main_net && !near_main_road(x, y, size, main_net)))) {
+                    continue;
+                }
+                if (must_reach.on && !duty_plot_reaches(x, y, size) && (plot_network(x, y, size) == main_net ||
+                    !joined_plot_reaches(x, y, size, main_net))) {
+                    must_reach.refused++;
                     continue;
                 }
                 if (!needs_workers(t) || plot_network(x, y, size) == main_net) {
@@ -635,7 +661,13 @@ static void reservoir_line(int x, int y, char *report, size_t size)
 static int place(building_type t, int cx, int cy, int radius, int main_net, char *report, size_t size)
 {
     int x, y;
+    must_reach.refused = 0;
+    must_reach.on = must_reach.on && duty_aim(must_reach.x, must_reach.y); // again: the last one may have laid a road
     int found = find_site(t, cx, cy, radius, main_net, &x, &y);
+    if (!found && must_reach.refused) {
+        return 0; // the build step says why
+    }
+    must_reach.refused = 0;
     if (!found) {
         append(report, size, "- no plot for %s within %d tiles of (%d,%d).\n",
             (const char *) lang_get_building_type_string(t), radius, cx, cy);
@@ -1560,6 +1592,10 @@ static void recipe_step(const cJSON *step, int tx, int ty, char *report, size_t 
         if (cJSON_IsTrue(reach) && radius < REACH) {
             radius = REACH; // anywhere its walkers would reach the target, nearest plot first
         }
+        must_reach.x = x;
+        must_reach.y = y;
+        must_reach.refused = 0;
+        must_reach.on = cJSON_IsTrue(reach) && !on_road && duty_kind(t) == DUTY_SERVICE && duty_aim(x, y);
         if (on_road || s == 1) { // tile by tile, nearest first, on clear land or on road tiles
             for (int r = 0; r <= radius && placed < count; r++) {
                 for (int dy = -r; dy <= r && placed < count; dy++) {
@@ -1572,6 +1608,10 @@ static void recipe_step(const cJSON *step, int tx, int ty, char *report, size_t 
                         int offset = map_grid_offset(px, py);
                         if (on_road ? !map_terrain_is(offset, TERRAIN_ROAD) || map_building_at(offset) :
                             holding_vanilla_why_not_clear(px, py, 1) != 0) {
+                            continue;
+                        }
+                        if (must_reach.on && !duty_plot_reaches(px, py, 1)) {
+                            must_reach.refused++;
                             continue;
                         }
                         int before = city_finance_treasury();
@@ -1593,13 +1633,18 @@ static void recipe_step(const cJSON *step, int tx, int ty, char *report, size_t 
             }
         }
         last_build_placed = placed > 0;
+        int refused = placed < count && must_reach.refused && city_finance_treasury() > RESERVE;
+        must_reach.on = 0;
+        if (refused) {
+            append(report, size, "- %s refused: no free plot from which its walkers reach (%d,%d) by road.\n", tname, x, y);
+        }
         if (!placed && !(on_road || s == 1) && city_finance_treasury() <= RESERVE) {
             append(report, size, "- %s: nothing built: this kind of build keeps a reserve of %d Dn in the treasury (only %d "
                 "now); the plain {\"do\":\"build\",\"what\":NAME,\"x\":..,\"y\":..} has no reserve.\n", tname, RESERVE,
                 city_finance_treasury());
         }
         append(report, size, "- %s: %d of %d placed near (%d,%d).\n", tname, placed, count, x, y);
-        if (placed < count && s > 1 && !on_road) {
+        if (placed < count && s > 1 && !on_road && !refused) {
             explain_no_plot((building_type) t, x, y, radius, report, size);
         }
     } else if (strcmp(what, "clear_for") == 0) {

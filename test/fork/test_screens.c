@@ -3,6 +3,7 @@
 #include "ai/provider.h"
 #include "ai/llm.h"
 #include "ai/request.h"
+#include "fork/duty.h"
 #include "fork/screens_parse.h"
 
 #include <stdio.h>
@@ -29,6 +30,10 @@ static void test_parse_look(void)
     CHECK(screens_parse_look("risks", &l, error, sizeof(error)) && strcmp(l.name, "risk") == 0);
     CHECK(screens_parse_look("sites clay_pit 60 40", &l, error, sizeof(error)) && l.kind == SCREEN_SITES &&
         strcmp(l.what, "clay_pit") == 0 && l.has_tile && l.x0 == 60);
+    CHECK(screens_parse_look("why market 110 67", &l, error, sizeof(error)) && l.kind == SCREEN_SITES &&
+        strcmp(l.name, "why") == 0 && strcmp(l.what, "market") == 0 && l.x0 == 110 && l.y0 == 67);
+    CHECK(!screens_parse_look("why market", &l, error, sizeof(error)));
+    CHECK(screens_parse_look("idle", &l, error, sizeof(error)) && strcmp(l.name, "idle") == 0);
     CHECK(!screens_parse_look("sites", &l, error, sizeof(error)) && strstr(error, "name the building"));
     CHECK(screens_parse_look("overlay religion", &l, error, sizeof(error)) && l.kind == SCREEN_OVERLAY);
     CHECK(screens_parse_look("health 10 10 20 20", &l, error, sizeof(error)) && l.kind == SCREEN_OVERLAY &&
@@ -191,8 +196,20 @@ static void test_cache_state(void)
     free(anthropic);
 }
 
+static void test_duty_choose(void)
+{
+    CHECK(duty_choose(1, 0, 0, 0, 1) == DUTY_BUILD);
+    CHECK(duty_choose(1, 2, 0, 0, 1) == DUTY_WORKERS);
+    CHECK(duty_choose(1, 2, 1, 0, 1) == DUTY_STOCK);
+    CHECK(duty_choose(1, 2, 1, 0, 0) == DUTY_GROW);
+    CHECK(duty_choose(1, 2, 1, 1, 0) == DUTY_OK);
+    CHECK(duty_choose(0, 1, 1, 0, 0) == DUTY_OK);
+    CHECK(strcmp(duty_code_name(DUTY_GROW), "GROW") == 0);
+}
+
 void test_screens(void)
 {
+    test_duty_choose();
     test_cache_state();
     test_parse_look();
     test_clamp();

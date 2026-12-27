@@ -1,4 +1,5 @@
 #include "fork/controls.h"
+#include "fork/duty.h"
 #include "fork/plays.h"
 
 #include "fork/holding_play.h"
@@ -572,6 +573,7 @@ static void build(const named_type *n, int x, int y, char *report, size_t size)
         append(report, size, ", its ground at (%d,%d),", ground->x, ground->y);
     }
     append(report, size, " for %d Dn.\n", before - city_finance_treasury());
+    duty_note(n->type, x, y, bsize, report, size);
 }
 
 static building *building_at(const cJSON *order)

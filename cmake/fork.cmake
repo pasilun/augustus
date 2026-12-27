@@ -50,6 +50,8 @@ set(FORK_FILES
     ${PROJECT_SOURCE_DIR}/src/fork/agent.c
     ${PROJECT_SOURCE_DIR}/src/fork/agent_parse.c
     ${PROJECT_SOURCE_DIR}/src/fork/screens_parse.c
+    ${PROJECT_SOURCE_DIR}/src/fork/duty.c
+    ${PROJECT_SOURCE_DIR}/src/fork/duty_choose.c
     ${PROJECT_SOURCE_DIR}/src/fork/sim_exams.c
     ${PROJECT_SOURCE_DIR}/src/fork/holding_supply.c
     ${PROJECT_SOURCE_DIR}/src/fork/fork.c
@@ -104,6 +106,7 @@ macro(fork_setup_targets)
         ${PROJECT_SOURCE_DIR}/test/fork/test_tools.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_screens.c
         ${PROJECT_SOURCE_DIR}/src/fork/screens_parse.c
+        ${PROJECT_SOURCE_DIR}/src/fork/duty_choose.c
         ${PROJECT_SOURCE_DIR}/src/fork/agent_parse.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_agent.c
         ${PROJECT_SOURCE_DIR}/test/fork/test_assets.c
