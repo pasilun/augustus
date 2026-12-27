@@ -13,12 +13,10 @@ SYSTEM = ("You command {side} in a battle of the city builder Caesar III (August
           "Answer with one JSON object and nothing else.")
 RULES = """You lead red; blue is the enemy, led by somebody who thinks and may change his plan. Win: drive the enemy off the field. A battle in which nobody attacks is not a win.
 In the picture your men wear red and the enemy's blue, but the archers and javelins of both sides are pale: at_pixel tells which are yours. The red banners are yours; each stands among the men of its group. His men have no banners.
-How your soldiers must be used:
-- Keep archers and javelins behind your foot (legionaries, infantry): give them "behind". Never send them forward alone; horsemen or foot cut them down.
-- Advance in column: arrows barely hurt it and it defends better. Your groups start in a double line, so when you first send one forward give it two
-  orders, "column" and then "attack". Double line only for a group that stands still to throw.
-- Leave no group idle while others fight: every group should be fighting, shooting, guarding your throwers or going round to his.
-- Read the kinds in enemy_in_view; don't guess a kind from the look of a crowd in the picture.
+How to win:
+- Many against few wins. Keep the whole army together: foot in front in column, archers and javelins "behind" it, horsemen last, when the enemy is busy with your foot.
+- Who stands in column beats who walks in. If he comes to you, stand and let him come; if he doesn't, or a group of his is alone, send everybody at once.
+- All or nobody: never send one group alone, and don't call a group out of a fight; men who turn away mostly die.
 Rules:
 - Legionaries (150 health, attack 10, defence 2) get +5 defence and +4 attack in a column, +2 defence and +4 attack in a line, but only while they stand still and face the enemy; less defence when hit from the side or back. In a column arrows hardly hurt them, in a line they do.
 - Archers (90 health, attack 6) shoot up to 12 tiles, one arrow a day each, by themselves, while they stand and an enemy is within reach.
@@ -33,7 +31,9 @@ Orders:
 - attack, with a target ("legionaries", "infantry", "horsemen", "javelins", "archers" or "any"): it walks into the nearest enemy group of that kind (any, if there is none), fights it until it is beaten and goes on to the next, until it gets another order. It keeps its formation. Archers and javelins don't walk in: they stop within reach of that group and shoot.
 - behind: it walks to 4 tiles behind your nearest foot group, follows it, and stands there; archers and javelins shoot from there.
 - back: it walks 8 tiles back, away from the enemy's side, and stands there.
-An order stands until you give another. The battle does not wait: a day takes about 4 seconds, so your orders arrive a few days after the picture. You get a new look every 4 days, every 2 once anybody fights, {left} more after this one."""
+An order stands until you give another. The battle does not wait: a day takes about 4 seconds, so your orders arrive a few days after the picture. You get a new look every 4 days, every 2 once anybody fights, {left} more after this one.
+A group whose last_order is "none" {unordered}"""
+UNORDERED = "stands in a double line where it began; give it \"column\" before \"attack\"."
 FORM = """Answer: {"he": "one sentence: what the enemy does", "orders": [{"group": 1, "do": "line, column, attack, back or behind", "target": "only with attack"}], "why": "one sentence"}
 orders holds only changes; [] if everything goes on as it is."""
 WAR = {
@@ -44,19 +44,22 @@ WAR = {
         "so that your men can hold the middle of his city.\nIn the picture your men wear blue and the enemy's red, but the archers and javelins of both sides are pale: "
         "at_pixel tells which are yours. The red banners are the enemy's; each stands among the men of its group. Your men have no banners."),
 }
-WAR_ORDERS = "\nA group whose last_order is \"none\" is led by your captain, by simple rules; as soon as you give it an order it is yours. A group without at_pixel is outside the picture."
+WAR_UNORDERED = {
+    "defend your city": "is led by your captain: he puts all such groups in one line of columns between the enemy and the middle of your city, throwers behind, and lets the enemy come.",
+    "attack his city": "is led by your captain: it goes into the city and fights who is near, and where few of his soldiers are left it takes the middle; 16 days there win the city. "
+        "A group with an order from you doesn't go there.",
+}
 child = None
 
 
 def words(look):
     """The system prompt and the rules: those of the field, or of the side he has in the war."""
-    if look.get("you") not in WAR:
-        return SYSTEM.format(side="the red defenders"), RULES
-    side, first = WAR[look["you"]]
-    rest = RULES[RULES.index("\nHow your soldiers must be used:"):].replace(
-        "Your groups start in a double line, so when you first send one forward give it two\n  orders, \"column\" and then \"attack\".",
-        "A group that is in a line gets two\n  orders, \"column\" and then \"attack\", when you send it forward.")
-    return SYSTEM.format(side=side), first + rest + WAR_ORDERS
+    you = look.get("you")
+    if you not in WAR:
+        return SYSTEM.format(side="the red defenders"), RULES.replace("{unordered}", UNORDERED)
+    side, first = WAR[you]
+    return SYSTEM.format(side=side), first + RULES[RULES.index("\nHow to win:"):].replace(
+        "{unordered}", WAR_UNORDERED[you] + " A group without at_pixel is outside the picture.")
 
 
 def fake(look, folder, history):
