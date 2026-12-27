@@ -197,3 +197,14 @@ The tasks themselves are done by Claude and also use the limit. Two can run at o
 - **3.3 A model in the real war, built, off** (e7d7290e5, `opponent_leads`, `LEADS_BATTLES=1 tools/play/opponent.sh`). Every fallback to code works, no visible wait on a software screen. **Haiku lost all four battles, 48 against 48; code won the same two set-ups.**
   About $0.016 and 5 seconds an answer. *Why, read from two battles:* he sends groups in one at a time, horsemen first and alone, and pulls the battered ones back one by one. The idea "fight together" is missing. Not tried yet.
 - **3.4 Memory:** not started, since the model has to fight well first.
+- **1.2 One way to find a place, done** (4071def7f, f6640d4bd). `ap/search.py` for farms, workshops, stores and services, in the steward and in the monthly rules; the old searches are deleted. The game's tools were mended with it (stores count as 3x3,
+  small workplaces need a road, stairs and roads under aqueducts are drawn).
+  | 3 starts each | before | after |
+  | --- | --- | --- |
+  | single asks that end as a working building, workers aside | 49%, or 70% with the mended tools and a fairer wait for homes | 99% |
+  | asks built at all | 80% | 91% |
+  | impossible asks refused with the true reason | 17 of 69 | 69 of 69 |
+  | the four Sonnet courses: new idle, sold a year, quality | 17.4, 7,032, 77.5 | 5.0, 8,901, 80.9 |
+  | alone for three years: new idle, quality | 24.7, 31.4 | 16.9, 32.4 (nearly all idle ones in the collapsed city) |
+  *Worse:* two other cities under the monthly rules, Mediolanum 59.2 to 54.2 and Syracusae 14.5 to 13.4 in quality after five years; all cities together 215.8 to 212.1, inside the noise of 6. Cause not known; to be looked at again in 1.7.
+  *Slip:* two test runs used `~/c3game` itself. Checked: no file new or changed, only the folder's time stamp.
