@@ -13,6 +13,34 @@
 **The rule that divides them:** the governor decides *what*, the steward decides *how and where*, the game decides *what happens*.
 Every job has one owner. When something goes wrong we mend its owner and don't add a rule to another part.
 
+**No cheating** (Patrik, 27 December: "Testing and understanding of code is allowed - but no traditional cheating like using cheat codes"). It holds for every part and every test:
+- *Allowed:* trying a course or an order on a copy of his own city; knowing how the game works, from the manual or its code.
+- *Not allowed:* cheat codes; money, goods, people or soldiers from nowhere; changing a save or the rules in his favour; orders a player can't give; seeing the player's orders or hidden state, also through a copy.
+
+## Test cities: Valentia at eight stages
+
+Patrik, 27 December: "think about some good test fixtures - cities of different developments (maybe start with Valentia only but at different stages)". Stages 1 to 6 are his own saves from 19 and 20 December
+(43 of Valentia in `test/fork-saves`), 7 and 8 come from replayed test games. They lie in `~/.local/share/c3-gov/fixtures/valentia` with their checksums, and are only ever copied.
+
+Measured: today's steward alone for three years (35 months), no asks, one run each, all eight in 21 seconds (`~/.local/share/c3-runs/stages.sh NAME`).
+
+| Stage | Good for testing | People | Quality | Idle buildings | Patrik's own city about three years on |
+| --- | --- | --- | --- | --- | --- |
+| 1 Start, Nov 70 BC | first homes, food, water | 390 > 977 | 0.9 > 3.3 | 1 > 7 | about 1,270 people, quality 7 |
+| 2 Village, Sep 67 | first exports, little money | 1,240 > 1,269 | 6.5 > 7.0 | 3 > 12 | 2,432, 20 |
+| 3 Small town, Jun 64 | second quarter, better houses | 2,432 > 2,865 | 20.0 > 25.7 | 1 > 4 | about 3,050, 21 |
+| 4 Town, Sep 60 | trade by sea, first far quarter | 3,118 > 3,910 | 24.0 > 35.5 | 2 > 4 | no save near that date |
+| 5 City, Nov 56 | many people without work soon | 4,118 > 4,889 | 32.7 > 41.6 | 1 > 4 | 5,456, 48 |
+| 6 Grown, Dec 53 | the usual test city | 5,451 > 5,509 | 48.3 > 54.3 | 2 > 6 | his last save |
+| 7 Large (best Sonnet game) | keeping much running | 9,259 > 9,369 | 85.0 > 85.0 | 20 > 28 | - |
+| 8 Collapsed (Haiku game) | rescue | 3,629 > 2,246 | 7.2 > 4.5 | 67 > 223 | - |
+
+What it shows: he keeps a working city alive, grows one slowly from about 2,400 people on, hardly moves a village, and lets a collapsed city sink further. Patrik's figures are a yardstick, not a like-for-like
+race: he was building for his mission, and the steward had no asks. The usual five-year run from stage 6 (saved again 15 months later, as in the Sonnet games) ends at quality 53.2 with 6 idle buildings.
+Other cities come later: Tarsus, Lugdunum and Mediolanum have as many saves.
+
+**Use:** a change to the steward runs at all eight stages. It is kept if no stage gets clearly worse. Rescue has its own mark: people and quality must rise again within three years.
+
 ---
 
 ## 1. The game
@@ -77,11 +105,12 @@ Every job has one owner. When something goes wrong we mend its owner and don't a
 | --- | --- | --- | --- | --- |
 | A. *Placing:* 20 asks in each bench city, then two months | does what he builds work? | 95% have a road, workers, and supply or houses in reach | a minute or less (guess) | no |
 | B. *Honesty:* asks that can't be done (no workers, no land, no money) | does he say so? | every one refused with the right reason, nothing built | seconds | no |
-| C. *Keeping:* five years with no asks, all bench cities | does he keep a city alive? | no collapse; quality at the end at least as at the start; under 5 idle buildings | about a minute | the runs yes, the idle count no |
+| C. *Keeping:* three years with no asks, Valentia at eight stages | does he keep a city alive? | no collapse; quality at the end at least as at the start; under 5 idle buildings; the collapsed city rises again | 21 seconds | yes |
 | D. *Replay:* the four Sonnet courses again | is the city better for the same wishes? | under 5 idle; quality no worse in any; more sold abroad in total | about a minute | yes |
 | E. *Which rules matter:* C with one rule off at a time | what can go? | a rule stays only if a city gets clearly worse without it | a few minutes | no |
 
-Before any change A, C and D are run on today's steward, so that there is something to compare with.
+Today's steward, measured 27 December: **C** at eight stages, see "Test cities". **D:** the four Sonnet courses gave the same quality as in the games (78.6, 73.9, 85.0, 76.8) with 13, 21, 20 and 17 idle buildings,
+and 5,680, 6,171, 5,897 and 5,181 Dn sold in year five. A is not built yet.
 
 ---
 
@@ -114,7 +143,7 @@ Before any change A, C and D are run on today's steward, so that there is someth
 2. Asks as results, once the steward takes them.
 3. A few looks and pictures a year.
 4. A short profile that gives him a character.
-5. *For Patrik to decide:* may he try courses on a copy first? It helped, but a player can't do it.
+5. Trying courses on a copy of his own city before he chooses (allowed by Patrik; both Sonnet games with it met every mark).
 
 **How we test him.** Smallest first; the next only when the one before holds.
 
