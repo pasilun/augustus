@@ -3,9 +3,9 @@
 one survival-only arbiter call. Quarterly: the ledger row and ONE arbiter call over the candidates of every hand (so the
 budgets are shared), executed pick by pick; decisions.jsonl has every pick and rejection. Yearly: the directive is reloaded."""
 import atexit
-import json, os, re, subprocess, sys, time
+import json, os, re, subprocess, sys, time, types
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-from . import screens, incidents, ledger, arbiter, directive, hands, policy, replies
+from . import screens, incidents, ledger, arbiter, directive, hands, policy, replies, search
 PROFILE = {}        # C3_PROFILE=1: what was asked of the game -> [calls, seconds]
 
 
@@ -53,18 +53,26 @@ def c3_call(env, *a):
         # short naps while the answer is still young, so a short call does not lose most of a 0.5 ms nap
         time.sleep(min(max(waited / 8, 0.00005), 0.0005) if waited < 1 else 0.02)
 ACTLOG = [None]
+RESERVE = 500                            # Dn a building leaves in the treasury, as in the game's own plays (plays.c)
+def searched(o):
+    return o.get("do") == "build" and o.get("reach") and search.knows(o["type"])
+def placed(env, o):
+    """An order to build near a house becomes the orders for the best place in the city (ap/search.py): (orders, what to report if there is none)."""
+    plan = lambda steps: [ln for ln in c3(env, "act", json.dumps({"orders": [{"do": "check", "plan": steps}]})).splitlines() if re.match(r"\d+\. ", ln)]
+    city = types.SimpleNamespace(look=lambda *a: c3(env, "look", *map(str, a)), grid=lambda overlay=None: scan_map(env, 0, 162, 40, overlay), plan=plan)
+    orders, at = search.find(city, o["type"], (o["x"], o["y"]), RESERVE)
+    return (orders, "") if orders else ([], "- %s: not built: %s.\n" % (o["type"], at))
 def act(env, orders):
-    r = c3(env, "act", json.dumps({"orders": orders}))
+    r = ""
+    if any(map(searched, orders)):
+        found = [placed(env, o) if searched(o) else ([o], "") for o in orders]
+        orders, r = [o for got, _ in found for o in got], "".join(why for _, why in found)
+    for i in range(0, len(orders), 12):
+        r += c3(env, "act", json.dumps({"orders": orders[i:i + 12]}))
     if ACTLOG[0] and not (len(orders) == 1 and orders[0].get("do") == "send_request"):
         ACTLOG[0].write(json.dumps({"orders": orders, "reply": r.strip()}) + "\n"); ACTLOG[0].flush()
     return r
 groups = hands.groups
-def site(env, name):
-    for ln in c3(env, "look", "sites", name).splitlines():
-        m = re.match(r"- \((\d+),(\d+)\): fits now, road beside it", ln)
-        if m:
-            return int(m[1]), int(m[2])
-    return None
 def scan_map(env, lo=10, hi=150, step=40, overlay=None):
     """The text map in chunks: {(x, y): letter}."""
     grid = {}
@@ -93,11 +101,12 @@ def culture_now(rat):
     return int(m[1]) if m else 0
 def try_build(env, fixes, pending, q, kind, key, b, x, y, people, cult):
     """Dry-run the build with `check`, then do it; remember it for the two-quarter outcome test."""
-    chk = c3(env, "act", json.dumps({"orders": [{"do": "check", "plan": [{"do": "build", "type": b, "x": x, "y": y, "reach": True}]}]}))
+    order = {"do": "build", "type": b, "x": x, "y": y, "reach": True}
+    chk = "" if searched(order) else c3(env, "act", json.dumps({"orders": [{"do": "check", "plan": [order]}]}))     # the search tries its own
     if any(replies.verdict(x) in (replies.REFUSED, replies.MONEY) for x in replies.steps(chk)):
         fixes.write(json.dumps({"q": q, "kind": kind, "key": key, "b": b, "xy": [x, y], "outcome": "refused", "reason": chk.strip()[:160]}) + "\n"); fixes.flush()
         return False
-    r = act(env, [{"do": "build", "type": b, "x": x, "y": y, "reach": True}])
+    r = act(env, [order])
     if replies.verdict(r) == replies.OK:
         pending.append({"q": q, "kind": kind, "key": key, "b": b, "xy": [x, y], "people": people, "cult": cult})
         return True

@@ -73,7 +73,7 @@ def chains(look, tried):
                 xy = _site(look, b)
                 if xy:
                     out.append(Cand("chain %s: %s at (%d,%d)" % (m[1], b, xy[0], xy[1]), "growth", 60, 0, 5.0,
-                                    [{"do": "build", "what": b, "x": xy[0], "y": xy[1]}], key=(m[1], b), supplies="jobs"))
+                                    [_reach(b, *xy)], key=(m[1], b), supplies="jobs"))
     return out
 FLOOR_GOODS = ("pottery", "furniture", "oil", "wine")
 def exports(look, floor_months=2):

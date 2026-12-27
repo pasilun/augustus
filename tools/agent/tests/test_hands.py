@@ -46,7 +46,7 @@ class T(unittest.TestCase):
         c = hands.chains(look, set())
         names = sorted(x.key for x in c)
         self.assertEqual(names, [("Oil", "oil_workshop")])                                    # only half-built chains are repaired
-        self.assertEqual(c[0].orders[0], {"do": "build", "what": c[0].key[1], "x": 10, "y": 12}); self.assertEqual(c[0].cls, "growth")
+        self.assertEqual(c[0].orders[0], {"do": "build", "type": c[0].key[1], "x": 10, "y": 12, "reach": True}); self.assertEqual(c[0].cls, "growth")
         self.assertEqual(hands.chains(look, {("Oil", "oil_workshop")}), [])
         self.assertEqual(hands.chains(lambda *a: sup if a[0] == "supply" else "- (3,3): needs a road", set()), [])   # no site with a road beside it
     def test_exports(self):

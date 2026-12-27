@@ -119,7 +119,7 @@ class TLoop(unittest.TestCase):
 class TDuty(unittest.TestCase):
     """The governor asks the game before it builds, and looks after what it built. The game's side is canned text."""
     def game(self, answer):
-        self.asked, self.acts, saved = [], [], (loop.c3, loop.scan_map)
+        self.asked, self.acts, saved = [], [], (loop.c3, loop.scan_map, loop.search.find)
         def c3(env, *a):
             if a[0] == "act":
                 o = json.loads(a[1])["orders"][0]
@@ -129,7 +129,8 @@ class TDuty(unittest.TestCase):
             return answer(*a)
         loop.c3 = c3
         loop.scan_map = lambda env, *a: {(x, y): "." if x < 50 else "M" for x in range(60) for y in range(60)}
-        self.addCleanup(lambda: (setattr(loop, "c3", saved[0]), setattr(loop, "scan_map", saved[1])))
+        loop.search.find = lambda city, what, near, reserve: ([{"do": "build", "type": what, "x": near[0], "y": near[1], "reach": True}], near)
+        self.addCleanup(lambda: (setattr(loop, "c3", saved[0]), setattr(loop, "scan_map", saved[1]), setattr(loop.search, "find", saved[2])))
     def want(self, code, zones, tried):
         self.game(lambda *a: "WHY market (5,6): %s - a reason\n" % code)
         out, pending = io.StringIO(), []
