@@ -7,10 +7,10 @@
 | --- | --- | --- | --- | --- |
 | **Game** | the world, its screens and its orders | nothing for anyone | Caesar III | layers 1, 2 |
 | **Steward** | keeps the city working, builds what he is asked for | how and where | code | 3, 4 |
-| **Opponent** | governs his city and deals with the player | what and why | a model | 5, 6 |
+| **Governor** | governs his city and deals with the player | what and why | a model | 5, 6 |
 | **Captain** | leads the soldiers once a battle starts | every few days of a battle | code, or a model | 7 |
 
-**The rule that divides them:** the opponent decides *what*, the steward decides *how and where*, the game decides *what happens*.
+**The rule that divides them:** the governor decides *what*, the steward decides *how and where*, the game decides *what happens*.
 Every job has one owner. When something goes wrong we mend its owner and don't add a rule to another part.
 
 ---
@@ -85,11 +85,13 @@ Before any change A, C and D are run on today's steward, so that there is someth
 
 ---
 
-## 3. The opponent
+## 3. The governor
 
 **Why he exists.** He is the reason to play better: a rival with a real city who can be threatened, squeezed, fooled and beaten.
 
-**Why one mind and not a governor and an opponent.** When the player threatens him, the same person must feel the threat and move money from trade to soldiers. Two minds would have to tell each other. The governor was a part of his own only because we tested city building alone.
+**Why one mind for city and war.** When the player threatens him, the same person must feel the threat and move money from trade to soldiers. Two minds would have to tell each other. They were two only because we tested city building alone.
+
+**Why he is called governor** (Patrik). The player is one too: same job, same screens, same rules. In the code he is still `opponent` (`opponent.py`, `opponent.sh`, the setting).
 
 **His job**
 - *Each January:* looks at his city and decides the year: a few asks to the steward, tax and wages.
@@ -100,7 +102,7 @@ Before any change A, C and D are run on today's steward, so that there is someth
 **Not his job:** choosing building places, daily upkeep, leading soldiers in a fight.
 
 **Limits**
-- He knows only what a governor in his place would know. That the player's troops are away he learns from a spy who got through.
+- He knows only what a player in his place would know. That the player's troops are away he learns from a spy who got through.
 - No money from savings or gifts; trade before big building.
 - **One page and one table.** Detail rules made earlier versions narrow-minded. What he needs to know more, he looks up.
 - Haiku unless another is chosen, on the player's own account.
@@ -123,7 +125,7 @@ Before any change A, C and D are run on today's steward, so that there is someth
 | C. *Fault:* a planted fault, told only that a figure is wrong | does he find causes? | 3 of 4 | 4 games of two years, about 120,000 tokens each | yes, 1 of 2 so far |
 | D. *Influence:* one saved moment, with a threat, with a blockade, with nothing | does what the player does change him? | clear turn in 3 of 4 when threatened, at most 1 of 4 when not | 12 single decisions | the threat part was run once |
 | E. *Both at once:* A again, with moves against him | does the war make him forget his city? | no collapse, quality at least 80% of A | 2 games | no |
-| F. *Patrik plays* an evening | is he fun? | he changed his plans because of the opponent at least twice; the moves felt aimed at him; he wants to go on | an evening | `opponent.sh`, with the old January plan |
+| F. *Patrik plays* an evening | is he fun? | he changed his plans because of the governor at least twice; the moves felt aimed at him; he wants to go on | an evening | `opponent.sh`, with the old January plan |
 
 Taxes at a fixed rate are the main figure, quality the check. Haiku first in A; Sonnet or Opus only with Patrik's yes.
 
@@ -131,11 +133,11 @@ Taxes at a fixed rate are the main figure, quality the check. Haiku first in A; 
 
 ## 4. The captain
 
-**Why he exists.** A battle needs orders every few days; the opponent thinks once a quarter. Code leads for free, and a model can lead when the player wants a harder or less predictable fight.
+**Why he exists.** A battle needs orders every few days; the governor thinks once a quarter. Code leads for free, and a model can lead when the player wants a harder or less predictable fight.
 
 **His job:** line up, choose targets, answer the player's moves, know when to give up.
 
-**Not his job:** whether to march. That is the opponent's.
+**Not his job:** whether to march. That is the governor's.
 
 **Limits**
 - Only orders a player can give, and only what a player can see. Neither side sees the other's orders.
@@ -164,7 +166,7 @@ Taxes at a fixed rate are the main figure, quality the check. Haiku first in A; 
 
 | Test | Question | When |
 | --- | --- | --- |
-| *One war:* from a saved moment, until the men are home | do the parts hand over to each other? | when steward and opponent each pass A; about 2 minutes, about $0.60 at list price |
+| *One war:* from a saved moment, until the men are home | do the parts hand over to each other? | when steward and governor each pass A; about 2 minutes, about $0.60 at list price |
 | *Long game:* `duel.py`, twelve years, model against model | does it hold for years? | once at the end, only with Patrik's yes: 21 minutes, about $7 at list price |
 | *Patrik plays* | the only test that counts | end of every step |
 
@@ -174,7 +176,7 @@ Taxes at a fixed rate are the main figure, quality the check. Haiku first in A; 
 
 1. **Steward:** measure today's (A, C, D), then the one way to find a place and the check after a month. Everything above him stands on this.
 2. **Steward:** take growing out of the monthly rules; asks as results.
-3. **Opponent:** one mind with the new steward (A, C, D), Haiku first.
-4. **Steward and opponent:** a town on any map, then a second city (B).
+3. **Governor:** one mind with the new steward (A, C, D), Haiku first.
+4. **Steward and governor:** a town on any map, then a second city (B).
 5. **Captain:** a model in the war between the cities, as a choice.
 6. **Patrik plays** a whole evening.
