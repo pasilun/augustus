@@ -201,9 +201,7 @@ def run(a):
         json.dump(P, f, indent=1)
     feasts = policy.festival_months(P["festivals_a_year"])
     env = dict(os.environ, FORK_AGENT_DIR=os.path.abspath(a.dir))
-    if a.no_duty:
-        env["FORK_DUTY"] = "0"
-    subprocess.run([os.path.join(HERE, "start.sh"), a.save, a.dir], capture_output=True, env=dict(os.environ, FORK_DUTY="0") if a.no_duty else None)      # returns when the game is ready
+    subprocess.run([os.path.join(HERE, "start.sh"), a.save, a.dir], capture_output=True, env=dict(os.environ, FORK_DUTY="1") if a.duty else None)      # returns when the game is ready
     rat = c3(env, "look", "ratings")
     tg = {k: int(v) for k, v in re.findall(r"- (Culture|Prosperity|Peace|Favour) \d+/(\d+)", rat)}
     pm = re.search(r"Population (\d+)/(\d+)", rat)
@@ -246,7 +244,7 @@ def run(a):
                 if "sent" in r.lower() or ("gift" in r.lower() and "refus" not in r.lower() and "savings" not in r.lower()):
                     last_gift = m; break
         elif o.get("do") == "want":           # a build want: dry-run, build, remembered for judge()
-            b_, r_ = run_want(env, fixes, pending, m // 3, m, tried, banned, o, cult0[0], None if a.no_duty else zones)
+            b_, r_ = run_want(env, fixes, pending, m // 3, m, tried, banned, o, cult0[0], zones if a.duty else None)
             built += b_; refused += r_
             r = "built %d, refused %d" % (b_, r_)
         elif o.get("do") == "first_of":       # the first order the game accepts
@@ -321,7 +319,7 @@ def run(a):
         inc_log.flush()
         pend_new = pend_new + new
         crime_q += sum(1 for x in new if x["kind"] == "crime"); sick_q += sum(1 for x in new if x["name"] == "sickness")
-        if m % 6 == 0 and not (a.no_duty or a.no_build):
+        if m % 6 == 0 and a.duty and not a.no_build:
             idle_round(env, fixes, m // 3, idle)
         # --- monthly hands: favour, labour priority, gods, curses, and the scripted invasions (quarterly, or at once on an enemy message)
         hs = hist_last(a.dir); tre = hs.get("treasury", 0)

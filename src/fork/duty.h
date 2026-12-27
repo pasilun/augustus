@@ -7,7 +7,7 @@
  * @file
  * Can a building do its job where it stands? General for all types: a service needs houses its walkers reach by road, a
  * producer or workshop needs storage on its roads. Used by the build orders and the screens "why" and "idle". Reads the
- * city, changes nothing. FORK_DUTY=0 turns it off.
+ * city, changes nothing. Off unless FORK_DUTY=1.
  */
 
 typedef enum {

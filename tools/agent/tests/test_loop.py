@@ -41,7 +41,8 @@ def play(city, d, directive_file, years=1, reserve=3000, game=fake_game):
     args = autopilot.build_parser().parse_args(["--save", "x", "--dir", d, "--years", str(years), "--reserve", str(reserve), "--directive", directive_file])
     args.festivals = False      # no festivals: only the build wants compete for the money
     saved = (loop.c3, loop.subprocess.run, loop.time.sleep)
-    loop.c3, loop.subprocess.run, loop.time.sleep = game(city, d), (lambda *a, **k: None), (lambda s: None)
+    loop.subprocess.run, loop.time.sleep = (lambda *a, **k: None), (lambda s: None)
+    loop.c3 = game(city, d)        # last: a game may put its own start in place
     try:
         loop.run(args)
     finally:
@@ -146,7 +147,7 @@ class TDuty(unittest.TestCase):
         tried = set()
         self.assertEqual(self.want("BUILD", {}, tried)[0], (1, 0))
         self.assertEqual((self.asked, len(tried)), ([("look", "why", "market", "5", "6")], 1))
-        self.assertEqual(self.want("STOCK", None, set())[0], (1, 0)); self.assertEqual(self.asked, [])        # --no-duty: not asked
+        self.assertEqual(self.want("STOCK", None, set())[0], (1, 0)); self.assertEqual(self.asked, [])        # without --duty: not asked
     def test_idle_twice_is_cleared_unless_the_start_had_it(self):
         text = ["Idle: 1 buildings, 5 workers.\n- market at (1,1): no houses in reach\n"]
         self.game(lambda *a: text[0] if a[1] == "idle" else "")
@@ -169,23 +170,23 @@ class TDuty(unittest.TestCase):
         loop.idle_round({}, io.StringIO(), 0, state); idle[0] = "Idle: 0 buildings, 0 workers.\n"
         loop.idle_round({}, io.StringIO(), 2, state); self.assertEqual(state["useless"], {("market", 2, 2)})
         ruin[0] = ""; loop.idle_round({}, io.StringIO(), 4, state); self.assertEqual(state["useless"], set())
-    def test_no_duty_asks_nothing_and_tells_the_game(self):
-        real, seen = autopilot.build_parser, {}
-        for flags in ([], ["--no-duty"]):
-            looks, envs = [], []
+    def test_duty_is_off_unless_asked_for(self):
+        real_parser = autopilot.build_parser
+        for flags, asked, told in ([], set(), None), (["--duty"], {"why", "idle"}, "1"):
+            looks, started = [], []
             def game(city, d):
                 g = fake_game(city, d)
-                return lambda env, *a: looks.append(a[1] if a[0] == "look" else "") or envs.append(env.get("FORK_DUTY")) or g(env, *a)
+                loop.subprocess.run = lambda *a, **k: started.append((k.get("env") or os.environ).get("FORK_DUTY"))
+                return lambda env, *a: looks.append(a[1] if a[0] == "look" else "") or g(env, *a)
             class Parser:
-                def parse_args(self, argv): return real().parse_args(argv + flags)
+                def parse_args(self, argv): return real_parser().parse_args(argv + flags)
             autopilot.build_parser = Parser
+            run = loop.subprocess.run
             try:
                 with tempfile.TemporaryDirectory() as d:
                     f = os.path.join(d, "dir.json"); json.dump({}, open(f, "w")); play("Valentia", d, f, game=game)
             finally:
-                autopilot.build_parser = real
-            seen[bool(flags)] = ({"why", "idle"} & set(looks), set(envs))
-        self.assertEqual(seen[False][0], {"why", "idle"})
-        self.assertEqual(seen[True], (set(), {"0"}))
+                autopilot.build_parser, loop.subprocess.run = real_parser, run
+            self.assertEqual(({"why", "idle"} & set(looks), started), (asked, [told]))
 if __name__ == "__main__":
     unittest.main()

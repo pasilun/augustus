@@ -45,7 +45,7 @@ static void append(char *buf, size_t size, const char *format, ...)
 int duty_on(void)
 {
     const char *v = getenv("FORK_DUTY");
-    return !v || strcmp(v, "0") != 0;
+    return v && strcmp(v, "1") == 0;
 }
 
 duty_kind_of duty_kind(int type)
