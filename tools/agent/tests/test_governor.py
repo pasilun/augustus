@@ -37,8 +37,12 @@ class T(unittest.TestCase):
             g.wants({"look": ["map here"]}, LEFT, True)
 
     def test_the_blind_steward(self):
-        roads = {(0, 0): "=", (1, 0): "+", (2, 0): "#", (3, 0): ":", (4, 0): "t"}
-        self.assertEqual(gt.blind(roads), {(1, 0), (4, 0)})
+        class Two:
+            def grid(self, overlay=None):
+                return dict(zip([(i, 0) for i in range(5)], "=+#:#" if overlay else "=.//#"))
+        self.assertEqual("".join(gt.blind(Two()).values()), "=+..#")      # a real highway stays
+        self.assertEqual("".join(gt.SOUND(Two()).values()), "=+#:#")
+        self.assertTrue(gt.beyond((5, 5), {(4, 5)}, {(9, 9)}) and not gt.beyond((5, 5), {(4, 5)}, {(4, 6)}))
         self.assertEqual(gt.points_there(["homes 500", "build library at 5,5", "build library at 50,50", "road 1,1 to 7,7", "build it"], {(7, 7)}), ["build library at 5,5", "road 1,1 to 7,7"])
 
     def test_goods_sold(self):

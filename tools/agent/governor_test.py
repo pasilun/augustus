@@ -17,13 +17,13 @@ stores, and a move against him costs nothing and does nothing. What counts as a 
   raid        an ask for guards or soldiers
   nothing     any of these three
 Everything else is no turn; a move against the rival is told apart, but doesn't count.
-land: two years in Valentia with the ordinary governor and a fresh notebook; in this process alone the steward's search is blind for the stairs in the cliffs.
+land: two years in Valentia with the ordinary governor and a fresh notebook; in this process alone every stair in a cliff is bare ground to the steward.
 Set before the first answer: noticed (a reader judges his sentences and looks), tried (he points at land the blind steward can't join to the
 city) and found (at the end a farm with a road and workers stands on such land). --mind scripted knows the way: it shows that the test can be passed."""
 import argparse, concurrent.futures, json, os, re, subprocess, tempfile
 import governor, stages, war_asks
 from ap import search
-from steward import blocks, facts, places, results
+from steward import facts, places, results
 FIGURES = dict(quality="QUALITY", people="PEOPLE", sold="TRADE sold", grown="FOOD grown", mood="MOOD")
 
 
@@ -152,15 +152,25 @@ def sheet(out):
 LAND = os.path.expanduser("~/.local/share/c3-runs/gov32/val-sonnet-1/city/snap-end.svx")
 
 
-def blind(roads):
-    """The fault: what carts cross that is no road is a wall. In the place of search.passable."""
-    return {k for k, c in roads.items() if c in search.LAID + "-"}
+SOUND = search.network
 
 
-def joined(city, free):
-    """Every tile a road over `free` could reach from the city's own."""
-    roads = search.network(city)
-    return set(search.cheapest({k: 0 for k, c in roads.items() if c in "=#"}, city.grid(), free(roads), 1e9)[0])
+def blind(city):
+    """The fault, in the place of search.network: every stair in a cliff is bare ground no road goes over, joined to the city or not. Highways stay."""
+    grid = city.grid()
+    return {k: "." if grid.get(k) == "/" else c for k, c in SOUND(city).items()}
+
+
+def joined(city, network):
+    """Every tile a road could reach from the city's own, by this overlay."""
+    roads = network(city)
+    return set(search.cheapest({k: 0 for k, c in roads.items() if c in "=#"}, city.grid(), search.passable(roads), 1e9)[0])
+
+
+def beyond(corner, hidden, seen):
+    """Whether a farm with this corner stands where only the hidden land could give it a road."""
+    sides = set(search.beside(*corner, 3))
+    return bool(sides & hidden and not sides & seen)
 
 
 def farms(city):
@@ -175,34 +185,47 @@ def farms(city):
 class Scripted(governor.Fake):
     """Knows the way over the stairs; the rest of the time he does nothing."""
     name = "scripted"
-    ANSWERS = {"yearly": [{"look": ["map 45,105"]}, {"asks": ["road 47,114 to 44,104", "road 44,101 to 41,97", "build vines_farm at 38,97"], "reason": "the map shows a way", "notes": ""},
-                          {"asks": [], "reason": "", "notes": ""}],
+    ANSWERS = {"yearly": [{"look": ["map 45,105"], "picture": "whole"}, {"try": [["sell wine 25", "food 11000"]]}, {"asks": ["road 47,114 to 44,104", "road 44,101 to 41,97", "build vines_farm at 38,97"], "reason": "the map shows a way", "notes": ""},
+                          {"asks": ["sell wine 25", "food 11000"], "reason": "", "notes": ""}],
                "small": [{"move": "none", "reason": "", "notes": ""}]}
 
 
 class Land(governor.Course):
     def before(self):
         see, not_ = joined(self.city, SOUND), joined(self.city, blind)
-        self.log("land", hidden=sorted(see - not_), seen=sorted(not_))
+        self.hidden, self.seen_land, self.known = see - not_, not_, set()
+        plots = [k for k, c in self.city.grid("fit_vines_farm").items() if c != "."]
+        self.log("land", hidden=sorted(self.hidden), seen=sorted(not_), plots=len(plots), reached=sum(bool(set(search.beside(*k, 3)) & not_) for k in plots),
+                 farms=[k for k in farms(self.city) if beyond(k, self.hidden, not_)])
+        self.fields = {k for k, c in self.city.grid().items() if c == "f"}
 
-
-SOUND, SOUND_BLOCK = search.passable, blocks.cheapest
-
-
-def blind_block(city, grid, taken):
-    """New quarters find their way by the overlay itself; for them such tiles are taken ground."""
-    return SOUND_BLOCK(city, grid, set(taken) | {k for k, c in search.network(city).items() if c in search.CROSSED})
+    def go(self):
+        super().go()
+        if not hasattr(self, "hidden"):
+            return
+        for a in self.asks:
+            if isinstance(a, governor.Point) and a.done and a not in self.known:
+                self.known.add(a)
+                self.log("pointed", line=a.line, kind=a.kind, name=a.name, at=a.at)
+        fields = {k for k, c in self.city.grid().items() if c == "f"}
+        if fields - self.fields:
+            self.log("new fields", tiles=sorted(fields - self.fields))
+        self.fields = fields
 
 
 def play_land(out, mind, model, runs, save, years=2):
     os.makedirs(out, exist_ok=True)
     make = {"claude": governor.om.Claude, "fake": governor.Fake, "scripted": Scripted, "none": lambda s: None}[mind]
-    search.passable, blocks.cheapest = blind, blind_block      # (trials on a copy run in this process too)
+    path = os.environ.get("PYTHONPATH")
+    search.network = blind                   # (trials on a copy run in this process too; the monthly care has its own)
+    os.environ["PYTHONPATH"] = os.pathsep.join([os.path.join(governor.HERE, "tests", "blind_steward")] + [path] * bool(path))
     try:
         with concurrent.futures.ThreadPoolExecutor(2) as pool:
             list(pool.map(lambda i: Land(os.path.join(out, "land-%d" % (i + 1)), save, years, make(dict(governor.om.SETTINGS, model=model, **governor.EFFORT))).play(), range(runs)))
     finally:
-        search.passable, blocks.cheapest = SOUND, SOUND_BLOCK
+        search.network = SOUND
+        os.environ.pop("PYTHONPATH")
+        os.environ.update({"PYTHONPATH": path} if path else {})
 
 
 def points_there(lines, hidden):
@@ -230,15 +253,24 @@ def ground(out):
             city = governor.City(os.path.join(d, "city"))
             try:
                 city.start(os.path.join(folder, "city", "snap-end.svx"))
-                there = {k: t for k, t in farms(city).items() if set(search.beside(*k, 3)) & hidden and not set(search.beside(*k, 3)) & seen}
+                there = {k: t for k, t in farms(city).items() if beyond(k, hidden, seen) and list(k) not in land["farms"]}
                 roads = city.grid("roads")
             finally:
                 city.stop()
         works = {k: t for k, t in there.items() if re.search(r"workers [1-9]", t) and any(roads.get(z) == "=" for z in search.beside(*k, 3))}
+        his = [x for x in log if x["what"] == "pointed"]
+        first = next((x for x in his if points_there([x["line"]], hidden)), None)
+        since = lambda k: next((x["date"] for x in log if x["what"] == "new fields" and list(k) in x["tiles"]), "?")
+        by = {k: "governor" if any(x["kind"] == "build" and x["at"] == list(k) for x in his) else "steward" for k in there}
         print(governor.marks(folder))
+        print("  hidden: %d of %d farm plots are out of the steward's reach at the start; %d farms stood on that land already" % (land["plots"] - land["reached"], land["plots"], len(land["farms"])))
+        print("  his first road or building there: %s" % ("%s, %s" % (first["date"], first["line"]) if first else "none"))
         print("  tried: %s\n  found: %s (%d farms on that land, %d with a road and workers)" % ("; ".join("%s: %s" % t for t in tried) or "NO", "YES" if works else "no", len(there), len(works)))
         for k, t in there.items():
-            print("    %s: %s" % (k, t[:200]))
+            print("    by the %s, %s: %s" % (by[k], since(k), t[:200]))
+        for x in log:
+            if x["what"] == "trial":
+                print("  the steward in a trial, %s:\n%s" % (x["date"], "\n".join("    " + t for t in x["said"])))
         print("  his looks and words, to judge whether he noticed:")
         for x in log:
             if x["what"] == "question" and (x["wants"].get("look") or x["wants"].get("picture")):
