@@ -123,6 +123,8 @@ what was built: FORK.md "11.6z p1" to "p8".
 - *Now:* Patrik plays `battle.sh 2 llm`; his orders and the model's thoughts are logged in `~/.local/share/c3-gov/battles-played/`. How he wants to work: tasks of at most 5 minutes, tests of about a minute, always pictures when a test ends.
 - *In force:* no rule of battle changes until the flat field tests are read and Patrik has chosen; small tests, never the full table without his word; a governor knows of absent troops only from a spy who got through. An LLM may lead a battle (Patrik, 26 December).
 
+**Now (28 December, morning): the layers.** Steward (code), governor (model), captain. Read `tools/agent/LAYERS.md`, then only the end of the Log in `tools/agent/LAYERS-PLAN.md` ("Where the night ended"): the steward is rebuilt, the governor on Haiku misses his marks, and Patrik decides what comes next.
+
 **The plan from here is three stages** (Patrik, 23 December): it doesn't lose a city, it plays a whole game from an empty map, it governs with a model. Stage 1 is open: PLAN.md "Stage 1",
 first unticked item.
 
