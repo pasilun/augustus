@@ -13,6 +13,7 @@ sys.path.insert(0, HERE)
 import opponent_mind as om
 import stages
 import war_asks
+from ap import search
 from steward import facts, hands, results
 from steward.city import City
 with open(os.path.join(HERE, "governor-page.md")) as f:
@@ -115,13 +116,42 @@ def paid(a):
     return sum(map(int, costs)) if costs and "not built" not in a.said and (a.kind == "road" or " built " in " " + a.said) else None
 
 
+def tile(z):
+    return "(%d,%d)" % z
+
+
+def past(city, a):
+    """For a road the tool can't lay in one drag: (orders, what to say). Where only stairs or the like lie between, which carts cross as they are, a drag for
+    each part, as a player does; else no orders, and how far a road gets and what stands in its way."""
+    runs = search.stretch(city, a.at[:2], a.at[2:])
+    span = lambda t: tile(t[0]) + (" to " + tile(t[-1]) if len(t) > 1 else "")
+    blocks = [i for i, (kind, crossed, _) in enumerate(runs) if kind and not crossed]
+    if not blocks:
+        orders = [{"do": "drag", "what": "road", "x1": t[0][0], "y1": t[0][1], "x2": t[-1][0], "y2": t[-1][1]} for kind, _, t in runs if not kind]
+        return orders, ", ".join("carts cross the %s at %s without a road" % (kind.split()[-1], span(t)) if kind else "road " + span(t) for kind, _, t in runs)
+    say = []
+    for i, (kind, crossed, t) in enumerate(runs):
+        if kind and (crossed or i in blocks[:2]):
+            on = "; beyond it land for a road goes on from %s" % tile(runs[i + 1][2][0]) if i + 1 < len(runs) and not runs[i + 1][0] else ""
+            say.append("%s at %s%s%s" % (kind, span(t), " (carts cross it, no road is needed on it)" if crossed else "", on))
+        if i == blocks[min(1, len(blocks) - 1)]:
+            break
+    far = [t for kind, _, t in runs[:blocks[0]] if not kind]
+    return [], ("a road can go as far as %s" % tile(far[-1][-1]) if far else "no road can begin at %s" % tile(a.at[:2])) + ". In the way: " + ". Then ".join(say)
+
+
 def point(city, a):
     """Carries it out once, when the game takes it and the city can pay and staff it."""
     if a.done:
         return
-    lines = city.plan([a.order()])
-    a.said, a.stop = words(lines), "the game says no"
+    orders, how = [a.order()], ""
+    a.said, a.stop = words(city.plan(orders)), "the game says no"
     dn = paid(a)
+    if dn is None and a.kind == "road" and "nothing was placed" in a.said:
+        orders, how = past(city, a)
+        lines = city.plan(orders) if orders else []
+        a.said = how if not lines or not any("nothing was placed" in x for x in lines) else words(lines)
+        dn = None if a.said != how else sum(int(n) for x in lines for n in re.findall(r"for (\d+) Dn", x)) or None
     if dn is None:
         return
     head = re.search(r"(\d+) workers", city.look("overlay", "fit_" + a.name, 0, 0, 0, 0)) if a.kind == "build" else None
@@ -129,8 +159,10 @@ def point(city, a):
     if dn > have or need > max(0, free):
         a.stop = "costs %d Dn and %d workers; %d Dn can be spent and %d workers are free" % (dn, need, max(0, have), max(0, free))
         return
-    a.said = words(city.order([a.order()]).splitlines())
-    if paid(a) is not None:
+    a.said = words(city.order(orders).splitlines())
+    if how and paid(a) is not None:
+        a.done, a.stop, a.spent, a.said = True, None, paid(a), "laid for %d Dn: %s" % (paid(a), how)
+    elif paid(a) is not None:
         a.done, a.stop, a.spent = True, None, paid(a)
         at = re.search(r"built \w+ at \((\d+),(\d+)\)", a.said)
         a.at = (int(at[1]), int(at[2])) if at else a.at      # (the game may take a tile close by)

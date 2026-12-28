@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import json, os, sys, unittest
+from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import governor as g
 import governor_test as gt
@@ -30,6 +31,37 @@ class T(unittest.TestCase):
             with self.assertRaises(ValueError):
                 g.read_asks([bad])
         self.assertEqual(len(g.results.add([], asks + g.read_asks(["build library at 1,1", "build library at 9,9"])[0])), 5)
+
+    def test_a_road_stops_and_goes_on(self):
+        def ask(row, roads):
+            class Row:
+                laid = []
+                def grid(self, overlay=None):
+                    return {(x, 5): c for x, c in enumerate(roads if overlay else row)}
+                def plan(self, orders):
+                    out = []
+                    for i, o in enumerate(orders):
+                        ok = all(roads[x] in "+=-" for x in range(o["x1"], o["x2"] + 1))
+                        out.append("%d. road from (%d,5) to (%d,5): %s" % (i + 1, o["x1"], o["x2"], "done for %d Dn." % (4 * (o["x2"] - o["x1"] + 1)) if ok else "nothing was placed (no way)."))
+                    return out
+                def order(self, orders):
+                    self.laid = orders
+                    return "\n".join(self.plan(orders))
+            city, a = Row(), g.read_point("road 0,5 to 5,5")
+            with mock.patch.object(g.hands, "purse", lambda c: 1000), mock.patch.object(g.hands, "spare", lambda c: 0), mock.patch.object(g.results, "reserve", lambda c: 0):
+                g.point(city, a)
+            return a, [(o["x1"], o["x2"]) for o in city.laid]
+        a, laid = ask("..//..", "++::++")
+        self.assertEqual((a.done, a.spent, laid), (True, 16, [(0, 1), (4, 5)]))
+        self.assertEqual(a.said, "laid for 16 Dn: road (0,5) to (1,5), carts cross the stairs at (2,5) to (3,5) without a road, road (4,5) to (5,5)")
+        for letter, name in (("^", "rock"), ("~", "water"), ("h", "a building"), ("t", "trees to clear")):
+            a, laid = ask("..%s..." % letter, "++.+++")
+            self.assertEqual((a.done, laid), (False, []))
+            self.assertEqual(a.said, "a road can go as far as (1,5). In the way: %s at (2,5); beyond it land for a road goes on from (3,5)" % name)
+        a, laid = ask("./.^..", "+:+.++")
+        self.assertEqual((a.done, laid), (False, []))
+        self.assertIn("stairs at (1,5) (carts cross it, no road is needed on it)", a.said)
+        self.assertEqual(ask("......", "++++++")[1], [(0, 5)])
 
     def test_the_map_is_a_look(self):
         self.assertEqual(g.wants({"look": ["map 45, 105"]}, LEFT, True), {"look": ["map 45, 105"]})

@@ -260,6 +260,35 @@ def join(city, x, y, size):
     return drags({z for z in path if grid[z] == "t"}, *pieces(path, roads))
 
 
+INWAY = {"/": "stairs", "#": "a highway", "^": "rock", "~": "water", "t": "trees to clear", "b": "a cliff or a building", "x": "rubble", ".": "ground that takes no road"}
+
+
+def stretch(city, a, b):
+    """The way for a road from tile a to tile b by the game's own answer: the shortest over what takes a road or is crossed without one, else the one with
+    the least in its way. As runs of tiles, [(what stands there or None, whether carts cross it, tiles)]. Trees are not cleared: the road tool doesn't."""
+    grid, roads = city.grid(), city.grid("roads")
+    fits = lambda z: roads.get(z, ".") in "+=-" and grid.get(z) != "S"
+    crossed = lambda z: roads.get(z) in CROSSED
+    cost = lambda z: 1 if fits(z) or crossed(z) else 1000
+    dist, before, heap = {a: cost(a)}, {}, [(cost(a), a)]
+    while heap:
+        c, k = heapq.heappop(heap)
+        if k == b:
+            break
+        for dx, dy in SIDES if c <= dist[k] else ():
+            z = (k[0] + dx, k[1] + dy)
+            if z in grid and c + cost(z) < dist.get(z, 1e9):
+                dist[z], before[z] = c + cost(z), k
+                heapq.heappush(heap, (dist[z], z))
+    out = []
+    for z in path_to(b, before):
+        kind = (None, False) if fits(z) else (INWAY.get(grid.get(z), "a building"), crossed(z))
+        if not out or out[-1][:2] != kind:
+            out.append((*kind, []))
+        out[-1][2].append(z)
+    return out
+
+
 def for_houses(city, what, near, houses, street):
     """What a walker's round from each tile of street is worth: the houses it reaches that lack the service, those round `near` before all others."""
     has, worth = city.grid(SHOWN.get(what, what)), collections.Counter()
