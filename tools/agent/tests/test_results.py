@@ -105,9 +105,9 @@ class T(unittest.TestCase):
         a.people = 5451
         self.assertRegex(results.answer(a), "500 is fewer than live here: food N counts people, not loads: food for 6945 people a year.*5451 live here")
 
-    def food(self, sells, treasury=9000, no_farm=None):
-        city = Paper(500, treasury, routes="- Gades (land route): open. Sells: %s. Buys: Oil 0/15.\nPrices: Fruit 50/45;" % sells, trade="- Fruit: 0 in warehouses, 0 in granaries; no trade",
-                     housing="10 farms or wharves (10 fully staffed)", population="Housing for 2000, room for 0 more")
+    def food(self, sells, treasury=9000, no_farm=None, room=1400, trade="no trade"):
+        city = Paper(500, treasury, routes="- Gades (land route): open. Sells: %s. Buys: Oil 0/15.\nPrices: Fruit 50/45;" % sells, trade="- Fruit: 0 in warehouses, 0 in granaries; %s" % trade,
+                     housing="10 farms or wharves (10 fully staffed)", population="Housing for %d, room for 0 more" % room)
         a = one("food 3000")
         a.now = a.first = 1400
         a.no_farm = no_farm
@@ -136,6 +136,20 @@ class T(unittest.TestCase):
         with self.assertRaisesRegex(results.Stop, "no trade city sells more food"):
             results.feeds_more(*self.food("Wine 0/40", no_farm="no plot"))
         results.feeds_more(*self.food("Fruit 0/40", no_farm="no plot"))
+        for trade, room, why in (("no trade", 2000, "food for 333 more is all that can be bought"),        # the route brings 20 of the 40 loads
+                                 ("import up to 15", 1700, "food for 1666 people and room for 1700; no plot, and all food .* ordered already")):
+            with self.assertRaisesRegex(results.Stop, why):
+                results.feeds_more(*self.food("Fruit 0/40", no_farm="no plot", room=room, trade=trade))
+
+    def test_food_where_the_game_offers_no_farm(self):
+        """Tarsus: the farm was tried each month and the wheat abroad never came up."""
+        with unittest.mock.patch.object(results, "offered", lambda city, what: None):
+            city, a = self.food("Fruit 0/40")
+            results.month(city, [a])
+            self.assertIn({"do": "trade", "good": "fruit", "set": "import", "amount": results.STOCK}, city.orders)
+            for sold, limit, why in ((12, 0, "Gades has brought 12 loads of fruit so far this year, about 20 of its 40"), (40, 15, "Gades has sold all its fruit for this year")):
+                with self.assertRaisesRegex(results.Stop, "offers no farm here, and all food sold abroad is ordered already.*" + why):
+                    results.food_steps(*self.food("Fruit %d/40" % sold, trade="import up to %d; a route sells it" % limit))
 
 
 if __name__ == "__main__":

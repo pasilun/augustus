@@ -19,7 +19,8 @@ OF_A_KIND = 3                                              # more of one service
 A_BLOCK, LIVED_IN, A_HOME, LEAST = 200, .7, 4, 400         # people from which new homes are a block of their own, the share of its lots taken before the next, Dn a person with all he needs, Dn for the smallest block
 GARDENS, DECENT = 300, 4                                   # Dn for beauty at a time; the level a new part of the city is made fair enough to pass
 NO_WORK = 15                                               # per cent of the people without work from which no more are called in
-STOCK = 15                                                 # loads of a food he buys to have in store
+STOCK = 15                                                 # loads of a food he buys to have in store; a higher limit brought no more (15, 30, 60 and none, a year in Tarsus)
+A_ROUTE = 20                                               # loads a year the ships or caravans of a city bring, all goods together: far less than it would sell
 GATHER = 100                                               # workers he will find homes for, for one ask; more is the governor's decision
 FILLER = set("for of loads load a year every house houses home people person the more in to per all abroad dn and please up at least with room".split())
 FORMS = (("homes N", "room for N more people"), ("make GOOD N", "N loads made a year"), ("sell GOOD N", "N loads a year sold abroad; he opens the route if need be"),
@@ -27,6 +28,7 @@ FORMS = (("homes N", "room for N more people"), ("make GOOD N", "N loads made a 
          ("better houses", "what most houses wait for, until the average house stands half a level higher; or better houses 10, to level 10"),
          ("safety", "no building about to burn or fall, no house where criminals appear"), ("tax N", "the tax, per cent"), ("wages N", "the wages, Dn"))
 Step = collections.namedtuple("Step", "what near")
+Food = collections.namedtuple("Food", "good city open cost brought most price ordered comes")      # Dn to open the route, loads this year, the most a year, Dn a load, whether they come or only would, how many a year
 
 
 class Stop(Exception):
@@ -130,8 +132,7 @@ def grown(city):
 
 def bought(city):
     """Loads of food the open routes have brought this year."""
-    return sum(int(n) for ln in city.look("routes").splitlines() if ": open" in ln and "Sells:" in ln
-               for g, n in re.findall(r"(\w+) (\d+)/\d+", ln.split("Sells:")[1].split("Buys:")[0]) if g.lower() in facts.FOODS)
+    return sum(f.brought for f in foods_abroad(city) if f.open)
 
 
 def works(city, good):
@@ -218,45 +219,66 @@ def promised(ask, what, x, y, away=12, months=99):
 def fed(city):
     """How many people the farms there are feed, those not harvested yet too."""
     farms, rate = int((re.search(r"(\d+) farms or wharves", city.look("housing")) or [0, 0])[1]), a_year(city, *grown(city))
-    return (farms * (min(12, max(A_FIELD, rate / farms)) if farms else 0) + bought(city)) / A_MOUTH
+    return (farms * (min(12, max(A_FIELD, rate / farms)) if farms else 0) + sum(f.comes for f in foods_abroad(city) if f.ordered)) / A_MOUTH
 
 
 def more_food(city, ask, farms):
     """Steps to more food: farms while the land takes them, else what the trade cities sell of it and a year's surplus pays."""
     if farms <= 0:
         return []
+    if not ask.no_farm and not farms_here(city):
+        ask.no_farm = "the game offers no farm here"
     if not ask.no_farm:
         return [Step("farm", None)] * farms
-    sold = foods_abroad(city)
+    sold = [f for f in foods_abroad(city) if not f.ordered]
     if not sold:
-        raise Stop("%s, and no trade city sells more food" % ask.no_farm)
-    good, name, is_open, cost, loads, price_ = sold[0]
-    dn, can = cost + min(loads, farms * A_FIELD) * price_, max(0, hands.purse(city) - reserve(city)) // 2 + yearly(city)
+        if any(w.startswith("buy ") and ask.month - m < 2 * WALKS for w, _, _, m in ask.placed):
+            return []                    # on its way
+        raise Stop("%s, and %s" % (ask.no_farm, all_bought(city)))
+    f = sold[0]
+    dn, can = f.cost + min(f.most, farms * A_FIELD) * f.price, max(0, hands.purse(city) - reserve(city)) // 2 + yearly(city)
     if dn > can:
-        raise Stop("%s; %s from %s would cost %d Dn a year, the city can find %d" % (ask.no_farm, good.lower(), name, dn, can))
-    return [Step("route " + name, cost)] * (not is_open) + [Step("buy " + good, dn - cost)]
+        raise Stop("%s; %s from %s would cost %d Dn a year, the city can find %d" % (ask.no_farm, f.good.lower(), f.city, dn, can))
+    return [Step("route " + f.city, f.cost)] * (not f.open) + [Step("buy " + f.good, dn - f.cost)]
+
+
+def all_bought(city):
+    """Why no more food can be bought."""
+    came = ["%s has sold all its %s for this year (%d loads)" % (f.city, f.good.lower(), f.most) if f.brought >= f.most else
+            "%s has brought %d loads of %s so far this year, about %d of its %d come in a year" % (f.city, f.brought, f.good.lower(), f.comes, f.most)
+            for f in foods_abroad(city) if f.ordered]
+    return "all food sold abroad is ordered already, more than the ships and caravans carry doesn't come: " + "; ".join(came) if came else "no trade city sells more food"
 
 
 def foods_abroad(city):
-    """The foods trade cities sell that he doesn't buy yet: [(good, city, open, Dn to open it, the most a year, Dn a load)], open ones and cheap ones first."""
-    text, trade, out = city.look("routes"), city.look("trade"), []
+    """The foods trade cities sell, those on open routes and cheap ones first. Ordered: he buys it already, up to STOCK or more."""
+    text, out = city.look("routes"), []
+    imports = {g: int(n) or STOCK for g, n in re.findall(r"^- (\w+): .*; import up to (\d+)", city.look("trade"), re.M)}       # 0 is without a limit
     for name, rest in re.findall(r"^- (.+?) \((?:land|sea) route\): (.*)$", text, re.M):
-        cost = re.search(r"costs (\d+) Dn", rest)
-        for good, most in re.findall(r"(\w+) \d+/(\d+)", rest.split("Sells:")[1].split("Buys:")[0]) if "Sells:" in rest else []:
+        cost, is_open = re.search(r"costs (\d+) Dn", rest), rest.startswith("open")
+        goods = re.findall(r"(\w+) (\d+)/(\d+)", rest.split("Sells:")[1].split("Buys:")[0]) if "Sells:" in rest else []
+        for good, n, most in goods:
             price_ = re.search(r"\b%s (\d+)/\d+" % good, text.split("Prices")[-1])
-            if good.lower() in facts.FOODS and price_ and not re.search(r"^- %s: .*; import up to [1-9]" % good, trade, re.M):
-                out.append((good, name, rest.startswith("open"), int(cost[1]) if cost else 0, int(most), int(price_[1])))
-    return sorted(out, key=lambda b: (not b[2], b[3], b[5]))
+            if good.lower() in facts.FOODS and price_:
+                share = A_ROUTE / len({good} | {g for g, _, _ in goods if g in imports})
+                out.append(Food(good, name, is_open, int(cost[1]) if cost else 0, int(n), int(most), int(price_[1]),
+                                is_open and imports.get(good, 0) >= STOCK, max(int(n), min(int(most), share))))
+    return sorted(out, key=lambda f: (not f.open, f.cost, f.price))
 
 
 def feeds_more(city, ask):
-    """Whether food for a new part of the city is in reach; else a Stop that says so."""
-    if fed(city) >= housing(city) + A_BLOCK:
+    """Whether food for a new part of the city is in reach; else a Stop that says so. What is ordered abroad is in fed(), as far as it comes."""
+    has, room = fed(city), housing(city)
+    if has >= room + A_BLOCK:
         return
     if not ask.no_farm:
         found = [search.find(city, f, alone=True) for f in farms_here(city)]       # a granary comes with it if need be
-        ask.no_farm = None if any(orders for orders, _ in found) else "there is food for %d people, room for %d, and no place for a farm (%s)" % (
-            fed(city), housing(city), found[0][1] if found else "Rome allows none here")
+        ask.no_farm = None if any(orders for orders, _ in found) else "no place for a farm (%s)" % (
+            found[0][1] if found else "Rome allows none here")
+    more = sum(f.comes for f in foods_abroad(city) if not f.ordered) / A_MOUTH if ask.no_farm else 0
+    if ask.no_farm and has + more < room + A_BLOCK:
+        raise Stop("there is food for %d people and room for %d; %s, and %s" % (
+            has, room, ask.no_farm, "food for %d more is all that can be bought abroad" % more if more else all_bought(city)))
     more_food(city, ask, math.ceil(A_BLOCK * A_MOUTH / A_FIELD))
 
 
@@ -297,8 +319,12 @@ def homes_steps(city, ask):
     if lacks * A_HOME > 3 * can_pay:
         raise Stop("costs about %d Dn, the city can find %d in a year%s" % (lacks * A_HOME, max(0, can_pay), "; homes %d is in reach" % (
             can_pay // A_HOME // 100 * 100) if can_pay >= A_HOME * 100 else ""))
-    if not can:
+    try:
         feeds_more(city, ask)
+    except Stop:                         # what those who live there wait for goes on
+        if can:
+            return can
+        raise
     orders, lots, dn = blocks.plan(city) if out <= NO_WORK and money >= LEAST else (None, "%d%% of the people have no work" % out, 0)
     if not orders:
         if can:
