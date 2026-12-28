@@ -297,6 +297,11 @@ The tasks themselves are done by Claude and also use the limit. Two can run at o
   (9,116 to 11,576); result +1,571/+605/+2,155/-476 Dn (-5,128 to -8,286); quality 96.4 to 101.3 (92.7 to 97.1); 58,000 to 75,000 tokens a game. *Game 1 failed:* both his roads ended on a building, so nothing was laid, and he did not go
   on though the answer said how far it could go. Open: a road that ends on a building could stop beside it. Also open: food in store 0 to 1 month in the games.
 
+- **2.5a, the new steward in the opponent's city beside the player's game** (setting `{"governor": "new"}` in the mind settings; without it as before): `opponent_steward.py`, a month there is a month of `governor.Course` in the open background
+  game. Asks, settings, answers and January's figures live in memory.pickle and go back with the player's saves; `steward.json` and `failed.json` are put back whole. *Found and mended:* since 1.6 (06bc6d834) no month of the opponent's city could be
+  saved at all (the loop's new `rule` can't be pickled), so `opponent.py` ended with an error at his first month. *One start, Valentia 20-12-26, 24 months, no model, live / test way / old autopilot:* people 7,716 / 7,668 / 6,387; quality 71.9 / 69.8 / 58.0;
+  treasury 16,515 / 15,457 / 22,811; stolen 0 / 0 / 361. *Open:* 2.5b, his own questions; until then the old yearly plan is asked for but not used.
+
 **Where the night ended:** phase 1 is built, waiting for keep, tune or cut. Phase 2 is built as far as 2.3 and misses its marks with Haiku; 2.4 and 2.5 not started. Phase 3 rests at 3.3. 4.1 met narrowly, 4.2 held back.
 **Patrik decides:** (1) done 28 December, see above: Sonnet meets every mark but tokens; which model governs is his choice; (2) keep, tune or cut phase 1; (3) "about to break" (the planner says cut), `opponent_helps` (leave off) and `opponent_leads` (leave off).
 - **1.12, kept:** the monthly rule "unhappy" (`ap/unhappy.py`): what the unhappiest houses lack is built, and small poor ones that stay under mood 45 are pulled down (at most 2% of the people a month, never in a poor city or where over 10% are unhappy). Four end cities, one more year: stolen 6,929-9,114 before, 0-1,362 after; net 3,800-4,800 better; `keep` the same at all eight stages. A well asked for by a house is no longer put out of its reach (it stood 40 tiles away and was logged as built well).

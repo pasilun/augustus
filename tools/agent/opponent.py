@@ -3,7 +3,8 @@
   opponent.py month <his-city.svx> <state dir>     plays exactly one month and writes the save back
   opponent.py follow <visit folder> <state dir>    plays his city up to the month in <visit folder>/clock, until the game is gone
       --mind claude|fake  he also decides for himself (opponent_mind.py, FORK.md "11.6z k3"); --mind-settings FILE: JSON with
-                          the settings to change, e.g. {"small_limit": 4.0, "yearly_limit": 4.5}
+                          the settings to change, e.g. {"small_limit": 4.0, "yearly_limit": 4.5}; {"governor": "new"}: the
+                          steward works on a list of asks in his city (opponent_steward.py) instead of the old autopilot
   opponent.py ledger <his-city.svx.ledger>         does every change of his treasury follow from the one before (11.6z k6)?
 Prints one JSON line a month. The clock is one JSON line, written under another name and renamed:
   {"month": 7, "save": "his-city.svx", "pid": 1234}   month: the player's game months since the opponent came; save and pid are optional
@@ -20,7 +21,8 @@ from ap import loop
 FOREVER = 100000            # years: the loop's own end is never reached
 # what ap/loop.py's run() has before its first month and makes anew at every start; all the rest is its memory
 NOT_MEMORY = {"a", "P", "f", "feasts", "env", "rat", "tg", "pm", "op", "log", "fixes", "led", "decl", "inc_log", "look",
-              "DIRECTIVE", "dbad", "district_log", "execute", "m", "_"}
+              "DIRECTIVE", "dbad", "district_log", "execute", "m", "_", "off", "rule"}
+WHOLE = ("steward.json", "failed.json")     # these are written anew, not added to: kept as they are, not by their length
 TRIES = 5                   # how often a month is started again because the game changed the save
 
 
@@ -218,6 +220,12 @@ class Game:
         self.process.wait()
 
 
+class StewardsGame(Game):
+    """With the screens that say why a building does nothing, as steward/city.py starts it."""
+    def environment(self, env):
+        return dict(env, FORK_DUTY="look")
+
+
 def months_of_loop(first, count, memory, kept):
     """What stands in for range() in ap/loop.py: the loop's months go on from `first` with its memory put back, and it is
     stopped after `count` of them, its memory taken out."""
@@ -243,14 +251,18 @@ def put_back(frame, values):
         ctypes.pythonapi.PyFrame_LocalsToFast(ctypes.py_object(frame), ctypes.c_int(0))
 
 
-def autopilot_months(save, out, run, memory, count, directive, screens=(), make=None, after=None):
+def autopilot_months(save, out, run, memory, count, directive, screens=(), make=None, after=None, live=None):
     """`count` months from `save` to `out`; returns the loop's memory and the military screen at the end.
-    `make` starts the game instead of Game; after(game, screens) is called when the months are over, before the city is saved."""
+    `make` starts the game instead of Game; after(game, screens) is called when the months are over, before the city is saved.
+    live: an opponent_steward.Live, which has the steward's round before each month passes."""
     argv = ["--save", save, "--dir", run, "--years", str(FOREVER)] + (["--directive", directive] if directive else [])
+    if live:
+        import opponent_steward
+        argv, make = argv + opponent_steward.ARGS, make or StewardsGame
     game, kept = [], {}
     old = loop.subprocess, loop.c3_call
     loop.subprocess = types.SimpleNamespace(run=lambda *_, **__: game.append((make or Game)(save, out, run, memory["months"] > 0)))
-    loop.c3_call = lambda env, *a: game[0].call(env, *a)
+    loop.c3_call = lambda env, *a: live.advance(game[0]) if live and a[0] == "advance" else game[0].call(env, *a)
     loop.range = months_of_loop(memory["months"], count, memory["loop"], kept)
     try:
         try:
@@ -263,6 +275,8 @@ def autopilot_months(save, out, run, memory, count, directive, screens=(), make=
                 tb.tb_frame.f_locals[n].close()
         military = game[0].call(None, "look", "military")
         read = {n: game[0].call(None, *(["menu", ""] if n == "menu" else ["look", n])) for n in screens}
+        if live:
+            live.look_round()
         if after:
             after(game[0], read)
         if "(ok)" not in game[0].call(None, "quit"):
@@ -307,9 +321,12 @@ def files_as_remembered(run, memory):
     if memory["state"]:
         with open(os.path.join(run, "state.json"), "w") as f:
             f.write(memory["state"])
+    for n, text in memory.get("whole", {}).items():
+        with open(os.path.join(run, n), "w") as f:
+            f.write(text)
 
 
-def play(city, state, count=1, directive=None, wait=None, screens=(), turn=None, clock_turn=lambda: None, make=None, after=None):
+def play(city, state, count=1, directive=None, wait=None, screens=(), turn=None, clock_turn=lambda: None, make=None, after=None, governor="old"):
     """Plays `count` months of the city; returns what to print, and the named `screens` if any. The lock is held only to read and to write."""
     state, city = os.path.abspath(state), os.path.abspath(city)
     run = os.path.join(state, "run")
@@ -320,10 +337,10 @@ def play(city, state, count=1, directive=None, wait=None, screens=(), turn=None,
     except BlockingIOError:
         raise RuntimeError("another opponent.py works in " + state) from None
     with busy:
-        return play_locked(city, state, run, count, directive, wait, screens, turn, clock_turn, make, after)
+        return play_locked(city, state, run, count, directive, wait, screens, turn, clock_turn, make, after, governor)
 
 
-def play_locked(city, state, run, count, directive, wait, screens, turn, clock_turn, make=None, after=None):
+def play_locked(city, state, run, count, directive, wait, screens, turn, clock_turn, make=None, after=None, governor="old"):
     before, out = os.path.join(state, "before.svx"), os.path.join(state, "after.svx")
     start = time.monotonic()
     for attempt in range(TRIES):
@@ -336,14 +353,21 @@ def play_locked(city, state, run, count, directive, wait, screens, turn, clock_t
         files_as_remembered(run, memory)
         with contextlib.suppress(FileNotFoundError):
             os.remove(out)
-        kept, military, looked = autopilot_months(before, out, run, memory, count, directive, screens, make, after)
+        live = None
+        if governor == "new":
+            import opponent_steward
+            live, directive = opponent_steward.Live(run, memory), None      # growing is asked for: no plan of the old kind
+        kept, military, looked = autopilot_months(before, out, run, memory, count, directive, screens, make, after, live)
         last = loop.hist_last(run)
         with open(out, "rb") as f:
             data = f.read()
         new = {"turn": turn, "months": memory["months"] + count, "save": hashlib.sha256(data).hexdigest(), "loop": kept,
                "files": {n: os.path.getsize(os.path.join(run, n)) for n in os.listdir(run)
                          if os.path.isfile(os.path.join(run, n))},
-               "state": open(os.path.join(run, "state.json")).read()}
+               "state": open(os.path.join(run, "state.json")).read(),
+               "whole": {n: open(os.path.join(run, n)).read() for n in WHOLE if os.path.exists(os.path.join(run, n))}}
+        if live:
+            new["governor"] = live.keep()
         path = os.path.join(state, "memory.pickle")
         write_whole(path + ".next", pickle.dumps(new))
         with Lock(city, wait):
@@ -457,7 +481,8 @@ def follow(folder, state, directive=None, mind=None, idle=False):
                     # far behind: several months in one game, which saves starting it; at most 3, so the save is never old for long
                     if mind:
                         path, most = mind.how(clock["month"] - behind)
-                        done = play(city, own, min(behind, most), path, screens=opponent_mind.SCREENS + ("menu",), **turned)
+                        done = play(city, own, min(behind, most), path, screens=opponent_mind.SCREENS + ("menu",),
+                                    governor=mind.s.get("governor", "old"), **turned)
                         mind.played(done, done.pop("screens"))
                     else:
                         done = play(city, own, min(behind, 3), directive, **turned)
