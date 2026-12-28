@@ -178,7 +178,7 @@ class Course:
         self.dir, self.save, self.years, self.model = os.path.abspath(folder), save, years, model
         self.city = City(os.path.join(self.dir, "city"))
         self.month, self.asks, self.settings, self.notes, self.news, self.januaries = 0, [], {}, "", [], []
-        self.left, self.goods, self.last_goods, self.tries, self.seen = {}, {}, {}, 0, None
+        self.left, self.goods, self.last_goods, self.tries, self.seen, self.last = {}, {}, {}, 0, None, 0
 
     def log(self, what, **more):
         with open(os.path.join(self.dir, "log.jsonl"), "a") as f:
@@ -351,7 +351,7 @@ class Course:
         f = facts.facts(self.city)
         self.januaries.append((self.date(), f))
         self.log("facts", facts=f, asks=self.answers(self.asks))
-        if self.model and len(self.januaries) <= self.years:
+        if self.model and self.month < self.last:
             self.left = dict(zip(("look", "picture", "try"), (LOOKS, PICTURES, TRIALS)))
             d = self.turn(True)
             self.news, self.notes = [], d["notes"]
@@ -371,6 +371,9 @@ class Course:
             self.settings.update(settings)
         self.log("move", kind=kind, move=what, reason=d["reason"], notes=d["notes"])
 
+    def before(self):
+        """What happens to the city before he sits down, in a test (governor_test.py)."""
+
     def play(self):
         os.makedirs(self.dir)
         self.city.start(self.save)
@@ -379,10 +382,12 @@ class Course:
             self.go()                        # the save is of a December; a year is over when he sits down
             while self.city.history()[-1]["month"]:
                 self.go()
+            self.before()
             first = self.month
+            self.last = first + 12 * self.years
             self.january()
             self.seen, asked = self.city.history()[-1]["people"], self.month
-            while self.month < first + 12 * self.years:
+            while self.month < self.last:
                 self.go()
                 if (self.month - first) % 12 == 0:
                     self.january()
