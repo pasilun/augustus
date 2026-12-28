@@ -12,6 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import opponent_mind as om
 import stages
+import war_asks
 from steward import facts, hands, results
 from steward.city import City
 with open(os.path.join(HERE, "governor-page.md")) as f:
@@ -26,14 +27,17 @@ ASKS, NOTE_WORDS = 8, 100                # asks a year, words in the notebook
 ROUNDS = {"yearly": 2, "small": 1}       # how often he may look or try before one answer
 EFFORT = {"yearly_effort": "medium", "small_effort": "low"}
 SCREEN_LONG, LINE_LONG, GOODS, NEWS = 2500, 230, 8, 6      # characters of a screen and of a steward's line, rows of goods and of news: page and table never grow
-FLOWS = {"TAXES a year, as if at 8%", "  taxes, as paid", "  wages", "  building", "  bought abroad", "  stolen", "FOOD grown / eaten a year"}
+FLOWS = {"  taxes, as paid", "  wages", "  building", "  bought abroad", "  stolen", "FOOD grown / eaten a year"}
 
 
 # ---- the one table
+ROWS = facts.ROWS[1:] + (("SOLDIERS / forts have room for / towers", lambda x: x.get("army", ".")),)      # (the first row is the taxes again, for comparing games)
+
+
 def table(columns, more):
     """columns: [(name, facts, {title: other text})], at most four; more: lines below it."""
-    cells = [(title.replace("  months", "FOOD, months"), [str(over.get(title, show(f))) for _, f, over in columns]) for title, show in facts.ROWS]
-    lines = ["%-34s" % t + "".join("%13s" % c for c in row) for t, row in [("", [n for n, _, _ in columns])] + [r for r in cells if r[1][-1] != "."]]
+    cells = [(title.replace("  months", "FOOD, months"), [str(over.get(title, show(f))) for _, f, over in columns]) for title, show in ROWS]
+    lines = ["%-40s" % t + "".join("%13s" % c for c in row) for t, row in [("", [n for n, _, _ in columns])] + [r for r in cells if r[1][-1] != "."]]
     return "\n".join(lines + more)
 
 
@@ -75,7 +79,9 @@ def as_list(x):
 def read_asks(lines):
     """(asks, settings) of a list of lines; ValueError names the first that can't be used."""
     lines = [om.clean(x, 120) for x in as_list(lines)]
-    asks, settings = results.read("\n".join(lines))
+    war = [war_asks.read(x) for x in lines]
+    asks, settings = results.read("\n".join(x for x, a in zip(lines, war) if not a))
+    asks = [a for a in war if a] + asks
     if len(asks) > ASKS:
         raise ValueError("at most %d asks a year" % ASKS)
     for k, (low, high) in {"tax": (0, 25), "wages": (0, 60)}.items():
@@ -120,11 +126,9 @@ def read_move(text, asks, moves):
     text = om.clean(text, 120)
     if text.lower() in ("", "none", "0", "no move"):
         return None
-    if text.isdigit():
-        move = next((m for m in moves if m["n"] == int(text)), None)
-        if not move:
-            raise ValueError("move %s is not open to you" % text)
-        return "rival", move
+    if text[0].isdigit():
+        n, *legions = map(int, re.findall(r"\d+", text))
+        return "rival", om.check_small(json.dumps(dict(move=n, legions=legions, reason="", notes="")), moves)["move"]
     word, _, rest = text.partition(" ")
     if word.lower() == "drop":
         line = next((a.line for a in asks if a.line.lower() == rest.strip().lower()), None)
@@ -144,16 +148,18 @@ Left this year: %d looks (%s), %d pictures (the whole city, or close at a place 
 TRY = ', "try": [["ask", "ask", ...], ...]'
 JANUARY = """WHAT YOU CAN ASK THE STEWARD FOR
 %s
+%s
 (homes 800 or more in one ask: a whole new quarter with streets and services of its own, about 4,500 Dn. Less: single houses along the old streets. sell GOOD builds what making it takes.)
+The number for homes and food is how many people it shall serve, never loads or months; loads are only for make and sell.
 
 %s
 
 Or decide the year: {"asks": [at most %d lines as above, the first first, "tax N" and "wages N" too if you change them], "reason": "one sentence: what limits the city now", "notes": "your notebook, at most %d words; it replaces the old one"}"""
-QUARTER = """Your move can be one more ask for the rest of the year ("make oil 40", "tax 9"; the forms are those of January: homes N, make GOOD N, sell GOOD N, food N, a service, better houses, safety, tax N, wages N), "drop " and one of your asks%s, or "none".
+QUARTER = ("""Your move can be one more ask for the rest of the year (one of the forms of January: homes N, food N, make GOOD N, sell GOOD N, soldiers N, guards N, tax N, wages N, better houses, safety, or the name of one service: %s. N is a single number and the line ends there; it counts people for homes and food, loads for goods, warehouses for guards), "drop " and one of your asks%%s, or "none".
 
-%s
+%%s
 
-Or decide: {"move": "...", "reason": "one sentence", "notes": "only if there is something new to remember: your whole notebook, at most %d words; it replaces the old one"}"""
+Or decide: {"move": "...", "reason": "one sentence", "notes": "only if there is something new to remember: your whole notebook, at most %%d words; it replaces the old one"}""" % ", ".join(list(results.SERVED) + ["temples"]))
 
 
 class Fake:
@@ -177,6 +183,7 @@ class Course:
     def __init__(self, folder, save, years, model):
         self.dir, self.save, self.years, self.model = os.path.abspath(folder), save, years, model
         self.city = City(os.path.join(self.dir, "city"))
+        self.rival, self.moves = "Nothing is heard of him.", []        # what is known of him, and the moves open against him (opponent_mind.py)
         self.month, self.asks, self.settings, self.notes, self.news, self.januaries = 0, [], {}, "", [], []
         self.left, self.goods, self.last_goods, self.tries, self.seen, self.last = {}, {}, {}, 0, None, 0
 
@@ -191,7 +198,9 @@ class Course:
     def pass_month(self, city, asks, settings, month):
         if settings:
             city.order([{"do": k, "value": v} for k, v in settings.items()])
-        results.month(city, asks)
+        war = [a for a in asks if isinstance(a, war_asks.War)]
+        war_asks.month(city, war)
+        results.month(city, [a for a in asks if a not in war])
         city.step(month)
         for a in asks:
             a.month += 1
@@ -210,15 +219,21 @@ class Course:
             self.news.append("Fewer people live here: %d now, %d when you last looked." % (now["people"], self.seen))
             self.seen = now["people"]
 
-    def answers(self, asks):
+    def answers(self, city, asks):
+        """What came of the asks, a line each."""
         for a in asks:
-            a.now = results.figure(self.city, a) if a.month else a.now
-        return [results.answer(a)[:LINE_LONG] for a in asks]
+            if a.month and not isinstance(a, war_asks.War):
+                a.now = results.figure(city, a)
+        return [(war_asks if isinstance(a, war_asks.War) else results).answer(a) for a in asks]
+
+    def facts(self, city):
+        n, forts, towers = war_asks.army(city)
+        return dict(facts.facts(city), army="%d/%d/%d" % (n, forts * war_asks.A_FORT, towers))
 
     # ---- what he sees
     def today(self):
         """Today's column between two Januaries: what runs over a year is counted over the last twelve months, or left out."""
-        rows, f = self.city.history(), facts.facts(self.city)
+        rows, f = self.city.history(), self.facts(self.city)
         late = rows[-13:]
         full = len(late) == 13
         return ("today", f, {**dict.fromkeys(FLOWS, "."), "TRADE sold / if routes were full": "%s/%d" % (stages.earned(late) if full else "?", f["full"]),
@@ -240,9 +255,9 @@ class Course:
                  table(columns, waits(self.city) + sales(goods, {g: results.made(self.city, g)[january] for g in goods}, "last year" if january else "so far this year")),
                  "YOUR ASKS %s\n" % ("LAST YEAR, AND WHAT CAME OF THEM" if january else "THIS YEAR") + ("\n".join("- " + s for s in said) or "(none)"),
                  "NEWS\n" + ("\n".join("- " + n for n in self.news[-NEWS:]) or "(none)"),
-                 "THE RIVAL\nNothing is heard of him.", "YOUR NOTEBOOK\n" + (self.notes or "(empty)")]
+                 "THE RIVAL\n" + "\n".join([self.rival] + ["Moves open against him:"] * bool(self.moves) + [om.move_text(m) for m in self.moves]), "YOUR NOTEBOOK\n" + (self.notes or "(empty)")]
         parts += ["WHAT YOU ASKED TO SEE\n" + s for s in shown]
-        parts.append(JANUARY % (results.menu(), may, ASKS, NOTE_WORDS) if january else QUARTER % ("", may, NOTE_WORDS))
+        parts.append(JANUARY % (results.menu(), war_asks.MENU, may, ASKS, NOTE_WORDS) if january else QUARTER % (", the number of a move against the rival (with those of the legions that go)" if self.moves else "", may, NOTE_WORDS))
         return "\n\n".join(parts + (["Your last answer could not be used: %s. Answer again." % wrong] if wrong else []))
 
     def see(self, want):
@@ -281,12 +296,10 @@ class Course:
                 copy.remember(k, v)
             for m in range(12):
                 self.pass_month(copy, asks, {**self.settings, **settings}, m + 1)
-            for a in asks:
-                a.now = results.figure(copy, a)
-            f = facts.facts(copy)
+            f, said = self.facts(copy), self.answers(copy, asks)
             stages.fair(copy)
-            self.log("trial", asks=plan, facts=f, said=[results.answer(a) for a in asks])
-            return f, [results.answer(a)[:LINE_LONG] for a in asks]
+            self.log("trial", asks=plan, facts=f, said=said)
+            return f, [s[:LINE_LONG] for s in said]
         finally:
             copy.stop()
 
@@ -302,7 +315,7 @@ class Course:
     # ---- one turn
     def turn(self, january):
         """Asks him until he decides; an answer that can't be used is asked again once. Returns his decision, {} if there is none."""
-        kind, said, shown, pictures, wrong, d = "yearly" if january else "small", self.answers(self.asks), [], [], None, {}
+        kind, said, shown, pictures, wrong, d = "yearly" if january else "small", [s[:LINE_LONG] for s in self.answers(self.city, self.asks)], [], [], None, {}
         for _ in range(ROUNDS[kind] + 2):
             text = self.question(january, said, shown, wrong)
             began = time.monotonic()
@@ -345,12 +358,12 @@ class Course:
             return dict(out, asks=as_list(d["asks"]))
         if "move" not in d:
             raise ValueError('"move" must be there')
-        return dict(out, move=read_move(d["move"], self.asks, []))
+        return dict(out, move=read_move(d["move"], self.asks, self.moves))
 
     def january(self):
-        f = facts.facts(self.city)
+        f = self.facts(self.city)
         self.januaries.append((self.date(), f))
-        self.log("facts", facts=f, asks=self.answers(self.asks))
+        self.log("facts", facts=f, asks=self.answers(self.city, self.asks))
         if self.model and self.month < self.last:
             self.left = dict(zip(("look", "picture", "try"), (LOOKS, PICTURES, TRIALS)))
             d = self.turn(True)

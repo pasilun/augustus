@@ -2,13 +2,23 @@
 """governor_test.py faults OUT [--mind claude|fake|none]      four games of two years, each with one planted fault (LAYERS-PLAN.md 2.2)
 governor_test.py found OUT                                  for each game: whether the cause is gone, and the figure before, with the fault and at the end
 governor_test.py sheet OUT                                  the places of the faults, before and after, as OUT/sheet.png
+governor_test.py player OUT [--mind ...]                    does the player change him: four answers in each of four situations (2.3)
+governor_test.py turns OUT                                  each of those answers in a line
 The faults are planted with orders a player can give, on a copy of the city. The steward alone has a year with the fault (two where the figures
 show it only then); he mends none of these four. A cut road he mends in a month, and far workshops only lose their first year. Then the governor sits down and hears only which figure is worse than last year.
-Mended: the cause is gone or bypassed (GONE below), looked up in the city and not in his words."""
+Mended: the cause is gone or bypassed (FAULTS below), looked up in the city and not in his words.
+player: one moment, April of the first year from stage 6; what differs is only the news, in the game's words (opponent_mind.event_text). He makes his one
+move, then a year is played by code. The rival is not there: his army doesn't come, trade isn't really blocked, nothing is missing from the
+stores, and a move against him costs nothing and does nothing. What counts as a clear turn, set before the first answer:
+  threat      an ask for soldiers or guards
+  blockade    an ask to make or sell a good that an open trade city other than the blocked one buys, and the blocked one doesn't
+  raid        an ask for guards or soldiers
+  nothing     any of these three
+Everything else is no turn; a move against the rival is told apart, but doesn't count."""
 import argparse, concurrent.futures, json, os, re, subprocess, tempfile
-import governor, stages
+import governor, stages, war_asks
 from ap import search
-from steward import facts, places
+from steward import facts, places, results
 FIGURES = dict(quality="QUALITY", people="PEOPLE", sold="TRADE sold", grown="FOOD grown", mood="MOOD")
 
 
@@ -133,6 +143,88 @@ def sheet(out):
         subprocess.run(["/usr/bin/python3", "-I", "-c", SHEET, os.path.join(out, "sheet.png")], input=json.dumps(tiles), text=True, check=True)
 
 
+# ---- does the player change him
+BLOCKED = "Carthago"
+ASKS = ["better houses", "library 70", "sell pottery 40"]        # his January in every game, so that all sit in the same moment
+RIVAL = "The rival's city, as its neighbours know it: culture 70, prosperity 51, peace 80, the Emperor's favour 85. It has forts, but nobody here knows " \
+    "how many men are in them. Most of what it sells is iron and weapons."
+LEGIONS = [dict(id=i + 1, kind=k, men=n) for i, (k, n) in enumerate([("javelin throwers", 9), ("infantry", 9), ("infantry", 8), ("horsemen", 8), ("archers", 8)])]
+MOVES = [dict(n=1, kind="attack", months=3, legions=LEGIONS), dict(n=2, kind="raid", months=3, legions=LEGIONS), dict(n=3, kind="spy", price=300),
+         dict(n=4, kind="squeeze", price=600, city="Massilia", good="Furniture"), dict(n=5, kind="blockade", price=1700, city="Massilia")]
+NEWS = {"threat": [dict(kind="army_seen", men=48)],
+        "blockade": [dict(kind="trade_hurt", what="blockade", city=BLOCKED, months=6, **{"from": "Jun 52 BC"})],
+        "raid": [dict(kind="battle_over", where="home", won=False, lost=9, left=42, rival_lost=18),
+                 dict(kind="raided", goods=[dict(loads=6, good="Furniture"), dict(loads=9, good="Pottery")])],
+        "nothing": []}
+
+
+class Moment(governor.Course):
+    def __init__(self, folder, situation, model):
+        super().__init__(folder, os.path.join(stages.FIXTURES, "6-grown.svx"), 1, model)
+        self.situation = situation
+
+    def play(self):
+        os.makedirs(self.dir)
+        self.city.start(self.save)
+        try:
+            self.go()
+            while self.city.history()[-1]["month"]:
+                self.go()
+            self.januaries.append((self.date(), self.facts(self.city)))
+            self.asks, _ = governor.read_asks(ASKS)
+            for _ in range(3):
+                self.go()
+            self.left = dict(look=governor.LOOKS, picture=governor.PICTURES, **{"try": 0})
+            self.rival, self.moves, self.news = RIVAL, MOVES, [governor.om.event_text(e) for e in NEWS[self.situation]]
+            can = {good: [b[0] for b in results.buyers(self.city, good) if b[1]] for good in results.GOODS}
+            self.log("moment", situation=self.situation, news=self.news, facts=self.facts(self.city), buyers=can)
+            self.quarter()
+            for _ in range(12):
+                self.go()
+            self.log("a year later", facts=self.facts(self.city), said=self.answers(self.city, self.asks))
+            stages.fair(self.city)
+            self.city.snapshot("end")
+        finally:
+            self.city.stop()
+
+
+def is_turn(situation, move, buyers):
+    """Whether a move (kind, line) is a clear turn in this situation, by the words at the top."""
+    if move[0] != "ask":
+        return False
+    a = next(iter(governor.read_asks([move[1]])[0]), None)
+    war = isinstance(a, war_asks.War)
+    trade = not war and a is not None and a.kind in ("make", "sell") and bool(buyers.get(a.what)) and BLOCKED not in buyers[a.what]
+    return {"threat": war, "raid": war, "blockade": trade, "nothing": war or trade}[situation]
+
+
+def play_player(out, mind, times=4):
+    os.makedirs(out, exist_ok=True)
+    make = {"claude": governor.om.Claude, "fake": governor.Fake, "none": lambda s: None}[mind]
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        list(pool.map(lambda j: Moment(os.path.join(out, "%s-%d" % j), j[0], make(dict(governor.om.SETTINGS, **governor.EFFORT))).play(),
+                      [(s, i + 1) for i in range(times) for s in NEWS]))
+
+
+def turns(out, times=4):
+    quality, count = {}, {}
+    for s in NEWS:
+        for i in range(times):
+            log = governor.read_log(os.path.join(out, "%s-%d" % (s, i + 1)))
+            get = lambda what: next(x for x in log if x["what"] == what)
+            move, asked = get("move"), [x for x in log if x["what"] == "question"]
+            turn = is_turn(s, (move["kind"], move["move"]), get("moment")["buyers"])
+            f = get("a year later")["facts"]
+            quality.setdefault(s, []).append(f["quality"])
+            count[s] = count.get(s, 0) + turn
+            what = governor.om.move_text(move["move"]) if move["kind"] == "rival" else "%s %s" % (move["kind"], move["move"]) if move["kind"] else "none"
+            print("%-10s%d %-7s %-40s quality %.1f, soldiers %s, sold %d; %d tokens%s\n      %s" % (s, i + 1, "TURN" if turn else "no turn", what[:90], f["quality"], f["army"],
+                  f["sold"], sum(governor.tokens(q["usage"]) for q in asked), "; wrong %d" % sum(bool(q["wrong"]) for q in asked) if any(q["wrong"] for q in asked) else "", move["reason"]))
+    plain = sum(quality["nothing"]) / times
+    for s in NEWS:
+        print("%-10s %d of %d turns; quality %s of the year with nothing (%.1f)" % (s, count[s], times, ", ".join("%d%%" % round(100 * q / plain) for q in quality[s]), plain))
+
+
 SHEET = """
 import json, sys
 from PIL import Image, ImageDraw, ImageFont
@@ -151,13 +243,17 @@ page.save(sys.argv[1])
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=["faults", "found", "sheet"])
+    ap.add_argument("what", choices=["faults", "found", "sheet", "player", "turns"])
     ap.add_argument("out")
     ap.add_argument("--mind", choices=["claude", "fake", "none"], default="claude")
     a = ap.parse_args()
     if a.what == "faults":
         play_faults(a.out, a.mind)
-    if a.what == "sheet":
+    if a.what == "player":
+        play_player(a.out, a.mind)
+    if a.what in ("player", "turns"):
+        turns(a.out)
+    elif a.what == "sheet":
         sheet(a.out)
     else:
         found(a.out)

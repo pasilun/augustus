@@ -2,6 +2,7 @@
 import json, os, sys, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import governor as g
+import governor_test as gt
 import opponent_mind as om
 from steward import facts
 
@@ -28,10 +29,27 @@ class T(unittest.TestCase):
         self.assertNotIn("fish", text)                       # he can't ask for it
 
     def test_table_has_a_fixed_length(self):
-        full = g.table([("Jan", F, {}), ("Jan", F, {})], [])
+        f = dict(F, army="52/96/0")
+        full = g.table([("Jan", f, {}), ("Jan", f, {})], [])
         self.assertEqual(len(full.splitlines()), len(facts.ROWS) + 1)
-        short = g.table([("Jan", F, {}), ("today", F, dict.fromkeys(g.FLOWS, "."))], [])
+        short = g.table([("Jan", f, {}), ("today", f, dict.fromkeys(g.FLOWS, "."))], [])
         self.assertEqual(len(short.splitlines()), len(facts.ROWS) + 1 - len(g.FLOWS))
+
+    def test_asks_for_war(self):
+        asks, _ = g.read_asks(["soldiers 90", "guards 2", "library"])
+        self.assertEqual([(a.kind, a.n) for a in asks[:2]], [("soldiers", 90), ("guards", 2)])
+        with self.assertRaises(ValueError):
+            g.read_asks(["soldiers"])
+        spy, raid = dict(n=3, kind="spy", price=300), dict(n=2, kind="raid", months=3, legions=[dict(id=4, kind="infantry", men=9), dict(id=5, kind="archers", men=9)])
+        self.assertEqual(g.read_move("3", [], [spy, raid])[1]["kind"], "spy")
+        self.assertEqual([x["id"] for x in g.read_move("2: 5", [], [spy, raid])[1]["legions"]], [5])
+
+    def test_what_counts_as_a_turn(self):
+        buyers = {"Pottery": ["Carthago"], "Wine": ["Tingis"], "Furniture": []}
+        turn = lambda situation, line: gt.is_turn(situation, ("ask", line), buyers)
+        self.assertTrue(turn("threat", "soldiers 70") and turn("raid", "guards 2") and turn("blockade", "sell wine 25") and turn("nothing", "make wine 25"))
+        self.assertFalse(turn("blockade", "sell pottery 40") or turn("blockade", "soldiers 70") or turn("raid", "safety") or turn("nothing", "library"))
+        self.assertFalse(gt.is_turn("raid", ("rival", dict(kind="spy")), buyers) or gt.is_turn("raid", (None, None), buyers))
 
     def test_asks(self):
         asks, settings = g.read_asks(["homes 500", "make oil 40", "tax 9"])
