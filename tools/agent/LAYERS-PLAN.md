@@ -267,7 +267,12 @@ The tasks themselves are done by Claude and also use the limit. Two can run at o
   | tokens (100,000) | **125,171** | **127,262** | 0 |
   | list price | $0.49 | $0.03 | 0 |
   Sonnet is outside the spread of all five Haiku games here (66.3 to 71.0). He tried 8 years on the copy before deciding, Haiku none in any game; he looked 18 times against 8. He built the big quarter in the first January, let jobs catch up in the second and third, then went on.
-  *One game, not proof.* What still limits him is the map: no plots for vines, olives or farms near the city, so wine stays at 4 to 9 loads of 25. Not tested with him: planted faults (2.2), the player's moves (2.3), Tarsus.
+  *One game, not proof.* Wine stays at 4 to 9 loads of 25, and growth stopped on food; the steward said "no free plot" for vines, olives and farms. **That is wrong, see the next point.** Not tested with him: planted faults (2.2), the player's moves (2.3), Tarsus.
+- **"No free plot" is wrong again** (Patrik asked, 28 December). In Sonnet's end city 989 corners of plots take a farm; the steward reaches none, with any length of road, because `search.py` reads the stairs in the cliffs as a wall. With stairs open: room for 122 farms side by side, though only 2 of 5 vine farms asked for within his 40 tiles of new road; both were built and staffed.
+  This was found on 27 December (PLAN.md, "Why not more olives?") in the old test tools and *never carried into the rebuilt steward*. The planner repeated the steward's words as fact.
+  *Wine itself isn't short of vines:* 53 to 62 loads lay in store all year. The five workshops run at full rate, about 5 loads a year each, and the houses take most of it. `goods_steps` never counts what is in store and puts the farm before the workshop, so a farm he can't place stops the workshop that is needed.
+  *Trial, one run, 2 farms and 2 workshops more:* wine made 31 against 24 in the first year, 18 against 18 in the second; sold abroad (all goods) 9,076 against 7,722 and 8,629 against 7,181 Dn. Why the second year gave no more wine is not known (finished workshops stood waiting at 100%).
+  *To mend:* stairs as a way for new roads; count the store before asking for farms; the answer names the true limit. Waits for Patrik.
 - **What the logs lack** (Patrik asked): steward orders carry no month and no ask or repair they belong to; a battle led by code doesn't log his orders. Governor and model captain are complete. Mend proposed, waits for Patrik.
 
 **Where the night ended:** phase 1 is built, waiting for keep, tune or cut. Phase 2 is built as far as 2.3 and misses its marks with Haiku; 2.4 and 2.5 not started. Phase 3 rests at 3.3. 4.1 met narrowly, 4.2 held back.
