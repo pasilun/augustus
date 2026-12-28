@@ -107,7 +107,9 @@ def food(city, money):
 
 
 def service_for(need):
-    """What a group of houses waits for, as a building, or None."""
+    """What a group of houses waits for, as a building, or None (beauty, or goods, which a market more doesn't make)."""
+    if "supplies of" in need and "food" not in need:
+        return None
     return next((b[0] for r, b in monthly.NEEDS if r in need.lower()), "amphitheater" if "entertain" in need.lower() else None)
 
 

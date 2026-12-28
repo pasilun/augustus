@@ -55,14 +55,15 @@ BEAUTY = {"medium_statue": (2, 60, (10, 8, 6, 4)), "large_statue": (3, 150, (14,
 NEED = [-10, -5, 0, 4, 8, 12, 16, 20, 25, 32, 40, 48, 53, 58, 63, 68, 74, 80, 90, 1000]   # what a house of each level needs to rise (properties.c)
 
 
-def beauty(city, n, houses, grid):
-    """The n statues, gardens and plazas that bring most people nearest to the beauty their house needs to rise: [(what, x, y)]."""
+def beauty(city, n, houses, grid, level=0, money=1e9):
+    """The n statues, gardens and plazas that bring most people nearest to the beauty their house needs to rise, or to pass `level`, for `money` Dn: [(what, x, y)]."""
     wait = []                            # x, y, people, points still missing, points missing at first
     for h in houses:
         here = re.search(r"Desirability here (-?\d+)", h.text)
         # a small house can't pass level 9 without swallowing its neighbours; from level 12 (villas) half as many people live in it
         if here and "desirab" in h.text.split("\n")[0].lower() and 0 <= h.level and (h.level <= 8 or h.size > 1 and h.level <= 10):
-            lacks = NEED[h.level] - int(here[1])
+            lacks = NEED[max(h.level, level)] - int(here[1])
+            lacks = min(lacks, 25) if level else lacks
             if 0 < lacks <= 25:
                 wait.append([h.x, h.y, h.people, lacks, lacks])
     near = lambda r: {(h[0] + i, h[1] + j) for h in wait for i in range(-r, r + 1) for j in range(-r, r + 1)}
@@ -90,6 +91,9 @@ def beauty(city, n, houses, grid):
         if not best:
             break
         c = best[1]
+        money -= BEAUTY[c[0]][1]
+        if money < 0:
+            break
         out.append(c)
         for h, p in reach[c]:
             h[3] -= p

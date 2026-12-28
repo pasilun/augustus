@@ -5,4 +5,5 @@ houses and safety, with the tax and the wages.
   places.py  where things are built; place() is the only way in
   hands.py   the five hands and the year under a course
   facts.py   the city in figures, and the table
-  town.py, town2.py  two towns drawn by hand for Valentia"""
+  blocks.py  new parts of the city, block after block, on any map
+  town.py, town2.py  two towns drawn by hand for Valentia; only the yearly course builds them"""

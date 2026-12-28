@@ -13,7 +13,7 @@ class Paper:
     def __init__(self, unemployed=0, treasury=9000, **screens):
         self.orders = []
         self.screens = dict(dict(supply=SUPPLY, routes=ROUTES, trade="- Oil: 3 in warehouses; made 15, used 5; no trade", labour="%d unemployed" % unemployed,
-                                 finance="treasury %d Dn\nlast year income 9000, spending 8000" % treasury, population="Housing for 900, room for 0 more"), **screens)
+                                 finance="treasury %d Dn\n- Last year: income taxes 9000 = 9000; spending imports 900, wages 11000, construction 800, tribute 1000 = 13700; net -4700" % treasury, population="Housing for 900, room for 0 more"), **screens)
 
     def look(self, *a):
         return "x (2x2, 50 Dn, 10 workers, desirability -4 within 2 tiles)" if a[0] == "overlay" else self.screens.get(a[0], "")

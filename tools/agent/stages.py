@@ -4,6 +4,8 @@ How good is the steward? The same games every time: Valentia at eight stages, ea
   keep     three years alone, nothing asked of him
   asks     three years with a fixed course a year for each stage
   wishes   the same with asks as results, one fixed list a stage, asked again each year (--grow: all the monthly rules, as before the asks)
+  town     a year with one ask, "homes 1000", at six places, two of them in other cities: do the people come, and does all that was built work?
+  village  the village for three years with one list of plain asks
   harm     the large city is misruled (granaries shut, high tax, no wages) until a third of its people are gone; then three years alone: does it rise again?
   rules    three years alone with one of the monthly rules switched off at a time (RULES in ap/loop.py): who is missed?
   replay   four five-year courses that Sonnet chose for the grown city
@@ -28,7 +30,8 @@ FIXTURES = os.environ.get("C3_FIXTURES", os.path.expanduser("~/.local/share/c3-g
 STAGES = {"1-start": "quicksave-Valentia-2026-12-19 07-12-24.svx", "2-village": "quicksave-Valentia-2026-12-19 08-09-18.svx",
           "3-small-town": "quicksave-Valentia-2026-12-19 22-06-14.svx", "4-town": "quicksave-Valentia-2026-12-20 08-51-31.svx",
           "5-city": "quicksave-Valentia-2026-12-20 13-08-22.svx", "6-grown": "Valentia 20-12-26 13-34.svx",
-          "7-large": None, "8-collapsed": None}
+          "7-large": None, "8-collapsed": None, "tarsus": "Tarsus 18-12-26 20-36.svx", "lugdunum": "Lugdunum 16-12-26 21-28.svx"}
+ABROAD = ("tarsus", "lugdunum")          # played only when named, or by the tests of ONLY
 # ---- asks: a course a year that suits the size and the purse of each stage
 ASKS = {"1-start": ["homes=500 work=300 food=300 houses=300", "homes=600 work=500 food=300 houses=500", "homes=600 work=500 food=300 houses=700"],
         "2-village": ["homes=300 work=300 food=300 houses=300", "homes=500 work=500 food=500 houses=500", "homes=600 work=600 food=500 houses=800"],
@@ -70,8 +73,10 @@ WISHES = {"1-start": "homes 300\nfood 900\nmake pottery 10\nmarket\ndoctor\nbath
           "6-grown": "homes 500\nfood 7500\ndoctor\nmake oil 40\nsell pottery 40\nlibrary\nacademy 50\nbetter houses",
           "7-large": "food 10000\nsell wine 25\nmake furniture 30\ntemples\nbetter houses",
           "8-collapsed": "food 6000\ntemples\ntheater\namphitheater\nbaths\nbetter houses"}
+TOWN = "homes 1000"
+VILLAGE = "homes 400\nfood 2500\nbaths\nmarket\nsell pottery 25\nlibrary\nbetter houses"
 CANT = {"make weapons 10": "no iron|no way", "sell oil 100": "at most", "make pottery 2000": "workers", "homes 30000": "Dn", "academy max 10": "limit"}
-ONLY = {"harm": "7-large", "bad": "5-city"}      # these tests are played at one stage
+ONLY = {"harm": ("7-large",), "bad": ("5-city",), "village": ("2-village",), "town": ("1-start", "2-village", "3-small-town", "6-grown") + ABROAD}      # these tests are played there only
 # ---- place: one building an ask, the raw material before its workshop
 KIND = {"homes": ["housing"], "farm": [places.FARM], "raw material": [raw for raw, _ in places.MADE_OF.values()],
         "workshop": [shop for _, shop in places.MADE_OF.values()], "warehouse": ["warehouse"], "granary": ["granary"],
@@ -167,7 +172,7 @@ def play_course(city, job, month=0):
 def play_wishes(city, job):
     told, said, month = [facts.facts(city)], [], 0
     for _ in range(job["years"]):
-        asks, settings = results.read(WISHES[job["stage"]])
+        asks, settings = results.read(job["wishes"])
         month, f, lines = results.year(city, asks, settings, month, 12 if month else 11)
         told.append(f)
         said.append(lines)
@@ -444,7 +449,7 @@ def money(city):
     return int(re.search(r"treasury (-?\d+)", city.look("finance"))[1])
 
 
-PLAY = {"keep": play_course, "rules": play_course, "harm": play_harm, "asks": play_course, "wishes": play_wishes, "replay": play_course, "place": play_place, "bad": play_bad, "honest": play_honest, "results": play_results}
+PLAY = {"keep": play_course, "rules": play_course, "harm": play_harm, "asks": play_course, "wishes": play_wishes, "town": play_wishes, "village": play_wishes, "replay": play_course, "place": play_place, "bad": play_bad, "honest": play_honest, "results": play_results}
 
 
 def play(job):
@@ -470,8 +475,9 @@ def jobs_for(test, stages, starts, years, out):
     jobs, batches = [], range(len(BATCHES)) if test == "place" else [None]
     for name, stage, courses, delay, normal in \
             [("replay " + r, "6-grown", c, REPLAY_DELAY, 5) for r, c in REPLAYS.items()] if test == "replay" else \
-            [(s, s, ASKS[s] if test == "asks" else ["homes=0"], 0, 3) for s in stages if s == ONLY.get(test, s)]:
-        jobs += [dict(test=test, name=name, stage=stage, courses=courses, delay=delay + n, start=n, years=years or normal, batch=b,
+            [(s, s, ASKS[s] if test == "asks" else ["homes=0"], 0, 1 if test == "town" else 3) for s in stages if s in ONLY.get(test, (s,))]:
+        wishes = {"town": TOWN, "village": VILLAGE}.get(test, WISHES.get(stage))
+        jobs += [dict(test=test, name=name, stage=stage, courses=courses, wishes=wishes, delay=delay + n, start=n, years=years or normal, batch=b,
                       folder=os.path.join(out, "games", "%s %s+%d" % (test, name, n) + ("" if b is None else " %d" % b))) for n in starts for b in batches]
     return jobs
 
@@ -589,7 +595,7 @@ def honest_table(games, old):
     return out
 
 
-TABLE = {"keep": course_table, "rules": rules_table, "harm": course_table, "asks": course_table, "wishes": course_table, "replay": course_table, "place": place_table, "bad": bad_table, "honest": honest_table, "results": results_table}
+TABLE = {"keep": course_table, "rules": rules_table, "harm": course_table, "asks": course_table, "wishes": course_table, "town": course_table, "village": course_table, "replay": course_table, "place": place_table, "bad": bad_table, "honest": honest_table, "results": results_table}
 
 
 def report(test, games, against):
@@ -655,7 +661,8 @@ def main():
         return picture(os.path.abspath(a.tests[1]))
     if set(a.tests) - set(PLAY):
         ap.error("the tests are " + ", ".join(PLAY))
-    stages = [s for s in STAGES if not a.stages or any(s == w or s[0] == w for w in a.stages.split(","))]
+    named = a.stages.split(",") if a.stages else [s for s in STAGES if s not in ABROAD or set(a.tests) <= {"town"}]
+    stages = [s for s in STAGES if any(s == w or s[0] == w for w in named)]
     starts = [int(n) for n in a.starts.split(",")]
     out = os.path.abspath(a.out or os.path.expanduser("~/.local/share/c3-runs/stages-" + time.strftime("%m%d-%H%M%S")))
     missing = [s for s in stages if not os.path.exists(save_of(s))]
