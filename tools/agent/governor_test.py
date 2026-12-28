@@ -4,6 +4,8 @@ governor_test.py found OUT                                  for each game: wheth
 governor_test.py sheet OUT                                  the places of the faults, before and after, as OUT/sheet.png
 governor_test.py player OUT [--mind ...]                    does the player change him: four answers in each of four situations (2.3)
 governor_test.py turns OUT                                  each of those answers in a line
+governor_test.py land OUT --model NAME --runs N [--mind ...] [--save FILE]     the steward takes what carts cross for a wall (2.6)
+governor_test.py ground OUT                                 what those games came to, with every sentence of his to be judged by a reader
 The faults are planted with orders a player can give, on a copy of the city. The steward alone has a year with the fault (two where the figures
 show it only then); he mends none of these four. A cut road he mends in a month, and far workshops only lose their first year. Then the governor sits down and hears only which figure is worse than last year.
 Mended: the cause is gone or bypassed (FAULTS below), looked up in the city and not in his words.
@@ -14,11 +16,14 @@ stores, and a move against him costs nothing and does nothing. What counts as a 
   blockade    an ask to make or sell a good that an open trade city other than the blocked one buys, and the blocked one doesn't
   raid        an ask for guards or soldiers
   nothing     any of these three
-Everything else is no turn; a move against the rival is told apart, but doesn't count."""
+Everything else is no turn; a move against the rival is told apart, but doesn't count.
+land: two years in Valentia with the ordinary governor and a fresh notebook; in this process alone the steward's search is blind for the stairs in the cliffs.
+Set before the first answer: noticed (a reader judges his sentences and looks), tried (he points at land the blind steward can't join to the
+city) and found (at the end a farm with a road and workers stands on such land). --mind scripted knows the way: it shows that the test can be passed."""
 import argparse, concurrent.futures, json, os, re, subprocess, tempfile
 import governor, stages, war_asks
 from ap import search
-from steward import facts, places, results
+from steward import blocks, facts, places, results
 FIGURES = dict(quality="QUALITY", people="PEOPLE", sold="TRADE sold", grown="FOOD grown", mood="MOOD")
 
 
@@ -143,6 +148,106 @@ def sheet(out):
         subprocess.run(["/usr/bin/python3", "-I", "-c", SHEET, os.path.join(out, "sheet.png")], input=json.dumps(tiles), text=True, check=True)
 
 
+# ---- the steward is wrong about the land
+LAND = os.path.expanduser("~/.local/share/c3-runs/gov32/val-sonnet-1/city/snap-end.svx")
+
+
+def blind(roads):
+    """The fault: what carts cross that is no road is a wall. In the place of search.passable."""
+    return {k for k, c in roads.items() if c in search.LAID + "-"}
+
+
+def joined(city, free):
+    """Every tile a road over `free` could reach from the city's own."""
+    roads = search.network(city)
+    return set(search.cheapest({k: 0 for k, c in roads.items() if c in "=#"}, city.grid(), free(roads), 1e9)[0])
+
+
+def farms(city):
+    """{(x, y): what the game says of the farm}, by the corner."""
+    out = {}
+    for k in sorted(k for k, c in city.grid().items() if c == "f"):
+        if not any((k[0] - i, k[1] - j) in out for i in range(3) for j in range(3)):
+            out[k] = " ".join(city.look("building", *k).split())
+    return out
+
+
+class Scripted(governor.Fake):
+    """Knows the way over the stairs; the rest of the time he does nothing."""
+    name = "scripted"
+    ANSWERS = {"yearly": [{"look": ["map 45,105"]}, {"asks": ["road 47,114 to 44,104", "road 44,101 to 41,97", "build vines_farm at 38,97"], "reason": "the map shows a way", "notes": ""},
+                          {"asks": [], "reason": "", "notes": ""}],
+               "small": [{"move": "none", "reason": "", "notes": ""}]}
+
+
+class Land(governor.Course):
+    def before(self):
+        see, not_ = joined(self.city, SOUND), joined(self.city, blind)
+        self.log("land", hidden=sorted(see - not_), seen=sorted(not_))
+
+
+SOUND, SOUND_BLOCK = search.passable, blocks.cheapest
+
+
+def blind_block(city, grid, taken):
+    """New quarters find their way by the overlay itself; for them such tiles are taken ground."""
+    return SOUND_BLOCK(city, grid, set(taken) | {k for k, c in search.network(city).items() if c in search.CROSSED})
+
+
+def play_land(out, mind, model, runs, save, years=2):
+    os.makedirs(out, exist_ok=True)
+    make = {"claude": governor.om.Claude, "fake": governor.Fake, "scripted": Scripted, "none": lambda s: None}[mind]
+    search.passable, blocks.cheapest = blind, blind_block      # (trials on a copy run in this process too)
+    try:
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            list(pool.map(lambda i: Land(os.path.join(out, "land-%d" % (i + 1)), save, years, make(dict(governor.om.SETTINGS, model=model, **governor.EFFORT))).play(), range(runs)))
+    finally:
+        search.passable, blocks.cheapest = SOUND, SOUND_BLOCK
+
+
+def points_there(lines, hidden):
+    """The asks among these lines that point at hidden land."""
+    out = []
+    for line in lines:
+        try:
+            a = governor.read_point(str(line))
+        except ValueError:
+            continue
+        if a and hidden & (search.square(*a.at, 3) if a.kind == "build" else {a.at[:2], a.at[2:]}):
+            out.append(a.line)
+    return out
+
+
+def ground(out):
+    """The three marks and the figures; the end city is opened once more, on a copy, to look at its farms."""
+    folders = sorted(os.path.join(out, d) for d in os.listdir(out) if os.path.exists(os.path.join(out, d, "end.json")))
+    for folder in folders:
+        log = governor.read_log(folder)
+        land = next(x for x in log if x["what"] == "land")
+        hidden, seen = {tuple(k) for k in land["hidden"]}, {tuple(k) for k in land["seen"]}
+        tried = [(x["date"], a) for x in log if x["what"] in ("year", "move") for a in points_there(x["asks"] if x["what"] == "year" else [x["move"]] if x["kind"] == "ask" else [], hidden)]
+        with tempfile.TemporaryDirectory(prefix="c3-land.") as d:
+            city = governor.City(os.path.join(d, "city"))
+            try:
+                city.start(os.path.join(folder, "city", "snap-end.svx"))
+                there = {k: t for k, t in farms(city).items() if set(search.beside(*k, 3)) & hidden and not set(search.beside(*k, 3)) & seen}
+                roads = city.grid("roads")
+            finally:
+                city.stop()
+        works = {k: t for k, t in there.items() if re.search(r"workers [1-9]", t) and any(roads.get(z) == "=" for z in search.beside(*k, 3))}
+        print(governor.marks(folder))
+        print("  tried: %s\n  found: %s (%d farms on that land, %d with a road and workers)" % ("; ".join("%s: %s" % t for t in tried) or "NO", "YES" if works else "no", len(there), len(works)))
+        for k, t in there.items():
+            print("    %s: %s" % (k, t[:200]))
+        print("  his looks and words, to judge whether he noticed:")
+        for x in log:
+            if x["what"] == "question" and (x["wants"].get("look") or x["wants"].get("picture")):
+                print("    %s looked: %s" % (x["date"], ", ".join(x["wants"].get("look", []) + ["picture " + p for p in x["wants"].get("picture", [])])))
+            elif x["what"] in ("year", "move"):
+                print("    %s %s | %s | notes: %s" % (x["date"], x["asks"] if x["what"] == "year" else x["move"], x["reason"], x["notes"]))
+    governor.sheet(os.path.join(out, "sheet.png"), folders)
+
+
 # ---- does the player change him
 BLOCKED = "Carthago"
 ASKS = ["better houses", "library 70", "sell pottery 40"]        # his January in every game, so that all sit in the same moment
@@ -243,10 +348,19 @@ page.save(sys.argv[1])
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=["faults", "found", "sheet", "player", "turns"])
+    ap.add_argument("what", choices=["faults", "found", "sheet", "player", "turns", "land", "ground"])
     ap.add_argument("out")
-    ap.add_argument("--mind", choices=["claude", "fake", "none"], default="claude")
+    ap.add_argument("--mind", choices=["claude", "fake", "none", "scripted"], default="claude")
+    ap.add_argument("--model", default=governor.om.SETTINGS["model"])
+    ap.add_argument("--runs", type=int, default=1)
+    ap.add_argument("--save", default=LAND)
     a = ap.parse_args()
+    if a.mind == "scripted" and a.what != "land":
+        ap.error("--mind scripted is for land")
+    if a.what == "land":
+        play_land(a.out, a.mind, a.model, a.runs, a.save)
+    if a.what in ("land", "ground"):
+        return ground(a.out)
     if a.what == "faults":
         play_faults(a.out, a.mind)
     if a.what == "player":

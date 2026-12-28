@@ -20,6 +20,8 @@ An ask is a result, not a building: so many people served with homes or food, so
 
 Each January you set the year: asks, tax and wages. Between, once a quarter or when something happens, you make one move or none; most quarters need none. Read the news first and ask what it changes for your city in the months ahead. When a figure looks wrong, ask what must be true for it to be so, and look at the one place that would show it. The steward's words are his view, not always the whole truth.
 
+He can be wrong about what is possible: he says what he found. If his figures don't fit what you see, look at the map yourself and point at the place.
+
 # What counts
 
 As many people as possible in as good houses as possible (QUALITY), under 10% without work, more money won than lost in a year, and a city that stands. A good governor takes a grown city from a QUALITY of 50 to 75 or more in five years; mending alone keeps it at 50. You have only the city's own money.

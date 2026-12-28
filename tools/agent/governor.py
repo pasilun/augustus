@@ -22,6 +22,7 @@ SYSTEM = "You are the governor of a Roman city in a game. You decide as this gov
 SCREENS = {"finance": "income and spending", "labour": "workers by trade", "supply": "raw material, workshops and stock of each good", "routes": "the trade cities",
            "housing": "what each group of houses waits for, and where", "population": "", "stores": "warehouses and granaries", "idle": "buildings that do nothing, and why",
            "ratings": "", "risk": "fire and damage", "health": "", "religion": "", "education": "", "entertainment": "", "military": ""}
+MAP, EDGE = r"map\s*\(?(\d+)\s*[, ]\s*(\d+)\)?", 159        # the look at the letter map round a place; the last tile a map can have
 LOOKS, PICTURES, TRIALS = 4, 2, 2        # a year
 ASKS, NOTE_WORDS = 8, 100                # asks a year, words in the notebook
 ROUNDS = {"yearly": 2, "small": 1}       # how often he may look or try before one answer
@@ -71,6 +72,89 @@ def sales(goods, made, when):
         "%s made %d, sold %d/%d at %d Dn" % (g.lower(), made[g], v[0], v[1], v[2]) + (" (+%d if you open a route for %d Dn)" % (v[3], v[4]) if v[3] else "") for g, v in rows)]
 
 
+# ---- what he points at himself
+POINT = r"(build) ([a-z][a-z_ ]*?) at %s|(road) %s to %s" % ((r"\(?(\d+) ?, ?(\d+)\)?",) * 3)
+POINT_MENU = """  build WHAT at X,Y      one building, its north corner on that tile of the map; WHAT by its name in the game, as library or clay_pit
+  road X,Y to X,Y        a road from tile to tile, as the road tool lays it
+(these two go straight to the game, not through the steward's search: the game says yes or no)"""
+
+
+class Point:
+    """A building or a road at a place he names himself. The game alone judges it, on a copy first; hands, money and the reserve are as for every ask."""
+    def __init__(self, line, kind, what, at):
+        self.line, self.kind, self.name, self.at, self.what = line, kind, what, at, (what, *at)
+        self.month, self.said, self.stop, self.spent, self.done = 0, None, None, 0, False
+
+    def order(self):
+        if self.kind == "build":
+            return {"do": "build", "what": self.name, "x": self.at[0], "y": self.at[1]}
+        return dict(zip(("x1", "y1", "x2", "y2"), self.at), do="drag", what="road")
+
+
+def read_point(line):
+    """The ask in a line, None if it is neither of the two."""
+    s = line.strip(" -*.").lower()
+    m = re.fullmatch(POINT, s)
+    if not m:
+        if re.match(r"(build|road)\b", s):
+            raise ValueError('not understood: "%s"; it is build WHAT at X,Y or road X,Y to X,Y' % line)
+        return None
+    at = tuple(int(n) for n in (m.groups()[2:4] if m[1] else m.groups()[5:]))
+    if max(at) > EDGE:
+        raise ValueError('"%s" is outside the map' % line)
+    return Point(line.strip(), m[1] or m[5], (m[2] or "road").strip().replace(" ", "_"), at)
+
+
+def words(lines):
+    return re.sub(r"^\W*(\d+\. )?", "", " ".join(x.strip() for x in lines if x.strip()))[:LINE_LONG - 60]
+
+
+def paid(a):
+    """What the game asks for it, None if it said no."""
+    costs = re.findall(r"for (\d+) Dn", a.said)
+    return sum(map(int, costs)) if costs and "not built" not in a.said and (a.kind == "road" or " built " in " " + a.said) else None
+
+
+def point(city, a):
+    """Carries it out once, when the game takes it and the city can pay and staff it."""
+    if a.done:
+        return
+    lines = city.plan([a.order()])
+    a.said, a.stop = words(lines), "the game says no"
+    dn = paid(a)
+    if dn is None:
+        return
+    head = re.search(r"(\d+) workers", city.look("overlay", "fit_" + a.name, 0, 0, 0, 0)) if a.kind == "build" else None
+    need, have, free = int(head[1]) if head else 0, hands.purse(city) - results.reserve(city), hands.spare(city)
+    if dn > have or need > max(0, free):
+        a.stop = "costs %d Dn and %d workers; %d Dn can be spent and %d workers are free" % (dn, need, max(0, have), max(0, free))
+        return
+    a.said = words(city.order([a.order()]).splitlines())
+    if paid(a) is not None:
+        a.done, a.stop, a.spent = True, None, paid(a)
+        at = re.search(r"built \w+ at \((\d+),(\d+)\)", a.said)
+        a.at = (int(at[1]), int(at[2])) if at else a.at      # (the game may take a tile close by)
+
+
+def pointed(city, a):
+    """One line for him: the game's own words, and how the building stands now."""
+    if not a.month and a.said is None:
+        return "%s: not begun" % a.line
+    now = ""
+    if a.done and a.kind == "build":
+        now = "; today: " + " ".join(city.look("building", *a.at).split())[:140]
+    return "%s: %s: \"%s\"%s" % (a.line, "done" if a.done else a.stop, a.said, now)
+
+
+def letter_map(city, x, y):
+    """The game's own map, 40 by 40 tiles round a place, its legend cut to what is on it."""
+    x, y = (min(max(0, v - 20), EDGE - 39) for v in (x, y))
+    head, _, rows = city.look("map", x, y, x + 39, y + 39).strip().partition("\n")
+    title, _, legend = head.partition("Legend: ")
+    there = set("".join(r[5:] for r in rows.splitlines()[2:]))
+    return title + "Legend: " + ", ".join(p for p in re.split(r", (?=\S )", legend.rstrip(".")) if p[0] in there) + ".\n" + rows
+
+
 # ---- his answers
 def as_list(x):
     return [x] if isinstance(x, (str, dict)) else x if isinstance(x, list) else []
@@ -80,8 +164,9 @@ def read_asks(lines):
     """(asks, settings) of a list of lines; ValueError names the first that can't be used."""
     lines = [om.clean(x, 120) for x in as_list(lines)]
     war = [war_asks.read(x) for x in lines]
-    asks, settings = results.read("\n".join(x for x, a in zip(lines, war) if not a))
-    asks = [a for a in war if a] + asks
+    points = [None if a else read_point(x) for x, a in zip(lines, war)]
+    asks, settings = results.read("\n".join(x for x, a, b in zip(lines, war, points) if not a and not b))
+    asks = [a for a in war if a] + [a for a in points if a] + asks
     if len(asks) > ASKS:
         raise ValueError("at most %d asks a year" % ASKS)
     for k, (low, high) in {"tax": (0, 25), "wages": (0, 60)}.items():
@@ -116,7 +201,7 @@ def wants(d, left, january):
         for plan in out["try"]:
             read_asks(plan)
     for s in out["look"]:
-        if s not in SCREENS:
+        if s not in SCREENS and not re.fullmatch(MAP, s):
             raise ValueError("there is no screen %s" % om.clean(s, 30))
     return {k: v for k, v in out.items() if v}
 
@@ -143,19 +228,20 @@ def read_move(text, asks, moves):
 
 
 HOW_TO_LOOK = """Before you decide you may first ask to see something, with one object that has only these fields:
-{"look": [names of screens], "picture": "whole" or [x, y]%s}
+{"look": [names of screens, or "map X,Y": the map in letters, 40 by 40 tiles round a place], "picture": "whole" or [x, y]%s}
 Left this year: %d looks (%s), %d pictures (the whole city, or close at a place on the map)%s."""
 TRY = ', "try": [["ask", "ask", ...], ...]'
 JANUARY = """WHAT YOU CAN ASK THE STEWARD FOR
 %s
 %s
 (homes 800 or more in one ask: a whole new quarter with streets and services of its own, about 4,500 Dn. Less: single houses along the old streets. sell GOOD builds what making it takes.)
+%s
 The number for homes and food is how many people it shall serve, never loads or months; loads are only for make and sell.
 
 %s
 
 Or decide the year: {"asks": [at most %d lines as above, the first first, "tax N" and "wages N" too if you change them], "reason": "one sentence: what limits the city now", "notes": "your notebook, at most %d words; it replaces the old one"}"""
-QUARTER = ("""Your move can be one more ask for the rest of the year (one of the forms of January: homes N, food N, make GOOD N, sell GOOD N, soldiers N, guards N, tax N, wages N, better houses, safety, or the name of one service: %s. N is a single number and the line ends there; it counts people for homes and food, loads for goods, warehouses for guards), "drop " and one of your asks%%s, or "none".
+QUARTER = ("""Your move can be one more ask for the rest of the year (one of the forms of January: homes N, food N, make GOOD N, sell GOOD N, soldiers N, guards N, tax N, wages N, better houses, safety, the name of one service: %s, build WHAT at X,Y, or road X,Y to X,Y. N is a single number (X,Y a tile of the map) and the line ends there; it counts people for homes and food, loads for goods, warehouses for guards), "drop " and one of your asks%%s, or "none".
 
 %%s
 
@@ -200,7 +286,10 @@ class Course:
             city.order([{"do": k, "value": v} for k, v in settings.items()])
         war = [a for a in asks if isinstance(a, war_asks.War)]
         war_asks.month(city, war)
-        results.month(city, [a for a in asks if a not in war])
+        points = [a for a in asks if isinstance(a, Point)]
+        for a in points:
+            point(city, a)
+        results.month(city, [a for a in asks if a not in war and a not in points])
         city.step(month)
         for a in asks:
             a.month += 1
@@ -222,9 +311,9 @@ class Course:
     def answers(self, city, asks):
         """What came of the asks, a line each."""
         for a in asks:
-            if a.month and not isinstance(a, war_asks.War):
+            if a.month and not isinstance(a, (war_asks.War, Point)):
                 a.now = results.figure(city, a)
-        return [(war_asks if isinstance(a, war_asks.War) else results).answer(a) for a in asks] + results.cared(city, self.month - 12)
+        return [pointed(city, a) if isinstance(a, Point) else (war_asks if isinstance(a, war_asks.War) else results).answer(a) for a in asks] + results.cared(city, self.month - 12)
 
     def facts(self, city):
         n, forts, towers = war_asks.army(city)
@@ -257,7 +346,7 @@ class Course:
                  "NEWS\n" + ("\n".join("- " + n for n in self.news[-NEWS:]) or "(none)"),
                  "THE RIVAL\n" + "\n".join([self.rival] + ["Moves open against him:"] * bool(self.moves) + [om.move_text(m) for m in self.moves]), "YOUR NOTEBOOK\n" + (self.notes or "(empty)")]
         parts += ["WHAT YOU ASKED TO SEE\n" + s for s in shown]
-        parts.append(JANUARY % (results.menu(), war_asks.MENU, may, ASKS, NOTE_WORDS) if january else QUARTER % (", the number of a move against the rival (with those of the legions that go)" if self.moves else "", may, NOTE_WORDS))
+        parts.append(JANUARY % (results.menu(), war_asks.MENU, POINT_MENU, may, ASKS, NOTE_WORDS) if january else QUARTER % (", the number of a move against the rival (with those of the legions that go)" if self.moves else "", may, NOTE_WORDS))
         return "\n\n".join(parts + (["Your last answer could not be used: %s. Answer again." % wrong] if wrong else []))
 
     def see(self, want):
@@ -265,6 +354,10 @@ class Course:
         text, pictures = [], []
         for s in want.get("look", []):
             self.left["look"] -= 1
+            spot = re.fullmatch(MAP, s)
+            if spot:
+                text.append(letter_map(self.city, int(spot[1]), int(spot[2])))
+                continue
             t = self.city.look(s).strip()
             text.append("The screen %s:\n%s" % (s, t if len(t) <= SCREEN_LONG else t[:SCREEN_LONG].rsplit("\n", 1)[0] + "\n(more is not shown)"))
         for where in want.get("picture", []):

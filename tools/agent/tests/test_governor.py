@@ -20,6 +20,27 @@ class T(unittest.TestCase):
         self.assertLess(len(g.PAGE.split()), 620)            # one page
         self.assertNotRegex((g.SYSTEM + g.JANUARY + g.QUARTER).lower(), r"donate|salary|gift|savings")
 
+    def test_points_are_read(self):
+        asks, _ = g.read_asks(["homes 500", "build vines farm at 38,97", "Road (47,114) to 44, 104"])
+        self.assertEqual([(a.kind, a.name, a.at) for a in asks[:2]], [("build", "vines_farm", (38, 97)), ("road", "road", (47, 114, 44, 104))])
+        self.assertEqual(asks[0].order(), {"do": "build", "what": "vines_farm", "x": 38, "y": 97})
+        self.assertEqual(asks[1].order(), {"do": "drag", "what": "road", "x1": 47, "y1": 114, "x2": 44, "y2": 104})
+        self.assertEqual(g.read_move("build library at 3,4", [], []), ("ask", "build library at 3,4"))
+        for bad in ("build a big wall", "road 3,4", "build library at 200,4", "build library at 3,4 for free"):
+            with self.assertRaises(ValueError):
+                g.read_asks([bad])
+        self.assertEqual(len(g.results.add([], asks + g.read_asks(["build library at 1,1", "build library at 9,9"])[0])), 5)
+
+    def test_the_map_is_a_look(self):
+        self.assertEqual(g.wants({"look": ["map 45, 105"]}, LEFT, True), {"look": ["map 45, 105"]})
+        with self.assertRaises(ValueError):
+            g.wants({"look": ["map here"]}, LEFT, True)
+
+    def test_the_blind_steward(self):
+        roads = {(0, 0): "=", (1, 0): "+", (2, 0): "#", (3, 0): ":", (4, 0): "t"}
+        self.assertEqual(gt.blind(roads), {(1, 0), (4, 0)})
+        self.assertEqual(gt.points_there(["homes 500", "build library at 5,5", "build library at 50,50", "road 1,1 to 7,7", "build it"], {(7, 7)}), ["build library at 5,5", "road 1,1 to 7,7"])
+
     def test_goods_sold(self):
         goods = g.goods_sold(ROUTES)
         self.assertEqual(goods["Pottery"], [12, 40, 150, 15, 500])
