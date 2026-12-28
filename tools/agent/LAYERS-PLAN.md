@@ -239,3 +239,9 @@ The tasks themselves are done by Claude and also use the limit. Two can run at o
   After a raid he sent spies (2), asked for food (1) or "safety", which builds prefectures (1). *Limit:* the rival isn't in this test, so it shows what he asks for, not whether it helps.
   *Guess:* "food in store: 1 month" in the table draws him away from the news.
 - **Stopped here with the governor on Haiku:** three marks missed in a row (2.1, 2.2, 2.3). 2.4 and 2.5 wait for Patrik, who decides about a bigger model. Still to do tonight: two new five-year Haiku games once the steward's answers are mended.
+- **1.7 Small cities and any map, done, two marks missed** (6bd7376e8, `steward/blocks.py`). "homes N" lays out blocks of streets with water and market on any map, the next when people live in the last. Means of three starts, before > after:
+  village after three years 1,532 > **3,456 people**, quality 4.9 > 20.1; "homes 1000" after a year: stage 6 6,901 > 7,126 people, quality 54.1 > 60.2; Tarsus 4,379 > 5,284, 40.8 > 45.4; Lugdunum 4,525 > 4,585, 34.8 > 35.2.
+  *Missed:* Lugdunum has only 1,200 Dn and got 160 new people; about one new idle building a game (3 to 4 at stages 1 and 2). The village ends with **31% without work**. The two towns drawn by hand stay for the old yearly sums, where they are still better (80.7 against 70 to 72).
+  Mediolanum's fall after 1.2 was noise: four starts give 63.7 before, 66.3 after, 68.8 now. Syracusae not looked at.
+- **1.8 Clearer answers and stopped buildings, done** (7a8634764). Food can be bought abroad; the real reason and what would work are said; the same ask twice is one; a new quarter waits for food. The steward alone now mends the shut dock and the refusing granary in month 3 and the clay pits by month 6 (one game each). A tax that is far too high is left to the governor. No change in quality outside the noise.
+  *Not done:* the asks of the other stages were not run again on the last code; no ASan build here.
