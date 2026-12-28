@@ -670,7 +670,7 @@ def main():
         sys.exit("no save for " + ", ".join(missing))
     os.makedirs(out, exist_ok=True)
     for test in a.tests:
-        jobs, began = [dict(j, off=("decline",)) if a.grow else j for j in jobs_for(test, stages, starts, a.years, out)], time.time()
+        jobs, began = [dict(j, off=("decline", "unhappy")) if a.grow else j for j in jobs_for(test, stages, starts, a.years, out)], time.time()
         if any(os.path.exists(j["folder"]) for j in jobs):
             sys.exit("%s was played in %s before: take a new folder" % (test, out))
         with concurrent.futures.ProcessPoolExecutor(a.jobs) as pool:       # the large cities take longest: first

@@ -5,7 +5,7 @@ import os, sys, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import autopilot
 PINNED = {"culture": True, "diag": False, "directive": None, "drill": None, "ent": True, "festivals": True, "finance": True,
-          "imports": False, "delay": 0, "no_build": False, "duty": False, "no_districts": False, "no_forum": True, "off": "decline", "old_tax": True,
+          "imports": False, "delay": 0, "no_build": False, "duty": False, "no_districts": False, "no_forum": True, "off": "decline,unhappy", "old_tax": True,
           "per_quarter": 1, "population": True, "policy": None, "reserve": None, "upkeep": True, "years": 20}
 REASONS = {"gifts": "removed 28 Dec: no salary, savings or gifts in any game (Patrik)",
            "reserve": "23 Dec, 11.6a: None means the policy's own reserve, 3000 as before (ap/policy.py)",

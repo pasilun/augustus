@@ -187,6 +187,10 @@ def find(city, what, near=None, reserve=0, alone=False):
     bad = city.failed(what)
     plots = [(x, y) for x, y in plots if not any(max(abs(x - a), abs(y - b)) < size for a, b in bad)]
     houses = [k for k, c in grid.items() if c in "hHg"]
+    if what in WATERS and near in houses:           # water has no walkers: from further off it does not reach the house that asked
+        plots = [(x, y) for x, y in plots if max(abs(x - near[0]), abs(y - near[1])) <= WATERS[what]]
+        if not plots:
+            return None, "no free place within %d tiles of the house" % WATERS[what]
     beauty = looks(houses, points, reach, size)
     free, stairs, ways, name = passable(roads), {k for k, c in roads.items() if c in CROSSED}, None, None
     groups = [] if alone else needs(city, what)

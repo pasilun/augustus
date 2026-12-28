@@ -5,7 +5,7 @@ budgets are shared), executed pick by pick; decisions.jsonl has every pick and r
 import atexit
 import json, os, re, subprocess, sys, time, types
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-from . import screens, incidents, ledger, arbiter, directive, hands, policy, replies, search, care
+from . import screens, incidents, ledger, arbiter, directive, hands, policy, replies, search, care, unhappy
 PROFILE = {}        # C3_PROFILE=1: what was asked of the game -> [calls, seconds]
 
 
@@ -55,8 +55,8 @@ def c3_call(env, *a):
 ACTLOG = [None]
 RESERVE = 500                            # Dn a building leaves in the treasury, as in the game's own plays (plays.c)
 # The monthly rules by name (--off rests some of them). The steward keeps a city with RULES and has growing asked of it; RESTING is what it then
-# doesn't miss (28 December, one rule off at a time in 24 games). The autopilot that grows by itself uses all but "decline".
-RULES = ("requests", "care", "labour", "ruins", "decline", "gods", "defence")
+# doesn't miss (28 December, one rule off at a time in 24 games). The autopilot that grows by itself uses all but "decline" and "unhappy".
+RULES = ("requests", "care", "unhappy", "labour", "ruins", "decline", "gods", "defence")
 GROWTH = ("farms", "industry", "chains", "services", "culture", "homes", "district", "tax")
 RESTING = GROWTH + ("curse", "crime", "health", "restock", "exports", "water")
 def searched(o):
@@ -214,6 +214,7 @@ def run(a):
     tax_prev, homes_tried = {}, set()
     district = {"plan": None, "stage": 0, "taken": set(), "closed": a.no_districts}
     zones = {}          # when farms and an industry block were last built
+    sad = {}            # the unhappy houses: since when they stand, and when they were served
     idle = {}           # what stands idle, and what stood at the start
     owed = {}           # what fell and was cleared, but could not be put back yet -> how often it was tried
     pending, stats, banned = [], {}, {}
@@ -322,6 +323,9 @@ def run(a):
         if not a.no_build and "care" not in off:
             for name, x, y, why, done in care.monthly(city_of(env), lambda orders: act(env, orders), idle):
                 fixes.write(json.dumps({"q": m // 3, "kind": "idle", "key": name, "xy": [x, y], "outcome": done, "reason": why, "month": m}) + "\n")
+        if not a.no_build and "unhappy" not in off:
+            for x, y, people, mood, done in unhappy.monthly(city_of(env), lambda orders: act(env, orders), sad):
+                fixes.write(json.dumps({"q": m // 3, "kind": "unhappy", "xy": [x, y], "people": people, "mood": mood, "outcome": done, "month": m}) + "\n")
         # --- monthly hands: labour priority, gods, curses, and the scripted invasions (quarterly, or at once on an enemy message)
         hs = hist_last(a.dir); tre = hs.get("treasury", 0)
         lab_t = look("labour")
