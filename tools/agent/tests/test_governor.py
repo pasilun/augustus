@@ -54,7 +54,7 @@ class T(unittest.TestCase):
     def test_asks(self):
         asks, settings = g.read_asks(["homes 500", "make oil 40", "tax 9"])
         self.assertEqual(([a.kind for a in asks], settings), (["homes", "make"], {"tax": 9}))
-        for bad in (["tax 40"], ["build a wall"], ["library"] * 9):
+        for bad in (["tax 40"], ["build a wall"], ["make %s 5" % x for x in ("oil", "wine", "pottery", "furniture", "clay", "olives", "vines", "timber", "sand")]):
             with self.assertRaises(ValueError):
                 g.read_asks(bad)
         self.assertEqual(g.readable(["library", "a wall", "tax 9"]), (["library", "tax 9"], ["a wall"]))

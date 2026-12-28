@@ -484,10 +484,11 @@ void duty_idle(char *buf, size_t size)
     }
     for (int i = 1; look_on() && i < building_count(); i++) {
         building *b = building_get(i);
-        if (!working_type(b) || b != building_main(b) || duty_kind(b->type) == DUTY_NONE) {
+        int shut = b->state == BUILDING_STATE_MOTHBALLED;
+        if (b != building_main(b) || (!shut && (!working_type(b) || duty_kind(b->type) == DUTY_NONE))) {
             continue;
         }
-        const char *why = idle_reason(b, city_net);
+        const char *why = shut ? "shut" : idle_reason(b, city_net);
         if (why) {
             const char *name = controls_type_name(b->type);
             n++;

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Asks as results: what is understood, how a year is counted, what is missing, and that nothing is begun that can't be staffed or paid."""
-import os, sys, unittest
+import os, sys, unittest, unittest.mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from steward import results
 SUPPLY = "- Oil: raw Olives (2 producers, 0 in warehouses); 3 workshops (0 idle for lack of raw material, 30 workers); 0 in warehouses; made 15, used 5; 9 markets\n" \
@@ -27,7 +27,7 @@ class Paper:
     do = order
 
     def history(self):
-        return [{"month": 11}]
+        return [{"month": 11, "people": 900}]
 
     def recall(self, key):
         return None
@@ -90,6 +90,52 @@ class T(unittest.TestCase):
             self.assertIn(why, a.stop)
             self.assertEqual(city.orders, [])
             self.assertIn("stopped: ", results.answer(a))
+
+    def test_the_same_ask_is_one_ask(self):
+        asks, _ = results.read("homes 300\nlibrary\nlibraries\nhomes 500 max 900")
+        self.assertEqual([(a.kind, a.n, a.most) for a in asks], [("homes", 500, 900), ("service", 95, None)])
+        asks[0].spent, built = 100, asks[0].built
+        results.add(asks, results.read("homes 800 max 200\nmake oil 20")[0])
+        self.assertEqual([(a.kind, a.n, a.most) for a in asks], [("homes", 800, 300), ("service", 95, None), ("make", 20, None)])
+        self.assertIs(asks[0].built, built)
+
+    def test_food_says_what_it_counts(self):
+        a = one("food 500")
+        a.first = a.now = 6945
+        a.people = 5451
+        self.assertRegex(results.answer(a), "500 is fewer than live here: food N counts people, not loads: food for 6945 people a year.*5451 live here")
+
+    def food(self, sells, treasury=9000, no_farm=None):
+        city = Paper(500, treasury, routes="- Gades (land route): open. Sells: %s. Buys: Oil 0/15.\nPrices: Fruit 50/45;" % sells, trade="- Fruit: 0 in warehouses, 0 in granaries; no trade",
+                     housing="10 farms or wharves (10 fully staffed)", population="Housing for 2000, room for 0 more")
+        a = one("food 3000")
+        a.now = a.first = 1400
+        a.no_farm = no_farm
+        return city, a
+
+    def test_food_is_bought_when_no_farm_can_stand(self):
+        self.assertEqual({s.what for s in results.food_steps(*self.food("Fruit 0/40"))}, {"farm"})
+        self.assertEqual(results.food_steps(*self.food("Fruit 0/40", no_farm="no plot")), [results.Step("buy Fruit", 2000)])
+        for sells, money, why in (("Wine 0/40", 9000, "no plot, and no trade city sells more food"), ("Fruit 0/40", 2500, "no plot; fruit from Gades would cost 2000 Dn")):
+            with self.assertRaisesRegex(results.Stop, why):
+                results.food_steps(*self.food(sells, money, "no plot"))
+
+    def test_the_real_reason_no_farm_can_stand(self):
+        city = Paper()
+        city.look = lambda *a: "x (3x3, 40 Dn, 10 workers" if a[1:2] in (("fit_wheat_farm",), ("fit_fruit_farm",)) else ""
+        with unittest.mock.patch.object(results.places, "place", lambda c, what, **k: ([], "no meadow left for " + what)):
+            self.assertEqual(results.put(city, "farm", None, 0), ([], "no meadow left for wheat_farm"))
+
+    def test_a_stop_says_what_would_work(self):
+        for city, line, why in ((Paper(5), "make oil 40", "homes 300 would bring them"), (Paper(500), "make oil 40 max 300", r"max \d+ would do")):
+            a = one(line)
+            results.month(city, [a])
+            self.assertRegex(a.stop, why)
+
+    def test_no_new_quarter_without_food_for_it(self):
+        with self.assertRaisesRegex(results.Stop, "no trade city sells more food"):
+            results.feeds_more(*self.food("Wine 0/40", no_farm="no plot"))
+        results.feeds_more(*self.food("Fruit 0/40", no_farm="no plot"))
 
 
 if __name__ == "__main__":

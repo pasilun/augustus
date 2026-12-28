@@ -224,7 +224,7 @@ class Course:
         for a in asks:
             if a.month and not isinstance(a, war_asks.War):
                 a.now = results.figure(city, a)
-        return [(war_asks if isinstance(a, war_asks.War) else results).answer(a) for a in asks]
+        return [(war_asks if isinstance(a, war_asks.War) else results).answer(a) for a in asks] + results.cared(city, self.month - 12)
 
     def facts(self, city):
         n, forts, towers = war_asks.army(city)
@@ -380,7 +380,7 @@ class Course:
             self.asks = [a for a in self.asks if a.line != what]
         elif kind == "ask":
             asks, settings = read_asks([what])
-            self.asks += asks
+            results.add(self.asks, asks)
             self.settings.update(settings)
         self.log("move", kind=kind, move=what, reason=d["reason"], notes=d["notes"])
 

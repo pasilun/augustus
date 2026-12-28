@@ -1,7 +1,7 @@
 """Asks as results: the governor says what he wants to have ("make oil 40"), one ask a line, and the steward works out how.
 Every ask goes the same way, each month until it is reached: the figure now, what stands, what is missing, whether hands and money suffice, places
 by the one search. Nothing is begun that can't be staffed and paid. The answer is one line: done, under way, or what stopped him, with the figure."""
-import collections, math, re
+import collections, json, math, os, re
 from ap import hands as monthly, search
 from . import blocks, facts, hands, places
 SERVED = {"temple of " + n.split("_")[1] if n.startswith("temple_") else n.replace("_", " "): n for n in search.SERVICES if n not in ("prefecture", "engineers_post")}
@@ -19,10 +19,11 @@ OF_A_KIND = 3                                              # more of one service
 A_BLOCK, LIVED_IN, A_HOME, LEAST = 200, .7, 4, 400         # people from which new homes are a block of their own, the share of its lots taken before the next, Dn a person with all he needs, Dn for the smallest block
 GARDENS, DECENT = 300, 4                                   # Dn for beauty at a time; the level a new part of the city is made fair enough to pass
 NO_WORK = 15                                               # per cent of the people without work from which no more are called in
+STOCK = 15                                                 # loads of a food he buys to have in store
 GATHER = 100                                               # workers he will find homes for, for one ask; more is the governor's decision
 FILLER = set("for of loads load a year every house houses home people person the more in to per all abroad dn and please up at least with room".split())
 FORMS = (("homes N", "room for N more people"), ("make GOOD N", "N loads made a year"), ("sell GOOD N", "N loads a year sold abroad; he opens the route if need be"),
-         ("food N", "food grown for N people"), ("SERVICE", "it reaches every house; or SERVICE 70, for 70% of the people"),
+         ("food N", "farms, or food bought abroad, that feed N people in all: not loads, and not N more"), ("SERVICE", "it reaches every house; or SERVICE 70, for 70% of the people"),
          ("better houses", "what most houses wait for, until the average house stands half a level higher; or better houses 10, to level 10"),
          ("safety", "no building about to burn or fall, no house where criminals appear"), ("tax N", "the tax, per cent"), ("wages N", "the wages, Dn"))
 Step = collections.namedtuple("Step", "what near")
@@ -39,12 +40,26 @@ class Ask:
         self.built, self.counts, self.more, self.last = collections.Counter(), [], collections.Counter(), -99
         self.placed = []                 # (what, x, y, month)
         self.lots, self.block = set(), None        # where he has laid out new parts of the city, and the plan of the next
+        self.no_farm, self.people = None, 0        # why no farm can stand, and those who live here now
 
 
 def menu():
     """What can be asked, for the governor."""
     return "\n".join(["One ask a line, the most important first. Each may end with: max N (the most Dn it may cost)."] + ["  %-14s %s" % f for f in FORMS] +
                      ["GOOD: " + ", ".join(g.lower() for g in GOODS), "SERVICE: " + ", ".join(list(SERVED) + ["temples"])])
+
+
+def add(asks, more):
+    """One list of both; an ask for the same thing once more is the same ask, with the newest figure and all he has done for it."""
+    for a in more:
+        same = next((b for b in asks if (type(b), b.kind, getattr(b, "what", "")) == (type(a), a.kind, getattr(a, "what", ""))), None)
+        if not same:
+            asks.append(a)
+            continue
+        most = getattr(a, "most", None)
+        same.line, same.most, same.stop = a.line, most + same.spent if most else None, None
+        same.n = same.n if a.n is None else a.n
+    return asks
 
 
 def read(text):
@@ -82,7 +97,7 @@ def read(text):
             asks.append(Ask(line, "service", service, int(n or 95), most))
         else:
             raise ValueError('not understood: "%s". What can be asked:\n%s' % (line, menu()))
-    return asks, settings
+    return add([], asks), settings
 
 
 # ---- the figures: what the game says there is now
@@ -111,6 +126,12 @@ def made(city, good):
 
 def grown(city):
     return tuple(sum(n) for n in zip(*(made(city, f.capitalize()) for f in facts.FOODS)))
+
+
+def bought(city):
+    """Loads of food the open routes have brought this year."""
+    return sum(int(n) for ln in city.look("routes").splitlines() if ": open" in ln and "Sells:" in ln
+               for g, n in re.findall(r"(\w+) (\d+)/\d+", ln.split("Sells:")[1].split("Buys:")[0]) if g.lower() in facts.FOODS)
 
 
 def works(city, good):
@@ -157,6 +178,8 @@ def figure(city, ask):
         return housing(city) - ask.first
     if k in ("make", "food"):
         now = grown(city) if k == "food" else made(city, ask.what)
+        if k == "food":
+            now, ask.people = (now[0] + bought(city), now[1]), city.history()[-1].get("people", 0)
         rate = count(ask, *now)
         rate = (a_year(city, *now) if k == "food" or works(city, ask.what) else 0) if ask.first is None else ask.now * (A_MOUTH if k == "food" else 1) if rate is None else rate
         out = round(rate / A_MOUTH) if k == "food" else round(rate)
@@ -195,7 +218,46 @@ def promised(ask, what, x, y, away=12, months=99):
 def fed(city):
     """How many people the farms there are feed, those not harvested yet too."""
     farms, rate = int((re.search(r"(\d+) farms or wharves", city.look("housing")) or [0, 0])[1]), a_year(city, *grown(city))
-    return farms * (min(12, max(A_FIELD, rate / farms)) if farms else 0) / A_MOUTH
+    return (farms * (min(12, max(A_FIELD, rate / farms)) if farms else 0) + bought(city)) / A_MOUTH
+
+
+def more_food(city, ask, farms):
+    """Steps to more food: farms while the land takes them, else what the trade cities sell of it and a year's surplus pays."""
+    if farms <= 0:
+        return []
+    if not ask.no_farm:
+        return [Step("farm", None)] * farms
+    sold = foods_abroad(city)
+    if not sold:
+        raise Stop("%s, and no trade city sells more food" % ask.no_farm)
+    good, name, is_open, cost, loads, price_ = sold[0]
+    dn, can = cost + min(loads, farms * A_FIELD) * price_, max(0, hands.purse(city) - reserve(city)) // 2 + yearly(city)
+    if dn > can:
+        raise Stop("%s; %s from %s would cost %d Dn a year, the city can find %d" % (ask.no_farm, good.lower(), name, dn, can))
+    return [Step("route " + name, cost)] * (not is_open) + [Step("buy " + good, dn - cost)]
+
+
+def foods_abroad(city):
+    """The foods trade cities sell that he doesn't buy yet: [(good, city, open, Dn to open it, the most a year, Dn a load)], open ones and cheap ones first."""
+    text, trade, out = city.look("routes"), city.look("trade"), []
+    for name, rest in re.findall(r"^- (.+?) \((?:land|sea) route\): (.*)$", text, re.M):
+        cost = re.search(r"costs (\d+) Dn", rest)
+        for good, most in re.findall(r"(\w+) \d+/(\d+)", rest.split("Sells:")[1].split("Buys:")[0]) if "Sells:" in rest else []:
+            price_ = re.search(r"\b%s (\d+)/\d+" % good, text.split("Prices")[-1])
+            if good.lower() in facts.FOODS and price_ and not re.search(r"^- %s: .*; import up to [1-9]" % good, trade, re.M):
+                out.append((good, name, rest.startswith("open"), int(cost[1]) if cost else 0, int(most), int(price_[1])))
+    return sorted(out, key=lambda b: (not b[2], b[3], b[5]))
+
+
+def feeds_more(city, ask):
+    """Whether food for a new part of the city is in reach; else a Stop that says so."""
+    if fed(city) >= housing(city) + A_BLOCK:
+        return
+    if not ask.no_farm:
+        found = [search.find(city, f, alone=True) for f in farms_here(city)]       # a granary comes with it if need be
+        ask.no_farm = None if any(orders for orders, _ in found) else "there is food for %d people, room for %d, and no place for a farm (%s)" % (
+            fed(city), housing(city), found[0][1] if found else "Rome allows none here")
+    more_food(city, ask, math.ceil(A_BLOCK * A_MOUTH / A_FIELD))
 
 
 def empty_markets(city):
@@ -211,7 +273,10 @@ def homes_steps(city, ask):
     hs, free = facts.houses(city), hands.spare(city)
     new = [h for h in hs if (h.x, h.y) in ask.lots]
     lacks_food = math.ceil(max(0, max(housing(city), sum(h.people for h in hs)) - fed(city)) * A_MOUTH / A_FIELD)
-    steps = [Step("farm", None)] * lacks_food if ask.lots and offered(city, "farm") else []
+    try:
+        steps = more_food(city, ask, lacks_food if ask.lots else 0)
+    except Stop:                         # said before the next block
+        steps = []
     waits = collections.defaultdict(list)
     for h in sorted(new, key=lambda h: -h.people):
         waits[hands.service_for(h.text.split("\n")[0])].append(h)
@@ -230,7 +295,10 @@ def homes_steps(city, ask):
     if money < LEAST and not can:
         raise Stop("a new part of the city costs %d Dn or more, %d can be spent and %d is kept back" % (LEAST, max(0, money), reserve(city)))
     if lacks * A_HOME > 3 * can_pay:
-        raise Stop("costs about %d Dn, the city can find %d in a year" % (lacks * A_HOME, max(0, can_pay)))
+        raise Stop("costs about %d Dn, the city can find %d in a year%s" % (lacks * A_HOME, max(0, can_pay), "; homes %d is in reach" % (
+            can_pay // A_HOME // 100 * 100) if can_pay >= A_HOME * 100 else ""))
+    if not can:
+        feeds_more(city, ask)
     orders, lots, dn = blocks.plan(city) if out <= NO_WORK and money >= LEAST else (None, "%d%% of the people have no work" % out, 0)
     if not orders:
         if can:
@@ -300,7 +368,7 @@ def food_steps(city, ask):
     farms = int((re.search(r"(\d+) farms or wharves", city.look("housing")) or [0, 0])[1])
     a_farm = min(12, max(A_FIELD, ask.now * A_MOUTH / farms)) if farms else A_FIELD
     young = sum(w in monthly.FARMS and ask.month - m < 2 * WALKS for w, _, _, m in ask.placed)       # not harvested yet
-    return [Step("farm", None)] * max(0, math.ceil((ask.n - ask.now) * A_MOUTH / a_farm) - young)
+    return more_food(city, ask, math.ceil((ask.n - ask.now) * A_MOUTH / a_farm) - young)
 
 
 def service_steps(city, ask):
@@ -368,7 +436,7 @@ def price(city, step, ask=None):
     """(Dn, workers) of a step; a building's own figures from the game."""
     if step.what == "block":             # those who move in staff it
         return ask.block[2], 0
-    if step.what.startswith("route "):
+    if step.what.startswith(("route ", "buy ")):
         return step.near, 0
     fixed = dict(housing=(15, 0), gardens=(GARDENS, 0), export=(0, 0)).get(step.what)
     if fixed:
@@ -387,14 +455,21 @@ def offered(city, what):
             return int(m[1]), int(m[2])
 
 
+def farms_here(city):
+    """The farms Rome allows here."""
+    return [f for f in monthly.FARMS if offered(city, f)]
+
+
 def put(city, what, near, keep):
     """Builds one thing: (what stands now, why nothing does). A workplace with no store in reach gets one."""
     if what == "farm":
-        for farm in monthly.FARMS:
+        said = []
+        for farm in farms_here(city):
             new, why = put(city, farm, near, keep)
             if new or "money" in why:
-                break
-        return new, why
+                return new, why
+            said.append(why)
+        return [], said[0] if said else "Rome allows no farm here"
     empty = empty_markets(city) if what == "market" else 0
     if empty > 1:
         return [], "%d markets stand empty, there is too little food" % empty
@@ -419,6 +494,9 @@ def carry(city, ask, name):
         if "opened" not in city.order([{"do": "open_route", "city": name.what[6:]}]):
             raise Stop("the route to %s could not be opened" % name.what[6:])
         return [(name.what, 0, 0)]
+    if name.what.startswith("buy "):
+        city.do([{"do": "trade", "good": name.what[4:].lower(), "set": "import", "amount": STOCK}])
+        return [(name.what, 0, 0)]
     if name.what == "export":
         city.do([{"do": "trade", "good": ask.what.lower(), "set": "export", "amount": 2 if ask.what in search.MADE_OF else 0}])
         return []
@@ -436,6 +514,8 @@ def carry(city, ask, name):
         return [("gardens", 0, 0)] * bool(chosen)
     new, why = put(city, name.what, name.near, keep)
     if not new:
+        if name.what == "farm" and "money" not in why:
+            ask.no_farm = "no more farms: " + why
         raise Stop("%s: %s" % (name.what.replace("_", " "), why))
     return [(b.what, b.x, b.y) for b in new]
 
@@ -485,8 +565,11 @@ def begin(city, ask, free):
     money = have if ask.most is None else min(have, ask.most - ask.spent)
     why = ["costs about %d Dn, %s" % (dn, "the limit leaves %d" % money if money < have else "%d can be spent and %d is kept back" %
                                       (max(0, have), reserve(city)))] if dn > money else []
+    if why:
+        month_ = yearly(city) / 12
+        why[0] += " (max %d would do)" % (ask.spent + dn) if money < have and dn <= have else ", which the city earns in %d months" % math.ceil((dn - have) / month_) if month_ > 20 else ""
     if need > max(0, free):
-        why.insert(0, "needs %d workers, %d are free" % (need, max(0, free)))
+        why.insert(0, "needs %d workers, %d are free%s" % (need, max(0, free), more_hands(city, need - max(0, free))))
         if len(why) == 1:
             gather(city, ask, need - max(0, free), money - dn)
     if why:
@@ -510,6 +593,13 @@ def begin(city, ask, free):
     return hired
 
 
+def more_hands(city, short):
+    """What would bring the workers that are missing."""
+    room = int((re.search(r"room for (\d+) more", city.look("population")) or [0, 0])[1])
+    lacks = math.ceil(short / AT_WORK - room)
+    return ("; homes %d would bring them" % (math.ceil(lacks / 100) * 100) if lacks > 0 else "; there is room for them, they come in time")
+
+
 def house(city, ask, lots):
     before = hands.purse(city)
     new, why = places.place(city, "housing", lots)
@@ -519,7 +609,7 @@ def house(city, ask, lots):
     ask.spent += before - hands.purse(city)
     ask.last = ask.month if new else ask.last
     if len(new) < lots:
-        raise Stop("%s for %d more people" % (why, (lots - len(new)) * A_LOT))
+        raise Stop("%s for %d more people beside the old houses; homes %d or more is built as a new part of the city" % (why, (lots - len(new)) * A_LOT, A_BLOCK))
     return 0
 
 
@@ -531,7 +621,7 @@ def gather(city, ask, short, money):
         house(city, ask, lots)
 
 
-SAID = dict(homes="room for %s more people", make="%s loads made a year", sell="%s loads sold a year", food="food grown for %s people", service="it reaches %s%% of the people",
+SAID = dict(homes="room for %s more people", make="%s loads made a year", sell="%s loads sold a year", food="food for %s people a year", service="it reaches %s%% of the people",
             better="the average house stands at level %s", safety="%s buildings about to burn or fall, or with criminals and no prefecture near")
 
 
@@ -541,10 +631,25 @@ def answer(ask):
     ago = ask.month - ask.last
     if state == "under way":
         state += ", the last of it built %s" % ("this month" if ago < 1 else "%d months ago" % ago) if ask.last >= 0 else ", though nothing is missing that he can build"
-    first = " (%s at first)" % ask.first if ask.kind not in ("homes", "sell") else ""
-    built = ", ".join("%d %s" % (n, w.replace("_", " ")) for w, n in ask.built.items() if n)
-    return "%s: %s: %s%s%s%s" % (ask.line, state, "" if done(ask) or not ask.stop else ask.stop + "; ", SAID[ask.kind] % ask.now, first,
+    first = " (%s at first%s)" % (ask.first, "; %d live here" % ask.people if ask.kind == "food" else "") if ask.kind not in ("homes", "sell") else ""
+    if state == "done" and ask.kind != "safety" and not ask.built:
+        state += ", he had it before" if ask.kind != "food" or ask.n >= ask.people else ", but %d is fewer than live here: food N counts people, not loads" % ask.n
+    built = ", ".join(w if w.startswith(("buy ", "route ")) else "%d %s" % (n, w.replace("_", " ")) for w, n in ask.built.items() if n)
+    return "%s: %s: %s%s%s%s" % (ask.line, state, "" if done(ask) or not ask.stop else ask.stop + "; ", SAID[ask.kind] % (max(0, ask.now) if ask.kind == "homes" else ask.now), first,
                                  "; built %s for %d Dn" % (built, ask.spent) if built else "")
+
+
+def cared(city, since):
+    """What had stopped and what he did about it since a month of play, a line each: what the monthly care noted down."""
+    found, path = collections.Counter(), os.path.join(city.dir, "fixes.jsonl")
+    if os.path.exists(path):
+        with open(path) as f:
+            for r in map(json.loads, f):
+                if r["kind"] == "idle" and "set going" in r["outcome"] and r["month"] >= since:
+                    found[(r["key"].replace("_", " "), r["reason"], r["outcome"])] += 1
+    fixed = {"shut": "opened", "workshops wait for it": "built"}
+    return ["he looked after: %s, %s: %s%s" % (what, why, fixed.get(why, "takes goods again") if done == "set going" else done, " (%d)" % n if done == "set going" and n > 1 else "")
+            for (what, why, done), n in found.items()]
 
 
 def year(city, asks, settings, start, months, each=None):
@@ -563,4 +668,4 @@ def year(city, asks, settings, start, months, each=None):
         a.now = figure(city, a)
     f = facts.facts(city)
     facts.log(city, f, start + months)
-    return start + months, f, [answer(a) for a in asks]
+    return start + months, f, [answer(a) for a in asks] + cared(city, start)
