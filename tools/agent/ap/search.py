@@ -1,5 +1,5 @@
 """One way to find a place, the same for every building. What differs between them is the table NEEDS: whose goods a building takes in, where its
-own go, or that its walkers serve houses. The rest is the game's own answer: the overlay "roads" (which roads are joined to the city), the overlay
+own go, or that its walkers serve houses. The rest is the game's own answer: the overlay "roads" (which are joined to the city, where a new one can go), the overlay
 fit_NAME (where the land takes it, its size, price and effect on the surroundings) and "check" (the plan tried on a copy of the city)."""
 import collections, heapq, re
 SIDES = ((1, 0), (-1, 0), (0, 1), (0, -1))
@@ -7,6 +7,7 @@ WALK, CLEAR = 4, 6                       # Dn for a tile of new road, and for on
 FAR = 40                                 # road tiles a cart goes and is back in time for the next load
 STEPS = 20                               # road tiles a walker is counted on to go (DUTY_STEPS)
 LONGEST = 160                            # Dn for one building's own road; a walker's way must stay short
+LAID, CROSSED = "+t", "#:"               # the overlay "roads": where a new road can go (t: trees first), and what carts pass that is no road, as stairs
 LOOKS = 1                                # Dn for a point of beauty given to a house or taken from it
 TRIES = 12                               # plans tried on the copy
 WORTH = 20                               # Dn for a house tile that gets a service it lacks; a tenth for one that has it
@@ -69,8 +70,10 @@ def spread(starts, road, most=1e9):
     return dist
 
 
-def cheapest(start, grid, free, most):
-    """From what each road tile costs to begin with, the cheapest way to every free tile by a new road: (cost, the tile before)."""
+def cheapest(start, grid, free, most, ways=None, far=1e9):
+    """From what each road tile costs to begin with, the cheapest way to every free tile by a new road: (cost, the tile before).
+    ways: how far carts go to each of the first tiles; the whole way stays within `far`, and `ways` gets the length to each tile."""
+    ways = {} if ways is None else ways
     dist, before, heap = dict(start), {}, [(c, k) for k, c in start.items()]
     base = dict(start)                   # what the way's first tile cost, so that the road's own price is known
     heapq.heapify(heap)
@@ -82,8 +85,8 @@ def cheapest(start, grid, free, most):
             z = (k[0] + dx, k[1] + dy)
             if z in free and z not in start:
                 w = c + (CLEAR if grid[z] == "t" else WALK)
-                if w < dist.get(z, 1e9) and w - base[k] <= most:
-                    dist[z], before[z], base[z] = w, k, base[k]
+                if w < dist.get(z, 1e9) and w - base[k] <= most and ways.get(k, 0) < far:
+                    dist[z], before[z], base[z], ways[z] = w, k, base[k], ways.get(k, 0) + 1
                     heapq.heappush(heap, (w, z))
     return dist, before
 
@@ -108,8 +111,19 @@ def path_to(gate, before):
     return path[::-1]
 
 
-def drags(clear, path):
-    """Orders that clear the trees, in runs along x, and lay the road, a drag for each straight piece."""
+def pieces(path, roads):
+    """The way in the parts that are road or become it: what carts cross as it is, such as stairs, is left alone."""
+    out = [[]]
+    for z in path:
+        if roads.get(z, "+") in CROSSED:
+            out.append([])
+        else:
+            out[-1].append(z)
+    return [p for p in out if any(roads.get(z, "+") in LAID for z in p)]
+
+
+def drags(clear, *paths):
+    """Orders that clear the trees, in runs along x, and lay the roads, a drag for each straight piece."""
     out = []
     for y in sorted({k[1] for k in clear}):
         xs = sorted(k[0] for k in clear if k[1] == y)
@@ -120,20 +134,21 @@ def drags(clear, path):
             else:
                 out.append({"do": "drag", "what": "clear_land", "x1": first, "y1": y, "x2": last, "y2": y})
                 first = last = x
-    start = path[0] if path else None
-    for i in range(1, len(path)):
-        a, b, c = path[i - 1], path[i], path[i + 1] if i + 1 < len(path) else None
-        if c is None or (c[0] - b[0], c[1] - b[1]) != (b[0] - a[0], b[1] - a[1]):
-            out.append({"do": "drag", "what": "road", "x1": start[0], "y1": start[1], "x2": b[0], "y2": b[1]})
-            start = b
+    for path in paths:
+        start = path[0] if path else None
+        for i in range(min(1, len(path) - 1), len(path)):        # (a single tile is a drag too)
+            a, b, c = path[max(0, i - 1)], path[i], path[i + 1] if i + 1 < len(path) else None
+            if c is None or i and (c[0] - b[0], c[1] - b[1]) != (b[0] - a[0], b[1] - a[1]):
+                out.append({"do": "drag", "what": "road", "x1": start[0], "y1": start[1], "x2": b[0], "y2": b[1]})
+                start = b
     return out
 
 
-def spots(plots, size, grid, start, free, extra, most):
-    """Every plot with its cheapest way to the city's roads, the best first."""
-    dist, before = cheapest(start, grid, free, most)
+def spots(plots, size, grid, start, free, extra, most, stairs=(), ways=None, far=1e9):
+    """Every plot with its cheapest way to the city's roads, the best first. Its road ends in a road, not on stairs."""
+    dist, before = cheapest(start, grid, free, most, ways, far)
     for x, y in plots:
-        gate = min((z for z in beside(x, y, size) if z in dist), key=dist.get, default=None)
+        gate = min((z for z in beside(x, y, size) if z in dist and z not in stairs), key=dist.get, default=None)
         if gate:
             yield dist[gate] + sum(2 for z in square(x, y, size) if grid[z] == "t") + extra(x, y), x, y, gate, before
 
@@ -142,6 +157,11 @@ def network(city):
     """The overlay of roads, without the tile of a warehouse that carts drive in on: no new road can begin there."""
     grid = city.grid()
     return {k: c for k, c in city.grid("roads").items() if grid.get(k) != "S"}
+
+
+def passable(roads):
+    """Where the way to a new place can go besides the city's own streets: the game's own answer."""
+    return {k for k, c in roads.items() if c in LAID + CROSSED + "-"}
 
 
 def knows(what):
@@ -168,31 +188,35 @@ def find(city, what, near=None, reserve=0, alone=False):
     plots = [(x, y) for x, y in plots if not any(max(abs(x - a), abs(y - b)) < size for a, b in bad)]
     houses = [k for k, c in grid.items() if c in "hHg"]
     beauty = looks(houses, points, reach, size)
-    free = {k for k, c in grid.items() if c in ".,mt"}
+    free, stairs, ways, name = passable(roads), {k for k, c in roads.items() if c in CROSSED}, None, None
     groups = [] if alone else needs(city, what)
     if what in STORES:
         kind, goods, name = STORES[what]
-        served, most = for_workplaces(workplaces(city, goods, "(?:producer|workshop)"), stores(city, kind), road), LONGEST
-        start, why = {k: -served[k] for k in street if k in served}, "no %s within %d tiles by road" % (name, FAR)
+        work, most = workplaces(city, goods, "(?:producer|workshop)"), LONGEST
+        served, ways = for_workplaces(work, stores(city, kind), road), spread([z for p in work for z in beside(*p) if z in road], road, FAR)
+        start, why = {k: -served[k] for k in road if k in served}, "no %s within %d tiles by road" % (name, FAR)
     elif groups is None:
         served, most = for_houses(city, what, near, houses, street), 8 * WALK
         start, why = {k: -v for k, v in served.items()}, "no houses within %d tiles by road" % STEPS
     else:
-        start, why, most = {k: 0 for k in street}, None, LONGEST
-        for name, places in groups:
-            ways = spread([z for p in places for z in beside(*p) if z in road], road, FAR)
-            start = {k: c + WALK * ways[k] for k, c in start.items() if k in ways}
+        start, ways, why, most = {k: 0 for k in road}, collections.Counter(), None, LONGEST
+        for works_with, places in groups:
+            to = spread([z for p in places for z in beside(*p) if z in road], road, FAR)
+            start = {k: c + WALK * to[k] for k, c in start.items() if k in to}
+            ways = {k: max(ways[k], to[k]) for k in start}
             if not start and why is None:
-                why = "no %s %s" % (name, "within %d tiles by road" % FAR if places else "for it to work with")
+                why = "no %s %s" % (works_with, "within %d tiles by road" % FAR if places else "for it to work with")
+        name = " and ".join(g for g, _ in groups)
     if not start:
         return None, why
+    first, beauties = dict(ways or {}), lambda x, y: -LOOKS * beauty[(x, y)]
     taken, last = [], None
-    for _, x, y, gate, before in sorted(spots(plots, size, grid, start, free, lambda x, y: -LOOKS * beauty[(x, y)], most), key=lambda s: s[:3]):
+    for _, x, y, gate, before in sorted(spots(plots, size, grid, start, free, beauties, most, stairs, ways, FAR if name else 1e9), key=lambda s: s[:3]):
         path, plot = path_to(gate, before), square(x, y, size)
         if plot & set(path) or any(max(abs(x - a), abs(y - b)) < size for a, b in taken):
             continue
-        new = [z for z in path if z not in road]
-        orders = drags({z for z in plot | set(new) if grid[z] == "t"}, path if new else []) + [{"do": "build", "what": what, "x": x, "y": y}]
+        new = [z for z in path if roads[z] in LAID]
+        orders = drags({z for z in plot | set(new) if grid[z] == "t"}, *pieces(path, roads)) + [{"do": "build", "what": what, "x": x, "y": y}]
         lines = city.plan(orders)
         if not any("nothing" in ln for ln in lines) and lines and re.search(r"built .* at \(%d,%d\)" % (x, y), lines[-1]):
             return orders, (x, y)
@@ -202,17 +226,38 @@ def find(city, what, near=None, reserve=0, alone=False):
         taken.append((x, y))
         if len(taken) >= TRIES:
             break
-    return None, "the game refused the best plots: " + last if last else "no free plot that a road of %d tiles can join to the city" % (most // WALK)
+    if last:
+        return None, "the game refused the best plots: " + last
+    return None, short(what, plots, size, grid, roads, {k: 0 for k in street}, start, first, most // WALK, name)
+
+
+def short(what, plots, size, grid, roads, street, start, ways, most, name):
+    """Why none of the plots will do, in figures: how many there are, how many a road can join to the city at all, and what the nearest lacks."""
+    free, stairs = passable(roads), {k for k, c in roads.items() if c in CROSSED}
+    say = "%d places suit a %s" % (len(plots), what.replace("_", " "))
+    found = list(spots(plots, size, grid, dict({k: 0 for k, c in roads.items() if c in "=#"}), free, lambda x, y: 0, 1e9, stairs))
+    if not found:
+        away = lambda p: min((abs(p[0] - x) + abs(p[1] - y) for x, y in street), default=0)
+        return say + (", the nearest at (%d,%d); none can be joined to the city by road" % min(plots, key=away) if plots else " (one was pulled down on every other)")
+    say += ", %d can be joined to the city by road" % len(found)
+    near = sorted(spots(plots, size, grid, start, free, lambda x, y: 0, 1e9, stairs, ways), key=lambda s: s[:3])
+    new = lambda s: sum(roads[z] in LAID for z in path_to(s[3], s[4]))
+    ok = [s for s in near if new(s) <= most and (not name or ways[s[3]] <= FAR)]
+    if ok or not near:
+        return say + ", %d of them near enough, but no road there leaves room for it" % len(ok)
+    _, x, y, gate, _ = near[0]
+    if new(near[0]) > most:
+        return say + "; the nearest, at (%d,%d), needs %d tiles of new road, he builds at most %d" % (x, y, new(near[0]), most)
+    return say + "; the nearest, at (%d,%d), is %d tiles by road from its %s, at most %d will do" % (x, y, ways[gate], name, FAR)
 
 
 def join(city, x, y, size):
     """Orders for the shortest road from a building that stands to the city's streets, or none."""
     grid, roads = city.grid(), network(city)
-    free = {k for k, c in grid.items() if c in ".,mt" or roads.get(k) == "-"}        # over a road that joins nothing it goes too
-    dist, before = cheapest({k: 0 for k, c in roads.items() if c == "="}, grid, free, LONGEST)
-    gate = min((z for z in beside(x, y, size) if z in dist), key=dist.get, default=None)
+    dist, before = cheapest({k: 0 for k, c in roads.items() if c in "=#"}, grid, passable(roads), LONGEST)      # over a road that joins nothing it goes too
+    gate = min((z for z in beside(x, y, size) if z in dist and roads[z] not in CROSSED), key=dist.get, default=None)
     path = path_to(gate, before) if gate else []
-    return drags({z for z in path if grid[z] == "t"}, path)
+    return drags({z for z in path if grid[z] == "t"}, *pieces(path, roads))
 
 
 def for_houses(city, what, near, houses, street):

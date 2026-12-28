@@ -1147,7 +1147,8 @@ static const char *overlay_legend(const char *name)
     } else if (strcmp(name, "entertainment") == 0 || strcmp(name, "education") == 0 || strcmp(name, "health") == 0) {
         return "on houses: its level of that service (higher is better; 0 none)";
     } else if (strcmp(name, "roads") == 0) {
-        return "= road of the city's network, # highway or stairs of it (carts pass), - road that does not join it";
+        return "= road of the city's network, # highway or stairs of it (carts pass), - road that does not join it, "
+            ": highway or stairs that do not, + a new road can go here, t it can once the trees are cleared";
     }
     return "on houses: access to that service in tens (0-9; 0 none: no walker has passed lately)";
 }

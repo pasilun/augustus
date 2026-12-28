@@ -28,6 +28,9 @@ void map_routing_calculate_distances_water_flotsam(int x, int y);
 
 int map_routing_calculate_distances_for_building(routed_building_type type, int x, int y);
 
+/** Whether the road tool can lay a road on this tile, by itself or once its trees and shrubs are cleared. */
+int map_routing_can_build_road(int grid_offset, int clears_vegetation);
+
 void map_routing_delete_first_wall_or_aqueduct(int x, int y);
 
 int map_routing_distance(int grid_offset);

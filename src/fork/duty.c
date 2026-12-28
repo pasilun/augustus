@@ -10,6 +10,7 @@
 #include "game/resource.h"
 #include "map/building.h"
 #include "map/grid.h"
+#include "map/routing.h"
 #include "map/routing_terrain.h"
 #include "map/terrain.h"
 
@@ -384,10 +385,12 @@ void duty_roads_begin(void)
 char duty_road_char(int x, int y)
 {
     if (!carts_pass(x, y)) {
-        return '.';
+        int offset = map_grid_offset(x, y);
+        return !map_grid_is_inside(x, y, 1) ? '.' : map_routing_can_build_road(offset, 0) ? '+' :
+            map_routing_can_build_road(offset, 1) ? 't' : '.';
     }
     if (net_of[map_grid_offset(x, y)] != shown_net) {
-        return '-';
+        return is_road(x, y) ? '-' : ':';
     }
     return is_road(x, y) ? '=' : '#';
 }

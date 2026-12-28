@@ -105,9 +105,10 @@ def cheapest(city, grid, taken):
     """The block whose homes cost least: (its plan, its reservoir or None, the ways to it for a street and for pipes), or None."""
     roads = search.network(city)
     street = {k for k, c in roads.items() if c == "=" and grid.get(k) == "="}
+    ground = {k for k, c in roads.items() if c in search.LAID + search.CROSSED} - taken
     far = search.spread([z for p in search.stores(city, "Granary") for z in search.beside(*p)], {k for k, c in roads.items() if c in "=#"})
-    free = {k for k, c in grid.items() if c in places.OPEN and k not in taken}
-    way, before = search.cheapest({k: AWAY * far.get(k, 3 * search.FAR) for k in street}, grid, free, search.LONGEST)
+    way, before = search.cheapest({k: AWAY * far.get(k, 3 * search.FAR) for k, c in roads.items() if k in street or c == "#"}, grid, ground, search.LONGEST)
+    stairs = {k for k, c in roads.items() if c in search.CROSSED}
     piped, best = pipes(grid, taken), None
     cost, near = basins(grid, piped[0], taken)
     for least, x, y, turned, inner in rings(grid, street, taken):
@@ -125,13 +126,13 @@ def cheapest(city, grid, taken):
         if best is None or dn < best[0]:
             d["turned"] = turned
             best = dn, d, pool if len(pool) > 1 else None
-    return best and (best[1], best[2], way, before, piped[1])
+    return best and (best[1], best[2], way, before, piped[1], stairs)
 
 
-def orders_for(grid, d, pool, way, before, piped):
+def orders_for(grid, d, pool, way, before, piped, stairs=()):
     """All of a block as orders: trees, streets, water, the posts, homes, and the market and temple in their midst."""
     gate = min((z for z in d["road"] if z in way), key=way.get)
-    d["connect"] = [z for z in search.path_to(gate, before) if grid[z] != "="]
+    d["connect"] = [z for z in search.path_to(gate, before) if grid[z] != "=" and z not in stairs]
     extra = [{"x": pool[1], "y": pool[2]}] if pool else []
     planner._posts_outside(grid, d, (), extra)
     body = set(d["road"] + d["lots"] + d["fountains"] + d["connect"] + d.get("wells", [])) | {z for c in d["services"].values() for z in c}

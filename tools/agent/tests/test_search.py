@@ -5,10 +5,10 @@ from ap import search
 
 
 def city(rows, size=1, need="", points=0, stores="", chain="", treasury=1000, refuse=(), failed=()):
-    """A city from a drawing: = is the city's road, - a road that does not join it, h a house, t a tree, . clear land, anything else is in the way."""
+    """A city from a drawing: = is the city's road, - a road that does not join it, / stairs, h a house, t a tree, . clear land, anything else is in the way."""
     grid = {(x, y): c for y, row in enumerate(rows) for x, c in enumerate(row)}
     fits = {(x, y): "0" if all(grid.get(z, "#") in ".t" for z in search.square(x, y, size)) else "." for x, y in grid}
-    maps = {None: {k: "=" if c == "-" else c for k, c in grid.items()}, "roads": {k: c if c in "=-" else "." for k, c in grid.items()}}
+    maps = {None: {k: "=" if c == "-" else c for k, c in grid.items()}, "roads": {k: c if c in "=-t" else {"/": ":", ".": "+"}.get(c, ".") for k, c in grid.items()}}
     tried = []
 
     def look(kind, *a):
@@ -46,6 +46,21 @@ class Search(unittest.TestCase):
     def test_the_road_that_joins_nothing_does_not_count(self):
         c = city(["-----#=====", "......#....", "......#...."], stores="Granary 1 at (0,1), workers 6/6.")
         self.assertIsNone(search.find(c, "wheat_farm")[0])
+
+    def test_the_way_goes_over_stairs_and_leaves_them_alone(self):
+        c = city(["====....####", "#######/####", "#######...##", "########..##"], size=2, stores="Granary 1 at (0,1), workers 6/6.")
+        orders, at = search.find(c, "wheat_farm")
+        self.assertEqual(at, (8, 2))
+        self.assertEqual([(o["x1"], o["y1"], o["x2"], o["y2"]) for o in orders[:-1]], [(3, 0, 7, 0), (7, 2, 7, 2)])
+
+    def test_what_is_missing_is_said_in_figures(self):
+        stores = "Granary 1 at (0,1), workers 6/6."
+        apart = city(["====#...", "#####..."], size=2, stores=stores)
+        self.assertEqual(search.find(apart, "wheat_farm")[1], "2 places suit a wheat farm, the nearest at (5,0); none can be joined to the city by road")
+        long = city(["=" * 4 + "." * 51 + "#", "#" * 54 + "..", "#" * 54 + ".."], size=2, stores=stores)
+        self.assertIn("can be joined to the city by road; the nearest, at (54,1), needs 51 tiles of new road, he builds at most 40", search.find(long, "wheat_farm")[1])
+        far = city(["=" * 30 + "." * 20 + "##", "#" * 49 + "...", "#" * 50 + ".."], size=2, stores=stores)
+        self.assertRegex(search.find(far, "wheat_farm")[1], r"is 4\d tiles by road from its granary, at most 40 will do")
 
     def test_not_where_one_was_pulled_down(self):
         rows = ["....", "====", "hh.."]

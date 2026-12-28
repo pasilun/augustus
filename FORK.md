@@ -53,6 +53,7 @@ Caesar III assets and no network. CI runs them on Linux and macOS
 | `src/fork/spend_meter.c` | The spend meter: a developer's display only (`FORK_SPEND_METER=1`); one message when the hourly AI limit is reached |
 | `src/fork/playlog.c`, `playlog_line.c` | The play log: one JSON line per notable event in `fork_play.jsonl`, for the Playtest Log |
 | `src/fork/duty.c`, `duty_choose.c` | Can a building do its job where it stands: the build step's `"reach"`, the note after a build, the screens `why` and `idle` (11.6z q2). No hook into upstream files |
+| `src/map/routing.c`: `map_routing_can_build_road` | Upstream file. The rule of the road tool, taken out of `callback_calc_distance_build_road` unchanged, so that the overlay `roads` (`duty_road_char`) can say where a new road can go (1.10) |
 
 ### Configuration
 

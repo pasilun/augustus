@@ -11,7 +11,7 @@ class Care(unittest.TestCase):
         self.addCleanup(self.d.cleanup)
         self.screens = {"idle": "", "ruins": "", "labour": FULL, "housing": "Food: 3 months in store", "building": "Market at (2,0), 2x2: workers 0/5", "trade": "", "stores": "", "supply": ""}
         grid = {(x, y): "=" if y == 5 else "." for x in range(12) for y in range(6)}
-        self.city = types.SimpleNamespace(look=lambda k, *a: self.screens[k], grid=lambda o=None: grid, folder=self.d.name)
+        self.city = types.SimpleNamespace(look=lambda k, *a: self.screens[k], grid=lambda o=None: {k: "+" if c == "." and o == "roads" else c for k, c in grid.items()}, folder=self.d.name)
 
     def month(self, *idle):
         self.screens["idle"] = "Idle: %d buildings.\n" % len(idle) + "".join("- %s\n" % r for r in idle)

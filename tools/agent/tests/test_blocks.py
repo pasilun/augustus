@@ -14,7 +14,7 @@ def ground(water=","):
 
 
 def city(grid, said=None):
-    roads = lambda name=None: {k: c for k, c in grid.items() if c == "="} if name == "roads" else grid
+    roads = lambda name=None: {k: "=" if c == "=" else "+" if c in ".,m" else "t" if c == "t" else "." for k, c in grid.items()} if name == "roads" else grid
     fine = lambda o: "x: done for 5 Dn." if o["do"] != "build" else "built it at (%d,%d) for 5 Dn." % (o["x"], o["y"])
     answer = lambda orders: "\n".join("%d. %s" % (i + 1, (said or fine)(o)) for i, o in enumerate(orders[0]["plan"]))
     return types.SimpleNamespace(grid=roads, order=answer, look=lambda *a: "Granary 1 at (30,17), workers")

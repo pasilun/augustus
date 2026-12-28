@@ -366,35 +366,29 @@ static int callback_calc_distance_build_highway(int next_offset, int dist, int d
     return 1;
 }
 
-static int callback_calc_distance_build_road(int next_offset, int dist, int direction)
+int map_routing_can_build_road(int grid_offset, int clears_vegetation)
 {
-    int blocked = 0;
-    switch (terrain_land_citizen.items[next_offset]) {
+    switch (terrain_land_citizen.items[grid_offset]) {
         case GATE_0_TRANSFORMABLE:
             // can be transformed to gate, so not blocked for road building
-            break;
+            return 1;
         case CITIZEN_N3_AQUEDUCT:
-            if (!map_can_place_road_under_aqueduct(next_offset)) {
-                distance.determined.items[next_offset] = -1;
-                blocked = 1;
-            }
-            break;
+            return map_can_place_road_under_aqueduct(grid_offset);
         case CITIZEN_2_PASSABLE_TERRAIN: // rubble, garden, access ramp
-            blocked = 1;
-            break;
+            return 0;
         case CITIZEN_N1_BLOCKED: // non-empty land
-            if (!(config_get(CONFIG_GP_CH_AUTO_CLEAR_TREES) && is_only_vegetation_obstacle(next_offset))) {
-                blocked = 1;
-            }
-            break;
+            return clears_vegetation && is_only_vegetation_obstacle(grid_offset);
         default:
-            if (map_terrain_is(next_offset, TERRAIN_BUILDING)) {
-                blocked = 1;
-            }
-            break;
+            return !map_terrain_is(grid_offset, TERRAIN_BUILDING);
     }
-    if (!blocked) {
+}
+
+static int callback_calc_distance_build_road(int next_offset, int dist, int direction)
+{
+    if (map_routing_can_build_road(next_offset, config_get(CONFIG_GP_CH_AUTO_CLEAR_TREES))) {
         enqueue(next_offset, dist);
+    } else if (terrain_land_citizen.items[next_offset] == CITIZEN_N3_AQUEDUCT) {
+        distance.determined.items[next_offset] = -1;
     }
     return 1;
 }
