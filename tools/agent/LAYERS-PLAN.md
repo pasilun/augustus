@@ -305,7 +305,9 @@ The tasks themselves are done by Claude and also use the limit. Two can run at o
 - **2.5b, the governor's own decisions in the game** (`opponent_governor.py`; `opponent.sh` starts with it, the word `old` gives the yearly plan): `governor.Course`'s question, looks, trials and rounds in a thread; the rival's news, spies, past moves and open moves from the view.
   One move a quarter; none against the rival in January, which would cost a second question. His years follow his own calendar (it is not the player's: Jan 52 BC against Oct 198 BC). Looks and trials run in a second game on a copy, ended with the turn. *Real game, fake model, 20 months and
   6 more after going back to month 10:* all checks passed, a blockade for 1,700 Dn carried out, 5,459 to 6,514 people. A year's turn with two screens, a picture and a trial takes 24 to 32 s without the model's own time; only his city waits.
-  *Not tried:* a real model here, play by hand. *Open:* the page says little of the rules of war (16 days at the senate, raids), which the old question spelled out.
+  *Not tried:* a real model here, play by hand. 
+- **2.5c, the rules of war for the live governor:** `opponent_mind.RULES` stands in his system text (not in governor.py's own games), and the rival part says how the armies stand today, from the events he was told of and his military screen. *Why:* two Haiku games of 26 months had no
+  move against the rival, though each quarter's question listed 11 to 13, and a notebook that said "army marching" two years after the battle. *Not tried:* whether he now moves (needs a real model).
 
 **Where the night ended:** phase 1 is built, waiting for keep, tune or cut. Phase 2 is built as far as 2.3 and misses its marks with Haiku; 2.4 and 2.5 not started. Phase 3 rests at 3.3. 4.1 met narrowly, 4.2 held back.
 **Patrik decides:** (1) done 28 December, see above: Sonnet meets every mark but tokens; which model governs is his choice; (2) keep, tune or cut phase 1; (3) "about to break" (the planner says cut), `opponent_helps` (leave off) and `opponent_leads` (leave off).

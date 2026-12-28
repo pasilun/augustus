@@ -306,6 +306,7 @@ class Fake:
 
 class Course:
     """A game he governs, month by month."""
+    system = SYSTEM
     def __init__(self, folder, save, years, model):
         self.dir, self.save, self.years, self.model = os.path.abspath(folder), save, years, model
         self.city = City(os.path.join(self.dir, "city"))
@@ -459,7 +460,7 @@ class Course:
         for _ in range(ROUNDS[kind] + 2):
             text = self.question(january, said, shown, wrong)
             began = time.monotonic()
-            a = self.model.ask(kind, SYSTEM, text, [], pictures)
+            a = self.model.ask(kind, self.system, text, [], pictures)
             want, out, error = {}, None, a.get("error")
             if not error:
                 try:

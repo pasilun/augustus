@@ -3,13 +3,38 @@ Each January he sets the year (no move against the rival then); each quarter, or
 the rival. A turn runs in a thread of its own: only his city waits. What he sees of his city was read when its last month was played; a second game, on a copy
 of his save, is started only when he asks to see something, and ended with the turn. His notebook and what he may still look at are in mind.json, his asks in
 memory.pickle; both come back with the player's saves. In the folder of his game: mind.jsonl (every question) and governor/ (log.jsonl for governor.py show)."""
-import contextlib, json, os, shutil, subprocess, threading, time
+import contextlib, json, os, re, shutil, subprocess, threading, time
 import governor, opponent_steward
 import opponent_mind as om
 from steward.city import City
 
 LEFT = dict(zip(("look", "picture", "try"), (governor.LOOKS, governor.PICTURES, governor.TRIALS)))
 KEPT = ("steward.json", "failed.json")      # what the steward remembers
+
+
+# With a rival who is really there: the rules both governors play by, without the line on the steward, which the page has.
+SYSTEM = governor.SYSTEM + "\n# The war\n\nThe rival is there, and the rules are the same for both of you. Both things count: the game is won by taking the other's city, " \
+    "and a strong city, as the page describes it, is what carries that.\n\n" + om.RULES.replace("\n- Your steward runs your city's daily business.", "")
+
+
+def ago(months):
+    return "this month" if months < 1 else "1 month ago" if months == 1 else "%d months ago" % months
+
+
+def armies_text(state, view):
+    """How it stands now with the armies, from the events he was told of and his own military screen: his notebook may be older."""
+    e = state.get("army")
+    if not e:
+        say = ["No army of the rival's has been seen on its way to you."]
+    elif e["kind"] == "army_seen":
+        say = ["The rival's army, about %s men, was seen marching towards you %s. No battle with it has been reported since." % (e["men"], ago(view["at"] - e["at"]))]
+    else:
+        say = ["The rival's army that came has left: the battle at your city was over %s, and none of its men are in your city. No other has been seen since." % ago(view["at"] - e["at"])]
+    m = re.search(r"(\d+) soldiers \((\d+) in the city\)", state.get("military", ""))
+    if m:
+        out = int(m[1]) - int(m[2])
+        say.append("Your own soldiers: %s, " % m[1] + ("all of them home." if not out else "%s of them home and %d away, in the Emperor's service or sent against the rival." % (m[2], out)))
+    return "How the armies stand today: " + " ".join(say)
 
 
 class Gone(Exception):
@@ -47,6 +72,8 @@ class LookCity(City):
 
 class Seat(governor.Course):
     """One turn of his."""
+    system = SYSTEM
+
     def __init__(self, mind, view, save):
         own = mind.own
         super().__init__(os.path.join(own, "governor"), save, 0, self)
@@ -56,7 +83,7 @@ class Seat(governor.Course):
         self.now, self.asks, self.settings, self.januaries, self.january_sales = (his[k] for k in ("now", "asks", "settings", "januaries", "january_sales"))
         self.month, self.notes, self.left, self.city, self.kind = self.now["month"], mind.state["notes"], dict(mind.state["left"]), None, None
         self.news = [om.event_text(e) for e in mind.state["news"]] + his["news"]
-        self.rival = "\n".join([view["neighbour"] or "Nothing is heard of him."] + [s for s in [om.spied_text(mind.state, view).strip()] if s] +
+        self.rival = "\n".join([view["neighbour"] or "Nothing is heard of him.", armies_text(mind.state, view)] + [s for s in [om.spied_text(mind.state, view).strip()] if s] +
                                (["Your moves against him so far:", om.past_text(mind.state["past"])] if mind.state["past"] else []))
         self.counts = len(mind.state["news"]), len(his["news"])      # what this turn has read
         self.cities = []
@@ -175,12 +202,18 @@ class Governor(om.Mind):
             self.leaving = None
         return super().holds(own)
 
+    def happened(self, e):
+        if e["kind"] == "army_seen" or e["kind"] == "battle_over" and e.get("where") == "home":
+            self.state["army"] = {"kind": e["kind"], "men": e.get("men", "an unknown number of"), "at": self.view["at"]}
+        super().happened(e)
+
     def how(self, months):
         return None, 3
 
     def played(self, result, screens):
         st, news = self.state, len(opponent_steward.state(self.own)["news"])
         st["screens"], st["played"], st["treasury"] = {"status": screens.get("status") or "-"}, result["months"], result["treasury"]
+        st["military"] = " ".join(screens.get("military", "").split())[:300]
         if news > st["home_news"] and "small" not in st["queue"] and self.view and st["event_month"] != self.view["at"]:
             st["event_month"] = self.view["at"]
             st["queue"].append("small")

@@ -17,6 +17,7 @@ class Told:
 
     def ask(self, kind, system, text, moves, pictures=()):
         self.asked.append((kind, text))
+        self.system = system
         if self.wait:
             self.wait.wait(5)
         a = self.answers.pop(0) if self.answers else YEAR if kind == "yearly" else NONE
@@ -28,6 +29,7 @@ class Told:
 
 class Test(unittest.TestCase):
     ahead = 9
+    military = "Military advisor: 6 legions, 57 soldiers (42 in the city), 6 forts."
 
     def setUp(self):
         t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup)
@@ -56,7 +58,7 @@ class Test(unittest.TestCase):
         his = ost.state(self.own)
         ost.change(self.own, news=his["news"] + list(home), januaries=his["januaries"] + ([("Jan", FACTS)] if n % 12 == 1 else []), now={
             "month": n, "date": self.his, "today": ("today", FACTS, {}), "said": [a.line + ": under way" for a in his["asks"]], "waits": ["WAITS"], "sales": ["SALES"]})
-        m.played({"months": n, "treasury": 9000}, {"status": "People 5000"})
+        m.played({"months": n, "treasury": 9000}, {"status": "People 5000", "military": self.military})
         while m.holds(self.own):
             time.sleep(0.001)
 
@@ -100,6 +102,31 @@ class Test(unittest.TestCase):
         for part in ("homes 500; tax 8", "Jobs lack people.", "a spy. Done. 300 Dn paid.", "I know nothing.", "one thing more: food 6000", "drops an ask: homes 500", "His notebook now: A spy is out.",
                      "4 questions"):
             self.assertIn(part, text)
+
+    def test_the_rules_of_war_stand_in_the_system_text(self):
+        t = Told(); m = self.mind(t)
+        self.month(m, 0); self.month(m, 1)
+        for part in (governor.PAGE, "wins: his men must hold the ground at its senate for 16 days", "load one load for every two men", "Both things count"):
+            self.assertIn(part, t.system)
+        self.assertNotIn("runs your city's daily business", t.system)
+        self.assertNotIn("16 days", t.asked[0][1] + governor.Course.system)      # once, and only in the live game
+
+    def test_how_the_armies_stand(self):
+        t = Told(); m = self.mind(t)
+        seen, over = {"n": 1, "kind": "army_seen", "men": 76}, {"n": 2, "kind": "battle_over", "where": "home", "won": True, "lost": 1, "left": 40, "rival_lost": 32}
+        away = {"n": 3, "kind": "battle_over", "where": "away", "won": True, "lost": 1, "left": 40}
+        self.month(m, 0); self.month(m, 1)
+        self.assertIn("No army of the rival's has been seen", t.asked[-1][1])
+        self.assertIn("57, 42 of them home and 15 away", t.asked[-1][1])
+        self.month(m, 2, events=[seen])
+        self.assertIn("about 76 men, was seen marching towards you this month.", t.asked[-1][1])
+        self.month(m, 4, events=[seen])
+        self.assertIn("marching towards you 2 months ago. No battle", t.asked[-1][1])
+        self.month(m, 5, events=[seen, over])
+        self.military = "Military advisor: 6 legions, 57 soldiers (57 in the city), 6 forts."
+        self.month(m, 6, events=[seen, over, away]); self.month(m, 7, events=[over, away])
+        self.assertIn("was over 2 months ago, and none of its men are in your city.", t.asked[-1][1])
+        self.assertIn("57, all of them home.", t.asked[-1][1])
 
     def test_what_happens_is_asked_at_once(self):
         t = Told(); m = self.mind(t)
