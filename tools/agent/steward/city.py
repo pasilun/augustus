@@ -32,8 +32,8 @@ class City:
         return os.path.join(self.dir, name)
 
     # ---- the process
-    def start(self, save, delay=0, years=10):
-        """A fresh game from a copy of `save`, `delay` months in, waiting for the first step()."""
+    def start(self, save, delay=0, years=10, off=loop.RESTING):
+        """A fresh game from a copy of `save`, `delay` months in, waiting for the first step(). off: the monthly rules that rest: growing is asked for."""
         os.makedirs(self.dir)
         fill_data(game_files(), self.path("data"), save)
         with open(self.path("GO"), "w") as f:
@@ -41,7 +41,7 @@ class City:
         env = dict(os.environ, FORK_DUTY="look", C3_DATA=self.path("data"), C3_RUNS=self.dir)
         with open(self.path("play.log"), "w") as log:
             p = subprocess.Popen([sys.executable, os.path.join(HERE, "play.py"), "--save", "start.svx", "--dir", self.dir, "--years", str(years),
-                                  "--delay", str(delay), "--no-districts"], env=env, stdout=log, stderr=log, stdin=subprocess.DEVNULL,
+                                  "--delay", str(delay), "--no-districts", "--off", ",".join(off)], env=env, stdout=log, stderr=log, stdin=subprocess.DEVNULL,
                                  start_new_session=True)
         with open(self.path("play.pid"), "w") as f:
             f.write(str(p.pid))

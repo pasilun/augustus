@@ -440,6 +440,17 @@ class T(unittest.TestCase):
         ceres = hands.curse(w(41), 900, look)
         self.assertEqual([x.orders[0]["do"] for x in ceres], ["festival", "trade"])                  # ceres: festival and a food import
         self.assertEqual(hands.curse(w(41), 400, look)[1:] , [])                                     # treasury under 500: no import
+    def test_decline(self):
+        dry = "This house cannot evolve, as it does not have access to even the most primitive of water supplies"
+        txt = ("- 5 houses, 30 people: %s\n  Houses at (10,10), (11,11)\n- 20 houses, 600 people: This house needs a fountain to evolve.\n  Houses at (50,50)\n"
+               "- 9 houses, 90 people: %s\n  Houses at (70,70)\n"
+               "- WILL DECLINE: 4 houses, 60 people: This house will devolve soon, as it has not received any supplies of food recently from a local market\n  Houses at (30,30)\n"
+               "- WILL DECLINE: 2 houses, 40 people: This house will devolve soon. It has run out of pottery, and its local market has at best an erratic supply.\n  Houses at (31,31)" % (dry, dry))
+        c = hands.decline(txt, 100, set(), {}, 4, 10)
+        self.assertEqual([(x.orders[0]["opts"], x.orders[0]["xys"][0]) for x in c], [(["well"], (70, 70)), (["market"], (30, 30)), (["well"], (10, 10))])     # largest first; no shop for empty shelves
+        self.assertTrue(all(x.cls == "survival" for x in c))
+        self.assertEqual([x.orders[0]["opts"] for x in hands.decline(txt, 0, set(), {}, 4, 10)], [["well"], ["well"]])         # no hands to spare: only what needs none
+        self.assertEqual(hands.decline("- 5 houses, 30 people: wants a market\n  Houses at (1,1)", 100, set(), {}, 4, 10), [])
     def test_defence(self):
         sc = "Scenario earthquake: severity 0.\nScenario scripted: 1 invasions, 9 requests.\nScenario invasion: year -141 month 4, 30-40 soldiers, type 2, from 8, repeats 0 times.\n"
         lab = "- Military: no priority, need 26, have 26\n- Food Production: priority, need 5, have 5"

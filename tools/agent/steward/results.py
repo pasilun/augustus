@@ -428,7 +428,7 @@ def begin(city, ask, free):
         return house(city, ask, min(lots, max(1, money // 15)))
     for s in (s for s in steps if s.what != "housing"):
         cost, hands_ = costs[s.what]
-        if hands_ > free - hired:
+        if hands_ > max(0, free - hired):
             raise Stop("needs %d workers more, %d are free" % (hands_, max(0, free - hired)))
         before = hands.purse(city)
         if cost > money:

@@ -54,6 +54,11 @@ def c3_call(env, *a):
         time.sleep(min(max(waited / 8, 0.00005), 0.0005) if waited < 1 else 0.02)
 ACTLOG = [None]
 RESERVE = 500                            # Dn a building leaves in the treasury, as in the game's own plays (plays.c)
+# The monthly rules by name (--off rests some of them). The steward keeps a city with RULES and has growing asked of it; RESTING is what it then
+# doesn't miss (28 December, one rule off at a time in 24 games). The autopilot that grows by itself uses all but "decline".
+RULES = ("requests", "care", "labour", "ruins", "decline", "gods", "defence")
+GROWTH = ("farms", "industry", "chains", "services", "culture", "homes", "district", "tax")
+RESTING = GROWTH + ("curse", "crime", "health", "restock", "exports", "water")
 def searched(o):
     return o.get("do") == "build" and o.get("reach") and search.knows(o["type"])
 def city_of(env):
@@ -215,6 +220,8 @@ def run(a):
     pend_new, crime_q, sick_q, bk, last_row = [], 0, 0, None, None
     seen_msgs, last_people = set(), None
     look = lambda *x: c3(env, "look", *x)
+    off = set(a.off.split(","))
+    rule = lambda name, hand: hand() if name not in off else []         # a monthly rule's candidates, unless it is switched off
     DIRECTIVE, dbad = load_directive(a.directive)
     if not a.directive:
         DIRECTIVE = policy.into_directive(P, DIRECTIVE)
@@ -231,7 +238,7 @@ def run(a):
         nonlocal built, refused
         o = c.orders[0] if c.orders else {}
         if o.get("do") == "want":           # a build want: dry-run, build, remembered for judge()
-            b_, r_ = run_want(env, fixes, pending, m // 3, m, tried, banned, o, cult0[0], zones if a.duty else None)
+            b_, r_ = run_want(env, fixes, pending, m // 3, m, tried, banned, o, cult0[0], zones if a.duty or o.get("ask") else None)
             built += b_; refused += r_
             r = "built %d, refused %d" % (b_, r_)
         elif o.get("do") == "first_of":       # the first order the game accepts
@@ -286,7 +293,8 @@ def run(a):
             json.dump(DIRECTIVE, open(os.path.join(a.dir, "directive.json"), "w"))
         if a.drill and m == 1:   # test crisis (needs FORK_DRILLS=1 for the game)
             print("DRILL", act(env, json.loads(a.drill)["orders"]).strip()[:200], flush=True)
-        act(env, [{"do": "send_request"}])
+        if "requests" not in off:
+            act(env, [{"do": "send_request"}])
         for i in range(0, len(DIRECTIVE["standing_orders"]), 10):     # the directive's own orders, every month
             act(env, DIRECTIVE["standing_orders"][i:i + 10])
         # incident recorder: every new named message goes to incidents.jsonl; a serious one or a 10% fall in people
@@ -311,21 +319,21 @@ def run(a):
         inc_log.flush()
         pend_new = pend_new + new
         crime_q += sum(1 for x in new if x["kind"] == "crime"); sick_q += sum(1 for x in new if x["name"] == "sickness")
-        if not a.no_build:
+        if not a.no_build and "care" not in off:
             for name, x, y, why, done in care.monthly(city_of(env), lambda orders: act(env, orders), idle):
                 fixes.write(json.dumps({"q": m // 3, "kind": "idle", "key": name, "xy": [x, y], "outcome": done, "reason": why, "month": m}) + "\n")
         # --- monthly hands: labour priority, gods, curses, and the scripted invasions (quarterly, or at once on an enemy message)
         hs = hist_last(a.dir); tre = hs.get("treasury", 0)
         lab_t = look("labour")
         un = re.search(r"(\d+) unemployed", lab_t)
-        cands = hands.labour(lab_t)
+        cands = rule("labour", lambda: hands.labour(lab_t))
         if a.festivals:
-            cands += hands.gods(look("religion"), yearly=(m % 12 in feasts), treasury=tre, months_since_limit=DIRECTIVE["festival_months"])
-        cands += hands.curse(new, tre, look)
+            cands += rule("gods", lambda: hands.gods(look("religion"), yearly=(m % 12 in feasts), treasury=tre, months_since_limit=DIRECTIVE["festival_months"]))
+        cands += rule("curse", lambda: hands.curse(new, tre, look))
         if not a.no_build:
-            cands += hands.ruins(look("ruins"), tre, idle.get("useless", ()), owed)
+            cands += rule("ruins", lambda: hands.ruins(look("ruins"), tre, idle.get("useless", ()), owed))
         if m % 3 == 0 or any(x["kind"] == "invasion" for x in new):
-            cands += hands.defence(look("scenario"), new, hs.get("year", 0), hs.get("month", 0), lab_t, look("housing"), look("military"))
+            cands += rule("defence", lambda: hands.defence(look("scenario"), new, hs.get("year", 0), hs.get("month", 0), lab_t, look("housing"), look("military")))
         led_h = ledger.for_arbiter(last_row, tre, DIRECTIVE) if last_row else {"treasury": tre, "unemployed": int(un[1]) if un else 0, "last_net": None}
         if un:
             led_h["unemployed"] = int(un[1])   # this month's labour screen is newer than the quarter's row
@@ -367,45 +375,47 @@ def run(a):
             cult0[0] = culture_now(look("ratings"))
             if not a.no_build:
                 judge(pending, fixes, q, groups(h), cult0[0], stats, banned)
-            grid = scan_map(env, overlay="crime") if crime_q else {}
+            grid = scan_map(env, overlay="crime") if crime_q and "crime" not in off else {}
             worst = max(((int(ch), x, y) for (x, y), ch in grid.items() if ch.isdigit()), default=None)
             if worst and worst[0] >= 5 and tried_crime.get((worst[1] // 10, worst[2] // 10), -99) < m - 36:
                 tried_crime[(worst[1] // 10, worst[2] // 10)] = m   # one prefecture per 10x10 block per three years
                 cands += hands.crime("y%d %s%s" % (worst[2], "." * worst[1], worst[0]))
             gs_h = groups(h)
-            cands += hands.health(look("health"), sick_q, gs_h[0]["xy"][0] if gs_h and gs_h[0]["xy"] else None)
+            cands += rule("health", lambda: hands.health(look("health"), sick_q, gs_h[0]["xy"][0] if gs_h and gs_h[0]["xy"] else None))
             crime_q = sick_q = 0
             if a.imports:
                 cands += hands.food(look, tre)
             if a.upkeep and a.imports and m % 12 == 0:
                 cands += hands.imports(look, bk[2] if bk else None, tre)
             if a.upkeep:                # an order already set, so also without --imports
-                cands += hands.restock(look, tre)
+                cands += rule("restock", lambda: hands.restock(look, tre))
             if a.upkeep and m % 12 == 0:
-                cands += hands.exports(look, DIRECTIVE["export_floor_months"])
+                cands += rule("exports", lambda: hands.exports(look, DIRECTIVE["export_floor_months"]))
             if not a.no_build:
-                cands += hands.water(h, tried, banned, q, m)
+                cands += rule("water", lambda: hands.water(h, tried, banned, q, m))
+                cands += rule("decline", lambda: hands.decline(h, led_h["spare"], tried, banned, q, m))
                 if "fire_collapse" not in DIRECTIVE["hands_off"]:
                     cands += hands.fire_collapse(look, tried_safety, q, tre)
             if not a.no_build:
-                cands += hands.chains(look, tried_chain)
+                cands += rule("chains", lambda: hands.chains(look, tried_chain))
                 lots = district["plan"]["lots"] if district["plan"] else ()
-                cands = hands.farms(look, zones, q, district["plan"], P["food_months"]) + hands.industry(look, zones, q, lots, P["jobs_above_unemployment"]) + cands
-                cands += hands.homes(look, lambda: scan_map(env, 0, 162, 40), homes_tried, P["homes_a_quarter"])
-                if a.population:          # first, so the dry run prices it
+                cands = rule("farms", lambda: hands.farms(look, zones, q, district["plan"], P["food_months"])) + \
+                    rule("industry", lambda: hands.industry(look, zones, q, lots, P["jobs_above_unemployment"])) + cands
+                cands += rule("homes", lambda: hands.homes(look, lambda: scan_map(env, 0, 162, 40), homes_tried, P["homes_a_quarter"]))
+                if a.population and "district" not in off:          # first, so the dry run prices it
                     cands = hands.district(look, lambda: scan_map(env, 0, 162, 40), district, hs.get("mood", 0), DIRECTIVE, led_h.get("needs"), q=q,
                                            check=lambda o: c3(env, "act", json.dumps({"orders": [{"do": "check", "plan": o}]}))) + cands
                     district_log()
                 if m % 12 == 9 and a.finance:
                     fin_t = look("finance")
-                    cands += hands.tax(fin_t, hs.get("mood", 0), DIRECTIVE["tax_max"], DIRECTIVE["tax_mood_min"], a.old_tax, tax_prev.get("mood"))
+                    cands += rule("tax", lambda: hands.tax(fin_t, hs.get("mood", 0), DIRECTIVE["tax_max"], DIRECTIVE["tax_mood_min"], a.old_tax, tax_prev.get("mood")))
                     cands += hands.tax_cut(fin_t, tre, P["tax_cut_above"])
                     tax_prev["mood"] = hs.get("mood", 0)
                     if not a.no_forum:
                         cands += hands.forum(fin_t, look, lambda: scan_map(env, overlay="tax"))
                 if can:
-                    cands += hands.services(h, tried, banned, q, m, a.ent, district.get("villa_box"), P["people_waiting"])
-                    if a.culture:
+                    cands += rule("services", lambda: hands.services(h, tried, banned, q, m, a.ent, district.get("villa_box"), P["people_waiting"]))
+                    if a.culture and "culture" not in off:
                         cands += hands.culture(look("ratings"), h, tried, banned, q, m)
             Dq = dict(DIRECTIVE, reserve_dn=keep, max_picks={**DIRECTIVE["max_picks"], "gating": max(budget, 1) if can else DIRECTIVE["max_picks"]["gating"], "growth": max(growth, 1) if can else DIRECTIVE["max_picks"]["growth"]})
             arbiter.annotate(cands, lambda o: c3(env, "act", json.dumps({"orders": [{"do": "check", "plan": o}]})))

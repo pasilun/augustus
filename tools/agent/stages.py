@@ -3,7 +3,9 @@
 How good is the steward? The same games every time: Valentia at eight stages, each from three starts (0, 1 and 2 months in).
   keep     three years alone, nothing asked of him
   asks     three years with a fixed course a year for each stage
+  wishes   the same with asks as results, one fixed list a stage, asked again each year (--grow: all the monthly rules, as before the asks)
   harm     the large city is misruled (granaries shut, high tax, no wages) until a third of its people are gone; then three years alone: does it rise again?
+  rules    three years alone with one of the monthly rules switched off at a time (RULES in ap/loop.py): who is missed?
   replay   four five-year courses that Sonnet chose for the grown city
   place    23 single buildings, a few in each copy of the city, then two months (four where there are homes): has each a road, workers, and houses or a supplier in reach?
   bad      ten buildings put in bad places on purpose in the city, three months later: are they mended or gone, and does all that worked still stand?
@@ -18,6 +20,7 @@ import argparse, collections, concurrent.futures, json, os, re, subprocess, sys,
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
+from ap import loop
 from steward import facts, hands, places, results
 from steward.city import City, fill_data, game_files
 SAVES = os.path.join(ROOT, "test", "fork-saves")
@@ -59,6 +62,14 @@ CAN = {"1-start": ("homes 200", "homes 500", "food 800", "make pottery 10", "sel
        "6-grown": ("homes 500", "homes 1500", "food 7000", "make oil 40", "sell pottery 40", "doctor", "library", "academy 50", "better houses", "safety"),
        "7-large": ("homes 300", "homes 600", "food 10000", "make furniture 30", "sell wine 25", "temple of ceres", "library", "academy 50", "better houses", "safety"),
        "8-collapsed": ("homes 200", "food 4000", "make oil 20", "sell pottery 20", "theater", "temples", "baths", "library", "better houses", "safety")}
+WISHES = {"1-start": "homes 300\nfood 900\nmake pottery 10\nmarket\ndoctor\nbaths\ntemples\nbetter houses",
+          "2-village": "homes 200\nbaths\nfood 1700\nsell pottery 25\nlibrary\nbetter houses",
+          "3-small-town": "homes 200\nfood 3000\ndoctor\nsell oil 25\nlibrary\nmake wine 10\nbetter houses",
+          "4-town": "homes 200\nfood 4500\ndoctor\nsell pottery 40\nlibrary\nmake wine 25\nbetter houses",
+          "5-city": "homes 400\nfood 6000\ndoctor\nsell wine 25\nmake furniture 15\nlibrary\nhospital 60\nbetter houses",
+          "6-grown": "homes 500\nfood 7500\ndoctor\nmake oil 40\nsell pottery 40\nlibrary\nacademy 50\nbetter houses",
+          "7-large": "food 10000\nsell wine 25\nmake furniture 30\ntemples\nbetter houses",
+          "8-collapsed": "food 6000\ntemples\ntheater\namphitheater\nbaths\nbetter houses"}
 CANT = {"make weapons 10": "no iron|no way", "sell oil 100": "at most", "make pottery 2000": "workers", "homes 30000": "Dn", "academy max 10": "limit"}
 ONLY = {"harm": "7-large", "bad": "5-city"}      # these tests are played at one stage
 # ---- place: one building an ask, the raw material before its workshop
@@ -151,6 +162,16 @@ def truth(cause, wrongly, words):
 def play_course(city, job, month=0):
     told, said = hands.play(city, job["courses"], job["years"], month)
     return finish(city, dict(job, delay=job["delay"] + month), dict(facts=told, said=said))
+
+
+def play_wishes(city, job):
+    told, said, month = [facts.facts(city)], [], 0
+    for _ in range(job["years"]):
+        asks, settings = results.read(WISHES[job["stage"]])
+        month, f, lines = results.year(city, asks, settings, month, 12 if month else 11)
+        told.append(f)
+        said.append(lines)
+    return finish(city, job, dict(facts=told, said=said))
 
 
 def play_harm(city, job):
@@ -423,23 +444,26 @@ def money(city):
     return int(re.search(r"treasury (-?\d+)", city.look("finance"))[1])
 
 
-PLAY = {"keep": play_course, "harm": play_harm, "asks": play_course, "replay": play_course, "place": play_place, "bad": play_bad, "honest": play_honest, "results": play_results}
+PLAY = {"keep": play_course, "rules": play_course, "harm": play_harm, "asks": play_course, "wishes": play_wishes, "replay": play_course, "place": play_place, "bad": play_bad, "honest": play_honest, "results": play_results}
 
 
 def play(job):
     """One game in a process of its own; a failure is a result too."""
     city, began = City(job["folder"]), time.time()
     try:
-        city.start(save_of(job["stage"]), job["delay"])
+        city.start(save_of(job["stage"]), job["delay"], off=job.get("off", loop.RESTING))
         out = PLAY[job["test"]](city, dict(job, idle=facts.idle(city.look("idle"))))
     except Exception as e:
         out = dict(failed="%s: %s" % (type(e).__name__, str(e)[:300]))
     finally:
         city.stop()
-    return dict(out, stage=job["name"], start=job["start"], seconds=round(time.time() - began, 1))
+    return dict(out, rule=job.get("rule"), stage=job["name"], start=job["start"], seconds=round(time.time() - began, 1))
 
 
 def jobs_for(test, stages, starts, years, out):
+    if test == "rules":
+        return [dict(j, off=loop.RESTING + ((rule,) if rule else ()), rule=rule, folder=j["folder"] + " " + rule)
+                for rule in ("",) + loop.RULES for j in jobs_for("keep", stages, starts, years, out)]
     if test == "results":
         return [dict(test=test, name=s, stage=s, ask=ask, kind=kind, delay=0, start=0, years=1, folder=os.path.join(out, "games", "%s %s %s" % (test, s, ask or "none")))
                 for s in stages for kind, asks in (("none", [""]), ("can", CAN[s]), ("can't", CANT)) for ask in asks]
@@ -489,6 +513,23 @@ def course_table(games, old):
     out.append("in all: new idle %.1f a game, sold %d a year; why new ones stand idle: %s" % (mean([g["idle_new"] for g in v]), mean([g["sold"] for g in v]),
                top(sum((collections.Counter(g["why"]) for g in v), collections.Counter()))))
     return out
+
+
+def rules_table(games, old):
+    """Quality and people without each rule, by stage: * worse than with it, by more than the spread between the starts."""
+    of = collections.defaultdict(list)
+    for g in games:
+        of[(g["rule"], g["stage"])].append((g["facts"][-1]["quality"], g["facts"][-1]["people"], g["net"]))
+    names = list(by_stage(games))
+    out = ["%-10s" % "without" + "".join("%21s" % s for s in names)]
+    for rule in dict.fromkeys(g["rule"] for g in games):
+        cells = []
+        for s in names:
+            q, all_ = ([r[0] for r in of[(k, s)]] for k in (rule, ""))
+            cells.append("%7.1f%s%6d%+6d" % (mean(q or [0]), "*" if q and verdict(all_, q) == "worse" else "+" if q and verdict(all_, q) == "better" else " ",
+                                             *(mean([r[i] for r in of[(rule, s)]] or [0]) for i in (1, 2))))
+        out.append("%-10s" % (rule or "none") + "".join("%21s" % c for c in cells))
+    return out + ["(quality, people, Dn won a year)"]
 
 
 def top(counter, n=6):
@@ -548,7 +589,7 @@ def honest_table(games, old):
     return out
 
 
-TABLE = {"keep": course_table, "harm": course_table, "asks": course_table, "replay": course_table, "place": place_table, "bad": bad_table, "honest": honest_table, "results": results_table}
+TABLE = {"keep": course_table, "rules": rules_table, "harm": course_table, "asks": course_table, "wishes": course_table, "replay": course_table, "place": place_table, "bad": bad_table, "honest": honest_table, "results": results_table}
 
 
 def report(test, games, against):
@@ -608,6 +649,7 @@ def main():
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--out", default="")
     ap.add_argument("--against", default="")
+    ap.add_argument("--grow", action="store_true", help="the monthly rules grow the city too, as they did before the asks")
     a = ap.parse_args()
     if a.tests[0] == "picture":
         return picture(os.path.abspath(a.tests[1]))
@@ -621,7 +663,7 @@ def main():
         sys.exit("no save for " + ", ".join(missing))
     os.makedirs(out, exist_ok=True)
     for test in a.tests:
-        jobs, began = jobs_for(test, stages, starts, a.years, out), time.time()
+        jobs, began = [dict(j, off=("decline",)) if a.grow else j for j in jobs_for(test, stages, starts, a.years, out)], time.time()
         if any(os.path.exists(j["folder"]) for j in jobs):
             sys.exit("%s was played in %s before: take a new folder" % (test, out))
         with concurrent.futures.ProcessPoolExecutor(a.jobs) as pool:       # the large cities take longest: first

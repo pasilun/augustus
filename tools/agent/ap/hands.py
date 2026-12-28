@@ -532,12 +532,15 @@ NEEDS = [  # (text in the group's description, buildings to try in order)
     ("amphitheater", ["amphitheater"]), ("theater", ["theater"]), ("market", ["market"]), ("water", ["well"]),
     ("fountain", ["fountain"]),
 ]
-def groups(text):
+def groups(text, declining=False):
+    """The groups of houses by what they need next, or those that lose their level for lack of it."""
     out, cur = [], None
     for ln in text.splitlines():
-        m = re.match(r"- (\d+) houses, (\d+) people: (.*)", ln)
+        m = re.match(("- WILL DECLINE: " if declining else "- ") + r"(\d+) houses, (\d+) people: (.*)", ln)
         if m:
             cur = {"houses": int(m[1]), "people": int(m[2]), "need": m[3], "xy": []}; out.append(cur)
+        elif ln.startswith("- "):
+            cur = None
         elif cur is not None and "Houses at" in ln:
             cur["xy"] = [(int(a), int(b)) for a, b in re.findall(r"\((\d+),(\d+)\)", ln)]
     return out
@@ -552,6 +555,20 @@ def water(housing_text, tried, banned, q, m):
             c = _want(g["people"], "water-" + g["need"][:30], ["well"], g["xy"], "service", tried, banned, q, m)
             if c:
                 c.cls = "survival"; c.cost = 5; c.name = "water: " + c.name
+                out.append(c)
+    return out
+def decline(housing_text, spare, tried, banned, q, m):
+    """What houses have lost or are about to lose their level for (survival): water, a market, a show, a doctor in reach again, with hands to spare
+    for it (water can't wait for them). What the shops ran out of and what spoils the view isn't mended with a building."""
+    out = []
+    dry = [g for g in groups(housing_text) if WATER_NONE in g["need"].lower()]
+    for g in sorted(dry + groups(housing_text, declining=True), key=lambda g: -g["people"]):
+        need = g["need"].lower()
+        opts = ["amphitheater", "theater"] if "entertainment" in need else next((b[:1] for k, b in NEEDS if k in need), None)
+        if opts and g["xy"] and "run out of" not in need:
+            c = _want(g["people"], "lost-" + need[:60], opts, g["xy"], "service", tried, banned, q, m)
+            if c and (c.workers <= spare or WATER_NONE in need):
+                c.cls, c.name, c.orders[0]["ask"] = "survival", "lost: " + c.name, True
                 out.append(c)
     return out
 # workers each building employs (the game's c3_model.txt); what is not listed employs nobody we count
