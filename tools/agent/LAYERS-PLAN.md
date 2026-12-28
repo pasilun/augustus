@@ -257,5 +257,18 @@ The tasks themselves are done by Claude and also use the limit. Two can run at o
 - **4.1 again, Tarsus: met, narrowly.** Haiku 47.6 and 48.7 against 46.5 for the steward alone; last year +1,796 and +647 Dn against -2,271. Tokens 137,139 and 136,165 (over 100,000).
 - **4.3 Cost of play, first measure:** two five-year games with Haiku (273,000 tokens, most of it cached) did not move the five-hour limit by a whole percent on Pro; $0.03 a game at list price. War and battles are not in that figure, nor has it been measured while somebody plays.
 
+- **Is the model the limit? One Sonnet game, 28 December** (`c3-runs/gov32`, Patrik's yes). Valentia, five years from stage 6, same page, same steward (4eba7a568), three games side by side, one run each:
+  | | Sonnet | Haiku | steward alone |
+  | --- | --- | --- | --- |
+  | quality (mark 75) | **87.4** | 69.2 | 49.8 |
+  | people | 10,124 | 7,940 | 5,506 |
+  | without work (under 10%) | 5% | 7% | 9% |
+  | last year (no loss) | +1,056 | **-1,460** | +5,319 |
+  | tokens (100,000) | **125,171** | **127,262** | 0 |
+  | list price | $0.49 | $0.03 | 0 |
+  Sonnet is outside the spread of all five Haiku games here (66.3 to 71.0). He tried 8 years on the copy before deciding, Haiku none in any game; he looked 18 times against 8. He built the big quarter in the first January, let jobs catch up in the second and third, then went on.
+  *One game, not proof.* What still limits him is the map: no plots for vines, olives or farms near the city, so wine stays at 4 to 9 loads of 25. Not tested with him: planted faults (2.2), the player's moves (2.3), Tarsus.
+- **What the logs lack** (Patrik asked): steward orders carry no month and no ask or repair they belong to; a battle led by code doesn't log his orders. Governor and model captain are complete. Mend proposed, waits for Patrik.
+
 **Where the night ended:** phase 1 is built, waiting for keep, tune or cut. Phase 2 is built as far as 2.3 and misses its marks with Haiku; 2.4 and 2.5 not started. Phase 3 rests at 3.3. 4.1 met narrowly, 4.2 held back.
-**Patrik decides:** (1) one Sonnet game of five years with the same page and steward, to see whether the model is the limit; (2) keep, tune or cut phase 1; (3) "about to break" (the planner says cut), `opponent_helps` (leave off) and `opponent_leads` (leave off).
+**Patrik decides:** (1) done 28 December, see above: Sonnet meets every mark but tokens; which model governs is his choice; (2) keep, tune or cut phase 1; (3) "about to break" (the planner says cut), `opponent_helps` (leave off) and `opponent_leads` (leave off).
