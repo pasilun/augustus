@@ -530,8 +530,11 @@ class Mind:
         return "\n".join(t[:2500] for t in texts if t)
 
     # --- the view
+    def read(self):
+        return read_view(self.folder, self.event_text, self.known_move)
+
     def look(self):
-        view, st = read_view(self.folder, self.event_text, self.known_move), self.state
+        view, st = self.read(), self.state
         if not view or view == self.view or view["turn"] != self.turn:
             return
         self.view = view
@@ -572,19 +575,26 @@ class Mind:
             entry["result"] = text.strip()
 
     # --- questions and answers
-    def ask(self, kind, wrong=None):
-        st, view = self.state, self.view
-        if kind == "small" and st["waiting"]:
-            return                          # one order at a time: the game's answer comes with the next view
+    def may_ask(self, kind):
+        if kind == "small" and self.state["waiting"]:
+            return False                    # one order at a time: the game's answer comes with the next view
         if time.time() < self.closed_until:
-            return                          # it stays due; the autopilot goes on alone
+            return False                    # it stays due; the autopilot goes on alone
         spent = self.spent()
         if spent >= self.s[kind + "_limit"]:
             self.note("no %s question: $%.2f spent in the last hour" % (kind, spent))
-            return self.done(kind)
+            self.done(kind)
+            return False
         if over_total(self.s):
             self.note("no %s question: the limit for the whole game" % kind)
-            return self.done(kind)
+            self.done(kind)
+            return False
+        return True
+
+    def ask(self, kind, wrong=None):
+        if not self.may_ask(kind):
+            return
+        st, view = self.state, self.view
         news = list(st["news"])
         text = small_question(view, news, st, st["screens"], self.rules, self.event_text, self.move_text) if kind == "small" else \
             yearly_question(view, news, st, st["screens"], self.rules, self.event_text)
@@ -629,9 +639,7 @@ class Mind:
                                 "used": d, "question": call["text"]}) + "\n")
         self.look()                         # months may have passed meanwhile
         if a.get("error") and self.s["limit_minutes"] and NOT_SERVED.search(a["error"]):
-            self.closed_until = time.time() + self.s["limit_minutes"] * 60
-            return self.note("the account doesn't answer (%s): the autopilot goes on alone, nothing is asked before %s" % (
-                a["error"], time.strftime("%H:%M", time.localtime(self.closed_until))))
+            return self.close(a["error"])
         if wrong:
             if not call["second"]:
                 return self.ask(kind, wrong)
@@ -646,6 +654,11 @@ class Mind:
         elif d["move"]:
             self.order(d, call)
         self.done(kind)
+
+    def close(self, error):
+        self.closed_until = time.time() + self.s["limit_minutes"] * 60
+        self.note("the account doesn't answer (%s): the autopilot goes on alone, nothing is asked before %s" % (
+            error, time.strftime("%H:%M", time.localtime(self.closed_until))))
 
     def order(self, d, call):
         """The move goes to the game if it is still open in the newest view; its number may be another one there."""

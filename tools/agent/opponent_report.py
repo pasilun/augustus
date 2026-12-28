@@ -34,8 +34,16 @@ def report(folder):
             if b["kind"] == "plan":
                 out.append("%s, his plan: %s\n    Why: %s\n    %s" % (b["date"], b["aim"], b["reason"], "%d of %d orders carried out in his city." % (
                     carried_out(b["orders"], b["result"]), b["orders"]) if b["orders"] else "No orders."))
+            elif b["kind"] == "year":       # the new governor, opponent_governor.py
+                if b["came"]:
+                    out.append("%s, what came of the asks he had:\n    %s" % (b["date"], "\n    ".join(b["came"])))
+                out.append("%s, he asks his steward for the year: %s\n    Why: %s" % (b["date"], "; ".join(b["asks"]) or "nothing", b["reason"]))
+            elif b["kind"] == "quarter":
+                out.append("%s, %s\n    Why: %s" % (b["date"], b["what"], b["reason"]))
             else:
                 out.append("%s, against you: %s. %s\n    Why: %s" % (b["date"], b["what"], b["result"], b["reason"]))
+            if b.get("notes"):
+                out.append("    His notebook now: " + b["notes"])
         asked = rows(os.path.join(own, "mind.jsonl"))
         models = collections.Counter(x["model"] for x in asked)
         wrong = collections.Counter(x["wrong"] for x in asked if x["wrong"])

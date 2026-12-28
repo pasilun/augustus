@@ -614,7 +614,7 @@ def shoot(folder, save, png):
     fill_data(game_files(), os.path.join(folder, "data"), save)
     home = os.path.join(folder, "home")
     os.makedirs(home)
-    env = {k: v for k, v in os.environ.items() if k != "FORK_AGENT_DIR"}
+    env = {k: v for k, v in os.environ.items() if not k.startswith("FORK_")}
     env.update(HOME=home, XDG_CONFIG_HOME=home, XDG_DATA_HOME=home, SDL_VIDEODRIVER="offscreen", SDL_AUDIODRIVER="dummy", FORK_AI_PROVIDER="mock",
                FORK_PLAYLOG="0", FORK_CITYSHOT="start.svx")
     with open(os.path.join(folder, "log"), "w") as log:

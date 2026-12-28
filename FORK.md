@@ -4248,6 +4248,7 @@ Figures: PLAN.md "p9 measured". The second reaction didn't help: the battles to 
 
 ### 11.6z q1 The opponent thinks on the player's Claude account (26 December)
 
+- **Since 28 December** the governor of `governor.py` decides (`opponent_governor.py`: asks to a steward, one move a quarter, looks and trials on a copy); the word `old` gives the yearly plan described here. LAYERS-PLAN.md 2.5b.
 - **To play:** `tools/play/opponent.sh [haiku|sonnet|opus]`, later `opponent.sh again [model]`; Haiku without a word. It calls `tools/agent/opponent.sh` with the two saves of `duel/long3`: "Mediolanum 11-12-26 11-23" for the player, "Valentia 20-12-26 13-34" for the opponent, both in `C3_DATA`
   (`PLAYER_SAVE`, `OPPONENT_SAVE` name others). Games lie in `~/.local/share/c3-gov/opponent-played/<date>/`, the model in `<date>.settings.json`.
 - **Afterwards** `opponent_report.py` prints, and keeps in `report.txt`: each year's aim, reason and orders carried out, each move against the player with its reason, questions, seconds, list price, failures. It reads the new `book` in `mind.json`, which is in no question and nowhere in the game.

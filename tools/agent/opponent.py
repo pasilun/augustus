@@ -4,7 +4,8 @@
   opponent.py follow <visit folder> <state dir>    plays his city up to the month in <visit folder>/clock, until the game is gone
       --mind claude|fake  he also decides for himself (opponent_mind.py, FORK.md "11.6z k3"); --mind-settings FILE: JSON with
                           the settings to change, e.g. {"small_limit": 4.0, "yearly_limit": 4.5}; {"governor": "new"}: the
-                          steward works on a list of asks in his city (opponent_steward.py) instead of the old autopilot
+                          steward works on a list of asks in his city (opponent_steward.py) instead of the old autopilot, and
+                          the governor of governor.py decides (opponent_governor.py)
   opponent.py ledger <his-city.svx.ledger>         does every change of his treasury follow from the one before (11.6z k6)?
 Prints one JSON line a month. The clock is one JSON line, written under another name and renamed:
   {"month": 7, "save": "his-city.svx", "pid": 1234}   month: the player's game months since the opponent came; save and pid are optional
@@ -540,7 +541,11 @@ def main():
     folder, state = os.path.abspath(a[1]), os.path.abspath(a[2])
     if not mind:
         return follow(folder, state, directive)
-    mind = opponent_mind.Mind(mind, folder, settings)
+    if settings.get("governor") == "new":
+        import opponent_governor
+        mind = opponent_governor.Governor(mind, folder, settings)
+    else:
+        mind = opponent_mind.Mind(mind, folder, settings)
     try:
         return follow(folder, state, None, mind, idle)
     finally:

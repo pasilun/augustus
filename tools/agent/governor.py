@@ -6,7 +6,7 @@ governor.py sheet OUT.png FOLDER [...]        the end cities side by side
 One mind for the city and the war (LAYERS.md, "The governor"): one page (governor-page.md), one table, one notebook he writes himself.
 Each January he sets asks (steward/results.py), tax and wages; each quarter, or when something happens, he makes one move or none.
 Before he answers he may look at screens and pictures of his own city, or try a year on a copy of it. FOLDER/log.jsonl holds every question
-and answer. Here he plays alone from a save; the live game does not use him yet. --mind none: the steward alone, for comparison."""
+and answer. Here he plays alone from a save; opponent_governor.py has him beside the player's game. --mind none: the steward alone, for comparison."""
 import argparse, collections, json, os, re, subprocess, sys, tempfile, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -285,15 +285,23 @@ class Fake:
     name = "fake"
     ANSWERS = {"yearly": [{"look": ["finance", "idle"], "picture": "whole"}, {"try": [["homes 500", "make oil 40"]]}, {"asks": ["build a big wall"], "reason": "x", "notes": "x"},
                           {"asks": ["sell pottery 40", "homes 500", "better houses", "tax 8"], "reason": "a test", "notes": "my first note"}],
-               "small": [{"move": "none", "reason": "a test", "notes": "still the same"}, {"move": "ask library", "reason": "a test", "notes": "a library"}]}
+               "small": [{"move": "none", "reason": "a test", "notes": "still the same"}, {"move": "ask library", "reason": "a test", "notes": "a library"},
+                         {"move": "WAR", "reason": "a test", "notes": "a move against him"}]}
 
     def __init__(self, settings):
         self.n = {"yearly": 0, "small": 0}
 
+    def stop(self):
+        pass
+
     def ask(self, kind, system, text, moves, pictures=()):
         self.n[kind] += 1
         a = self.ANSWERS[kind]
-        return {"text": json.dumps(a[(self.n[kind] - 1) % len(a)]), "cost": 0, "usage": {"input_tokens": len(system + text) // 4, "output_tokens": 50}}
+        a = a[(self.n[kind] - 1) % len(a)]
+        if a.get("move") == "WAR":           # the first that takes no legions
+            war = re.search(r"^(\d+)\. (?:Send a spy|Squeeze|Blockade)", text, re.M)
+            a = dict(a, move=war[1] if war else "none")
+        return {"text": json.dumps(a), "cost": 0, "usage": {"input_tokens": len(system + text) // 4, "output_tokens": 50}}
 
 
 class Course:
@@ -360,20 +368,24 @@ class Course:
         return ("today", f, {**dict.fromkeys(FLOWS, "."), "TRADE sold / if routes were full": "%s/%d" % (stages.earned(late) if full else "?", f["full"]),
                              "  won or lost last year": "%+d" % (late[-1]["treasury"] - late[0]["treasury"]) if full else "."})
 
+    def figures(self, january):
+        """The table's columns and the lines below it."""
+        columns = [(d, f, {}) for d, f in self.januaries[-3 if january else -1:]] + ([] if january else [self.today()])
+        goods = self.last_goods if january else goods_sold(self.city.look("routes"))
+        return columns, waits(self.city) + sales(goods, {g: results.made(self.city, g)[january] for g in goods}, "last year" if january else "so far this year")
+
+    def came(self):
+        return self.answers(self.city, self.asks)
+
     def question(self, january, said, shown, wrong):
         date, trials = self.date(), ""
-        if january:
-            columns = [(d, f, {}) for d, f in self.januaries[-3:]]
-            goods = self.last_goods
-            if self.left["try"]:
-                trials = ", %d trials (each a list of asks: the steward plays a year with them on a copy of the city, and you see what came of it before you choose; your city does not move)" % self.left["try"]
-        else:
-            columns, goods = [(d, f, {}) for d, f in self.januaries[-1:]] + [self.today()], goods_sold(self.city.look("routes"))
+        if january and self.left["try"]:
+            trials = ", %d trials (each a list of asks: the steward plays a year with them on a copy of the city, and you see what came of it before you choose; your city does not move)" % self.left["try"]
         may = HOW_TO_LOOK % (TRY if trials else "", self.left["look"], ", ".join(k + (" (%s)" % v if v else "") for k, v in SCREENS.items()) if january else ", ".join(SCREENS),
                              self.left["picture"], trials) if len(shown) < ROUNDS["yearly" if january else "small"] and any(self.left.values()) else "You have looked enough; decide now."
         parts = ["It is %s. %s" % (date, "You decide the year." if january else "A quarter has passed, or something has happened. One move, or none."),
                  "YOUR CITY (each column is one %s)\n" % ("January; what runs over a year is the year before it" if january else "moment; money and trade today are the last 12 months") +
-                 table(columns, waits(self.city) + sales(goods, {g: results.made(self.city, g)[january] for g in goods}, "last year" if january else "so far this year")),
+                 table(*self.figures(january)),
                  "YOUR ASKS %s\n" % ("LAST YEAR, AND WHAT CAME OF THEM" if january else "THIS YEAR") + ("\n".join("- " + s for s in said) or "(none)"),
                  "NEWS\n" + ("\n".join("- " + n for n in self.news[-NEWS:]) or "(none)"),
                  "THE RIVAL\n" + "\n".join([self.rival] + ["Moves open against him:"] * bool(self.moves) + [om.move_text(m) for m in self.moves]), "YOUR NOTEBOOK\n" + (self.notes or "(empty)")]
@@ -411,9 +423,12 @@ class Course:
             text.append("Your trial, a year on a copy; your city has not moved.\n" + table(columns, []) + "\n" + "\n".join(told))
         return "\n\n".join(text), pictures
 
+    def another(self, name):
+        return City(os.path.join(self.dir, name))
+
     def trial(self, save, plan):
         self.tries += 1
-        copy = City(os.path.join(self.dir, "try-%02d" % self.tries))
+        copy = self.another("try-%02d" % self.tries)
         asks, settings = read_asks(plan)
         try:
             copy.start(save)
@@ -440,7 +455,7 @@ class Course:
     # ---- one turn
     def turn(self, january):
         """Asks him until he decides; an answer that can't be used is asked again once. Returns his decision, {} if there is none."""
-        kind, said, shown, pictures, wrong, d = "yearly" if january else "small", [s[:LINE_LONG] for s in self.answers(self.city, self.asks)], [], [], None, {}
+        kind, said, shown, pictures, wrong, d = "yearly" if january else "small", [s[:LINE_LONG] for s in self.came()], [], [], None, {}
         for _ in range(ROUNDS[kind] + 2):
             text = self.question(january, said, shown, wrong)
             began = time.monotonic()
@@ -472,7 +487,7 @@ class Course:
         good, bad = readable(d.get("asks") if january and isinstance(d, dict) else [])
         self.log("unusable", used=good, bad=bad, wrong=wrong)
         self.news.append("Your last answer could not be used in full%s." % (": " + "; ".join(bad) if bad else ""))
-        return {"asks": good, "move": None, "notes": self.notes, "reason": ""} if january else {"move": None, "notes": self.notes, "reason": ""}
+        return dict({"asks": good} if january else {}, move=None, notes=self.notes, reason="", failed=True)
 
     def decide(self, d, january):
         out = {"reason": om.clean(d.get("reason", ""), 400), "notes": " ".join(str(d.get("notes", self.notes)).split()[:NOTE_WORDS])}

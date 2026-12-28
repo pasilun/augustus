@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# opponent.sh [haiku|sonnet|opus]         a new game: your city against another governor's, whom Claude leads (FORK.md "11.6z q1")
-# opponent.sh again [haiku|sonnet|opus]   goes on with the last one: load a save from the menu
-# Claude answers through the claude program, on the account it is signed in to; haiku without a word. When the game ends, a report
-# says what he wanted and did. Look at nothing in the game's folder before that if you don't want to know.
+# opponent.sh [haiku|sonnet|opus] [old]         a new game: your city against another governor's, whom Claude leads
+# opponent.sh again [haiku|sonnet|opus] [old]   goes on with the last one: load a save from the menu
+# Claude answers through the claude program, on the account it is signed in to; haiku without a word. He governs with asks to a steward;
+# old: with a yearly plan, as before 28 December (new: the other way round, for again). "again" keeps what isn't named.
+# When the game ends, a report says what he wanted and did. Look at nothing in the game's folder before that if you don't want to know.
 # PLAYER_SAVE, OPPONENT_SAVE: the two cities a new game begins from; they are copied, never changed.
 # C3_DATA: the Caesar III files (default ~/c3game), only read. GAMES: where the games are kept.
 set -u
@@ -15,8 +16,14 @@ fail() { echo "opponent.sh: $*" >&2; exit 1; }
 [ "$(uname)" != Darwin ] || fail "this game runs on Linux only for now (battle.sh works on a Mac)"
 AGAIN=
 [ "${1:-}" != again ] || { AGAIN=1; shift; }
-MODEL="${1:-}"
-case "$MODEL" in ""|haiku) ID=claude-haiku-5-5 ;; sonnet) ID=claude-sonnet-5-6 ;; opus) ID=claude-opus-5-6 ;; *) sed -n 2,7p "$0" >&2; exit 2 ;; esac
+ID= GOVERNOR=
+for word in "$@"; do
+    case "$word" in
+        haiku) ID=claude-haiku-5-5 ;; sonnet) ID=claude-sonnet-5-6 ;; opus) ID=claude-opus-5-6 ;;
+        old|new) GOVERNOR="$word" ;;
+        *) sed -n 2,8p "$0" >&2; exit 2 ;;
+    esac
+done
 mkdir -p "$GAMES" || fail "can't make $GAMES"
 if [ -n "$AGAIN" ]; then
     DIR="$(ls -d "$GAMES"/*/features.json 2>/dev/null | tail -1)" # the names are dates
@@ -31,7 +38,18 @@ else
 fi
 if [ -z "${MIND_SETTINGS:-}" ]; then
     MIND_SETTINGS="$DIR.settings.json"
-    [ -n "$AGAIN" ] && [ -z "$MODEL" ] && [ -f "$MIND_SETTINGS" ] || echo "{\"model\": \"$ID\"}" > "$MIND_SETTINGS"
+    # a game from before the choice has no "governor" in its file: it goes on as old
+    python3 - "$MIND_SETTINGS" "$AGAIN" "$ID" "$GOVERNOR" <<'EOF' || fail "can't write $MIND_SETTINGS"
+import json, os, sys
+path, again, model, governor = sys.argv[1:]
+s = {"model": "claude-haiku-5-5", "governor": "old" if again else "new"}
+if again and os.path.exists(path):
+    with open(path) as f:
+        s.update(json.load(f))
+s.update({k: v for k, v in (("model", model), ("governor", governor)) if v})
+with open(path, "w") as f:
+    json.dump(s, f)
+EOF
 fi
 C3_DATA="$C3_DATA" MIND_SETTINGS="$(realpath "$MIND_SETTINGS")" "$ROOT/tools/agent/opponent.sh" "$@"
 code=$?
