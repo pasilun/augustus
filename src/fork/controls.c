@@ -836,7 +836,7 @@ int controls_sites(const char *what, int has_tile, int cx, int cy, char *buf, si
     int nf = 0;
     for (int y = y0; y <= y1 && nf < 600; y++) {
         for (int x = x0; x <= x1 && nf < 600; x++) {
-            int st = plot_state(x, y, bsize);
+            int st = holding_vanilla_on_shore(n->type) ? (holding_vanilla_fits(n->type, x, y, bsize) ? 0 : -1) : plot_state(x, y, bsize);
             if (st < 0) {
                 continue;
             }
@@ -905,7 +905,7 @@ int controls_sites(const char *what, int has_tile, int cx, int cy, char *buf, si
 
 char controls_plot_char(int type, int x, int y)
 {
-    int bsize = holding_vanilla_size(type), clear = plot_state(x, y, bsize);
+    int bsize = holding_vanilla_size(type), clear = holding_vanilla_on_shore(type) ? 0 : plot_state(x, y, bsize);
     if (clear < 0 || !(clear ? holding_vanilla_land_suits(type, x, y) : holding_vanilla_fits(type, x, y, bsize))) {
         return '.';
     }

@@ -39,6 +39,8 @@ def needs(city, what):
             return [("workshop or warehouse", stores(city, "Warehouse") + workplaces(city, [good], "workshop"))]
         if what == shop:
             return [(STUFF[good].lower(), stores(city, "Warehouse", STUFF[good]) + workplaces(city, [good], "producer")), ("warehouse", stores(city, "Warehouse"))]
+    if what == "dock":
+        return [("warehouse", stores(city, "Warehouse"))]
     return [("granary", stores(city, "Granary"))] if what.endswith("_farm") else None
 
 
@@ -136,13 +138,19 @@ def spots(plots, size, grid, start, free, extra, most):
             yield dist[gate] + sum(2 for z in square(x, y, size) if grid[z] == "t") + extra(x, y), x, y, gate, before
 
 
+def network(city):
+    """The overlay of roads, without the tile of a warehouse that carts drive in on: no new road can begin there."""
+    grid = city.grid()
+    return {k: c for k, c in city.grid("roads").items() if grid.get(k) != "S"}
+
+
 def knows(what):
     """Whether the search knows whom the building works for."""
     return what in SERVICES or what in STORES or what.endswith("_farm") or any(what in pair for pair in MADE_OF.values())
 
 
-def find(city, what, near=None, reserve=0):
-    """The best place the game accepts: (orders, x, y), or (None, why there is none)."""
+def find(city, what, near=None, reserve=0, alone=False):
+    """The best place the game accepts: (orders, x, y), or (None, why there is none). alone: the first of its kind, its suppliers and stores come after it."""
     head = city.look("overlay", "fit_" + what, 0, 0, 0, 0)
     m = re.search(r"\((\d)x\d, (\d+) Dn, \d+ workers, desirability (-?\d+) within (\d+)", head)
     if not m:
@@ -150,7 +158,7 @@ def find(city, what, near=None, reserve=0):
     size, price, points, reach = map(int, m.groups())
     if price > int(re.search(r"treasury (-?\d+)", city.look("finance"))[1]) - reserve:
         return None, "not enough money"
-    grid, roads = city.grid(), city.grid("roads")
+    grid, roads = city.grid(), network(city)
     road = {k for k, c in roads.items() if c in "=#"}
     street = {k for k in road if roads[k] == "="}
     plots = [k for k, c in city.grid("fit_" + what).items() if c != "." and grid[k] in GROUND.get(what, grid[k])]
@@ -161,7 +169,7 @@ def find(city, what, near=None, reserve=0):
     houses = [k for k, c in grid.items() if c in "hHg"]
     beauty = looks(houses, points, reach, size)
     free = {k for k, c in grid.items() if c in ".,mt"}
-    groups = needs(city, what)
+    groups = [] if alone else needs(city, what)
     if what in STORES:
         kind, goods, name = STORES[what]
         served, most = for_workplaces(workplaces(city, goods, "(?:producer|workshop)"), stores(city, kind), road), LONGEST
@@ -199,7 +207,7 @@ def find(city, what, near=None, reserve=0):
 
 def join(city, x, y, size):
     """Orders for the shortest road from a building that stands to the city's streets, or none."""
-    grid, roads = city.grid(), city.grid("roads")
+    grid, roads = city.grid(), network(city)
     free = {k for k, c in grid.items() if c in ".,mt" or roads.get(k) == "-"}        # over a road that joins nothing it goes too
     dist, before = cheapest({k: 0 for k, c in roads.items() if c == "="}, grid, free, LONGEST)
     gate = min((z for z in beside(x, y, size) if z in dist), key=dist.get, default=None)

@@ -9,14 +9,14 @@ OPEN = ".,mt"                            # clear land, meadow, trees
 Built = collections.namedtuple("Built", "what x y cost")
 
 
-def place(city, what, n=1, near=None):
-    """Builds up to n of `what` (house lots for "housing"), a service by the house at `near`. Returns ([Built, ...], why no more)."""
+def place(city, what, n=1, near=None, reserve=0, alone=False):
+    """Builds up to n of `what` (house lots for "housing"), a service by the house at `near`; `reserve` Dn stay in the treasury. Returns ([Built, ...], why no more)."""
     if what == "housing":
         done = lots(city, n)
         return done, None if len(done) >= n else "no free ground beside a street"
     done, why = [], None
     while len(done) < n and not why:
-        orders, at = search.find(city, what, near)
+        orders, at = search.find(city, what, near, reserve, alone)
         new = built(city, orders) if orders else []
         done += new
         why = at if not orders else None if new else "the game refused it after all"

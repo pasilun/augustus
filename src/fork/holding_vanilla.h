@@ -30,6 +30,8 @@ void holding_vanilla_city_window(int *x0, int *y0, int *x1, int *y1);
 
 /** Why a size x size plot at x,y is not clear land, or 0 if it is. */
 const char *holding_vanilla_why_not_clear(int x, int y, int size);
+/** Docks, wharves and shipyards stand half in the water. */
+int holding_vanilla_on_shore(building_type type);
 /** The plot is clear and the game would place the type there. */
 int holding_vanilla_fits(building_type type, int x, int y, int size);
 /** The side of the plot a building takes. A warehouse's own part is one tile of its nine. */

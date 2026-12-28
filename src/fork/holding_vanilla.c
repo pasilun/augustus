@@ -8,6 +8,7 @@
 #include "building/building.h"
 #include "building/construction.h"
 #include "building/construction_building.h"
+#include "building/dock.h"
 #include "building/properties.h"
 #include "building/type.h"
 #include "city/buildings.h"
@@ -19,6 +20,7 @@
 #include "map/road_access.h"
 #include "map/terrain.h"
 #include "map/tiles.h"
+#include "map/water.h"
 #include "map/water_supply.h"
 #include "scenario/allowed_building.h"
 
@@ -509,8 +511,18 @@ const char *holding_vanilla_city_refuses(building_type type)
     return city_buildings_has_mess_hall() ? 0 : "a fort needs a supply_post (mess hall) in the city first";
 }
 
+int holding_vanilla_on_shore(building_type type)
+{
+    return type == BUILDING_DOCK || type == BUILDING_WHARF || type == BUILDING_SHIPYARD;
+}
+
 const char *holding_vanilla_why_not(building_type type, int x, int y, int size)
 {
+    if (holding_vanilla_on_shore(type)) { // half of it stands in the water: the game's own shore check, not a dry plot
+        int absolute, relative;
+        return map_grid_is_inside(x, y, size) && !map_water_determine_orientation(x, y, size, 0, &absolute, &relative, 1, 0) &&
+            (type != BUILDING_DOCK || building_dock_is_connected_to_open_water(x, y)) ? 0 : "it has to stand on the shore of open water";
+    }
     const char *why = why_not_clear(x, y, size);
     if (why) {
         return why;

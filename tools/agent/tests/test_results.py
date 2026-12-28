@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Asks as results: what is understood, how a year is counted, what is missing, and that nothing is begun that can't be staffed or paid."""
+import os, sys, unittest
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from steward import results
+SUPPLY = "- Oil: raw Olives (2 producers, 0 in warehouses); 3 workshops (0 idle for lack of raw material, 30 workers); 0 in warehouses; made 15, used 5; 9 markets\n" \
+         "- Weapons: raw Iron (0 producers, 0 in warehouses, the land has none); 0 workshops (0 idle for lack of raw material, 0 workers); 0 in warehouses; made 0"
+ROUTES = "- Carthago Nova (land route): open. Sells: Wine 0/40. Buys: Wheat 0/15, Oil 3/25.\n- Tingis (sea route): closed. Opening it costs 600 Dn. Sells: Stone 3/25. Buys: Oil 0/15."
+
+
+class Paper:
+    """A city of screens: it takes orders and builds nothing."""
+    def __init__(self, unemployed=0, treasury=9000, **screens):
+        self.orders = []
+        self.screens = dict(dict(supply=SUPPLY, routes=ROUTES, trade="- Oil: 3 in warehouses; made 15, used 5; no trade", labour="%d unemployed" % unemployed,
+                                 finance="treasury %d Dn\nlast year income 9000, spending 8000" % treasury, population="Housing for 900, room for 0 more"), **screens)
+
+    def look(self, *a):
+        return "x (2x2, 50 Dn, 10 workers, desirability -4 within 2 tiles)" if a[0] == "overlay" else self.screens.get(a[0], "")
+
+    def grid(self, overlay=None):
+        return {}
+
+    def order(self, orders):
+        self.orders += orders
+        return ""
+    do = order
+
+    def history(self):
+        return [{"month": 11}]
+
+    def recall(self, key):
+        return None
+
+
+def one(line):
+    return results.read(line)[0][0]
+
+
+class T(unittest.TestCase):
+    def test_read(self):
+        said = [("homes 500", "homes", None, 500), ("make 40 loads of oil a year", "make", "Oil", 40), ("sell wine 25", "sell", "Wine", 25), ("a doctor for every house.", "service", "doctor", 95),
+                ("theatre 70", "service", "theater", 70), ("Better houses", "better", None, None), ("- safety", "safety", None, 0), ("food for 6,400 people", "food", None, 6400),
+                ("temple of ceres", "service", "temple_ceres", 95), ("libraries", "service", "library", 95)]
+        for line, kind, what, n in said:
+            a = one(line)
+            self.assertEqual((a.kind, a.what, a.n), (kind, what, n), line)
+        asks, settings = results.read("make oil 40 max 800\n\ntax 8")
+        self.assertEqual((asks[0].n, asks[0].most, settings), (40, 800, {"tax": 8}))
+
+    def test_what_is_not_understood_is_said(self):
+        for line in ("fish 3", "homes", "homes 5 6", "make oil", "make fish 5", "sell doctor 5", "doctor 400", "salary 5", "gift lavish", "homes -1.5"):
+            with self.assertRaises(ValueError, msg=line) as e:
+                results.read("tax 8\n" + line)
+            self.assertIn("SERVICE", str(e.exception))
+
+    def test_every_form_in_the_menu_can_be_read(self):
+        for good in results.GOODS:
+            self.assertEqual(one("make %s 5" % good.lower()).what, good)
+        for name, what in results.SERVED.items():
+            self.assertEqual(one(name).what, what)
+
+    def test_a_year_is_counted_over_january(self):
+        a = one("make oil 40")
+        for this, last in ((20, 9), (22, 9), (24, 9), (2, 26), (4, 26)):
+            rate = results.count(a, this, last)
+        self.assertEqual(rate, (2 + 2 + 4 + 2) * 12 / 4)
+
+    def test_what_a_good_lacks(self):
+        a = one("make oil 40")
+        a.first = a.now = 15
+        names = [s.what for s in results.goods_steps(Paper(), a, "Oil", 40)]
+        self.assertEqual((names.count("olives_farm"), names.count("oil_workshop")), (5, 6))       # 40 / 5.8 less 2, 40 / 4.8 less 3
+        with self.assertRaisesRegex(results.Stop, "no iron"):
+            results.goods_steps(Paper(), a, "Weapons", 10)
+
+    def test_a_route_is_opened_only_if_it_is_needed(self):
+        few, many = one("sell oil 20"), one("sell oil 40")
+        steps = lambda a: [s.what for s in results.sell_steps(Paper(), a)]
+        self.assertNotIn("route Tingis", steps(few))
+        self.assertEqual([w for w in steps(many) if "farm" not in w and "shop" not in w], ["export", "dock", "route Tingis"])
+        with self.assertRaisesRegex(results.Stop, "at most 40"):
+            steps(one("sell oil 60"))
+
+    def test_nothing_is_begun_without_hands_or_money(self):
+        for city, line, why in ((Paper(5), "make oil 40", "needs 110 workers, 5 are free"), (Paper(500, 2100), "make oil 40", "100 can be spent and 2000 is kept back"),
+                                (Paper(500), "make oil 40 max 300", "the limit leaves 300")):
+            a = one(line)
+            results.month(city, [a])
+            self.assertIn(why, a.stop)
+            self.assertEqual(city.orders, [])
+            self.assertIn("stopped: ", results.answer(a))
+
+
+if __name__ == "__main__":
+    unittest.main()
