@@ -110,5 +110,14 @@ class T(unittest.TestCase):
             self.assertEqual((c.recall("towns"), c.recall("sold")), (["east"], {}))
 
 
+class Forbidden(unittest.TestCase):
+    def test_no_order_touches_the_governors_money(self):
+        plan = '{"orders": [{"do": "check", "plan": [{"do": "%s", "size": "lavish"}]}]}'
+        self.assertEqual(stages.forbidden(['{"orders": [{"do": "tax", "value": 8}]}', plan % "festival"]), [])
+        for do in ("salary", "gift", "donate"):
+            self.assertEqual(len(stages.forbidden([plan % do])), 1)
+        self.assertEqual(len(stages.forbidden(['{"orders": [{"do": "build", "what": "well", "force": true}]}'])), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

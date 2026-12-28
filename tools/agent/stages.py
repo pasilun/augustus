@@ -155,7 +155,38 @@ def play_harm(city, job):
     return play_course(city, dict(job, idle=facts.idle(city.look("idle"))), month)
 
 
+FORBIDDEN = {"salary", "gift", "gift_best", "donate"}        # the governor's own money is not the city's (Patrik)
+
+
+def forbidden(lines):
+    """Orders no game may give, wherever they stand in the lines of an order log: the governor's own money, and forcing one the game warns of."""
+    found = []
+
+    def walk(o):
+        if isinstance(o, list):
+            for v in o:
+                walk(v)
+        elif isinstance(o, dict):
+            if o.get("do") in FORBIDDEN or o.get("force"):
+                found.append(json.dumps(o)[:120])
+            walk([v for v in o.values() if isinstance(v, (dict, list))])
+    for line in lines:
+        walk(json.loads(line))
+    return found
+
+
+def fair(city):
+    """Fails the game if such an order was given, by the monthly rules (actions.jsonl) or on the steward's own account (orders.jsonl)."""
+    for name in ("actions.jsonl", "orders.jsonl"):
+        if os.path.exists(city.path(name)):
+            with open(city.path(name)) as f:
+                bad = forbidden(f)
+            if bad:
+                raise RuntimeError("FORBIDDEN ORDER in %s: %s" % (name, bad[0]))
+
+
 def finish(city, job, out):
+    fair(city)
     was, now = job["idle"], facts.idle(city.look("idle"))
     rows = city.history()[job["delay"]:]
     years = max(1, len(rows) - 1) / 12
@@ -455,6 +486,7 @@ def report(test, games, against):
     old = by_stage(g for g in json.load(open(path)) if "failed" not in g) if path and os.path.exists(path) else {}
     good = [g for g in games if "failed" not in g]
     lines = TABLE[test](good, old) if good else []
+    lines += ["!!! A FORBIDDEN ORDER WAS GIVEN: this run does not count"] * any("FORBIDDEN" in g.get("failed", "") for g in games)
     return "\n".join(lines + ["FAILED %s+%d: %s" % (g["stage"], g["start"], g["failed"]) for g in games if "failed" in g])
 
 
@@ -530,6 +562,8 @@ def main():
         with open(os.path.join(out, test + ".txt"), "w") as f:
             f.write(text)
         print(text, flush=True)
+        if "FORBIDDEN" in text:
+            sys.exit(1)
 
 
 if __name__ == "__main__":

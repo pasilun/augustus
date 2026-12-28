@@ -87,6 +87,8 @@ class City:
         return loop.scan_map(self.env, 0, 162, 40, overlay)
 
     def order(self, orders):
+        with open(self.path("orders.jsonl"), "a") as f:
+            f.write(json.dumps({"orders": orders}) + "\n")
         return loop.c3_call(self.env, "act", json.dumps({"orders": orders}))
 
     def do(self, orders):

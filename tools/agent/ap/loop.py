@@ -212,10 +212,9 @@ def run(a):
     idle = {}           # what stands idle, and what stood at the start
     owed = {}           # what fell and was cleared, but could not be put back yet -> how often it was tried
     pending, stats, banned = [], {}, {}
-    pend_new, last_gift, crime_q, sick_q, bk, last_row = [], -99, 0, 0, None, None
+    pend_new, crime_q, sick_q, bk, last_row = [], 0, 0, None, None
     seen_msgs, last_people = set(), None
     look = lambda *x: c3(env, "look", *x)
-    act(env, [{"do": "salary", "rank": 0}])
     DIRECTIVE, dbad = load_directive(a.directive)
     if not a.directive:
         DIRECTIVE = policy.into_directive(P, DIRECTIVE)
@@ -229,15 +228,9 @@ def run(a):
 
     def execute(c, m):
         """Carry out one picked candidate; returns the game's reply (or a note)."""
-        nonlocal built, refused, last_gift
+        nonlocal built, refused
         o = c.orders[0] if c.orders else {}
-        if o.get("do") == "gift_best":       # largest gift Caesar's savings allow
-            r = ""
-            for size in (("lavish", "generous", "modest") if a.gifts else ("modest",)):
-                r = act(env, [{"do": "gift", "size": size}])
-                if "sent" in r.lower() or ("gift" in r.lower() and "refus" not in r.lower() and "savings" not in r.lower()):
-                    last_gift = m; break
-        elif o.get("do") == "want":           # a build want: dry-run, build, remembered for judge()
+        if o.get("do") == "want":           # a build want: dry-run, build, remembered for judge()
             b_, r_ = run_want(env, fixes, pending, m // 3, m, tried, banned, o, cult0[0], zones if a.duty else None)
             built += b_; refused += r_
             r = "built %d, refused %d" % (b_, r_)
@@ -321,12 +314,11 @@ def run(a):
         if not a.no_build:
             for name, x, y, why, done in care.monthly(city_of(env), lambda orders: act(env, orders), idle):
                 fixes.write(json.dumps({"q": m // 3, "kind": "idle", "key": name, "xy": [x, y], "outcome": done, "reason": why, "month": m}) + "\n")
-        # --- monthly hands: favour, labour priority, gods, curses, and the scripted invasions (quarterly, or at once on an enemy message)
+        # --- monthly hands: labour priority, gods, curses, and the scripted invasions (quarterly, or at once on an enemy message)
         hs = hist_last(a.dir); tre = hs.get("treasury", 0)
         lab_t = look("labour")
         un = re.search(r"(\d+) unemployed", lab_t)
-        fav_now = rt["favour"][0] if rt.get("favour") else None
-        cands = hands.favour(fav_now, tg.get("Favour", 0), m, last_gift, a.gifts) + hands.labour(lab_t)
+        cands = hands.labour(lab_t)
         if a.festivals:
             cands += hands.gods(look("religion"), yearly=(m % 12 in feasts), treasury=tre, months_since_limit=DIRECTIVE["festival_months"])
         cands += hands.curse(new, tre, look)
