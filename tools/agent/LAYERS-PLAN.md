@@ -222,3 +222,13 @@ The tasks themselves are done by Claude and also use the limit. Two can run at o
 - **1.6 Only keep, done with one mark missed** (06bc6d834). Monthly rules 20 to 7 (requests, care, labour, ruins, gods, defence, and a new one that puts back what houses are losing). **Missed: the large city left alone falls, quality 85.0 to 80.2 in three years.** Growth had hidden a fault: some markets run out of food and some streets lose their looks. Two tries gave little, so stopped.
   Alone, before / now: stage 1 3.4 / 3.7, 2 6.6 / 8.2, 3 24.6 / 21.0, 4 36.0 / 31.9, 5 44.0 / 36.0, 6 53.5 / 48.1, 7 85.3 / 80.2, 8 73.2 / 65.7. Lower is expected where the old rules grew the city by themselves. With the same asks it is also lower in 6 of 8 stages, mostly inside the spread.
   One rule off at a time (336 games): without labour the collapsed city ends at 6.4 instead of 66.9, without ruins at 34.3; without gods 9 wraths instead of 2. Defence made no difference in peace. *No code is deleted yet:* the old autopilot, still used by the opponent in the game, needs it until 2.5.
+- **2.1 One mind, built, marks missed** (e4866e660: `governor.py`, `governor-page.md`). Two Haiku games of five years from stage 6, one run each, against the steward alone:
+  | | Haiku 1 | Haiku 2 | steward alone |
+  | --- | --- | --- | --- |
+  | quality (mark 75) | 66.8 | 71.0 | 48.9 |
+  | without work (under 10%) | 3% | 7% | 9% |
+  | last year (no loss) | +3,049 | **-8,480** | +3,614 |
+  | tokens (100,000) | 104,863 | 124,948 | 0 |
+  He understands growth (both games built new quarters) but starts late in game 1, with 20,000 to 28,000 Dn lying still, and builds a second quarter without food in game 2; then theft took 5,829 and 8,952 Dn. He never tried a year on the copy. He was told the quality mark on the page.
+  *Part of it is the steward:* "food 3" was answered "done", food can't be imported, "homes 300" stops without saying that 800 gives a quarter, the same ask can be given twice. Two lists of asks written by the worker ended at 68.9 and 72.6, with losses. Next: mend those answers, then two new Haiku games. Sonnet waits for Patrik.
+  *Privacy:* our questions hold no name, path or e-mail, but the claude program itself adds the account's e-mail to what the model sees (Anthropic's own program and service). No supported switch found; Patrik should know.
