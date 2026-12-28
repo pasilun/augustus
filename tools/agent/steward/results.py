@@ -21,6 +21,8 @@ GARDENS, DECENT = 300, 4                                   # Dn for beauty at a 
 NO_WORK = 15                                               # per cent of the people without work from which no more are called in
 STOCK = 15                                                 # loads of a food he buys to have in store; a higher limit brought no more (15, 30, 60 and none, a year in Tarsus)
 A_ROUTE = 20                                               # loads a year the ships or caravans of a city bring, all goods together: far less than it would sell
+LYING = .25                                                # of a year's sale in the warehouses: then it is the sale that is short, not the making
+NEEDS = {shop: raw for raw, shop in search.MADE_OF.values()}
 GATHER = 100                                               # workers he will find homes for, for one ask; more is the governor's decision
 FILLER = set("for of loads load a year every house houses home people person the more in to per all abroad dn and please up at least with room".split())
 FORMS = (("homes N", "room for N more people"), ("make GOOD N", "N loads made a year"), ("sell GOOD N", "N loads a year sold abroad; he opens the route if need be"),
@@ -42,6 +44,7 @@ class Ask:
         self.built, self.counts, self.more, self.last = collections.Counter(), [], collections.Counter(), -99
         self.placed = []                 # (what, x, y, month)
         self.lots, self.block = set(), None        # where he has laid out new parts of the city, and the plan of the next
+        self.link = ""                   # the chain of goods as it stood when he last found a link short
         self.no_farm, self.people = None, 0        # why no farm can stand, and those who live here now
 
 
@@ -335,7 +338,8 @@ def homes_steps(city, ask):
 
 
 def goods_steps(city, ask, good, n):
-    """What a year's n loads of a good still lack: raw material, workshops, a store. The check after some months adds one where the figure stays low."""
+    """What a year's n loads of a good still lack, by the chain as it stands: raw material in store counts as made, and the workshops it can feed come
+    before more of it. The check after some months adds one where the figure stays low."""
     parent = good if good in search.MADE_OF else next(g for g, r in search.STUFF.items() if r == good)
     raw, shop = search.MADE_OF[parent]
     c = facts.chains(city.look("supply")).get(parent)
@@ -351,15 +355,22 @@ def goods_steps(city, ask, good, n):
         lacks = sum(b - a for a, b in works(city, good))
         if lacks:
             raise Stop("those who make it lack %d workers, %d are free" % (lacks, max(0, hands.spare(city))))
-        ask.more["raw" if c["idle"] or good != parent else "shop"] += 1
+        ask.more["raw" if c["idle"] and not c["rawstock"] or good != parent else "shop"] += 1
         ask.last = ask.month
-    raws = math.ceil(loads / a_raw) - c["raw"] + ask.more["raw"]
+    lying = c["rawstock"] if good == parent else 0
+    raws = max(0, math.ceil((loads - lying) / a_raw) - c["raw"] + ask.more["raw"])
     if c["none"]:
         if not any(re.search(r"Sells:.*\b%s \d" % stuff, ln) and ": open" in ln for ln in city.look("routes").splitlines()):
             raise Stop("the land has no %s and no open route sells it" % stuff.lower())
         raws = 0
         city.do([{"do": "trade", "good": stuff.lower(), "set": "import", "amount": 2 * max(1, c["shops"] + shops)}])
-    return [Step(raw, None)] * max(0, raws) + [Step(shop, None)] * max(0, shops + ask.more["shop"])
+    shops = max(0, shops + ask.more["shop"])
+    fed = shops if c["none"] else min(shops, max(0, int((c["raw"] * a_raw + lying) / A_SHOP) - c["shops"]))
+    if raws or shops:
+        ask.link = "%s: %d loads of %s in store, %d workshops, %d of them waiting for it, %d loads made last year and %d this year; short of %s" % (
+            (parent.lower(), c["rawstock"], stuff.lower(), c["shops"], c["idle"]) + made(city, good)[::-1] +
+            (" and ".join(["%d %s" % (k, w.replace("_", " ")) for k, w in ((shops, shop), (raws, raw)) if k]),))
+    return [Step(shop, None)] * fed + [Step(raw, None)] * raws + [Step(shop, None)] * (shops - fed)
 
 
 def sell_steps(city, ask):
@@ -380,7 +391,16 @@ def sell_steps(city, ask):
     used = int((re.search(r"used (\d+)", line[1]) or [0, 0])[1]) if line and ask.what in search.MADE_OF else 0
     if line and "export" not in line[1].replace("can export", ""):
         steps.append(Step("export", None))
-    n = ask.n + a_year(city, used, 0) if ask.what in search.MADE_OF else ask.n
+    lying = int((re.search(r"(\d+) in warehouses", line[1]) or [0, 0])[1]) if line else 0
+    if lying >= ask.n * LYING:
+        ask.link = "%d loads of %s lie in the warehouses, %d sold this year of the %d the open routes take: the sale is short, not the making" % (
+            lying, ask.what.lower(), sum(r[4] for r in rows if r[1]), sum(r[5] for r in rows if r[1]))
+        if not steps and ask.month - max(0, ask.last) >= WALKS:
+            raise Stop("nothing to build")
+        return steps[::-1]
+    if city.history()[-1]["month"] < 6:          # too early in the year to tell what the houses take: at most what was made
+        used = max(used, made(city, ask.what)[1])
+    n = ask.n + a_year(city, used, used) if ask.what in search.MADE_OF else ask.n
     return goods_steps(city, ask, ask.what, n) + steps[::-1]
 
 
@@ -603,19 +623,30 @@ def begin(city, ask, free):
     lots = sum(s.what == "housing" for s in steps)
     if lots and steps[0].what == "housing":
         return house(city, ask, min(lots, max(1, money // 15)))
+    failed = {}                          # of a chain of goods: a link that finds no place doesn't stop those that help without it
     for s in (s for s in steps if s.what != "housing"):
+        if s.what in failed or NEEDS.get(s.what) in failed or failed and s.what.startswith("route "):
+            continue
         cost, hands_ = costs[s.what]
         if hands_ > max(0, free - hired):
             raise Stop("needs %d workers more, %d are free" % (hands_, max(0, free - hired)))
         before = hands.purse(city)
         if cost > money:
             raise Stop("costs about %d Dn more, %d can be spent" % (cost, max(0, money)))
-        for what, x, y in carry(city, ask, s):
+        try:
+            new = carry(city, ask, s)
+        except Stop as e:
+            if ask.kind not in ("make", "sell"):
+                raise
+            failed[s.what], new = e, []
+        for what, x, y in new:
             ask.placed.append((what, x, y, ask.month))
             ask.built[what] += 1
             ask.last = ask.month
         paid = before - hands.purse(city)
-        ask.spent, money, hired = ask.spent + paid, money - paid, hired + hands_
+        ask.spent, money, hired = ask.spent + paid, money - paid, hired + (0 if s.what in failed else hands_)
+    if failed:
+        raise Stop("; ".join(map(str, failed.values())))
     return hired
 
 
@@ -661,8 +692,8 @@ def answer(ask):
     if state == "done" and ask.kind != "safety" and not ask.built:
         state += ", he had it before" if ask.kind != "food" or ask.n >= ask.people else ", but %d is fewer than live here: food N counts people, not loads" % ask.n
     built = ", ".join(w if w.startswith(("buy ", "route ")) else "%d %s" % (n, w.replace("_", " ")) for w, n in ask.built.items() if n)
-    return "%s: %s: %s%s%s%s" % (ask.line, state, "" if done(ask) or not ask.stop else ask.stop + "; ", SAID[ask.kind] % (max(0, ask.now) if ask.kind == "homes" else ask.now), first,
-                                 "; built %s for %d Dn" % (built, ask.spent) if built else "")
+    return "%s: %s: %s%s%s%s%s" % (ask.line, state, "" if done(ask) or not ask.stop else ask.stop + "; ", SAID[ask.kind] % (max(0, ask.now) if ask.kind == "homes" else ask.now), first,
+                                 "; built %s for %d Dn" % (built, ask.spent) if built else "", "; as he found it: " + ask.link if ask.link and not done(ask) else "")
 
 
 def cared(city, since):

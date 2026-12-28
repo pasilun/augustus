@@ -74,6 +74,32 @@ class T(unittest.TestCase):
         with self.assertRaisesRegex(results.Stop, "no iron"):
             results.goods_steps(Paper(), a, "Weapons", 10)
 
+    def test_he_builds_at_the_link_that_is_short(self):
+        a = one("make oil 40")
+        a.first = a.now = 15
+        names = [s.what for s in results.goods_steps(Paper(supply=SUPPLY.replace("2 producers, 0 in", "2 producers, 60 in")), a, "Oil", 40)]
+        self.assertEqual(names, ["oil_workshop"] * 6)                 # the olives in store feed them all
+        self.assertIn("60 loads of olives in store, 3 workshops", a.link)
+        a = one("sell oil 20")
+        lies = Paper(trade="- Oil: 30 in warehouses; made 15, used 5; export above 0")
+        self.assertEqual(results.sell_steps(lies, a), [])
+        a.month = 3
+        with self.assertRaisesRegex(results.Stop, "nothing to build"):
+            results.sell_steps(lies, a)
+        self.assertIn("30 loads of oil lie in the warehouses", a.link)
+
+    def test_a_farm_without_a_place_does_not_stop_the_workshops_that_have_material(self):
+        a, tried = one("make oil 40"), []
+
+        def carry(city, ask, step):
+            tried.append(step.what)
+            if "farm" in step.what:
+                raise results.Stop("no plot")
+            return [(step.what, 1, 1)]
+        with unittest.mock.patch.object(results, "carry", carry):
+            results.month(Paper(500, supply=SUPPLY.replace("2 producers, 0 in", "2 producers, 15 in")), [a])
+        self.assertEqual((tried, a.stop), (["oil_workshop"] * 2 + ["olives_farm"], "no plot"))
+
     def test_a_route_is_opened_only_if_it_is_needed(self):
         few, many = one("sell oil 20"), one("sell oil 40")
         steps = lambda a: [s.what for s in results.sell_steps(Paper(), a)]
