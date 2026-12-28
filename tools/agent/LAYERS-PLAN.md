@@ -245,3 +245,10 @@ The tasks themselves are done by Claude and also use the limit. Two can run at o
   Mediolanum's fall after 1.2 was noise: four starts give 63.7 before, 66.3 after, 68.8 now. Syracusae not looked at.
 - **1.8 Clearer answers and stopped buildings, done** (7a8634764). Food can be bought abroad; the real reason and what would work are said; the same ask twice is one; a new quarter waits for food. The steward alone now mends the shut dock and the refusing granary in month 3 and the clay pits by month 6 (one game each). A tax that is far too high is left to the governor. No change in quality outside the noise.
   *Not done:* the asks of the other stages were not run again on the last code; no ASan build here.
+- **2.1 again, with the mended steward, and 4.1 a second city** (six games side by side, `c3-runs/gov30`; one run each). Quality after five years (mark 75):
+  | | Haiku 1 | Haiku 2 | steward alone |
+  | --- | --- | --- | --- |
+  | Valentia | 68.4, 3% idle, +220 Dn, 97,806 tokens | 66.3, 11% idle, **-6,261 Dn**, 96,978 tokens | 49.8, 9%, +5,319 |
+  | Tarsus | 41.4, 0% idle, +348 Dn, 137,759 tokens | 44.9, 12% idle, +950 Dn, 124,393 tokens | **46.5**, 4%, -2,271 |
+  Valentia: no better than the first two games (66.8 and 71.0), but inside the token mark now. In game 2 theft took about 10,000 Dn in a year with 14 to 16% without work. **Four games of four miss 75.**
+  Tarsus: **missed, the governor makes the city worse than the steward alone.** *Cause found by the planner in the logs:* bought wheat is ordered once, up to 15 loads, and never raised; then "food N" ends with "the game offers no farm here". Haiku saw rightly that food was the limit and had no move for it. Being mended.
