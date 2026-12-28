@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+import json, os, sys, unittest
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import governor as g
+import opponent_mind as om
+from steward import facts
+
+ROUTES = """Empire map, trade cities:
+- Carthago (sea route): open. Sells: Furniture 0/25. Buys: Fish 0/15, Pottery 12/40.
+- Tarsus (land route): not open, costs 500 Dn. Sells: Iron 0/25. Buys: Pottery 0/15, Oil 0/25.
+Prices (Rome's, by land: we pay to import / we get for an export): Fish 48/43; Pottery 181/150; Oil 176/144;"""
+F = dict(taxes=100, tax=8, people=1000, level=5.0, quality=5.0, jobs=400, hands=400, out=3, grown=60, eaten=60, store=4, sold=900, full=2000, treasury=5000, net=100, wages=300, build=50,
+         imports=0, theft=0, mood=80, wage=30)
+LEFT = {"look": 2, "picture": 1, "try": 2}
+
+
+class T(unittest.TestCase):
+    def test_page_and_question_say_nothing_forbidden(self):
+        self.assertLess(len(g.PAGE.split()), 620)            # one page
+        self.assertNotRegex((g.SYSTEM + g.JANUARY + g.QUARTER).lower(), r"donate|salary|gift|savings")
+
+    def test_goods_sold(self):
+        goods = g.goods_sold(ROUTES)
+        self.assertEqual(goods["Pottery"], [12, 40, 150, 15, 500])
+        self.assertEqual(goods["Oil"], [0, 0, 144, 25, 500])
+        text = g.sales(goods, {"Pottery": 46, "Oil": 3, "Fish": 9}, "last year")[0]
+        self.assertIn("pottery made 46, sold 12/40 at 150 Dn (+15 if you open a route for 500 Dn)", text)
+        self.assertNotIn("fish", text)                       # he can't ask for it
+
+    def test_table_has_a_fixed_length(self):
+        full = g.table([("Jan", F, {}), ("Jan", F, {})], [])
+        self.assertEqual(len(full.splitlines()), len(facts.ROWS) + 1)
+        short = g.table([("Jan", F, {}), ("today", F, dict.fromkeys(g.FLOWS, "."))], [])
+        self.assertEqual(len(short.splitlines()), len(facts.ROWS) + 1 - len(g.FLOWS))
+
+    def test_asks(self):
+        asks, settings = g.read_asks(["homes 500", "make oil 40", "tax 9"])
+        self.assertEqual(([a.kind for a in asks], settings), (["homes", "make"], {"tax": 9}))
+        for bad in (["tax 40"], ["build a wall"], ["library"] * 9):
+            with self.assertRaises(ValueError):
+                g.read_asks(bad)
+        self.assertEqual(g.readable(["library", "a wall", "tax 9"]), (["library", "tax 9"], ["a wall"]))
+
+    def test_what_he_wants_to_see_stays_within_the_year(self):
+        self.assertEqual(g.wants({"look": ["finance", "idle", "risk"], "picture": [10, 20]}, LEFT, True), {"look": ["finance", "idle"], "picture": ["10,20"]})
+        self.assertEqual(g.wants({"picture": "whole"}, dict(LEFT, picture=0), True), {})
+        self.assertEqual(g.wants({"try": [["homes 500", "tax 9"], "library; doctor"]}, LEFT, True)["try"], [["homes 500", "tax 9"], ["library", " doctor"]])
+        self.assertEqual(g.wants({"try": ["homes 500", "tax 9"]}, LEFT, True)["try"], [["homes 500", "tax 9"]])
+        self.assertEqual(g.wants({"try": [["homes 500"]]}, LEFT, False), {})       # only in January
+        for bad in ({"look": ["the rival"]}, {"try": [["a wall"]]}):
+            with self.assertRaises(ValueError):
+                g.wants(bad, LEFT, True)
+
+    def test_moves(self):
+        asks, _ = g.read_asks(["library", "homes 500"])
+        rival = [{"n": 2, "kind": "spy", "price": 200}]
+        self.assertIsNone(g.read_move("none", asks, []))
+        self.assertEqual(g.read_move("ask make oil 40", asks, []), ("ask", "make oil 40"))
+        self.assertEqual(g.read_move("tax 9", asks, []), ("ask", "tax 9"))
+        self.assertEqual(g.read_move("drop Library", asks, []), ("drop", "library"))
+        self.assertEqual(g.read_move("2", asks, rival), ("rival", rival[0]))
+        for bad in ("2", "drop doctor", "attack"):
+            with self.assertRaises(ValueError):
+                g.read_move(bad, asks, [])
+
+    def test_the_stand_in_answers_in_the_right_form(self):
+        d = json.loads(g.Fake({}).ask("small", "", "", [])["text"])
+        self.assertIsNone(g.read_move(d["move"], [], []))
+
+    def test_effort_by_kind(self):
+        s = dict(om.SETTINGS, **g.EFFORT)
+        self.assertEqual((s["small_effort"], s["yearly_effort"]), ("low", "medium"))
+
+
+if __name__ == "__main__":
+    unittest.main()

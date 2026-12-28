@@ -3,9 +3,9 @@ A small question every quarter (one move against the player, or none), a big one
 the small one at once when something happens. The game never waits for an answer; his own city does, and catches up.
 In the visit folder the game writes `view` and this program `orders`; FORK.md has every field. Only the fields named here are
 read from the view, so nothing else the game might put there can reach a question."""
-import contextlib, json, os, random, re, shutil, subprocess, tempfile, threading, time
+import base64, contextlib, json, os, random, re, shutil, subprocess, tempfile, threading, time
 
-# small_model and yearly_model: None is the same as model. limit_minutes: how long nothing is asked once the account's usage is out or
+# small_model and yearly_model: None is the same as model; so too small_effort and yearly_effort. limit_minutes: how long nothing is asked once the account's usage is out or
 # nobody is signed in; 0: that is a wrong answer like any other (duel.py, which stops the game then)
 SETTINGS = {"model": "claude-haiku-5-5", "small_model": None, "yearly_model": None, "limit_minutes": 15, "effort": "medium", "small_limit": 4.00, "yearly_limit": 4.50, "small_budget": 0.25,
             "yearly_budget": 0.50, "small_seconds": 120, "yearly_seconds": 300,
@@ -316,6 +316,11 @@ def model_for(settings, kind):
     return settings.get(kind + "_model") or settings["model"]
 
 
+def picture_part(path):
+    with open(path, "rb") as f:
+        return {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": base64.b64encode(f.read()).decode()}}
+
+
 class Claude:
     """One question through the claude command line, as in 11.6t. The question goes in on stdin, from an empty folder."""
     name = "claude"
@@ -323,11 +328,15 @@ class Claude:
     def __init__(self, settings):
         self.s, self.process, self.stopped = settings, None, False
 
-    def ask(self, kind, system, text, moves):
+    def ask(self, kind, system, text, moves, pictures=()):
+        """pictures: png files, shown before the text."""
         limit = self.s[kind + "_budget"]
-        cmd = ["claude", "-p", "--model", model_for(self.s, kind), "--effort", self.s["effort"], "--setting-sources", "", "--strict-mcp-config",
+        cmd = ["claude", "-p", "--model", model_for(self.s, kind), "--effort", self.s.get(kind + "_effort") or self.s["effort"], "--setting-sources", "", "--strict-mcp-config",
                "--disable-slash-commands", "--tools", "", "--system-prompt", system, "--max-budget-usd", str(limit),
-               "--output-format", "json"]
+               "--output-format", "stream-json" if pictures else "json"]
+        if pictures:
+            cmd += ["--input-format", "stream-json", "--verbose"]
+            text = json.dumps({"type": "user", "message": {"role": "user", "content": [picture_part(p) for p in pictures] + [{"type": "text", "text": text}]}}) + "\n"
         empty = tempfile.mkdtemp(prefix="governor-", dir="/tmp")
         try:
             if self.stopped:
@@ -340,7 +349,7 @@ class Claude:
                 self.process.kill(); self.process.communicate()
                 return {"error": "no answer in %d seconds" % self.s[kind + "_seconds"], "cost": limit, "guessed": True}
             try:
-                d = json.loads(out)
+                d = json.loads(out.strip().splitlines()[-1] if pictures else out)
                 cost = float(d["total_cost_usd"])
             except (ValueError, KeyError, TypeError):
                 return {"error": "the claude program gave no result (%s)" % self.process.returncode, "cost": limit, "guessed": True}
