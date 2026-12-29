@@ -608,6 +608,10 @@ def report(test, games, against):
 
 
 # ---- the picture
+# cairo comes with the system's Python on Linux, not with every other one; on a Mac Homebrew adds it to its own
+CAIRO_PYTHON = "/usr/bin/python3" if sys.platform == "linux" else sys.executable
+
+
 def shoot(folder, save, png):
     """The game's own picture of a whole city, taken without a window."""
     os.makedirs(folder)
@@ -641,8 +645,7 @@ def picture(out):
             tiles.append(dict(png=png, box=g["box"], text=g["stage"] + (": %d people, quality %.1f, %d buildings idle" % (
                 f["people"], f["quality"], g["idle_old"] + g["idle_new"]) if f else "")))
         sheet = os.path.join(out, "cities.png")
-        # cairo comes with the system's Python, not with every other one
-        r = subprocess.run(["/usr/bin/python3", "-I", os.path.join(HERE, "steward", "sheet.py"), sheet], input=json.dumps(tiles), text=True, capture_output=True)
+        r = subprocess.run([CAIRO_PYTHON, "-I", os.path.join(HERE, "steward", "sheet.py"), sheet], input=json.dumps(tiles), text=True, capture_output=True)
     print(r.stderr[-400:] if r.returncode else "%s (%d of %d cities)" % (sheet, len(tiles), len(games)))
 
 

@@ -49,7 +49,8 @@ def is_alive(pid, name):
         pass
     if not name:
         return True
-    r = subprocess.run(["ps", "-o", "comm=", "-p", str(pid)], capture_output=True, text=True)
+    # -ww: a Mac gives the whole path and would cut it at 79 letters
+    r = subprocess.run(["ps", "-ww", "-o", "comm=", "-p", str(pid)], capture_output=True, text=True)
     comm = os.path.basename(r.stdout.strip())
     return r.returncode == 0 and comm.lower().startswith(name.lower()[:15])
 

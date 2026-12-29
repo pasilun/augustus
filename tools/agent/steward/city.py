@@ -17,9 +17,9 @@ def fill_data(source, data, save):
     os.makedirs(data)
     for name in os.listdir(source):
         there, here = os.path.join(source, name), os.path.join(data, name)
-        if name.endswith(".svx") or name in ("saves", "tmp"):
+        if name.lower().endswith(".svx") or name in ("saves", "tmp"):
             continue
-        shutil.copy(there, here) if name.endswith(WRITTEN) else os.symlink(there, here)
+        shutil.copy(there, here) if name.lower().endswith(WRITTEN) else os.symlink(there, here)
     shutil.copyfile(save, os.path.join(data, "start.svx"))
 
 
@@ -53,6 +53,10 @@ class City:
             try:
                 with open(self.path(name)) as f:
                     pid = int(f.read())
+                if not os.path.isdir("/proc"):      # a Mac; both programs have the folder in their command line
+                    if self.dir in subprocess.run(["ps", "-ww", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout:
+                        os.kill(pid, signal.SIGKILL)
+                    continue
                 with open("/proc/%d/cmdline" % pid) as f:
                     ours = self.dir in f.read()
                 if ours or os.path.realpath("/proc/%d/cwd" % pid) == os.path.realpath(self.dir):

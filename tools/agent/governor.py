@@ -451,7 +451,7 @@ class Course:
         with tempfile.TemporaryDirectory(prefix="c3-look.") as d:
             whole = os.path.join(d, "whole.png")
             return stages.shoot(os.path.join(d, "shot"), self.city.snapshot("picture"), whole) and subprocess.run(
-                ["/usr/bin/python3", "-I", os.path.join(HERE, "governor_picture.py"), whole, png, where, ",".join(map(str, box))]).returncode == 0
+                [stages.CAIRO_PYTHON, "-I", os.path.join(HERE, "governor_picture.py"), whole, png, where, ",".join(map(str, box))]).returncode == 0
 
     # ---- one turn
     def turn(self, january):
@@ -616,7 +616,7 @@ def sheet(out, folders):
             if stages.shoot(png[:-4], os.path.join(os.path.abspath(folder), "city", "snap-end.svx"), png):
                 tiles.append(dict(png=png, box=end["box"], text="%s: %d people, quality %.1f, %d%% without work, %+d Dn last year" % (
                     os.path.basename(os.path.abspath(folder)), last["people"], last["quality"], last["out"], last["net"])))
-        subprocess.run(["/usr/bin/python3", "-I", os.path.join(HERE, "steward", "sheet.py"), out], input=json.dumps(tiles), text=True, check=True)
+        subprocess.run([stages.CAIRO_PYTHON, "-I", os.path.join(HERE, "steward", "sheet.py"), out], input=json.dumps(tiles), text=True, check=True)
     print("%s (%d of %d cities)" % (out, len(tiles), len(folders)))
 
 

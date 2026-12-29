@@ -6,22 +6,30 @@
 # When the game ends, a report says what he wanted and did. Look at nothing in the game's folder before that if you don't want to know.
 # PLAYER_SAVE, OPPONENT_SAVE: the two cities a new game begins from; they are copied, never changed.
 # C3_DATA: the Caesar III files (default ~/c3game), only read. GAMES: where the games are kept.
+# Linux and macOS (bash 3.2, no GNU tools); on a Mac run tools/play/setup_mac.sh first.
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 C3_DATA="${C3_DATA:-$HOME/c3game}"
-GAMES="${GAMES:-${XDG_DATA_HOME:-$HOME/.local/share}/c3-gov/opponent-played}"
-PLAYER_SAVE="${PLAYER_SAVE:-$C3_DATA/Mediolanum 11-12-26 11-23.svx}"
-OPPONENT_SAVE="${OPPONENT_SAVE:-$C3_DATA/Valentia 20-12-26 13-34.svx}"
+MINE="${XDG_DATA_HOME:-$HOME/.local/share}/c3-gov"
+GAMES="${GAMES:-$MINE/opponent-played}"
+first_save() { if [ -f "$1" ] || [ ! -f "$2" ]; then echo "$1"; else echo "$2"; fi; } # setup_mac.sh fetches the second
+[ -n "${PLAYER_SAVE:-}" ] || PLAYER_SAVE="$(first_save "$C3_DATA/Mediolanum 11-12-26 11-23.svx" "$MINE/opponent-start/mediolanum.svx")"
+[ -n "${OPPONENT_SAVE:-}" ] || OPPONENT_SAVE="$(first_save "$C3_DATA/Valentia 20-12-26 13-34.svx" "$MINE/opponent-start/valentia.svx")"
 fail() { echo "opponent.sh: $*" >&2; exit 1; }
-[ "$(uname)" != Darwin ] || fail "this game runs on Linux only for now (battle.sh works on a Mac)"
+PATH="$PATH:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin" # where claude may be
+export PATH
+if [ "$(uname)" = Darwin ]; then BUILD="tools/play/setup_mac.sh"; else BUILD="cmake --build build -j --target augustus"; fi
+[ -x "$ROOT/build/augustus" ] || fail "the game isn't built: run $BUILD in $ROOT"
+[ -f "$C3_DATA/c3.eng" ] || [ -f "$C3_DATA/C3.ENG" ] ||
+    fail "no Caesar III files in $C3_DATA. Say where the folder with c3.eng is: C3_DATA=\"/path/to/Caesar 3\" tools/play/opponent.sh"
 AGAIN=
 [ "${1:-}" != again ] || { AGAIN=1; shift; }
 ID= GOVERNOR=
-for word in "$@"; do
+for word in ${1+"$@"}; do
     case "$word" in
         haiku) ID=claude-haiku-5-5 ;; sonnet) ID=claude-sonnet-5-6 ;; opus) ID=claude-opus-5-6 ;;
         old|new) GOVERNOR="$word" ;;
-        *) sed -n 2,8p "$0" >&2; exit 2 ;;
+        *) sed -n 2,9p "$0" >&2; exit 2 ;;
     esac
 done
 mkdir -p "$GAMES" || fail "can't make $GAMES"
@@ -51,7 +59,7 @@ with open(path, "w") as f:
     json.dump(s, f)
 EOF
 fi
-C3_DATA="$C3_DATA" MIND_SETTINGS="$(realpath "$MIND_SETTINGS")" "$ROOT/tools/agent/opponent.sh" "$@"
+C3_DATA="$C3_DATA" MIND_SETTINGS="$(cd "$(dirname "$MIND_SETTINGS")" && pwd)/$(basename "$MIND_SETTINGS")" "$ROOT/tools/agent/opponent.sh" "$@"
 code=$?
 [ ! -d "$DIR/program" ] || python3 "$ROOT/tools/agent/opponent_report.py" "$DIR/program" | tee "$DIR/report.txt"
 exit $code
