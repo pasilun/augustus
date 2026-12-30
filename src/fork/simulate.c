@@ -50,6 +50,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/resource.h>
+#include <unistd.h>
 #include <time.h>
 
 /*
@@ -1060,10 +1061,12 @@ static void print_governance_year(int year, const governance_totals *t)
 }
 
 static void (*plays_pump)(void);
+static pid_t plays_pump_process;
 
 static void plays_run_month(void)
 {
-    fork_background_run_month(plays_pump);
+    // A month tried on a forked copy of the game must not ask for window events: on macOS that crashes the copy
+    fork_background_run_month(getpid() == plays_pump_process ? plays_pump : 0);
 }
 
 // ---- "attack" (11.6z a): do attackers obey an order for a place? ----
@@ -1202,6 +1205,7 @@ static int governance_run(const char *mode, int months, void (*pump_window_event
 {
     int plays = strcmp(mode, "plays") == 0; // the automatic city manager (plays.c), no model
     plays_pump = pump_window_events;
+    plays_pump_process = getpid();
     int able = strcmp(mode, "able") == 0;
     int vanilla = strncmp(mode, "map", 3) == 0;
     int look = strcmp(mode, "look") == 0; // the governor opens the game's screens itself (screens.c)

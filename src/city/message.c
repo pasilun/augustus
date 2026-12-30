@@ -8,6 +8,7 @@
 #include "core/string.h"
 #include "core/time.h"
 #include "figure/formation.h"
+#include "fork/visit.h"
 #include "game/resource.h"
 #include "game/settings.h"
 #include "game/time.h"
@@ -153,9 +154,18 @@ static int is_invasion_message(int message_type)
     }
 }
 
+// During a visit the city's notices are for its own governor. Letters (the battle's) still come
+static int is_kept_from_visitor(int message_type)
+{
+    return message_type != MESSAGE_CUSTOM_MESSAGE && fork_visit_active(); // fork: visit
+}
+
 static void show_message_popup(int message_id)
 {
     city_message *msg = &data.messages[message_id];
+    if (is_kept_from_visitor(msg->message_type)) {
+        return;
+    }
     data.consecutive_message_delay = 5;
     msg->is_read = 1;
     if (msg->message_type != MESSAGE_CUSTOM_MESSAGE) {
@@ -216,6 +226,11 @@ void city_message_post(int use_popup, int message_type, int param1, int param2)
     if (lang_msg_type == MESSAGE_TYPE_DISASTER || lang_msg_type == MESSAGE_TYPE_INVASION) {
         data.problem_count = 1;
         window_invalidate();
+    }
+
+    if (is_kept_from_visitor(message_type)) { // fork: visit, listed in his city but neither shown nor heard
+        should_play_sound = 1;
+        return;
     }
 
     // Since custom messages are scenario specific, don't show them as simple alerts at the top

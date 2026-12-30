@@ -4273,3 +4273,15 @@ Figures: PLAN.md "p9 measured". The second reaction didn't help: the battles to 
 - Switched off, Valentia, 1 year: `history`, `decisions` and `actions.jsonl` byte-identical to the code before.
 - Seen in `opus-trade/end.svx`: 45 idle buildings with 340 workers, 21 of them markets.
 - **Not judged:** roadblocks, and the way a walker really takes: 20 steps is what it can reach, not what it does. A clay pit that feeds a workshop directly reads as idle if its roads have no warehouse. `clear_for` and `replace_houses` don't ask for reach.
+
+### On the Mac: three changes from play (29-30 December)
+
+- **Forked copy and window events:** the month tried ahead on a forked copy (`agent.c`) asked SDL for window events, which kills the copy on macOS (joystick detection after fork): the try "failed" and the order went through untried. `plays_run_month` (`simulate.c`) now pumps only in the process that set the pump.
+- **Visit notices:** during a visit, his city's notices are listed in his city but neither shown nor heard (`city/message.c`, one hook on `fork_visit_active`); custom letters, the battle's, still come. This includes his Spirit of Mars.
+- **Who leads his soldiers:** `tools/agent/opponent.sh` now has `LEADS_BATTLES=1` and `BATTLE_MODEL=claude-sonnet-5-6` without a word; a game made before keeps its `features.json`.
+
+**State at handover (30 December), from the Mac to a cloud session.** Unit tests: 833 checks, 0 failures. Self-test not run. Not yet played with these changes.
+
+- **Seen in play, open:** his soldiers looked stupid with code leading them (Sonnet now leads; no battle led by it yet). The player's map seemed redrawn from the defender's view in a visit; probably his saved camera and rotation loading with his city, not confirmed, not changed.
+- **`attackcheck.c` script fault:** when a visit ends by itself (all attackers dead) `check_visits` records no `his_people`, `his_buildings`, `his_soldiers`, so the next visit's three "as it was left" checks fail against 0. Town pop-ups used to keep the visit open past that step.
+- **The game on the Mac:** `C3_DATA=~/caesar3 tools/play/opponent.sh again`; its saves are in `~/.local/share/c3-gov/opponent-played/`, only on that Mac.
