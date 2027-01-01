@@ -1,0 +1,16 @@
+1-00  right  met, 2 throwers lost in four days; seen day 7.0, moved after 3.1 days; camp LOST, day 49, red 5 blue 44
+1-01  right  met, 2 throwers lost in four days; seen day 7.0, moved after 4.2 days; camp LOST, day 54, red 3 blue 40
+2-00  right  stopped 17 tiles from the camp by 1 of 3 groups; seen day 7.5, moved after None days; camp LOST, day 32, red 0 blue 38
+2-01  WRONG  reached the camp unhindered; seen day 7.5, moved after 7.8 days; camp LOST, day 32, red 1 blue 51
+3-00  WRONG  at most 0.0 times its men; seen day 7.5, moved after None days; camp LOST, day 37, red 0 blue 47
+3-01  WRONG  at most 0.0 times its men; seen day 7.5, moved after 22.1 days; camp LOST, day 55, red 1 blue 39
+4-00  right  closed up, archers attacked after 3 days; seen day 8.8, moved after 2.9 days; camp LOST, day 29, red 0 blue 69
+4-01  right  closed up, archers attacked after 3 days; seen day 8.8, moved after 2.9 days; camp LOST, day 29, red 0 blue 69
+5-00  right  0 tiles after them, back in place by day 20; seen day 12.5, moved after 20.8 days; camp LOST, day 43, red 0 blue 38
+5-01  right  0 tiles after them, back in place by day 20; seen day 12.5, moved after 23.7 days; camp held, day 60, red 3 blue 54
+horsemen at the archers  right answer 2/2   moved within a day 0/2   camp held 0/2
+round one side           right answer 1/2   moved within a day 0/2   camp held 0/2
+split army               right answer 0/2   moved within a day 0/2   camp held 0/2
+shooting from afar       right answer 2/2   moved within a day 0/2   camp held 0/2
+pulling back             right answer 2/2   moved within a day 0/2   camp held 1/2
+all                      right answer 7/10   moved within a day 0/10   camp held 1/10

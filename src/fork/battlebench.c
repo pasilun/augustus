@@ -242,9 +242,9 @@ static void go(unit *w, int x, int y)
         formation_legion_move_to(formation_get(w->id), &tile);
         fork_attack_set_his_orders(0);
         done = m->standard_x == x && m->standard_y == y && !m->is_at_fort;
-        for (int n = 0; field.war && !done && n < 81; n++) { // a house stands there: a tile beside it
-            map_tile near = { x + n % 9 - 4, y + n / 9 - 4, 0 };
-            if (map_grid_is_inside(near.x, near.y, 1)) {
+        for (int n = 0; field.war && !done && n < 4 * 81; n++) { // a house stands there: the nearest tile beside it
+            map_tile near = { x + n % 81 % 9 - 4, y + n % 81 / 9 - 4, 0 };
+            if (calc_maximum_distance(x, y, near.x, near.y) == n / 81 + 1 && map_grid_is_inside(near.x, near.y, 1)) {
                 near.grid_offset = map_grid_offset(near.x, near.y);
                 fork_attack_set_his_orders(1);
                 formation_legion_move_to(formation_get(w->id), &near);
@@ -937,7 +937,7 @@ static void change_kind(unit *w, int kind)
 static void put(unit *w, int u, int v)
 {
     formation *m = formation_get(w->id);
-    int layout = has(!w->legion, 'W') ? (field.along_x ? FORMATION_DOUBLE_LINE_2 : FORMATION_DOUBLE_LINE_1) : FORMATION_COLUMN;
+    int layout = has(!w->legion, 'W') || fork_battlemind_both() ? (field.along_x ? FORMATION_DOUBLE_LINE_2 : FORMATION_DOUBLE_LINE_1) : FORMATION_COLUMN;
     int x, y;
     to_map(u, v, &x, &y);
     m->layout = layout;
@@ -1484,6 +1484,7 @@ void fork_battlebench_run(const char *text)
 // ---- the battles to play (playbattle.c): the player leads one side with the game's controls, a script the other ----
 
 #define MAX_ROSTER 5
+#define CAMP_U -6 // of the drills: what red defends, behind its start
 #define ONE_OF_EACH { { FIGURE_FORT_LEGIONARY, 4 }, { FIGURE_FORT_ARCHER, -5, BEHIND }, { FIGURE_FORT_INFANTRY, -5 }, \
     { FIGURE_FORT_JAVELIN, 4, BEHIND }, { FIGURE_FORT_MOUNTED, 14 } }
 
@@ -1547,6 +1548,9 @@ int fork_battlebench_your_side(int battle)
     return BATTLES[battle - 1].yours;
 }
 
+static int drill_side(void);
+static void fewer_men(const unit *w);
+
 int fork_battlebench_line_up(int battle, int number)
 {
     memset(&field, 0, sizeof(field));
@@ -1581,11 +1585,14 @@ int fork_battlebench_line_up(int battle, int number)
                 if (fork_attack_fights_as(formation_get(id)) != kind) {
                     change_kind(w, kind_number(kind));
                 }
+                if (!side && fork_battlebench_drill()) {
+                    fewer_men(w);
+                }
                 w->start = alive(w);
-                w->v = BATTLES[battle - 1].roster[side][n].v;
+                w->v = BATTLES[battle - 1].roster[side][n].v * drill_side();
                 w->behind = BATTLES[battle - 1].roster[side][n].behind;
-                put(w, start_u(side) - towards(side) * w->behind, w->v);
                 formation *m = formation_get(id);
+                put(w, start_u(side) - towards(side) * w->behind, w->v);
                 formation_change_morale(m, 80 - m->morale); // the most that all kinds can have
                 if (side && BATTLES[battle - 1].yours) { // without an order it would go for the city, as attackers do
                     missing += !fork_attack_order(id, m->x_home, m->y_home);
@@ -1602,6 +1609,12 @@ int fork_battlebench_line_up(int battle, int number)
         }
     }
     formation_calculate_figures();
+    if (fork_battlebench_drill()) {
+        int x, y;
+        to_map(CAMP_U, 0, &x, &y);
+        fork_defence_set_camp(x, y);
+        fork_defence_set_active(1);
+    }
     return !missing;
 }
 
@@ -1609,7 +1622,9 @@ int fork_battlebench_line_up(int battle, int number)
 
 static struct {
     int what, kind, side;
-} minded[MAX_UNITS];
+    int x, y; // to go to
+    int dx, dy; // from there towards the enemy, along one axis
+} minded[2][MAX_UNITS]; // of each side
 
 int fork_battlebench_mind_order(int side, int index, int what, int kind)
 {
@@ -1617,7 +1632,7 @@ int fork_battlebench_mind_order(int side, int index, int what, int kind)
         return 0;
     }
     unit *w = &field.units[side][index];
-    int before = minded[index].what, x, y, u, v;
+    int before = minded[side][index].what, x, y, u, v;
     middle(w, &x, &y);
     if (what == FORK_BATTLE_LINE || what == FORK_BATTLE_COLUMN) {
         fork_attack_set_his_orders(1);
@@ -1639,9 +1654,9 @@ int fork_battlebench_mind_order(int side, int index, int what, int kind)
         w->asked_x = w->asked_y = -99; // behind: lead_as_minded moves it
     }
     w->stage = 0;
-    minded[index].what = what;
-    minded[index].kind = kind;
-    minded[index].side = side;
+    minded[side][index].what = what;
+    minded[side][index].kind = kind;
+    minded[side][index].side = side;
     return 1;
 }
 
@@ -1697,6 +1712,32 @@ static void keep_behind(int side, unit *w)
     }
 }
 
+// side by side across the enemy's way, throwers behind; the last steps are towards him, so that the men face him
+static void form_up(int side, int index)
+{
+    unit *w = &field.units[side][index];
+    int abreast = 0, back = throws(w) ? 5 : 0;
+    if (fighting(w) || w->stage > 1) {
+        return;
+    }
+    for (int i = 0; i < index; i++) {
+        abreast += minded[side][i].what == FORK_BATTLE_GO && minded[side][i].x == minded[side][index].x && minded[side][i].y == minded[side][index].y &&
+            stands(&field.units[side][i]) && !throws(&field.units[side][i]) == !throws(w);
+    }
+    int aside = (abreast % 2 ? (abreast + 1) / 2 : -abreast / 2) * 5;
+    int x = minded[side][index].x - minded[side][index].dx * back + minded[side][index].dy * aside;
+    int y = minded[side][index].y - minded[side][index].dy * back + minded[side][index].dx * aside;
+    int x_now, y_now, refused = w->refused;
+    middle(w, &x_now, &y_now);
+    if (!w->stage && calc_maximum_distance(x_now, y_now, x - minded[side][index].dx * 4, y - minded[side][index].dy * 4) <= 2) {
+        w->stage = 1;
+    }
+    go(w, x - (w->stage ? 0 : minded[side][index].dx * 4), y - (w->stage ? 0 : minded[side][index].dy * 4));
+    if (w->refused > refused) {
+        w->stage = w->stage ? 2 : 1; // no way to there: the place itself, and then no more until a new order
+    }
+}
+
 static void lead_as_minded(int side)
 {
     for (int i = 0; i < field.count[side]; i++) {
@@ -1704,17 +1745,19 @@ static void lead_as_minded(int side)
         if (!stands(w)) {
             continue;
         }
-        if (minded[i].what == FORK_BATTLE_ATTACK) {
+        if (minded[side][i].what == FORK_BATTLE_ATTACK) {
             if (fighting(w) <= alive(w) / 2) {
                 unit *e = with_id(!side, w->target);
-                e = e && stands(e) ? e : nearest_of_kind(side, w, minded[i].kind);
+                e = e && stands(e) ? e : nearest_of_kind(side, w, minded[side][i].kind);
                 if (throws(w)) {
                     shoot_at(side, w, e);
                 } else {
                     attack(w, e);
                 }
             }
-        } else if (minded[i].what == FORK_BATTLE_BEHIND) {
+        } else if (minded[side][i].what == FORK_BATTLE_GO) {
+            form_up(side, i);
+        } else if (minded[side][i].what == FORK_BATTLE_BEHIND) {
             if (!fighting(w)) {
                 keep_behind(side, w);
             }
@@ -1771,7 +1814,7 @@ int fork_battlebench_war_middle(int side, int *u, int *v)
     for (int i = 0; i < field.count[side]; i++) {
         for (int j = 0; j < field.count[!side]; j++) {
             const unit *w = &field.units[side][i], *e = &field.units[!side][j];
-            if (!out_of_sight(w, e) && (!own || apart(w, e) < apart(own, enemy))) {
+            if (stands(w) && stands(e) && (!own || apart(w, e) < apart(own, enemy))) {
                 own = w;
                 enemy = e;
             }
@@ -1795,6 +1838,73 @@ void fork_battlebench_war_lead(int side)
     lead_as_minded(side);
 }
 
+int fork_battlebench_war_near(int side)
+{
+    for (int i = 0; i < field.count[side]; i++) {
+        for (int j = 0; j < field.count[!side]; j++) {
+            if (!out_of_sight(&field.units[side][i], &field.units[!side][j])) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+int fork_battlebench_mind_go(int side, int index, int x, int y)
+{
+    if (index >= 0 && index < field.count[side] && minded[side][index].what == FORK_BATTLE_GO && minded[side][index].side == side &&
+        minded[side][index].x == x && minded[side][index].y == y && stands(&field.units[side][index])) {
+        return 1; // it stands there or is on its way
+    }
+    if (!map_grid_is_inside(x, y, 1) || !fork_battlebench_mind_order(side, index, FORK_BATTLE_GO, 0)) {
+        return 0;
+    }
+    int near = 999, dx = 0, dy = 0;
+    for (int i = 0; i < field.count[!side]; i++) {
+        int to_x, to_y;
+        if (stands(&field.units[!side][i])) {
+            middle(&field.units[!side][i], &to_x, &to_y);
+            int distance = calc_maximum_distance(x, y, to_x, to_y);
+            if (distance < near) {
+                near = distance;
+                dx = to_x - x;
+                dy = to_y - y;
+            }
+        }
+    }
+    int along_x = abs(dx) >= abs(dy);
+    minded[side][index].x = x;
+    minded[side][index].y = y;
+    minded[side][index].dx = along_x ? dx < 0 ? -1 : 1 : 0;
+    minded[side][index].dy = along_x ? 0 : dy < 0 ? -1 : 1;
+    unit *w = &field.units[side][index];
+    if (side == 0 && !throws(w)) {
+        fork_attack_set_his_orders(1);
+        formation_legion_change_layout(formation_get(w->id), FORMATION_COLUMN);
+        fork_attack_set_his_orders(0);
+    }
+    return 1;
+}
+
+int fork_battlebench_war_chase(int side)
+{
+    int count = 0, enemies = 0;
+    for (int i = 0; i < field.count[!side]; i++) {
+        enemies += stands(&field.units[!side][i]);
+    }
+    for (int i = 0; i < field.count[side]; i++) {
+        if (enemies && minded[side][i].what == FORK_BATTLE_ATTACK && minded[side][i].side == side && stands(&field.units[side][i])) {
+            count++;
+        } else {
+            memset(&minded[side][i], 0, sizeof(minded[side][i]));
+        }
+    }
+    if (count) {
+        lead_as_minded(side);
+    }
+    return count;
+}
+
 void fork_battlebench_war_release(void)
 {
     memset(minded, 0, sizeof(minded));
@@ -1804,11 +1914,171 @@ int fork_battlebench_war_leads(int formation_id)
 {
     for (int i = 0; field.war && i < 2 * MAX_UNITS; i++) {
         const unit *w = &field.units[i / MAX_UNITS][i % MAX_UNITS];
-        if (w->id == formation_id && minded[i % MAX_UNITS].what && minded[i % MAX_UNITS].side == i / MAX_UNITS) {
+        if (w->id == formation_id && minded[i / MAX_UNITS][i % MAX_UNITS].what && minded[i / MAX_UNITS][i % MAX_UNITS].side == i / MAX_UNITS) {
             return i % MAX_UNITS < field.count[i / MAX_UNITS] && stands(w);
         }
     }
     return 0;
+}
+
+// ---- drills: a fixed attack on a camp, to see how red answers ----
+
+#define DRILL_BEGINS 300 // day 6: red has taken its place by then
+#define DRILL_ASSAULT 1000 // day 20: everybody goes for the camp
+#define CAMP_REACH 5
+#define CAMP_TICKS 250
+
+enum { DRILL_NONE, DRILL_HORSEMEN, DRILL_AROUND, DRILL_SPLIT, DRILL_SHOOT, DRILL_FEINT, DRILLS };
+enum { LEGIONARIES, ARCHERS, INFANTRY, JAVELINS, HORSEMEN }; // the places in ONE_OF_EACH
+
+static int held_since; // blue holds the camp
+
+int fork_battlebench_drill(void)
+{
+    const char *text = getenv("FORK_DRILL");
+    int drill = text ? atoi(text) : 0;
+    return drill > 0 && drill < DRILLS ? drill : 0;
+}
+
+static int drill_side(void)
+{
+    const char *text = getenv("FORK_DRILL_MIRROR");
+    return fork_battlebench_drill() && text && atoi(text) ? -1 : 1;
+}
+
+static void fewer_men(const unit *w)
+{
+    const char *text = getenv("FORK_DRILL_MEN");
+    int most = text && atoi(text) > 0 ? atoi(text) : MAX_FORMATION_FIGURES, count = 0;
+    formation *m = formation_get(w->id);
+    for (int i = 0; i < MAX_FORMATION_FIGURES; i++) {
+        if (m->figures[i] && ++count > most) {
+            figure_delete(figure_get(m->figures[i]));
+            m->figures[i] = 0; // else put() sets him on the map again
+        }
+    }
+}
+
+static void to_the_camp(unit *w) // and whoever stands in the way is fought
+{
+    unit *e = nearest(1, w, 1);
+    if (throws(w)) {
+        shoot_at(1, w, e);
+    } else if (e && apart(w, e) <= 7) {
+        attack(w, e);
+    } else {
+        go_on_field(w, CAMP_U, 0);
+    }
+}
+
+static void ride_round(unit *w, int u, int v) // past the end of his line, and then at his archers
+{
+    unit *archers = nearest_of_kind(1, w, FIGURE_FORT_ARCHER);
+    archers = archers && archers->kind != FIGURE_FORT_ARCHER ? nearest_of_kind(1, w, FIGURE_FORT_JAVELIN) : archers;
+    if (!w->stage) {
+        int low = 99, high = -99, x, y, to_u, to_v;
+        for (int i = 0; i < field.count[0]; i++) {
+            if (stands(&field.units[0][i])) {
+                middle(&field.units[0][i], &x, &y);
+                to_field(x, y, &to_u, &to_v);
+                low = to_v < low ? to_v : low;
+                high = to_v > high ? to_v : high;
+            }
+        }
+        w->v = drill_side() > 0 ? high + 9 : low - 9;
+        if (w->v > HALF_WIDTH || w->v < -HALF_WIDTH) { // no room there: the other end
+            w->v = drill_side() > 0 ? low - 9 : high + 9;
+        }
+        w->v = calc_bound(w->v, -HALF_WIDTH, HALF_WIDTH);
+        w->stage = 1;
+    }
+    if (w->stage == 1 && abs(v - w->v) <= 2 && u <= 21) {
+        w->stage = 2;
+    }
+    if (w->stage == 2 && archers) {
+        int x, y, to_u, to_v;
+        middle(archers, &x, &y);
+        to_field(x, y, &to_u, &to_v);
+        w->stage += u <= to_u + 1;
+        if (w->stage == 2) {
+            go_on_field(w, to_u, w->v);
+            return;
+        }
+    }
+    if (w->stage == 1) {
+        go_on_field(w, 20, w->v);
+    } else {
+        attack(w, archers);
+    }
+}
+
+static void lead_drill(int drill)
+{
+    int s = drill_side();
+    for (int i = 0; i < field.count[1]; i++) {
+        unit *w = &field.units[1][i];
+        if (!stands(w) || field.tick < DRILL_BEGINS || (!throws(w) && fighting(w) > alive(w) / 2)) {
+            continue;
+        }
+        int x, y, u, v;
+        middle(w, &x, &y);
+        to_field(x, y, &u, &v);
+        if (field.tick >= DRILL_ASSAULT) {
+            to_the_camp(w);
+        } else if (drill == DRILL_HORSEMEN && i == HORSEMEN) {
+            ride_round(w, u, v);
+        } else if (drill == DRILL_AROUND && (i == INFANTRY || i == HORSEMEN)) { // wide round one side, and into the camp from there
+            w->stage += !w->stage && v * s <= -14;
+            w->stage += w->stage == 1 && u <= 2;
+            if (w->stage == 2) {
+                to_the_camp(w);
+            } else {
+                go_on_field(w, w->stage ? 0 : 22, s * (i == INFANTRY ? -17 : -15));
+            }
+        } else if (drill == DRILL_AROUND) {
+            go_on_field(w, 20 + w->behind, w->v);
+        } else if (drill == DRILL_SPLIT) { // infantry and javelins far from the others
+            int small = i == INFANTRY || i == JAVELINS;
+            go_on_field(w, 15 + w->behind, s * (small ? -15 : i == HORSEMEN ? 17 : i == LEGIONARIES ? 12 : 13));
+        } else if (drill == DRILL_SHOOT) {
+            if (throws(w)) {
+                shoot_at(1, w, nearest(1, w, 1));
+            } else {
+                go_on_field(w, 20, w->v);
+            }
+        } else if (drill == DRILL_FEINT && !throws(w) && !rides(w)) { // close up to him, and away again before it comes to blows
+            unit *e = nearest(1, w, 1);
+            w->stage |= e && apart(w, e) <= 7;
+            if (w->stage) {
+                go_on_field(w, 33, w->v);
+            } else {
+                attack(w, e);
+            }
+        }
+    }
+}
+
+int fork_battlebench_camp(int men[2])
+{
+    int x, y;
+    to_map(CAMP_U, 0, &x, &y);
+    men[0] = men[1] = 0;
+    for (int side = 0; side < 2; side++) {
+        for (int i = 0; i < field.count[side]; i++) {
+            const unit *w = &field.units[side][i];
+            const formation *m = formation_get(w->id);
+            for (int n = 0; stands(w) && n < MAX_FORMATION_FIGURES; n++) {
+                const figure *f = figure_get(m->figures[n]);
+                men[side] += m->figures[n] && !figure_is_dead(f) && calc_maximum_distance(f->x, f->y, x, y) <= CAMP_REACH;
+            }
+        }
+    }
+    if (men[1] < 8 || men[1] <= men[0]) {
+        held_since = 0;
+    } else if (!held_since) {
+        held_since = field.tick;
+    }
+    return held_since && field.tick - held_since >= CAMP_TICKS;
 }
 
 void fork_battlebench_lead_enemy(int battle, int tick)
@@ -1822,8 +2092,13 @@ void fork_battlebench_lead_enemy(int battle, int tick)
         field.contact = i % MAX_UNITS < field.count[i / MAX_UNITS] && fighting(&field.units[i / MAX_UNITS][i % MAX_UNITS]) ? tick : 0;
     }
     if (left(0, 1) && left(1, 1)) {
-        if (fork_battlemind_on()) {
+        if (fork_battlebench_drill()) {
+            lead_drill(fork_battlebench_drill());
+        } else if (fork_battlemind_on()) {
             lead_as_minded(!BATTLES[battle - 1].yours);
+            if (fork_battlemind_both()) {
+                lead_as_minded(BATTLES[battle - 1].yours);
+            }
         } else {
             lead(!BATTLES[battle - 1].yours);
         }

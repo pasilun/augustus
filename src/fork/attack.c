@@ -592,6 +592,11 @@ int fork_attack_stand(figure *f, const formation *m)
     return 1;
 }
 
+int fork_attack_in_a_step(const figure *f)
+{
+    return fork_features.opponent && !no_line_rule && kind_of(f) && f->progress_on_tile < 15;
+}
+
 void fork_attack_arrive(figure *f)
 {
     if (fork_features.opponent && !no_line_rule && kind_of(f)) {

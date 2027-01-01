@@ -1,0 +1,15 @@
+{"look": 1, "seconds": 5.9, "dollars": 0.0214, "usage": {"in": 4126, "out": 490}, "models": ["claude-sonnet-5-6"]}
+{"look": 2, "seconds": 8.0, "dollars": 0.024066000000000004, "usage": {"in": 4030, "out": 795}, "models": ["claude-sonnet-5-6"]}
+{"look": 3, "seconds": 6.1, "dollars": 0.026108000000000003, "usage": {"in": 5063, "out": 586}, "models": ["claude-sonnet-5-6"]}
+{"look": 4, "seconds": 6.2, "dollars": 0.030073999999999997, "usage": {"in": 6142, "out": 551}, "models": ["claude-sonnet-5-6"]}
+{"look": 5, "seconds": 6.0, "dollars": 0.03083, "usage": {"in": 6191, "out": 607}, "models": ["claude-sonnet-5-6"]}
+{"look": 6, "seconds": 6.2, "dollars": 0.030854, "usage": {"in": 6282, "out": 573}, "models": ["claude-sonnet-5-6"]}
+{"look": 7, "seconds": 4.9, "dollars": 0.02887, "usage": {"in": 6346, "out": 349}, "models": ["claude-sonnet-5-6"]}
+{"look": 8, "seconds": 5.9, "dollars": 0.030576000000000002, "usage": {"in": 6455, "out": 476}, "models": ["claude-sonnet-5-6"]}
+{"look": 9, "seconds": 6.7, "dollars": 0.032228, "usage": {"in": 6498, "out": 624}, "models": ["claude-sonnet-5-6"]}
+{"look": 10, "seconds": 6.0, "dollars": 0.031518, "usage": {"in": 6603, "out": 511}, "models": ["claude-sonnet-5-6"]}
+{"look": 11, "seconds": 5.5, "dollars": 0.031202, "usage": {"in": 6719, "out": 433}, "models": ["claude-sonnet-5-6"]}
+{"look": 12, "seconds": 6.0, "dollars": 0.03103, "usage": {"in": 6816, "out": 377}, "models": ["claude-sonnet-5-6"]}
+{"look": 13, "seconds": 5.4, "dollars": 0.031757999999999995, "usage": {"in": 6828, "out": 445}, "models": ["claude-sonnet-5-6"]}
+{"look": 14, "seconds": 3.8, "dollars": 0.029458, "usage": {"in": 6878, "out": 195}, "models": ["claude-sonnet-5-6"]}
+{"look": 15, "seconds": 3.4, "dollars": 0.029352, "usage": {"in": 6929, "out": 164}, "models": ["claude-sonnet-5-6"]}

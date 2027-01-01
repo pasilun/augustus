@@ -1,0 +1,48 @@
+{"check":"the opponent is on in features.json","ok":1,"value":0}
+{"camera_at_first":[-15,-32]}
+{"check":"96 men set out","ok":1,"value":96}
+{"check":"they are in his city","ok":1,"value":96}
+{"held_from_day":39,"men":57}
+{"picture":"senate held"}
+{"picture":"senate held, with the message"}
+{"groups_on_day":54,"defenders":18,"groups":[{"id":22,"kind":1,"men":9,"morale":62,"at":[82,89],"order":[1,82,89],"holds":1,"march_wait_fight_chase_flee":[0,9,0,0,0],"to_place":3},{"id":23,"kind":1,"men":15,"morale":86,"at":[83,94],"order":[1,83,94],"holds":1,"march_wait_fight_chase_flee":[0,15,0,0,0],"to_place":2},{"id":24,"kind":5,"men":16,"morale":70,"at":[83,94],"order":[1,83,94],"holds":1,"march_wait_fight_chase_flee":[0,16,0,0,0],"to_place":2},{"id":25,"kind":1,"men":16,"morale":90,"at":[82,93],"order":[1,82,93],"holds":1,"march_wait_fight_chase_flee":[0,15,1,0,0],"to_place":3}]}
+{"nearest_to_the_place":0,"day":54}
+{"ours":{"came":96,"standing":56,"held":16}}
+{"check":"the city is held for 16 days","ok":1,"value":16}
+{"check":"the view at home is the one he left","ok":1,"value":97}
+{"check":"with his zoom and his overlay","ok":1,"value":150}
+{"camera":{"before_he_left":[97,182],"in_his_city":[71,158],"at_home":[97,182]}}
+{"check":"the visit is over and the city taken","ok":1,"value":1}
+{"letter":"Your legions have arrived"}
+{"letter":"Your legions march"}
+{"letter":"A city is lost"}
+{"letter":"From the governor of Syracusae"}
+{"letter":"From the governor of Syracusae"}
+{"letter":"From the governor of Syracusae"}
+{"letter":"From the governor of Syracusae"}
+{"letter":"From the governor of Syracusae"}
+{"letter":"From the governor of Syracusae"}
+{"letter":"From the governor of Syracusae"}
+{"letter":"From the governor of Syracusae"}
+{"letter":"From the governor of Syracusae"}
+{"letter":"From the governor of Syracusae"}
+{"letter":"A city is lost"}
+{"letter":"From the governor of Syracusae"}
+{"letter":"From the governor of Syracusae"}
+{"letter":"From the governor of Syracusae"}
+{"letter":"From the governor of Syracusae"}
+{"letter":"From the governor of Syracusae"}
+{"letter":"From the governor of Syracusae"}
+{"letter":"From the governor of Syracusae"}
+{"letter":"From the governor of Syracusae"}
+{"letter":"From the governor of Syracusae"}
+{"letter":"From the governor of Syracusae"}
+{"letter":"From the governor of Syracusae"}
+{"letter":"While you were away"}
+{"letter":"Tarraco is yours"}
+{"letter":"Your legions march home"}
+{"check":"one letter says so","ok":1,"value":1}
+{"check":"the clock tells his program","ok":1,"value":0}
+{"check":"so does the view, without a move","ok":1,"value":0}
+{"check":"nothing more goes there or comes from there","ok":1,"value":0}
+{"check":"a saved game knows it","ok":1,"value":1}

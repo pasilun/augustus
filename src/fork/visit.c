@@ -1,10 +1,12 @@
 #include "fork/visit.h"
 
+#include "city/gods.h"
 #include "city/finance.h"
 #include "city/labor.h"
 #include "city/view.h"
 #include "core/dir.h"
 #include "core/file.h"
+#include "core/calc.h"
 #include "core/log.h"
 #include "figure/figure.h"
 #include "figure/formation.h"
@@ -22,11 +24,13 @@
 #include "fork/opponent_mind.h"
 #include "fork/opponent_state.h"
 #include "fork/raid.h"
+#include "fork/defence.h"
 #include "fork/duel.h"
 #include "fork/spy.h"
 #include "game/file.h"
 #include "game/file_io.h"
 #include "game/settings.h"
+#include "game/state.h"
 #include "game/time.h"
 #include "graphics/window.h"
 #include "platform/file_manager.h"
@@ -44,6 +48,10 @@
 #define QUIET_WAIT_MS 3000
 #define VISIT_WAIT_MS 50 // a frame: the player's legions ask again in the next one
 
+#define BORDER_ROOM 16 // tiles
+#define GROUP_WIDTH 5 // 16 men in column, and a tile between
+#define MARS_SPARES 50 // from here on a god may bless a city (city/gods.c)
+
 static struct {
     int his_treasury; // when his city was opened
     int his_month; // as the clock then
@@ -52,6 +60,13 @@ static struct {
     int sending; // groups are arriving in the city on the screen
     int stuck; // the player's city could not be loaded: don't try again every frame
     int game_speed;
+    int mars; // how Mars thinks of the player, in his own city
+    struct { // how he looked at his city: every load sets the zoom to 100 and takes the overlay off
+        int scale;
+        int x;
+        int y;
+        int overlay;
+    } look;
     int came; // the moment in his city when the soldiers came, in ticks
     int came_month;
     int came_men;
@@ -229,6 +244,11 @@ static int load_own_city(void)
     city_labor_set_water_start(data.water_start);
     city_finance_tourism_counts(data.tourism_counts, 1);
     setting_reset_speeds(data.game_speed, setting_scroll_speed());
+    city_view_set_scale(data.look.scale);
+    city_view_set_camera(data.look.x, data.look.y); // after the zoom, which decides how near the edge he may look
+    if (data.look.overlay != OVERLAY_NONE) {
+        game_state_set_overlay(data.look.overlay);
+    }
     window_city_show();
     return 1;
 }
@@ -284,6 +304,41 @@ int fork_visit_sends_soldiers(void)
     return data.active || data.sending;
 }
 
+static int near_an_earlier_group(const int *ids, int index)
+{
+    int x, y, to_x, to_y;
+    fork_attack_get_order(ids[index], &x, &y);
+    for (int i = 0; i < index; i++) {
+        if (ids[i] && fork_attack_get_order(ids[i], &to_x, &to_y) && calc_maximum_distance(x, y, to_x, to_y) < GROUP_WIDTH) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// without an order the game's attackers go for the city by themselves: the player's wait where they came in
+static void wait_at_the_border(const int *ids, int count)
+{
+    formation_calculate_figures(); // else the new groups count as empty until the first tick, and take no order
+    for (int i = 0; i < count; i++) {
+        formation *m = ids[i] ? formation_get(ids[i]) : 0;
+        int done = !m;
+        if (m) {
+            formation_set_home(m, m->x, m->y); // a new group has none before its first tick, and the order needs it
+        }
+        for (int side = 0; !done && side <= BORDER_ROOM; side++) { // the nearest place with room for the group
+            for (int dy = -side; !done && dy <= side; dy++) {
+                for (int dx = -side; !done && dx <= side; dx += side && dy != -side && dy != side ? 2 * side : 1) {
+                    done = fork_attack_order(ids[i], m->x_home + dx, m->y_home + dy) && !near_an_earlier_group(ids, i);
+                }
+            }
+        }
+        if (!done) {
+            log_error("Visit: no place to wait for group", 0, ids[i]);
+        }
+    }
+}
+
 // the player's city goes to its file and the opponent's is loaded. @return 0 if the player is still in his own
 static int open_his_city(const char *his_save, int wait_ms)
 {
@@ -304,6 +359,10 @@ static int open_his_city(const char *his_save, int wait_ms)
     memcpy(data.his_city, his_city, sizeof(his_city));
     data.his_month = fork_opponent_city.months - fork_opponent_city.lived;
     data.game_speed = setting_game_speed();
+    data.mars = city_god_happiness(GOD_MARS);
+    data.look.scale = city_view_get_scale();
+    city_view_get_camera(&data.look.x, &data.look.y);
+    data.look.overlay = game_state_overlay();
     data.water_start = city_labor_water_start();
     city_finance_tourism_counts(data.tourism_counts, 0);
     data.active = 1; // from here nothing goes to the player's files or log
@@ -383,6 +442,12 @@ static int start(const char *his_save, const int *soldiers, const fork_visit_gro
     data.his_men = count_his_men();
     data.came_month = game_time_total_months();
     fork_attack_set_player_commands(1);
+    if (!fork_duel_on()) { // there code leads them
+        wait_at_the_border(ids, count);
+    }
+    if (count > 0 && !raiding) {
+        fork_defence_await();
+    }
     setting_reset_speeds(data.game_speed, setting_scroll_speed());
     window_city_show();
     for (unsigned int i = 1; i < figure_count(); i++) {
@@ -478,6 +543,11 @@ int fork_visit_home(void)
     }
     fork_expedition_on_battle_over(groups, group_count);
     return survivors;
+}
+
+int fork_visit_spared_by_mars(void)
+{
+    return fork_visit_active() && data.mars >= MARS_SPARES;
 }
 
 int fork_visit_active(void)

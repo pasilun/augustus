@@ -1,0 +1,122 @@
+[
+ {
+  "battle": "1-00",
+  "drill": 1,
+  "ok": true,
+  "why": "met, 2 throwers lost in four days",
+  "moves": 3.1,
+  "seen": 7.0,
+  "held": false,
+  "day": 48.6,
+  "red": 5,
+  "blue": 44
+ },
+ {
+  "battle": "1-01",
+  "drill": 1,
+  "ok": true,
+  "why": "met, 2 throwers lost in four days",
+  "moves": 4.2,
+  "seen": 7.0,
+  "held": false,
+  "day": 53.8,
+  "red": 3,
+  "blue": 40
+ },
+ {
+  "battle": "2-00",
+  "drill": 2,
+  "ok": true,
+  "why": "stopped 17 tiles from the camp by 1 of 3 groups",
+  "moves": null,
+  "seen": 7.5,
+  "held": false,
+  "day": 32.2,
+  "red": 0,
+  "blue": 38
+ },
+ {
+  "battle": "2-01",
+  "drill": 2,
+  "ok": false,
+  "why": "reached the camp unhindered",
+  "moves": 7.8,
+  "seen": 7.5,
+  "held": false,
+  "day": 32.5,
+  "red": 1,
+  "blue": 51
+ },
+ {
+  "battle": "3-00",
+  "drill": 3,
+  "ok": false,
+  "why": "at most 0.0 times its men",
+  "moves": null,
+  "seen": 7.5,
+  "held": false,
+  "day": 37.2,
+  "red": 0,
+  "blue": 47
+ },
+ {
+  "battle": "3-01",
+  "drill": 3,
+  "ok": false,
+  "why": "at most 0.0 times its men",
+  "moves": 22.1,
+  "seen": 7.5,
+  "held": false,
+  "day": 55.1,
+  "red": 1,
+  "blue": 39
+ },
+ {
+  "battle": "4-00",
+  "drill": 4,
+  "ok": true,
+  "why": "closed up, archers attacked after 3 days",
+  "moves": 2.9,
+  "seen": 8.8,
+  "held": false,
+  "day": 29.1,
+  "red": 0,
+  "blue": 69
+ },
+ {
+  "battle": "4-01",
+  "drill": 4,
+  "ok": true,
+  "why": "closed up, archers attacked after 3 days",
+  "moves": 2.9,
+  "seen": 8.8,
+  "held": false,
+  "day": 29.1,
+  "red": 0,
+  "blue": 69
+ },
+ {
+  "battle": "5-00",
+  "drill": 5,
+  "ok": true,
+  "why": "0 tiles after them, back in place by day 20",
+  "moves": 20.8,
+  "seen": 12.5,
+  "held": false,
+  "day": 43.2,
+  "red": 0,
+  "blue": 38
+ },
+ {
+  "battle": "5-01",
+  "drill": 5,
+  "ok": true,
+  "why": "0 tiles after them, back in place by day 20",
+  "moves": 23.7,
+  "seen": 12.5,
+  "held": true,
+  "day": 60.1,
+  "red": 3,
+  "blue": 54
+ }
+]

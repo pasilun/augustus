@@ -44,6 +44,7 @@
 #include "building/warehouse.h"
 #include "city/figures.h"
 #include "city/military.h"
+#include "game/state.h"
 #include "game/time.h"
 #include "city/data_private.h"
 #include "city/finance.h"
@@ -273,10 +274,24 @@ static int order_to_fort(void)
     return 0;
 }
 
+static struct {
+    int people;
+    int buildings;
+    int soldiers;
+} his_left; // his city as the last visit left it
+
+static int count_his_city(void)
+{
+    his_left.people = city_population();
+    his_left.buildings = count_buildings(0);
+    his_left.soldiers = city_figures_soldiers();
+    return 0; // only read
+}
+
 // FORK_ATTACKCHECK_HIS=<save>: visits to his city (11.6z c), one step a frame so that a picture can be drawn
 static void check_visits(const char *his_save, int frame)
 {
-    static int visit, asked, own_people, own_buildings, his_people, his_buildings, his_soldiers, log_before;
+    static int visit, asked, own_people, own_buildings, log_before;
     static int visits_done, own_month, his_month;
     if (frame == 6) {
         own_people = city_population();
@@ -304,10 +319,10 @@ static void check_visits(const char *his_save, int frame)
         check("the asked number of soldiers came", came == asked && fork_visit_soldiers() == asked, came);
         check("the player commands them", fork_attack_player_commands(), 1);
         if (visit > 1) {
-            check("his city has the people it was left with", city_population() == his_people, city_population());
-            check("his city has the buildings it was left with", count_buildings(0) == his_buildings,
+            check("his city has the people it was left with", city_population() == his_left.people, city_population());
+            check("his city has the buildings it was left with", count_buildings(0) == his_left.buildings,
                 count_buildings(0));
-            check("his city has the soldiers it was left with", city_figures_soldiers() == his_soldiers,
+            check("his city has the soldiers it was left with", city_figures_soldiers() == his_left.soldiers,
                 city_figures_soldiers());
         }
     } else if (step < 4 && visit == 1) { // a mouse in the corner scrolls the map
@@ -336,11 +351,10 @@ static void check_visits(const char *his_save, int frame)
     } else if (step == 6) {
         if (!fork_visit_active()) {
             check("the visit was over by itself", 1, visit);
+            check("his city's file opens to be counted", fork_visit_quietly(0, count_his_city) == 0, visit);
             return;
         }
-        his_people = city_population();
-        his_buildings = count_buildings(0);
-        his_soldiers = city_figures_soldiers();
+        count_his_city();
         int standing = 0;
         for (unsigned int i = 1; i < figure_count(); i++) {
             const figure *f = figure_get(i);
@@ -362,7 +376,7 @@ static void check_visits(const char *his_save, int frame)
             game_file_load_saved_game("before.svx");
             game_file_write_saved_game("control.svx"); // what a plain save, load and save changes
         }
-        if (visit == 5) {
+        if (visit >= 5) { // a fifth that ended by itself doesn't come here
             visits_done = 1;
             own_people = city_population();
             // the end by itself: every soldier falls
@@ -3193,8 +3207,9 @@ static void conquest_ours(int route, int defenders)
     printf("{\"camera_at_first\":[%d,%d]}\n", before_x, before_y);
     fork_defence_middle_of_city(&middle_x, &middle_y); // where a player might be looking
     city_view_go_to_grid_offset(map_grid_offset(middle_x, middle_y));
+    city_view_set_scale(150);
     city_view_get_camera(&before_x, &before_y);
-    city_view_get_camera(&before_x, &before_y);
+    game_state_set_overlay(OVERLAY_WATER);
     for (int i = 1; i < formation_count(); i++) {
         formation_get(i)->empire_service = 1;
     }
@@ -3217,6 +3232,9 @@ static void conquest_ours(int route, int defenders)
     fork_visit_on_frame(); // as in the game: the visit ends by itself
     city_view_get_camera(&own_x, &own_y);
     check("the view at home is the one he left", own_x == before_x && own_y == before_y, own_x);
+    check("with his zoom and his overlay", city_view_get_scale() == 150 && game_state_overlay() == OVERLAY_WATER,
+        city_view_get_scale());
+    game_state_reset_overlay();
     printf("{\"camera\":{\"before_he_left\":[%d,%d],\"in_his_city\":[%d,%d],\"at_home\":[%d,%d]}}\n", before_x, before_y, camera_x,
         camera_y, own_x, own_y);
     check("the visit is over and the city taken", !fork_visit_active() && fork_conquest_over(), fork_conquest.taken);

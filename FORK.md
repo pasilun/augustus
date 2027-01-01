@@ -4282,6 +4282,38 @@ Figures: PLAN.md "p9 measured". The second reaction didn't help: the battles to 
 
 **State at handover (30 December), from the Mac to a cloud session.** Unit tests: 833 checks, 0 failures. Self-test not run. Not yet played with these changes.
 
-- **Seen in play, open:** his soldiers looked stupid with code leading them (Sonnet now leads; no battle led by it yet). The player's map seemed redrawn from the defender's view in a visit; probably his saved camera and rotation loading with his city, not confirmed, not changed.
-- **`attackcheck.c` script fault:** when a visit ends by itself (all attackers dead) `check_visits` records no `his_people`, `his_buildings`, `his_soldiers`, so the next visit's three "as it was left" checks fail against 0. Town pop-ups used to keep the visit open past that step.
+- **Seen in play, open:** his soldiers looked stupid with code leading them (Sonnet now leads; no battle led by it yet). The map redrawn in a visit: see below.
+- **The player's view after a visit (30 December, cloud session, built, not run):** not the rotation: all 14 saves of the played game, his city's and the player's, have rotation 0. Every load of a city sets the zoom to 100 and takes the overlay off, and the quiet loads (his city opened behind the player's back, then the player's read again) did that in the middle of play. `load_own_city` (`visit.c`) now gives back zoom, camera and overlay. Whether this is what Patrik saw, only play can tell.
+- **`attackcheck.c` script fault, mended (built, not run):** a visit that ends by itself now has his city counted from its file, so the next visit compares with real numbers; and the script ends also when the fifth visit was such a one. The "ours" check of a conquest also looks at zoom and overlay.
 - **The game on the Mac:** `C3_DATA=~/caesar3 tools/play/opponent.sh again`; its saves are in `~/.local/share/c3-gov/opponent-played/`, only on that Mac.
+- **The model in the war: instructions and clock (31 December; built, not played):** in the one battle played with Sonnet (65 against about 40, he won with 54 left), one round of its orders was carried out, on day 44; four answers came later than 8 days after their look and four looks were never answered, as a day took under 2 s, not the 4 s it was told. Now, in the war only (`battlemind.c`): the next look waits for the answer to the last (at most 12 days), an answer counts for 12 days (8 before), its orders hold for 24 days after the look (8 before). `battle_mind.py`: the defender is told that wrecked buildings are lost, with their number (`buildings_lost` in the look), and to send a smaller force after a group that is off alone (before: "never send one group alone"); both sides are told the measured length of a day. The code's own rules (`defence.c`) and the practice battles are unchanged. Tried on three pictures of that battle, with made-up numbers of lost buildings: day 14 waits, day 22 all go for the wreckers, day 37 horsemen and two foot groups go for the javelins and the rest hold.
+
+### 11.6z r On the Mac, 30 December to 1 January: he defends outside his city, and tests of the battles
+
+Everything here is in `empire-step2`. What was played by the player, tried by a script, or only built is said in each point.
+
+- **r1 The model's orders in his city** (played): `go` sends a group to a lettered place or a tile on a map of the whole city; groups sent to one place form one front, throwers behind. 24 looks a battle. "go" to a tile among the houses becomes the
+  nearest place outside. The places (`fork_defence_places`) are open ground on the way of every separate part of the attackers still outside, at most 8; earlier the list emptied as soon as horsemen reached the houses.
+- **r2 He waits outside** (played in part): the captain prefers open ground outside the houses that all his fit legions reach before the attackers' foot, and charges a group that wrecks the city when he isn't the weaker. When the player arrives,
+  his fit legions stand there already (`fork_defence_await`, not for raids). Scripted, 96 attackers against about 35: city captain from the forts 55 attackers left and 35 buildings lost; already outside 56 and 1; Sonnet, already outside, 58 and 0.
+  He still loses: too few soldiers. Aqueducts pulled down aren't in the count of buildings.
+- **r3 Others:** the player's men wait at the border on arrival; an attack goes on when the enemy walks away (`fork_battlebench_war_chase`); the spirit of Mars that guards his city leaves the player's men alone if Mars thinks well of the player at home (`fork_visit_spared_by_mars`); the thoughts of the model on screen with `thoughts`; the game on a Mac is a Release build.
+- **r4 A stuck soldier** (`fork_attack_in_a_step`, hook in `figuretype/enemy.c`): a man stopped in the middle of a step counted as arrived and then went on at a fifteenth of a tile a day, so a whole group of attackers stood still. Found in a test with equal orders on both sides.
+- **r5 A battle in his city, hidden:** `tools/play/citytest/build.sh`, then `run.sh OUT`. The build adds a few lines marked TMP to two sources and puts the files back. About 75 s, free with the captain, $0.20 to 0.50 with `REAL=1`.
+- **r6 Two models on a field:** `tools/play/field_duel.py RED BLUE OUT`, five groups of 16 each. The game waits for both answers, day 60 ends it. Sonnet against Haiku: one win each, red won both, and in both who waited won. $0.53. Two battles say nothing about which is better.
+- **r7 Drills:** `tools/play/drill.py OUT`, free, about 7 s a battle, one at a time. Red is the captain of his city, unchanged, with a camp as his "city" (`fork_defence_set_camp`); blue does one of five fixed things from day 6 (`lead_drill`, `battlebench.c`), and everybody goes
+  for the camp on day 20. The camp is lost when blue holds it for five days. Nothing is drawn (`run_drill`, `playbattle.c`; `FORK_DRILL_PICTURES=,8,16,` draws those days).
+
+  | Attack | Right answer | Moved within a day | Camp held |
+  | --- | --- | --- | --- |
+  | Horsemen at the archers | 4/4 | 1/4 | 4/4 |
+  | Round one side | 2/4 | 0/4 | 4/4 |
+  | Split army | 0/4 | 0/4 | 4/4 |
+  | Shooting from afar | 4/4 | 0/4 | 1/4 |
+  | Pulling back | 4/4 | 0/4 | 4/4 |
+  | All, equal armies | 14/20 | 1/20 | 17/20 |
+  | All, half as many defenders | 7/10 | 0/10 | 1/10 |
+
+  Read with care: "pulling back" is right because he never moves; "round one side" is right only where his line happens to stand on that side; "shooting" is right by the rule although his groups charge one at a time and he then lets the foot walk past into the camp.
+  His line stands beside the way to the camp, not across it, since he takes the roomiest ground. These are the figures to beat.
+- **Not checked:** the months after a battle with r2; r4 on a played game; anything of this on Linux. The self-test was not run (unit tests: 833 checks, 0 failures).

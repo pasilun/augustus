@@ -1,0 +1,41 @@
+{"day":2.1,"tick":105,"what":"his look","look":1,"written":1}
+{"day":2.1,"tick":105,"what":"his reading","look":1,"he":"The blue army is still spread in loose lines across the eastern half of the field, with no contact yet and its horsemen on the south flank.","why":"Closing our foot into columns with the archers and javelins behind them makes the army strong before we meet his spread-out groups, and the horsemen stay at the back."}
+{"day":2.1,"tick":105,"what":"his order","look":1,"group":1,"order":"column","result":"given"}
+{"day":2.1,"tick":105,"what":"his order","look":1,"group":3,"order":"column","result":"given"}
+{"day":2.1,"tick":105,"what":"his order","look":1,"group":2,"order":"behind","result":"given"}
+{"day":2.1,"tick":105,"what":"his order","look":1,"group":4,"order":"behind","result":"given"}
+{"day":6.1,"tick":305,"what":"his look","look":2,"written":1}
+{"day":6.1,"tick":305,"what":"his reading","look":2,"he":"The blue army has split into two blocks in the open, one in the middle of the field and one on the southeast flank, and has not yet closed with my foot.","why":"My horsemen are isolated on the far west edge, so I'm pulling them back behind my foot while the legionaries and infantry hold column and let the enemy come to them."}
+{"day":6.1,"tick":305,"what":"his order","look":2,"group":5,"order":"behind","result":"given"}
+{"day":10.1,"tick":505,"what":"his look","look":3,"written":1}
+{"day":10.1,"tick":505,"what":"his reading","look":3,"he":"The blue army is advancing in two blocks: its foot in the middle of the field and its horsemen on the southeast flank, now closing toward my line.","why":"My foot is already in column and the archers, javelins and horsemen are behind it, so I let him come to us as the rules advise."}
+{"day":10.1,"tick":505,"what":"his order","look":3,"group":0,"order":"","result":"nothing new"}
+{"day":14.1,"tick":705,"what":"his look","look":4,"written":1}
+{"day":14.1,"tick":705,"what":"his reading","look":4,"he":"The blue army has closed to the middle of the field, with its foot and horsemen still approaching my column and no contact yet.","why":"My foot is standing in column and the enemy is coming to me, which favors waiting, so I keep every group where it is."}
+{"day":14.1,"tick":705,"what":"his order","look":4,"group":0,"order":"","result":"nothing new"}
+{"day":18.1,"tick":905,"what":"his look","look":5,"written":1}
+{"day":18.1,"tick":905,"what":"his reading","look":5,"he":"The blue foot and horsemen are closing in from the southeast toward my column, with no contact yet.","why":"My foot is already in column and the enemy is still coming to me, so standing still lets him walk into my formation while my archers and javelins shoot from behind."}
+{"day":18.1,"tick":905,"what":"his order","look":5,"group":0,"order":"","result":"nothing new"}
+{"day":22.1,"tick":1105,"what":"his look","look":6,"written":1}
+{"day":22.1,"tick":1105,"what":"his reading","look":6,"he":"The blue army has stopped closing: its foot stands in the middle of the field and its horsemen on the southeast flank, with still no contact.","why":"Both sides have 16 men per group, so I keep my army in its column formation and let the enemy come to me rather than split my groups by sending them out alone."}
+{"day":22.1,"tick":1105,"what":"his order","look":6,"group":0,"order":"","result":"nothing new"}
+{"day":26.1,"tick":1305,"what":"his look","look":7,"written":1}
+{"day":26.1,"tick":1305,"what":"his reading","look":7,"he":"The blue foot stands in the middle of the field and has begun to fight my infantry at the front, while its horsemen hold the southeast flank.","why":"My infantry is already engaged alone at the front, so the legionaries should go in now to join the fight in column rather than leave it to be beaten piecemeal."}
+{"day":26.1,"tick":1305,"what":"his order","look":7,"group":1,"order":"attack any","result":"given"}
+{"day":28.1,"tick":1405,"what":"his look","look":8,"written":1}
+{"day":28.1,"tick":1405,"what":"his reading","look":8,"he":"The blue foot stands in the middle and fights my infantry at the front, while its horsemen hold the southeast flank and its legionaries are down to about 12 men.","why":"His legionaries are the weakest part of his foot, so I focus my legionaries on them and send my infantry into his infantry at once, while my archers, javelins and horsemen stay behind and keep shooting."}
+{"day":28.1,"tick":1405,"what":"his order","look":8,"group":1,"order":"attack legionaries","result":"given"}
+{"day":28.1,"tick":1405,"what":"his order","look":8,"group":3,"order":"attack infantry","result":"given"}
+{"day":30.1,"tick":1505,"what":"his look","look":9,"written":1}
+{"day":30.1,"tick":1505,"what":"his reading","look":9,"he":"The blue foot holds the middle while his horsemen stand on the southeast flank, with his archers and javelins behind them.","why":"My horsemen are the only group not yet committed, and sending them at his flank horsemen lets my foot finish the fight while his mounted force is engaged."}
+{"day":30.1,"tick":1505,"what":"his order","look":9,"group":5,"order":"attack horsemen","result":"given"}
+{"day":32.1,"tick":1605,"what":"his look","look":10,"written":1}
+{"day":32.1,"tick":1605,"what":"his reading","look":10,"he":"The blue army has lost most of its legionaries and horsemen, and its remaining infantry, archers and javelins hold the middle while its few horsemen fight mine.","why":"Group 1's legionaries can push through to his archers, which are his largest body of men, while group 3 with one man left and morale 20 should withdraw instead of dying."}
+{"day":32.1,"tick":1605,"what":"his order","look":10,"group":1,"order":"attack archers","result":"given"}
+{"day":32.1,"tick":1605,"what":"his order","look":10,"group":3,"order":"back","result":"given"}
+{"day":34.1,"tick":1705,"what":"his look","look":11,"written":1}
+{"day":34.1,"tick":1705,"what":"his reading","look":11,"he":"The blue army is down to roughly 12 archers and 12 javelins in the middle, with its few remaining horsemen still fighting mine on the southeast.","why":"My legionaries are already attacking the enemy archers, my horsemen are engaged, and my archers and javelins are behind them, so the current orders should carry on."}
+{"day":34.1,"tick":1705,"what":"his order","look":11,"group":0,"order":"","result":"nothing new"}
+{"day":36.1,"tick":1805,"what":"his look","look":12,"written":1}
+{"day":36.1,"tick":1805,"what":"his reading","look":12,"he":"The blue army is down to about 2 archers and 8 javelins in view, with its horsemen mostly gone and its remaining throwers still in the middle.","why":"My legionaries in column are already striking the last archers, my horsemen are holding their fight, and my archers and javelins stay behind the foot, so the current plan should finish the enemy."}
+{"day":36.1,"tick":1805,"what":"his order","look":12,"group":0,"order":"","result":"nothing new"}

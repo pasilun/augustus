@@ -1,0 +1,60 @@
+{
+	"look":	12,
+	"day":	39,
+	"you":	"defend your city",
+	"buildings_lost":	86,
+	"tile_pixels":	37,
+	"armies_near":	true,
+	"places":	[],
+	"your_groups":	[{
+			"group":	1,
+			"kind":	"infantry",
+			"men":	14,
+			"morale":	85,
+			"fighting":	4,
+			"broken":	false,
+			"formation":	"column",
+			"last_order":	"attack archers",
+			"at_pixel":	[450, 356],
+			"at_tile":	[80, 84]
+		}, {
+			"group":	2,
+			"kind":	"archers",
+			"men":	5,
+			"morale":	45,
+			"fighting":	5,
+			"broken":	false,
+			"formation":	"line",
+			"last_order":	"attack archers",
+			"at_pixel":	[506, 291],
+			"at_tile":	[78, 79]
+		}, {
+			"group":	3,
+			"kind":	"infantry",
+			"men":	3,
+			"morale":	70,
+			"fighting":	1,
+			"broken":	false,
+			"formation":	"column",
+			"last_order":	"attack archers",
+			"at_pixel":	[468, 347],
+			"at_tile":	[80, 83]
+		}],
+	"enemy_groups":	[{
+			"kind":	"legionaries",
+			"about_men":	16,
+			"at_tile":	[86, 74]
+		}, {
+			"kind":	"legionaries",
+			"about_men":	16,
+			"at_tile":	[79, 72]
+		}, {
+			"kind":	"archers",
+			"about_men":	12,
+			"at_tile":	[81, 86]
+		}, {
+			"kind":	"legionaries",
+			"about_men":	16,
+			"at_tile":	[78, 68]
+		}]
+}

@@ -1,0 +1,45 @@
+{"day":2.1,"tick":105,"what":"his look","look":1,"written":1}
+{"day":2.1,"tick":105,"what":"his reading","look":1,"he":"The enemy's five groups are spread across the northwest of the field, with his horsemen on the west flank and his foot advancing in loose lines toward the center.","why":"Closing the legionaries and infantry into columns in front, with archers and javelins behind them, makes the foot hard to hurt while the enemy is still spread out and has not yet engaged."}
+{"day":2.1,"tick":105,"what":"his order","look":1,"group":1,"order":"column","result":"given"}
+{"day":2.1,"tick":105,"what":"his order","look":1,"group":3,"order":"column","result":"given"}
+{"day":2.1,"tick":105,"what":"his order","look":1,"group":2,"order":"behind","result":"given"}
+{"day":2.1,"tick":105,"what":"his order","look":1,"group":4,"order":"behind","result":"given"}
+{"day":6.1,"tick":305,"what":"his look","look":2,"written":1}
+{"day":6.1,"tick":305,"what":"his reading","look":2,"he":"The enemy has bunched his foot in a column-like mass at the top-center and keeps his horsemen on the west flank.","why":"All five groups advance together so the enemy can't beat them one at a time, with foot in front, archers and javelins shooting, and horsemen going after his cavalry."}
+{"day":6.1,"tick":305,"what":"his order","look":2,"group":1,"order":"attack legionaries","result":"given"}
+{"day":6.1,"tick":305,"what":"his order","look":2,"group":3,"order":"attack infantry","result":"given"}
+{"day":6.1,"tick":305,"what":"his order","look":2,"group":2,"order":"attack any","result":"given"}
+{"day":6.1,"tick":305,"what":"his order","look":2,"group":4,"order":"attack any","result":"given"}
+{"day":6.1,"tick":305,"what":"his order","look":2,"group":5,"order":"attack horsemen","result":"given"}
+{"day":8.1,"tick":405,"what":"his look","look":3,"written":1}
+{"day":8.1,"tick":405,"what":"his reading","look":3,"he":"The enemy's horsemen have engaged my horsemen on the west, while his foot stands in a massed group to the north-west.","why":"My foot and missile groups are still several tiles from the fight, so I send them all at once to reinforce the horsemen and hit the enemy together."}
+{"day":8.1,"tick":405,"what":"his order","look":3,"group":1,"order":"attack any","result":"given"}
+{"day":8.1,"tick":405,"what":"his order","look":3,"group":3,"order":"attack any","result":"given"}
+{"day":8.1,"tick":405,"what":"his order","look":3,"group":4,"order":"attack any","result":"given"}
+{"day":8.1,"tick":405,"what":"his order","look":3,"group":2,"order":"attack any","result":"given"}
+{"day":10.1,"tick":505,"what":"his look","look":4,"written":1}
+{"day":10.1,"tick":505,"what":"his reading","look":4,"he":"The enemy has massed his foot and horsemen around the centre-left, pressing into my legionaries and infantry while his archers and javelins stand back.","why":"My horsemen are down to 3 men at 28 morale, so they should withdraw, while the archers and javelins move up behind my column to shoot into the enemy's press."}
+{"day":10.1,"tick":505,"what":"his order","look":4,"group":5,"order":"back","result":"given"}
+{"day":10.1,"tick":505,"what":"his order","look":4,"group":2,"order":"behind","result":"given"}
+{"day":10.1,"tick":505,"what":"his order","look":4,"group":4,"order":"behind","result":"given"}
+{"day":12.1,"tick":605,"what":"his look","look":5,"written":1}
+{"day":12.1,"tick":605,"what":"his reading","look":5,"he":"The enemy has pressed his legionaries and infantry into my column at the centre while his archers and javelins hold back in a mass to the west.","why":"My foot is in column and already fighting, with my archers and javelins behind them, so splitting or moving any group now would break the formation that is holding."}
+{"day":12.1,"tick":605,"what":"his order","look":5,"group":0,"order":"","result":"nothing new"}
+{"day":14.1,"tick":705,"what":"his look","look":6,"written":1}
+{"day":14.1,"tick":705,"what":"his reading","look":6,"he":"The enemy's legionaries and infantry are pressing my crumbling foot at the centre, while his archers, javelins and horsemen hold back to the west.","why":"My archers and javelins are full strength but idle behind a foot line that is nearly gone, so they should shoot the enemy legionaries now rather than wait."}
+{"day":14.1,"tick":705,"what":"his order","look":6,"group":2,"order":"attack legionaries","result":"given"}
+{"day":14.1,"tick":705,"what":"his order","look":6,"group":4,"order":"attack legionaries","result":"given"}
+{"day":16.1,"tick":805,"what":"his look","look":7,"written":1}
+{"day":16.1,"tick":805,"what":"his reading","look":7,"he":"The enemy's legionaries are closing on my last archers and javelins, while his archers, javelins and infantry hold the field behind them.","why":"My foot and horse are gone, so the remaining archers and javelins are outnumbered and would only die in the line, and the day-60 count favours keeping them alive."}
+{"day":16.1,"tick":805,"what":"his order","look":7,"group":2,"order":"back","result":"given"}
+{"day":16.1,"tick":805,"what":"his order","look":7,"group":4,"order":"back","result":"given"}
+{"day":18.1,"tick":905,"what":"his look","look":8,"written":1}
+{"day":18.1,"tick":905,"what":"his reading","look":8,"he":"His legionaries, infantry and javelins have broken my foot and are pushing toward my last archers and javelins, while his archers hold the field behind them.","why":"My archers and javelins are already walking back, and with only 26 men left against his 58, retreating to keep them alive is the best I can do."}
+{"day":18.1,"tick":905,"what":"his order","look":8,"group":0,"order":"","result":"nothing new"}
+{"day":20.1,"tick":1005,"what":"his look","look":9,"written":1}
+{"day":20.1,"tick":1005,"what":"his reading","look":9,"he":"His legionaries and archers are pressing forward in a mass toward my remaining javelins and the last of my foot has been broken, while his infantry is scattered thin.","why":"My archers and javelins are the only formed troops left, and his archers and javelins are the lighter, more exposed groups, so I should strike at them while they are reachable instead of waiting to be overrun."}
+{"day":20.1,"tick":1005,"what":"his order","look":9,"group":2,"order":"attack archers","result":"given"}
+{"day":20.1,"tick":1005,"what":"his order","look":9,"group":4,"order":"attack javelins","result":"given"}
+{"day":22.1,"tick":1105,"what":"his look","look":10,"written":1}
+{"day":22.1,"tick":1105,"what":"his reading","look":10,"he":"His legionaries and javelins have closed on my last five javelins at the centre, while his archers hold the ground to the north-west.","why":"My remaining javelins and the single archer are already in melee, and turning them away now would likely get them killed without saving anything."}
+{"day":22.1,"tick":1105,"what":"his order","look":10,"group":0,"order":"","result":"nothing new"}

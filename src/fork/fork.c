@@ -107,6 +107,7 @@ void fork_on_frame(void)
 void fork_draw_city_overlay(void)
 {
     fork_spend_meter_draw(); // only with FORK_SPEND_METER=1: a developer's display
+    fork_battlemind_draw(); // only with FORK_OPPONENT_THOUGHTS=1: another
 }
 
 void fork_shutdown(void)

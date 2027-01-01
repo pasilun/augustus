@@ -1,0 +1,103 @@
+{
+	"look":	5,
+	"day":	19,
+	"you":	"defend your city",
+	"buildings_lost":	32,
+	"tile_pixels":	37,
+	"armies_near":	true,
+	"places":	[{
+			"place":	"A",
+			"at_tile":	[69, 70],
+			"open_percent":	93,
+			"tiles_from_houses":	12,
+			"enemy_there_in_days":	4,
+			"your_farthest_group_in_days":	7
+		}, {
+			"place":	"B",
+			"at_tile":	[58, 62],
+			"open_percent":	89,
+			"tiles_from_houses":	23,
+			"enemy_there_in_days":	6,
+			"your_farthest_group_in_days":	9
+		}, {
+			"place":	"C",
+			"at_tile":	[44, 51],
+			"open_percent":	64,
+			"tiles_from_houses":	37,
+			"enemy_there_in_days":	3,
+			"your_farthest_group_in_days":	11
+		}, {
+			"place":	"D",
+			"at_tile":	[32, 41],
+			"open_percent":	62,
+			"tiles_from_houses":	49,
+			"enemy_there_in_days":	0,
+			"your_farthest_group_in_days":	13
+		}, {
+			"place":	"E",
+			"at_tile":	[21, 41],
+			"open_percent":	53,
+			"tiles_from_houses":	60,
+			"enemy_there_in_days":	3,
+			"your_farthest_group_in_days":	14
+		}],
+	"your_groups":	[{
+			"group":	1,
+			"kind":	"infantry",
+			"men":	15,
+			"morale":	81,
+			"fighting":	5,
+			"broken":	false,
+			"formation":	"column",
+			"last_order":	"attack horsemen",
+			"at_pixel":	[450, 375],
+			"at_tile":	[87, 103]
+		}, {
+			"group":	2,
+			"kind":	"archers",
+			"men":	12,
+			"morale":	69,
+			"fighting":	4,
+			"broken":	false,
+			"formation":	"line",
+			"last_order":	"attack horsemen",
+			"at_pixel":	[393, 403],
+			"at_tile":	[87, 106]
+		}, {
+			"group":	3,
+			"kind":	"infantry",
+			"men":	3,
+			"morale":	60,
+			"fighting":	2,
+			"broken":	false,
+			"formation":	"column",
+			"last_order":	"attack horsemen",
+			"at_pixel":	[581, 197],
+			"at_tile":	[81, 90]
+		}],
+	"enemy_groups":	[{
+			"kind":	"horsemen",
+			"about_men":	12,
+			"at_tile":	[86, 103]
+		}, {
+			"kind":	"javelins",
+			"about_men":	12,
+			"at_tile":	[87, 88]
+		}, {
+			"kind":	"legionaries",
+			"about_men":	16,
+			"at_tile":	[46, 47]
+		}, {
+			"kind":	"legionaries",
+			"about_men":	16,
+			"at_tile":	[21, 40]
+		}, {
+			"kind":	"archers",
+			"about_men":	16,
+			"at_tile":	[1, 35]
+		}, {
+			"kind":	"legionaries",
+			"about_men":	16,
+			"at_tile":	[0, 35]
+		}]
+}

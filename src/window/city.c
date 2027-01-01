@@ -329,6 +329,7 @@ static void draw_foreground_military(void)
         widget_sidebar_city_draw_foreground();
     }
     draw_time_left();
+    fork_draw_city_overlay(); // fork: as in draw_foreground
     widget_city_draw_construction_buttons();
     if (!mouse_get()->is_touch || sidebar_extra_is_information_displayed(SIDEBAR_EXTRA_DISPLAY_GAME_SPEED)) {
         draw_paused_banner();

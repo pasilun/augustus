@@ -44,11 +44,13 @@
  *   FORK_PLAYBATTLE_LOG     a file for what he orders, one JSON object a line
  *   FORK_PLAYBATTLE_NUMBER  who stands at which end
  *   FORK_PLAYBATTLE_MIND    a folder through which a mind outside the game leads the enemy (battlemind.h)
+ *   FORK_PLAYBATTLE_MIND2   and another one for the other side: nobody plays, the game begins by itself and quits at the end
  *   FORK_PLAYBATTLE_TRY=1 (2: the archers alone, 3: every control, controlcheck.c; 34: beginning with group 4; 4: right clicks on the enemy and on his own; 5: the controls of the city, foreigncheck.c)   tries it without a player: clicks, pictures, and then quits
  */
 
 #define LOOK 13 // ticks between two looks of the enemy's captain, as in the tests
 #define SPEED 60
+#define LAST_DAY 60 // of a battle of two minds
 
 static const char *const KINDS[] = { "legionaries", "infantry", "javelins", "horsemen", "archers" };
 static const char *const LAYOUTS[] = { "column", "double line 1", "double line 2", "single line 1", "single line 2", "tortoise", "mop up", "at rest" };
@@ -120,6 +122,33 @@ static void ordered_place(const formation *m, int *x, int *y)
     if (data.yours && !fork_attack_get_order(m->id, x, y)) {
         *x = *y = 0;
     }
+}
+
+static void log_step(const int camp[2]) // for drill.py: kind, men, fighting, broken, where it is, where it is told to go, formation
+{
+    fork_battlebench_group_info g;
+    log_head();
+    fprintf(data.log, "\"what\":\"step\",\"camp\":[%d,%d]", camp[0], camp[1]);
+    for (int side = 0; side < 2; side++) {
+        fprintf(data.log, ",\"%s\":[", side ? "blue" : "red");
+        for (int i = 0; fork_battlebench_group(side, i, &g); i++) {
+            const formation *m = formation_get(g.id);
+            int x = m->standard_x, y = m->standard_y, u, v;
+            if (side && !fork_attack_get_order(m->id, &x, &y)) {
+                x = m->x_home;
+                y = m->y_home;
+            }
+            fork_battlebench_to_field(x, y, &u, &v);
+            fprintf(data.log, "%s[\"%s\",%d,%d,%d,%d,%d,%d,%d,%d]", i ? "," : "", kind_name(g.kind), g.men, g.fighting, g.broken, g.u, g.v, u, v, m->layout);
+        }
+        fprintf(data.log, "]");
+    }
+    fprintf(data.log, "}\n");
+}
+
+static int by_itself(void) // nobody plays
+{
+    return fork_battlemind_both() || fork_battlebench_drill();
 }
 
 static void log_orders(int first)
@@ -265,13 +294,17 @@ static void finish(void)
     data.over = 1;
     log_men("end");
     log_head();
-    fprintf(data.log, "\"what\":\"result\",\"won\":\"%s\",\"yours\":%d,\"his\":%d}\n", yours ? "you" : his ? "he" : "nobody", all, his_all);
+    fprintf(data.log, "\"what\":\"result\",\"won\":\"%s\",\"yours\":%d,\"his\":%d,\"standing\":[%d,%d]}\n",
+        yours > his ? "you" : his > yours ? "he" : "nobody", all, his_all, yours, his);
     fflush(data.log);
     snprintf(title, sizeof(title), "%s", yours ? "You hold the field" : his ? "He holds the field" : "Nobody holds the field");
     snprintf(text, sizeof(text), "The battle took %d days. Of your men %d are alive, of his %d. Those who lost their nerve have left the field.",
         (now() - data.start + 25) / 50, all, his_all);
     if (!game_state_is_paused()) {
         game_state_toggle_paused();
+    }
+    if (by_itself()) {
+        exit(0);
     }
     window_popup_dialog_show_confirmation(string_from_ascii(title), string_from_ascii(text), 0, looked_at);
 }
@@ -456,6 +489,65 @@ static void try_it(void)
     }
 }
 
+static void look(void)
+{
+    data.last_look = now();
+    if (fork_battlemind_both()) {
+        fork_battlemind_look_both(now() - data.start, !data.yours, data.log);
+    } else if (fork_battlemind_on()) {
+        fork_battlemind_look(now() - data.start, !data.yours, data.log);
+    }
+    fork_battlebench_lead_enemy(data.battle, now() - data.start);
+    int day = (now() - data.start) / 50;
+    if (day != data.last_day) {
+        data.last_day = day;
+        log_men("day");
+    }
+    int lost = 0, camp[2];
+    if (fork_battlebench_drill()) {
+        lost = fork_battlebench_camp(camp);
+        log_step(camp);
+        if (lost) {
+            log_men("camp lost");
+        }
+    }
+    if (lost || !fork_battlebench_men(0, 1) || !fork_battlebench_men(1, 1) || (by_itself() && day >= LAST_DAY)) {
+        finish();
+    }
+}
+
+static void keep_able(void) // red's legions: neither Mars nor the emperor wants them today
+{
+    fork_battlebench_group_info g;
+    for (int i = 0; !data.yours && fork_battlebench_group(0, i, &g); i++) {
+        formation_get(g.id)->cursed_by_mars = formation_get(g.id)->empire_service = 0;
+    }
+}
+
+static void run_drill(void) // to the end, and only the days in FORK_DRILL_PICTURES are drawn
+{
+    const char *wanted = getenv("FORK_DRILL_PICTURES");
+    int drawn = 0;
+    while (!data.over) {
+        keep_able();
+        fork_background_tick();
+        int day = (now() - data.start) / 50;
+        if (wanted && day != drawn) {
+            char number[20];
+            snprintf(number, sizeof(number), ",%d,", day);
+            drawn = day;
+            if (strstr(wanted, number)) {
+                show_field();
+                picture(number);
+            }
+        }
+        if (now() - data.last_look >= LOOK) {
+            log_broken();
+            look();
+        }
+    }
+}
+
 void fork_playbattle_on_frame(void)
 {
     static int frame;
@@ -474,10 +566,15 @@ void fork_playbattle_on_frame(void)
         window_city_return(); // the city's letters have nothing to do with the battle
     }
     data.last_window = window_get_id();
-    fork_battlebench_group_info g;
-    for (int i = 0; !data.yours && fork_battlebench_group(0, i, &g); i++) {
-        formation_get(g.id)->cursed_by_mars = formation_get(g.id)->empire_service = 0;
+    if (frame == 10 && fork_battlebench_drill()) {
+        run_drill();
     }
+    if (frame == 10 && by_itself()) {
+        setting_set_game_speed(500);
+        game_state_toggle_paused();
+    }
+    fork_battlebench_group_info g;
+    keep_able();
     log_orders(0);
     log_broken();
     int x, y, width, height;
@@ -486,19 +583,7 @@ void fork_playbattle_on_frame(void)
         show_field(); // the window has got its size only now
     }
     if (!data.over && now() - data.last_look >= LOOK) {
-        data.last_look = now();
-        if (fork_battlemind_on()) {
-            fork_battlemind_look(now() - data.start, !data.yours, data.log);
-        }
-        fork_battlebench_lead_enemy(data.battle, now() - data.start);
-        int day = (now() - data.start) / 50;
-        if (day != data.last_day) {
-            data.last_day = day;
-            log_men("day");
-        }
-        if (!fork_battlebench_men(0, 1) || !fork_battlebench_men(1, 1)) {
-            finish();
-        }
+        look();
     }
     const char *way = getenv("FORK_PLAYBATTLE_TRY");
     if (way && *way == '3' && frame > 8) { // the controls, once

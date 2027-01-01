@@ -1,0 +1,10 @@
+{"look": 1, "seconds": 5.0, "dollars": 0.0010043, "usage": {"in": 3340, "out": 673}, "models": ["claude-haiku-5-5"]}
+{"look": 2, "seconds": 6.8, "dollars": 0.0013546, "usage": {"in": 4399, "out": 950}, "models": ["claude-haiku-5-5"]}
+{"look": 3, "seconds": 6.4, "dollars": 0.0013667000000000002, "usage": {"in": 4597, "out": 895}, "models": ["claude-haiku-5-5"]}
+{"look": 4, "seconds": 5.6, "dollars": 0.0013471, "usage": {"in": 4719, "out": 807}, "models": ["claude-haiku-5-5"]}
+{"look": 5, "seconds": 4.1, "dollars": 0.0011762, "usage": {"in": 4807, "out": 430}, "models": ["claude-haiku-5-5"]}
+{"look": 6, "seconds": 5.4, "dollars": 0.0013534, "usage": {"in": 4868, "out": 760}, "models": ["claude-haiku-5-5"]}
+{"look": 7, "seconds": 5.7, "dollars": 0.0013732000000000002, "usage": {"in": 4957, "out": 764}, "models": ["claude-haiku-5-5"]}
+{"look": 8, "seconds": 3.7, "dollars": 0.0012014999999999999, "usage": {"in": 5026, "out": 393}, "models": ["claude-haiku-5-5"]}
+{"look": 9, "seconds": 3.0, "dollars": 0.0011032, "usage": {"in": 5072, "out": 178}, "models": ["claude-haiku-5-5"]}
+{"look": 10, "seconds": 6.2, "dollars": 0.0014337, "usage": {"in": 5182, "out": 795}, "models": ["claude-haiku-5-5"]}

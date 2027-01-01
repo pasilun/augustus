@@ -81,6 +81,9 @@ void fork_visit_new_city_file(char *name, size_t size);
 /** @return 1 while the city on the screen is the opponent's */
 int fork_visit_active(void);
 
+/** @return 1 during a visit if Mars thinks well of the player at home: the spirit that guards the opponent's city leaves his men alone */
+int fork_visit_spared_by_mars(void);
+
 /** @return the number of the player's soldiers alive in the opponent's city */
 int fork_visit_soldiers(void);
 

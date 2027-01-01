@@ -35,10 +35,19 @@ int fork_battlebench_groups_abroad(int battle, int kind);
 /** Puts both sides on the field, everyone else off it. The number says which side stands at which end. @return 0 if a group is missing */
 int fork_battlebench_line_up(int battle, int number);
 
+/**
+ * Drills (tools/play/drill.py): in battle 2 blue is led by a fixed attack, FORK_DRILL=<1 to 5>, and red defends a camp with the captain of
+ * his city (defence.c). FORK_DRILL_MIRROR=1: left and right are swapped. FORK_DRILL_MEN=<1 to 16>: men in each red group.
+ */
+int fork_battlebench_drill(void);
+
+/** @return 1 once blue has held the camp for five days. men: of each side at the camp */
+int fork_battlebench_camp(int men[2]);
+
 /** The enemy's script gives its orders, and the city is kept quiet; every 13 ticks */
 void fork_battlebench_lead_enemy(int battle, int tick);
 
-enum { FORK_BATTLE_NO_ORDER, FORK_BATTLE_LINE, FORK_BATTLE_COLUMN, FORK_BATTLE_ATTACK, FORK_BATTLE_BACK, FORK_BATTLE_BEHIND };
+enum { FORK_BATTLE_NO_ORDER, FORK_BATTLE_LINE, FORK_BATTLE_COLUMN, FORK_BATTLE_ATTACK, FORK_BATTLE_BACK, FORK_BATTLE_BEHIND, FORK_BATTLE_GO };
 
 /**
  * An order from the mind that leads a side instead of its script (battlemind.h). kind: whom to attack, a figure_type, 0 for any.
@@ -53,14 +62,23 @@ int fork_battlebench_mind_order(int side, int index, int what, int kind);
  */
 void fork_battlebench_war_begin(int side);
 
-/** @return 0 if no enemy is near a group of this side; else u and v are the middle of the fight */
+/** @return 0 if one side has no group left that stands; else u and v are the middle between the two that are nearest */
 int fork_battlebench_war_middle(int side, int *u, int *v);
+
+/** @return 1 if an enemy is so near a group of this side that one picture shows both */
+int fork_battlebench_war_near(int side);
+
+/** An order from the mind to form up at this tile, facing the enemy; groups sent to the same one stand side by side. @return as mind_order */
+int fork_battlebench_mind_go(int side, int index, int x, int y);
 
 /** Every 13 ticks: groups with an order from the mind follow it, the others are led by code */
 void fork_battlebench_war_lead(int side);
 
 /** The mind's orders are forgotten: code leads all */
 void fork_battlebench_war_release(void);
+
+/** While no enemy is in sight: groups with an order to attack go on after him, the others are code's again. @return how many go on */
+int fork_battlebench_war_chase(int side);
 
 /** @return 1 if this formation follows an order of the mind, so that code leaves it alone */
 int fork_battlebench_war_leads(int formation_id);

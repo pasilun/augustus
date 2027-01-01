@@ -102,6 +102,10 @@ void fork_attack_place(formation *m, int *x, int *y);
 /** @return 1 if the man belongs to a group that holds its place; he then stays, or goes back to his own place in it */
 int fork_attack_stand(figure *f, const formation *m);
 
+/** A man with a kind is on his last tile but still between two: he ends the step first. Stopped there he would count as arrived
+ * at every later order, and go one fifteenth of a tile a day */
+int fork_attack_in_a_step(const figure *f);
+
 /** A man with a kind is in his place: he is idle, as a soldier who comes to his standard */
 void fork_attack_arrive(figure *f);
 

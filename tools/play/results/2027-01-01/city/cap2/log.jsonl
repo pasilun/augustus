@@ -1,0 +1,54 @@
+{"day":2.0,"tick":100,"what":"his look","look":1,"written":1}
+{"what":"took","look":1,"ms":5.4}
+{"day":3,"tick":152,"what":"his reading","look":1,"he":"","why":""}
+{"day":3.0,"tick":152,"what":"his order","look":1,"group":0,"order":"","result":"nothing new"}
+{"day":3.0,"tick":152,"what":"the mind leads"}
+{"day":7.2,"tick":360,"what":"his look","look":2,"written":1}
+{"what":"took","look":2,"ms":98.9}
+{"day":7.7,"tick":386,"what":"his reading","look":2,"he":"","why":""}
+{"day":7.7,"tick":386,"what":"his order","look":2,"group":0,"order":"","result":"nothing new"}
+{"day":9.3,"tick":464,"what":"his look","look":3,"written":1}
+{"what":"took","look":3,"ms":52.6}
+{"day":10,"tick":503,"what":"his reading","look":3,"he":"","why":""}
+{"day":10.1,"tick":503,"what":"his order","look":3,"group":0,"order":"","result":"nothing new"}
+{"day":11.4,"tick":568,"what":"his look","look":4,"written":1}
+{"what":"took","look":4,"ms":51.9}
+{"day":12.1,"tick":607,"what":"his reading","look":4,"he":"","why":""}
+{"day":12.1,"tick":607,"what":"his order","look":4,"group":0,"order":"","result":"nothing new"}
+{"day":13.4,"tick":672,"what":"his look","look":5,"written":1}
+{"what":"took","look":5,"ms":48.0}
+{"day":13.9,"tick":698,"what":"his reading","look":5,"he":"","why":""}
+{"day":14.0,"tick":698,"what":"his order","look":5,"group":0,"order":"","result":"nothing new"}
+{"day":15.5,"tick":776,"what":"his look","look":6,"written":1}
+{"what":"took","look":6,"ms":50.5}
+{"day":16.3,"tick":815,"what":"his reading","look":6,"he":"","why":""}
+{"day":16.3,"tick":815,"what":"his order","look":6,"group":0,"order":"","result":"nothing new"}
+{"day":17.6,"tick":880,"what":"his look","look":7,"written":1}
+{"what":"took","look":7,"ms":53.8}
+{"day":18.1,"tick":906,"what":"his reading","look":7,"he":"","why":""}
+{"day":18.1,"tick":906,"what":"his order","look":7,"group":0,"order":"","result":"nothing new"}
+{"day":21.8,"tick":1088,"what":"his look","look":8,"written":1}
+{"what":"took","look":8,"ms":74.3}
+{"day":22.2,"tick":1114,"what":"his reading","look":8,"he":"","why":""}
+{"day":22.3,"tick":1114,"what":"his order","look":8,"group":0,"order":"","result":"nothing new"}
+{"day":23.8,"tick":1192,"what":"his look","look":9,"written":1}
+{"what":"took","look":9,"ms":65.0}
+{"day":24.6,"tick":1231,"what":"his reading","look":9,"he":"","why":""}
+{"day":24.6,"tick":1231,"what":"his order","look":9,"group":0,"order":"","result":"nothing new"}
+{"day":25.9,"tick":1296,"what":"his look","look":10,"written":1}
+{"what":"took","look":10,"ms":40.7}
+{"day":26.7,"tick":1335,"what":"his reading","look":10,"he":"","why":""}
+{"day":26.7,"tick":1335,"what":"his order","look":10,"group":0,"order":"","result":"nothing new"}
+{"day":28.0,"tick":1400,"what":"his look","look":11,"written":1}
+{"what":"took","look":11,"ms":40.9}
+{"day":28.5,"tick":1426,"what":"his reading","look":11,"he":"","why":""}
+{"day":28.5,"tick":1426,"what":"his order","look":11,"group":0,"order":"","result":"nothing new"}
+{"day":30.1,"tick":1504,"what":"his look","look":12,"written":1}
+{"what":"took","look":12,"ms":47.6}
+{"day":30.6,"tick":1530,"what":"his reading","look":12,"he":"","why":""}
+{"day":30.6,"tick":1530,"what":"his order","look":12,"group":0,"order":"","result":"nothing new"}
+{"day":32.2,"tick":1608,"what":"his look","look":13,"written":1}
+{"what":"took","look":13,"ms":288.6}
+{"day":33.2,"tick":1660,"what":"his reading","look":13,"he":"","why":""}
+{"day":33.2,"tick":1660,"what":"his order","look":13,"group":0,"order":"","result":"nothing new"}
+{"day":34.2,"tick":1712,"what":"code leads"}

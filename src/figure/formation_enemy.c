@@ -17,6 +17,7 @@
 #include "fork/attack.h"
 #include "fork/conquest.h"
 #include "fork/opponent.h"
+#include "fork/visit.h"
 #include "map/figure.h"
 #include "map/grid.h"
 #include "map/routing.h"
@@ -454,7 +455,7 @@ int formation_enemy_move_formation_to(const formation *m, int x, int y, int *x_t
 static void mars_kill_enemies(void)
 {
     int to_kill = city_god_spirit_of_mars_power();
-    if (to_kill <= 0) {
+    if (to_kill <= 0 || fork_visit_spared_by_mars()) { // fork: visit, a friend of Mars
         return;
     }
     int grid_offset = 0;

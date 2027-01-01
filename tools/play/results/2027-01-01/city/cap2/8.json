@@ -1,0 +1,95 @@
+{
+	"look":	8,
+	"day":	21,
+	"you":	"defend your city",
+	"buildings_lost":	1,
+	"tile_pixels":	37,
+	"armies_near":	true,
+	"places":	[{
+			"place":	"A",
+			"at_tile":	[69, 63],
+			"open_percent":	93,
+			"tiles_from_houses":	12,
+			"enemy_there_in_days":	1,
+			"your_farthest_group_in_days":	3
+		}, {
+			"place":	"B",
+			"at_tile":	[58, 62],
+			"open_percent":	89,
+			"tiles_from_houses":	23,
+			"enemy_there_in_days":	7,
+			"your_farthest_group_in_days":	4
+		}, {
+			"place":	"C",
+			"at_tile":	[69, 73],
+			"open_percent":	88,
+			"tiles_from_houses":	12,
+			"enemy_there_in_days":	9,
+			"your_farthest_group_in_days":	5
+		}, {
+			"place":	"D",
+			"at_tile":	[44, 51],
+			"open_percent":	64,
+			"tiles_from_houses":	37,
+			"enemy_there_in_days":	8,
+			"your_farthest_group_in_days":	7
+		}, {
+			"place":	"E",
+			"at_tile":	[32, 41],
+			"open_percent":	62,
+			"tiles_from_houses":	49,
+			"enemy_there_in_days":	1,
+			"your_farthest_group_in_days":	9
+		}],
+	"your_groups":	[{
+			"group":	1,
+			"kind":	"infantry",
+			"men":	5,
+			"morale":	41,
+			"fighting":	0,
+			"broken":	false,
+			"formation":	"column",
+			"last_order":	"none",
+			"at_pixel":	[487, 506],
+			"at_tile":	[71, 59]
+		}, {
+			"group":	2,
+			"kind":	"archers",
+			"men":	16,
+			"morale":	85,
+			"fighting":	0,
+			"broken":	false,
+			"formation":	"line",
+			"last_order":	"none",
+			"at_pixel":	[562, 544],
+			"at_tile":	[75, 59]
+		}, {
+			"group":	3,
+			"kind":	"infantry",
+			"men":	3,
+			"morale":	70,
+			"fighting":	1,
+			"broken":	false,
+			"formation":	"column",
+			"last_order":	"none",
+			"at_pixel":	[581, 422],
+			"at_tile":	[69, 52]
+		}],
+	"enemy_groups":	[{
+			"kind":	"legionaries",
+			"about_men":	16,
+			"at_tile":	[56, 54]
+		}, {
+			"kind":	"legionaries",
+			"about_men":	16,
+			"at_tile":	[37, 44]
+		}, {
+			"kind":	"archers",
+			"about_men":	16,
+			"at_tile":	[16, 38]
+		}, {
+			"kind":	"legionaries",
+			"about_men":	16,
+			"at_tile":	[0, 35]
+		}]
+}

@@ -114,7 +114,8 @@ static void enemy_marching(figure *f, const formation *m)
         f->wait_ticks = 50;
         f->destination_x = m->destination_x + f->formation_position_x.enemy;
         f->destination_y = m->destination_y + f->formation_position_y.enemy;
-        if (calc_general_direction(f->x, f->y, f->destination_x, f->destination_y) == DIR_FIGURE_AT_DESTINATION) {
+        if (calc_general_direction(f->x, f->y, f->destination_x, f->destination_y) == DIR_FIGURE_AT_DESTINATION &&
+            !fork_attack_in_a_step(f)) { // fork: 11.6z
             f->action_state = FIGURE_ACTION_151_ENEMY_INITIAL;
             fork_attack_arrive(f); // fork: 11.6z p4
             return;

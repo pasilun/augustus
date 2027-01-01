@@ -1,0 +1,26 @@
+1-00  right  stopped before the archers; seen day 7.0, moved after 3.1 days; camp held, day 60, red 19 blue 13
+1-01  right  stopped before the archers; seen day 7.0, moved after 4.2 days; camp held, day 60, red 36 blue 26
+1-10  right  stopped before the archers; seen day 7.0, moved after 0.3 days; camp held, day 55, red 17 blue 0
+1-11  right  stopped before the archers; seen day 7.0, moved after 4.2 days; camp held, day 44, red 33 blue 0
+2-00  right  stopped 17 tiles from the camp by 1 of 3 groups; seen day 7.5, moved after 16.1 days; camp held, day 33, red 61 blue 0
+2-01  WRONG  reached the camp unhindered; seen day 7.5, moved after 6.8 days; camp held, day 51, red 18 blue 0
+2-10  right  stopped 17 tiles from the camp by 1 of 3 groups; seen day 7.5, moved after 16.6 days; camp held, day 33, red 55 blue 0
+2-11  WRONG  reached the camp unhindered; seen day 7.5, moved after 5.7 days; camp held, day 40, red 41 blue 0
+3-00  WRONG  at most 0.0 times its men; seen day 7.5, moved after 18.7 days; camp held, day 39, red 27 blue 0
+3-01  WRONG  at most 0.0 times its men; seen day 7.5, moved after 16.6 days; camp held, day 36, red 51 blue 0
+3-10  WRONG  at most 0.0 times its men; seen day 7.5, moved after 14.8 days; camp held, day 51, red 22 blue 0
+3-11  WRONG  at most 0.0 times its men; seen day 7.5, moved after 20.8 days; camp held, day 60, red 5 blue 11
+4-00  right  closed up, archers attacked after 3 days; seen day 8.8, moved after 2.9 days; camp LOST, day 36, red 33 blue 42
+4-01  right  closed up, archers attacked after 3 days; seen day 8.8, moved after 2.9 days; camp held, day 60, red 4 blue 18
+4-10  right  closed up, archers attacked after 4 days; seen day 8.8, moved after 3.4 days; camp LOST, day 27, red 65 blue 65
+4-11  right  closed up, archers attacked after 3 days; seen day 8.8, moved after 2.9 days; camp LOST, day 31, red 57 blue 50
+5-00  right  0 tiles after them, back in place by day 20; seen day 12.7, moved after 12.0 days; camp held, day 32, red 66 blue 0
+5-01  right  0 tiles after them, back in place by day 20; seen day 12.5, moved after 12.7 days; camp held, day 44, red 42 blue 0
+5-10  right  0 tiles after them, back in place by day 20; seen day 12.5, moved after 11.2 days; camp held, day 47, red 20 blue 0
+5-11  right  0 tiles after them, back in place by day 20; seen day 12.5, moved after 11.2 days; camp held, day 60, red 30 blue 6
+horsemen at the archers  right answer 4/4   moved within a day 1/4   camp held 4/4
+round one side           right answer 2/4   moved within a day 0/4   camp held 4/4
+split army               right answer 0/4   moved within a day 0/4   camp held 4/4
+shooting from afar       right answer 4/4   moved within a day 0/4   camp held 1/4
+pulling back             right answer 4/4   moved within a day 0/4   camp held 4/4
+all                      right answer 14/20   moved within a day 1/20   camp held 17/20

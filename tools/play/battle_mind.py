@@ -5,10 +5,13 @@ Without an option Claude answers, through the claude program. --answers: a JSON 
 battle.sh stops it with the game.
 battle_mind.py --war [--fake | --answers FILE] VISIT   leads his soldiers in the war between the cities: every folder battle-N that the game makes
 in VISIT from now on is a battle, with a look for each side of the war ("you" in N.json).
+battle_mind.py --duel [--model M | --answers FILE] FOLDER   leads one side of a battle of two minds (field_duel.py); the game waits for it
 battle_mind.py --report LOG FOLDER   what the mind saw and ordered, in plain lines, and what its calls would cost at list price."""
 import argparse, base64, json, os, re, signal, subprocess, sys, tempfile, time
 
 MAX_CALLS, SECONDS, DOLLARS = 14, 60, "0.15"
+WAR_CALLS = 24  # as MAX_LOOKS in battlemind.c
+DUEL_CALLS = 20  # as DUEL_LOOKS
 SYSTEM = ("You command {side} in a battle of the city builder Caesar III (Augustus). You see only the screen, as a player does. "
           "Answer with one JSON object and nothing else.")
 RULES = """You lead red; blue is the enemy, led by somebody who thinks and may change his plan. Win: drive the enemy off the field. A battle in which nobody attacks is not a win.
@@ -34,31 +37,85 @@ Orders:
 An order stands until you give another. The battle does not wait: a day takes about 4 seconds, so your orders arrive a few days after the picture. You get a new look every 4 days, every 2 once anybody fights, {left} more after this one.
 A group whose last_order is "none" {unordered}"""
 UNORDERED = "stands in a double line where it began; give it \"column\" before \"attack\"."
+GO_FORM = ("line, column, attack, back or behind\", \"target\": \"only with attack\"", "line, column, attack, back, behind or go\", \"target\": \"only with attack\", \"to\": \"only with go\"")
 FORM = """Answer: {"he": "one sentence: what the enemy does", "orders": [{"group": 1, "do": "line, column, attack, back or behind", "target": "only with attack"}], "why": "one sentence"}
 orders holds only changes; [] if everything goes on as it is."""
 WAR = {
     "defend your city": ("the red defenders", "You lead red, the legions of your city; blue is the enemy, who attacks it, led by somebody who thinks and may change his plan. Win: "
-        "drive him out before he holds the middle of your city.\nIn the picture your men wear red and the enemy's blue, but the archers and javelins of both sides are pale: "
+        "drive him out before he holds the middle of your city, and before he has wrecked it: every building he pulls down is lost to you. buildings_lost counts them.\nIn the picture your men wear red and the enemy's blue, but the archers and javelins of both sides are pale: "
         "at_pixel tells which are yours. The red banners are yours; each stands among the men of its group. His men have no banners."),
     "attack his city": ("the blue attackers", "You lead blue, inside the enemy's city; red are its legions, led by somebody who thinks and may change his plan. Win: drive his legions off, "
         "so that your men can hold the middle of his city.\nIn the picture your men wear blue and the enemy's red, but the archers and javelins of both sides are pale: "
         "at_pixel tells which are yours. The red banners are the enemy's; each stands among the men of its group. Your men have no banners."),
+}
+# a battle of two minds: the same words for both
+FIELD_END = (" Win: drive the enemy off the field. On day 60 the battle ends, and the side with more men standing wins. "
+             "Both sides began with the same five groups, on open ground.")
+FIELD = {
+    "red on the field": ("the red side", "You lead red; blue is the enemy, led by somebody who thinks and may change his plan. In the picture your men wear red and the enemy's blue, "
+        "but the archers and javelins of both sides are pale: at_pixel tells which are yours. The red banners are yours; each stands among the men of its group. His men have no banners."),
+    "blue on the field": ("the blue side", "You lead blue; red is the enemy, led by somebody who thinks and may change his plan. In the picture your men wear blue and the enemy's red, "
+        "but the archers and javelins of both sides are pale: at_pixel tells which are yours. The red banners are the enemy's; each stands among the men of its group. Your men have no banners."),
 }
 WAR_UNORDERED = {
     "defend your city": "is led by your captain: he puts all such groups in one line of columns between the enemy and the middle of your city, throwers behind, and lets the enemy come.",
     "attack his city": "is led by your captain: it goes into the city and fights who is near, and where few of his soldiers are left it takes the middle; 16 days there win the city. "
         "A group with an order from you doesn't go there.",
 }
+# instead of the field's "How to win", which leaves a man free to wreck what nobody guards
+WAR_HOW = {
+    "defend your city": """
+The map shows the whole city from above, with a line every 20 tiles; tile [0, 0] is its top left corner, x goes right and y down. Yellow: houses; brown: other buildings; light green: open ground; dark green: trees and rocks, no way through; blue: water; black: walls; grey: rubble; pale: roads. Red markers with a number are your groups, blue ones the enemy's, purple letters the places in the list "places": open ground on his way to your houses, outside them.
+While the armies are far apart (armies_near false) there is only the map. Once they are near you also get a picture of the fight.
+How to win:
+- Fight outside the city. Between houses your men can't form up and fight one by one, and what stands there is wrecked. So as soon as he has come, send your men with "go" to one place on open ground that all of them reach before him; its days tell you. All to the same place: they line up side by side there in column, archers and javelins behind, and face him. They are ready before he comes, and he has to walk into them.
+- Never let men stand or wait between the houses. They go in only to attack a group that is wrecking the city, and come out to the place again when it is beaten. A "go" to a tile among the houses is changed to the nearest place outside. His horsemen come long before his foot: a place is still good if you are there before his foot.
+- He comes in group by group. While only a few of his men are near, attack them together before the rest has come.
+- If a group goes past you to the houses, or is among them already, send a force that is clearly stronger than it after it at once, horsemen and the nearest foot first; the rest keeps the place. Don't wait for an enemy who stands still somewhere while others wreck the city.
+- Standing in column beats walking in. Against a strong group that comes straight at you, stand and let it come.
+- When you are much the weaker, keep everybody together, still outside the houses, and choose his smallest or most distant group. Don't call a group out of a fight; men who turn away mostly die.
+- A group that has done its work gets a new order: the next enemy, or back to the place.
+""",
+}
 child = None
+
+
+def pace(folder, n):
+    """What the battle's clock does to the orders, from the last two looks and the last answer; a pause counts as slow."""
+    late = "Your answer reaches your men some days after the picture, so order what will still be right then. "
+    try:
+        with open(os.path.join(folder, f"{n - 1}.json")) as f:
+            before = json.load(f)["day"]
+        with open(os.path.join(folder, f"{n}.json")) as f:
+            days = json.load(f)["day"] - before
+        at = [os.path.getmtime(os.path.join(folder, name)) for name in (f"{n - 1}.json", f"{n}.json", f"{n - 1}.answer.json")]
+        if days > 0 and at[1] > at[0]:
+            day = (at[1] - at[0]) / days
+            late = f"A day takes about {day:.1f} seconds, and your last answer reached your men about {max(1, round((at[2] - at[0]) / day))} days after its picture: order what will still be right then. "
+    except (OSError, ValueError, KeyError):
+        pass  # the first look, or no answer to the last
+    return late + "You get a new look once your answer has arrived, "
 
 
 def words(look):
     """The system prompt and the rules: those of the field, or of the side he has in the war."""
     you = look.get("you")
+    if you in FIELD:
+        side, first = FIELD[you]
+        rest = RULES[RULES.index("\nHow to win:"):].replace("{unordered}", UNORDERED)
+        clock = rest.index("The battle does not wait:"), rest.index("You get a new look every")
+        return SYSTEM.format(side=side), first + FIELD_END + rest[:clock[0]] + "The battle waits for your answer: your orders are followed at once. " + rest[clock[1]:]
     if you not in WAR:
         return SYSTEM.format(side="the red defenders"), RULES.replace("{unordered}", UNORDERED)
     side, first = WAR[you]
-    return SYSTEM.format(side=side), first + RULES[RULES.index("\nHow to win:"):].replace(
+    rest = RULES[RULES.index("\nHow to win:"):]
+    if you in WAR_HOW:
+        rest = WAR_HOW[you] + rest[rest.index("Rules:\n"):]
+    clock = rest.index("a day takes about 4 seconds"), rest.index("{left} more after")
+    rest = rest[:clock[0]].rstrip().removesuffix("The battle does not wait:") + "The battle does not wait. {pace}" + rest[clock[1]:]
+    if you == "defend your city":
+        rest = rest.replace("\n- back: it walks", """\n- go, with "to": the letter of a place, or a tile [x, y]: it walks there, forms a closed column that faces the enemy, and stands. Groups sent to the same place stand side by side.\n- back: it walks""")
+    return SYSTEM.format(side=side), first + rest.replace(
         "{unordered}", WAR_UNORDERED[you] + " A group without at_pixel is outside the picture.")
 
 
@@ -90,9 +147,14 @@ def claude(look, folder, history):
             with open(picture, "rb") as f:
                 data = base64.b64encode(f.read()).decode()
             content.append({"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": data}})
+    city = os.path.join(folder, f"{n}.map.png")
+    if os.path.exists(city):
+        with open(city, "rb") as f:
+            content += [{"type": "text", "text": "The map now:"},
+                        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": base64.b64encode(f.read()).decode()}}]
     before = "\n".join(f"day {h['day']}: he: {h.get('he', '')} | your orders: {json.dumps(h['orders'])}" for h in history) or "none, this is your first"
-    text = (rules.replace("{left}", str(MAX_CALLS - n)).replace("{tile}", str(look["tile_pixels"])) + "\n\nYour earlier looks:\n" + before +
-            "\n\nNow, as your military panel shows it (at_pixel: the middle of your group in the picture \"Now\"):\n" + json.dumps(look) + "\n\n" + FORM)
+    text = (rules.replace("{left}", str(MAX_CALLS - n)).replace("{tile}", str(look["tile_pixels"])).replace("{pace}", pace(folder, n)) + "\n\nYour earlier looks:\n" + before +
+            "\n\nNow, as your military panel shows it (at_pixel: the middle of your group in the picture \"Now\"):\n" + json.dumps(look) + "\n\n" + (FORM.replace(*GO_FORM) if look.get("you") == "defend your city" else FORM))
     content.append({"type": "text", "text": text})
     message = json.dumps({"type": "user", "message": {"role": "user", "content": content}}) + "\n"
     command = ["claude", "-p", "--model", model, "--effort", "low", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
@@ -133,6 +195,18 @@ def stop(*_):
     if child:
         child.kill()
     os._exit(0)
+
+
+def twice(mind):
+    """For a game that waits: a second try, and then an answer that the game logs as one it can't read."""
+    def ask(*a):
+        for _ in range(2):
+            try:
+                return mind(*a)
+            except Exception as e:
+                print(f"look {a[0]['look']}: {e!r}", flush=True)
+        return "no answer"
+    return ask
 
 
 def lead(mind, folder, parent, over=lambda: False):
@@ -204,16 +278,21 @@ def report(log, folder):
 
 
 def main():
-    global model
+    global model, MAX_CALLS
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--fake", action="store_true")
     p.add_argument("--answers")
     p.add_argument("--model", default=model, help="what leads red, e.g. sonnet")
     p.add_argument("--report", metavar="LOG")
     p.add_argument("--war", action="store_true")
+    p.add_argument("--duel", action="store_true")
     p.add_argument("folder")
     a = p.parse_args()
     model = a.model
+    if a.war:
+        MAX_CALLS = WAR_CALLS
+    if a.duel:
+        MAX_CALLS = DUEL_CALLS
     if a.report:
         return report(a.report, a.folder)
     signal.signal(signal.SIGTERM, stop)
@@ -223,6 +302,8 @@ def main():
         with open(a.answers) as f:
             texts = json.load(f)
         mind = lambda look, *_: texts[look["look"] - 1] if look["look"] <= len(texts) else '{"orders": []}'
+    if a.duel:
+        mind = twice(mind)
     (war if a.war else lead)(mind, a.folder, os.getppid())
 
 

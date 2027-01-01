@@ -4,7 +4,9 @@
 #include "core/calc.h"
 #include "figure/figure.h"
 #include "figure/formation.h"
+#include "figure/formation_layout.h"
 #include "figure/formation_legion.h"
+#include "figure/route.h"
 #include "fork/attack.h"
 #include "fork/battlebench.h"
 #include "fork/duel.h"
@@ -14,9 +16,12 @@
 #include "fork/react.h"
 #include "fork/visit.h"
 #include "game/time.h"
+#include "map/figure.h"
 #include "map/grid.h"
 #include "map/routing.h"
 #include "map/terrain.h"
+
+#include <stdlib.h>
 
 #define NEAR 15 // attackers this close to each other fight together
 #define BEHIND 6 // the throwers' distance behind the line; javelins reach 10 tiles, arrows 12
@@ -24,6 +29,11 @@
 #define STEP 4 // the last steps are towards the attackers, so that the men face them
 #define OPEN_GROUND 7 // how far around a place room for the line is counted
 #define MAX_ROUTE 400
+#define OPEN_ENOUGH 50 // percent of the tiles around a place for the mind
+#define OUTSIDE 7 // tiles from it to the nearest house
+#define PLACES_APART 10
+#define WAYS 4
+#define MAX_PLACES 8
 #define TOGETHER 15 // forts at most this much farther off than the nearest one are waited for
 #define FOLLOW 8 // raiders on the move are followed with a new order when they are this much farther
 #define TILES_A_DAY 5 // roughly, for men on foot
@@ -34,9 +44,13 @@ static int active = 1; // on for visits (planner, 25 December; FORK.md "11.6z e"
 static int everywhere; // the player's city too, as in a duel
 static int last_day = -1;
 static struct {
+    int on, x, y;
+} camp; // on a field without a city: what he defends
+static struct {
     int chosen;
     int x;
     int y;
+    int outside; // on open ground before the city
     int dx; // towards the attackers, along one axis: a column faces along the streets
     int dy;
 } line;
@@ -49,6 +63,13 @@ void fork_defence_set_active(int on)
 void fork_defence_set_everywhere(int on)
 {
     everywhere = on;
+}
+
+void fork_defence_set_camp(int x, int y)
+{
+    camp.on = 1;
+    camp.x = x;
+    camp.y = y;
 }
 
 static int is_attacker(const formation *m)
@@ -84,6 +105,11 @@ int fork_defence_is_fit(const formation *m)
 int fork_defence_middle_of_city(int *x, int *y)
 {
     int count = 0, sum_x = 0, sum_y = 0;
+    if (camp.on) {
+        *x = camp.x;
+        *y = camp.y;
+        return 1;
+    }
     for (int i = 1; i < building_count(); i++) {
         const building *b = building_get(i);
         if (b->state == BUILDING_STATE_IN_USE && b->house_size && b->house_population) {
@@ -135,10 +161,9 @@ static int open_ground(int x, int y)
     return count;
 }
 
-// the roomiest place on the attackers' way to the middle that every legion reaches before them
-static void choose_line(const formation *target, int middle_x, int middle_y)
+// the attackers' way to the middle, from where this group stands. @return its length
+static int find_route(const formation *target, int middle_x, int middle_y, map_point *route)
 {
-    static map_point route[MAX_ROUTE];
     int length = 0, x = target->x_home, y = target->y_home;
     map_routing_noncitizen_can_travel_over_land(middle_x, middle_y, x, y, 8, 0, 0);
     for (int left = map_routing_distance(map_grid_offset(x, y)); left > 1 && length < MAX_ROUTE;) {
@@ -160,8 +185,92 @@ static void choose_line(const formation *target, int middle_x, int middle_y)
         route[length].x = x;
         route[length++].y = y;
     }
-    int best = 0;
-    line.chosen = 0;
+    return length;
+}
+
+static int tiles_to_houses(int x, int y)
+{
+    int nearest = 999;
+    if (camp.on) {
+        return calc_maximum_distance(x, y, camp.x, camp.y);
+    }
+    for (int i = 1; i < building_count(); i++) {
+        const building *b = building_get(i);
+        if (b->state == BUILDING_STATE_IN_USE && b->house_size && b->house_population) {
+            int distance = calc_maximum_distance(x, y, b->x, b->y);
+            nearest = distance < nearest ? distance : nearest;
+        }
+    }
+    return nearest;
+}
+
+int fork_defence_outside(int x, int y)
+{
+    return tiles_to_houses(x, y) >= OUTSIDE;
+}
+
+int fork_defence_places(fork_defence_place *places, int most)
+{
+    static map_point route[MAX_ROUTE];
+    static fork_defence_place all[MAX_ROUTE * WAYS];
+    const formation *from[WAYS];
+    int x = 0, y = 0, count = 0, length = 0, ways = 0;
+    if (!fork_defence_middle_of_city(&x, &y)) {
+        return 0;
+    }
+    for (int i = 1; i < formation_count() && ways < WAYS; i++) { // those who are still outside, a way for each part of his army
+        const formation *m = formation_get(i);
+        int known = !is_attacker(m) || !fork_defence_outside(m->x_home, m->y_home);
+        for (int j = 0; j < ways && !known; j++) {
+            known = calc_maximum_distance(m->x_home, m->y_home, from[j]->x_home, from[j]->y_home) <= NEAR;
+        }
+        if (!known) {
+            from[ways++] = m;
+        }
+    }
+    for (int way = 0; way < ways; way++) {
+        int tiles = find_route(from[way], x, y, route);
+        for (int i = 0; i < tiles; i++) {
+            fork_defence_place *p = &all[length++];
+            int slowest = 0;
+            for (int j = 1; j < formation_count(); j++) {
+                const formation *m = formation_get(j);
+                int distance = fork_defence_is_fit(m) ? calc_maximum_distance(m->x_home, m->y_home, route[i].x, route[i].y) : 0;
+                slowest = distance > slowest ? distance : slowest;
+            }
+            p->x = route[i].x;
+            p->y = route[i].y;
+            p->open = open_ground(p->x, p->y) * 100 / ((2 * OPEN_GROUND + 1) * (2 * OPEN_GROUND + 1));
+            p->from_houses = tiles_to_houses(p->x, p->y);
+            p->enemy_days = i / TILES_A_DAY;
+            p->own_days = (slowest + TILES_A_DAY - 1) / TILES_A_DAY;
+        }
+    }
+    while (count < most) {
+        int best = -1;
+        for (int i = 0; i < length; i++) {
+            int taken = all[i].open < OPEN_ENOUGH || all[i].from_houses < OUTSIDE;
+            for (int j = 0; j < count && !taken; j++) {
+                taken = calc_maximum_distance(all[i].x, all[i].y, places[j].x, places[j].y) < PLACES_APART;
+            }
+            if (!taken && (best < 0 || all[i].open > all[best].open)) {
+                best = i;
+            }
+        }
+        if (best < 0) {
+            break;
+        }
+        places[count++] = all[best];
+    }
+    return count;
+}
+
+// the roomiest place on the attackers' way to the middle that every legion reaches before them
+static void choose_line(const formation *target, int middle_x, int middle_y)
+{
+    static map_point route[MAX_ROUTE];
+    int length = find_route(target, middle_x, middle_y, route), best = 0;
+    line.chosen = line.outside = 0;
     for (int i = 0; i < length; i++) {
         int far = 0;
         for (int j = 1; j < formation_count(); j++) {
@@ -185,6 +294,100 @@ static void choose_line(const formation *target, int middle_x, int middle_y)
             line.dy = along_x ? 0 : (dy > 0) - (dy < 0);
         }
     }
+}
+
+// his foot that hasn't come in among the houses yet: the group nearest to this tile
+static const formation *foot_outside(int x, int y)
+{
+    const formation *nearest = 0;
+    for (int i = 1; i < formation_count(); i++) {
+        const formation *m = formation_get(i);
+        if (is_attacker(m) && (fork_attack_fights_as(m) == FIGURE_FORT_LEGIONARY || fork_attack_fights_as(m) == FIGURE_FORT_INFANTRY) &&
+            fork_defence_outside(m->x_home, m->y_home) && (!nearest || calc_maximum_distance(m->x_home, m->y_home, x, y) <
+            calc_maximum_distance(nearest->x_home, nearest->y_home, x, y))) {
+            nearest = m;
+        }
+    }
+    return nearest;
+}
+
+// between houses legions can't form up: the roomiest place outside that all of them reach before the attackers' foot. @return 0 if there is none
+static int choose_outside(int there_already)
+{
+    fork_defence_place places[MAX_PLACES];
+    int count = fork_defence_places(places, MAX_PLACES);
+    for (int i = 0; i < count; i++) {
+        const formation *foot = foot_outside(places[i].x, places[i].y);
+        int dx = foot ? foot->x_home - places[i].x : 0, dy = foot ? foot->y_home - places[i].y : 0;
+        int along_x = abs(dx) > abs(dy);
+        if (!foot || (!there_already && places[i].own_days * TILES_A_DAY > calc_maximum_distance(0, 0, dx, dy))) {
+            continue;
+        }
+        line.chosen = line.outside = 1;
+        line.x = places[i].x;
+        line.y = places[i].y;
+        line.dx = along_x ? (dx > 0) - (dx < 0) : 0;
+        line.dy = along_x ? 0 : (dy > 0) - (dy < 0);
+        return 1;
+    }
+    return 0;
+}
+
+static void set_down(formation *m)
+{
+    m->direction = calc_general_direction(0, 0, line.dx, line.dy);
+    for (int i = 0; i < MAX_FORMATION_FIGURES; i++) {
+        figure *f = figure_get(m->figures[i]);
+        if (!m->figures[i] || f->state != FIGURE_STATE_ALIVE || f->action_state == FIGURE_ACTION_149_CORPSE) {
+            continue;
+        }
+        int x = m->standard_x + formation_layout_position_x(m->layout, i), y = m->standard_y + formation_layout_position_y(m->layout, i);
+        if (!map_grid_is_inside(x, y, 1) || map_terrain_is(map_grid_offset(x, y), TERRAIN_IMPASSABLE)) {
+            x = m->standard_x;
+            y = m->standard_y;
+        }
+        map_figure_delete(f);
+        figure_route_remove(f);
+        f->x = f->previous_tile_x = f->destination_x = x;
+        f->y = f->previous_tile_y = f->destination_y = y;
+        f->grid_offset = map_grid_offset(x, y);
+        f->cross_country_x = 15 * x;
+        f->cross_country_y = 15 * y;
+        f->progress_on_tile = 15;
+        f->is_ghost = 0;
+        f->wait_ticks = 0;
+        f->formation_at_rest = 0;
+        f->alternative_location_index = 0;
+        f->direction = m->direction;
+        f->action_state = FIGURE_ACTION_84_SOLDIER_AT_STANDARD;
+        map_figure_add(f);
+    }
+}
+
+void fork_defence_await(void)
+{
+    line.chosen = line.outside = 0;
+    if (!active || !choose_outside(1)) {
+        return;
+    }
+    int place = 0, thrower = 0;
+    fork_attack_set_his_orders(1);
+    for (int i = 1; i < formation_count(); i++) {
+        formation *m = formation_get(i);
+        if (!fork_defence_is_fit(m) || !m->is_at_fort) {
+            continue;
+        }
+        int number = throws(m) ? thrower++ : place++, back = throws(m) ? BEHIND : 0;
+        int aside = (number + 1) / 2 * (number % 2 ? ABREAST : -ABREAST);
+        if (!throws(m)) {
+            formation_legion_change_layout(m, FORMATION_COLUMN);
+        }
+        send(m, line.x + line.dy * aside - line.dx * back, line.y + line.dx * aside - line.dy * back);
+        if (!m->is_at_fort) { // else there is no way from its fort to there
+            set_down(m);
+        }
+    }
+    fork_attack_set_his_orders(0);
 }
 
 static void give_orders(void)
@@ -213,12 +416,14 @@ static void give_orders(void)
         }
     }
     if (!target) {
-        line.chosen = 0;
-    } else if (!line.chosen || (!fighting && nearest + NEAR < calc_maximum_distance(line.x, line.y, x, y))) {
+        line.chosen = line.outside = 0;
+    } else if (!(line.chosen && line.outside && foot_outside(line.x, line.y)) && (fighting || !choose_outside(0)) &&
+        (!line.chosen || (!fighting && (line.outside || nearest + NEAR < calc_maximum_distance(line.x, line.y, x, y))))) {
         choose_line(target, x, y); // none yet, or they are past it
     }
-    // only a group that stands alone and is clearly weaker is gone for
-    int charge = target && target->is_halted && ours >= 2 * theirs;
+    // only a group that stands alone and is clearly weaker is gone for; from a place outside also one that wrecks the city, if it isn't stronger
+    int charge = target && ((target->is_halted && ours >= 2 * theirs) ||
+        (line.outside && !fork_defence_outside(target->x_home, target->y_home) && ours >= theirs));
     int place = 0, thrower = 0;
     for (int i = 1; i < formation_count(); i++) {
         formation *m = formation_get(i);
@@ -344,7 +549,7 @@ static void react(void)
 void fork_defence_update(void)
 {
     // in a duel nobody clicks: the player's soldiers defend his city by the same rules, and go back to their forts after it
-    int visit = fork_visit_active() && fork_attack_player_commands();
+    int visit = camp.on || (fork_visit_active() && fork_attack_player_commands());
     int duel = (fork_duel_on() || everywhere) && !fork_visit_active() && fork_opponent.phase >= FORK_OPPONENT_HERE;
     if (active && visit) {
         fork_attack_set_his_orders(1);

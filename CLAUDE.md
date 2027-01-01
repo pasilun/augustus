@@ -125,6 +125,8 @@ what was built: FORK.md "11.6z p1" to "p8".
 
 **Now (28 December, morning): the layers.** Steward (code), governor (model), captain. Read `tools/agent/LAYERS.md`, then only the end of the Log in `tools/agent/LAYERS-PLAN.md` ("Where the night ended"): the steward is rebuilt, the governor on Haiku misses his marks, and Patrik decides what comes next.
 
+**Now (1 January, evening): the battle experience.** Read `tools/play/HANDOVER.md` first, then only FORK.md "11.6z r". It overrules the older notes above where they differ.
+
 **The plan from here is three stages** (Patrik, 23 December): it doesn't lose a city, it plays a whole game from an empty map, it governs with a model. Stage 1 is open: PLAN.md "Stage 1",
 first unticked item.
 

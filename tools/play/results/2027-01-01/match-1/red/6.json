@@ -1,0 +1,70 @@
+{
+	"look":	6,
+	"day":	14,
+	"you":	"red on the field",
+	"tile_pixels":	37,
+	"your_groups":	[{
+			"group":	1,
+			"kind":	"legionaries",
+			"men":	15,
+			"morale":	81,
+			"fighting":	2,
+			"broken":	false,
+			"formation":	"column",
+			"last_order":	"column",
+			"at_pixel":	[356, 347]
+		}, {
+			"group":	2,
+			"kind":	"archers",
+			"men":	16,
+			"morale":	80,
+			"fighting":	0,
+			"broken":	false,
+			"formation":	"line",
+			"last_order":	"behind",
+			"at_pixel":	[356, 328]
+		}, {
+			"group":	3,
+			"kind":	"infantry",
+			"men":	8,
+			"morale":	48,
+			"fighting":	2,
+			"broken":	false,
+			"formation":	"column",
+			"last_order":	"column",
+			"at_pixel":	[375, 356]
+		}, {
+			"group":	4,
+			"kind":	"javelins",
+			"men":	15,
+			"morale":	80,
+			"fighting":	0,
+			"broken":	false,
+			"formation":	"line",
+			"last_order":	"behind",
+			"at_pixel":	[300, 319]
+		}, {
+			"group":	5,
+			"kind":	"horsemen",
+			"men":	7,
+			"morale":	44,
+			"fighting":	2,
+			"broken":	false,
+			"formation":	"line",
+			"last_order":	"attack horsemen",
+			"at_pixel":	[431, 366]
+		}],
+	"enemy_in_view":	[{
+			"kind":	"legionaries",
+			"about_men":	4
+		}, {
+			"kind":	"archers",
+			"about_men":	16
+		}, {
+			"kind":	"infantry",
+			"about_men":	2
+		}, {
+			"kind":	"javelins",
+			"about_men":	16
+		}]
+}

@@ -11,6 +11,13 @@
 /** @return 1 if a mind leads the opponent */
 int fork_battlemind_on(void);
 
+/** @return 1 if a second mind leads the other side too (FORK_PLAYBATTLE_MIND2=<folder>, tools/play/field_duel.py) */
+int fork_battlemind_both(void);
+
+/** In a battle of two minds: once either is due both get a look, and the game waits for both answers, so that the faster one has no advantage.
+    side: of the first mind */
+void fork_battlemind_look_both(int tick, int side, FILE *log);
+
 /** Every look of the captain. tick: since the start, side: the one it leads, log: one JSON object a line */
 void fork_battlemind_look(int tick, int side, FILE *log);
 
@@ -21,5 +28,8 @@ void fork_battlemind_look(int tick, int side, FILE *log);
  * hasn't ordered, and everybody when no enemy is near or the answers are late, can't be read or stay out.
  */
 void fork_battlemind_on_frame(void);
+
+/** With FORK_OPPONENT_THOUGHTS=1, a developer's display: what the mind saw, why and what it ordered, over the city during a battle of the war */
+void fork_battlemind_draw(void);
 
 #endif // FORK_BATTLEMIND_H

@@ -3,6 +3,7 @@
 # opponent.sh again [haiku|sonnet|opus] [old]   goes on with the last one: load a save from the menu
 # Claude answers through the claude program, on the account it is signed in to; haiku without a word. He governs with asks to a steward;
 # old: with a yearly plan, as before 28 December (new: the other way round, for again). "again" keeps what isn't named.
+# thoughts, with either: in a battle the screen shows what the model that leads his soldiers sees, thinks and orders (to find faults).
 # When the game ends, a report says what he wanted and did. Look at nothing in the game's folder before that if you don't want to know.
 # PLAYER_SAVE, OPPONENT_SAVE: the two cities a new game begins from; they are copied, never changed.
 # C3_DATA: the Caesar III files (default ~/c3game), only read. GAMES: where the games are kept.
@@ -29,7 +30,8 @@ for word in ${1+"$@"}; do
     case "$word" in
         haiku) ID=claude-haiku-5-5 ;; sonnet) ID=claude-sonnet-5-6 ;; opus) ID=claude-opus-5-6 ;;
         old|new) GOVERNOR="$word" ;;
-        *) sed -n 2,9p "$0" >&2; exit 2 ;;
+        thoughts) export FORK_OPPONENT_THOUGHTS=1 ;;
+        *) sed -n 2,10p "$0" >&2; exit 2 ;;
     esac
 done
 mkdir -p "$GAMES" || fail "can't make $GAMES"

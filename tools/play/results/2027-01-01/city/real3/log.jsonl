@@ -1,0 +1,48 @@
+{"day":2.0,"tick":100,"what":"his look","look":1,"written":1}
+{"what":"took","look":1,"ms":4.9}
+{"day":4.6,"tick":230,"what":"his reading","look":1,"he":"His whole army of horsemen, javelins, archers and three legionary groups is entering at the west edge and will march east along the road toward the city.","why":"We are far weaker, so all groups stay together on open ground at A, outside the houses, ready in column with the archers behind well before he arrives."}
+{"day":4.6,"tick":230,"what":"his order","look":1,"group":1,"order":"go to 70,58","result":"given"}
+{"day":4.6,"tick":230,"what":"his order","look":1,"group":2,"order":"go to 70,58","result":"given"}
+{"day":4.6,"tick":230,"what":"his order","look":1,"group":3,"order":"go to 70,58","result":"given"}
+{"day":4.6,"tick":230,"what":"the mind leads"}
+{"day":7.2,"tick":360,"what":"his look","look":2,"written":1}
+{"what":"took","look":2,"ms":97.2}
+{"day":9.8,"tick":490,"what":"his reading","look":2,"he":"His horsemen are riding ahead along the road and are now just beyond the wall, while his javelins, archers and three legionary groups are still at the west edge.","why":"My groups already stand together outside the houses with the archers ready, so it is best to let the horsemen come into us and go after them only if they slip past toward the city."}
+{"day":9.8,"tick":490,"what":"his order","look":2,"group":0,"order":"","result":"nothing new"}
+{"day":9.8,"tick":490,"what":"his look","look":3,"written":1}
+{"what":"took","look":3,"ms":48.1}
+{"day":12.4,"tick":620,"what":"his reading","look":3,"he":"His horsemen have charged ahead alone into my men near the wall's end, while his javelins, archers and legionaries are still far to the west.","why":"The horsemen are isolated, so I crush them with everything before the rest arrives, with the archers shooting from where they stand, and then regroup."}
+{"day":12.4,"tick":620,"what":"his order","look":3,"group":1,"order":"attack horsemen","result":"given"}
+{"day":12.4,"tick":620,"what":"his order","look":3,"group":3,"order":"attack horsemen","result":"given"}
+{"day":12.4,"tick":620,"what":"his look","look":4,"written":1}
+{"what":"took","look":4,"ms":50.2}
+{"day":15.5,"tick":776,"what":"his reading","look":4,"he":"His javelins have run far ahead alone toward my men, while his three legionary groups and archers are still at the west edge.","why":"The isolated javelins can be crushed by all my men together long before his main force arrives."}
+{"day":15.5,"tick":776,"what":"his order","look":4,"group":1,"order":"attack javelins","result":"given"}
+{"day":15.5,"tick":776,"what":"his order","look":4,"group":3,"order":"attack javelins","result":"given"}
+{"day":15.5,"tick":776,"what":"his order","look":4,"group":2,"order":"behind","result":"given"}
+{"day":15.5,"tick":776,"what":"his look","look":5,"written":1}
+{"what":"took","look":5,"ms":49.2}
+{"day":18.9,"tick":945,"what":"his reading","look":5,"he":"His javelins ran ahead and are caught by my infantry, while his three legionary groups and archers are still far to the west.","why":"Once the javelins are beaten my men must not chase west into his legions, but re-form together on open ground across his road, with archers behind, well before his foot arrives."}
+{"day":18.9,"tick":945,"what":"his order","look":5,"group":1,"order":"go to 62,54","result":"given"}
+{"day":18.9,"tick":945,"what":"his order","look":5,"group":3,"order":"go to 62,54","result":"given"}
+{"day":18.9,"tick":945,"what":"his order","look":5,"group":2,"order":"go to 62,54","result":"given"}
+{"day":18.9,"tick":945,"what":"his look","look":6,"written":1}
+{"what":"took","look":6,"ms":36.6}
+{"day":22.2,"tick":1114,"what":"his reading","look":6,"he":"His leading legionary group has reached my infantry near the end of the wall, well ahead of his other two legionary groups and archers, which are still far to the west.","why":"This one group is isolated for several days, so infantry and archers together should strike it before the rest of his army arrives."}
+{"day":22.3,"tick":1114,"what":"his order","look":6,"group":1,"order":"attack legionaries","result":"ignored: no such group, or it is out of the battle"}
+{"day":22.3,"tick":1114,"what":"his order","look":6,"group":2,"order":"attack legionaries","result":"given"}
+{"day":22.3,"tick":1114,"what":"his order","look":6,"group":3,"order":"attack legionaries","result":"given"}
+{"day":22.3,"tick":1114,"what":"his look","look":7,"written":1}
+{"what":"took","look":7,"ms":48.3}
+{"day":25.6,"tick":1283,"what":"his reading","look":7,"he":"His first legionary group is marching east along the road toward the city, with another legionary group, archers and a third legionary group strung out behind.","why":"We are far weaker, so the archers should leave the melee and shoot his leading legionaries from open ground outside the houses."}
+{"day":25.7,"tick":1283,"what":"his order","look":7,"group":2,"order":"go to 70,58","result":"given"}
+{"day":25.7,"tick":1283,"what":"his order","look":7,"group":3,"order":"go to 70,58","result":"ignored: no such group, or it is out of the battle"}
+{"day":25.7,"tick":1283,"what":"his look","look":8,"written":1}
+{"what":"took","look":8,"ms":36.5}
+{"day":28.5,"tick":1426,"what":"his reading","look":8,"he":"His leading legionary group of about 12 is on the road near my archers, with another legionary group, his archers and a third legionary group following.","why":"My 9 archers are the only men left, so they should break away from his legionaries and shoot from open ground outside the houses, within reach of the road."}
+{"day":28.5,"tick":1426,"what":"his order","look":8,"group":2,"order":"go to 69,63","result":"given"}
+{"day":28.5,"tick":1426,"what":"his look","look":9,"written":1}
+{"what":"took","look":9,"ms":39.6}
+{"day":29.3,"tick":1465,"what":"code leads"}
+{"day":31.3,"tick":1569,"what":"his reading","look":9,"he":"His leading legionaries are on my last archers, while another legionary group and his archers have come up by the wall and a third legionary group is still far west.","why":"Only 3 archers remain, so if they get free of the fight they should fall back to open ground at A and shoot from there."}
+{"day":31.4,"tick":1569,"what":"his order","look":9,"group":2,"order":"go to 67,71","result":"ignored: no such group, or it is out of the battle"}
