@@ -49,12 +49,12 @@ None of this has been run on Linux yet; it was all built and tried on the Mac.
 
 1. `git fetch && git checkout empire-step2 && git pull`
 2. `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DFORK_BUILD_TESTS=ON && cmake --build build -j 3 --target augustus fork_tests && build/fork_tests` (833 checks, 0 failures on the Mac)
-3. The Caesar III files: `C3_DATA=/path/to/folder`, or in `~/c3game` or `~/caesar3`. Three saves, from that folder or from the private `c3-data`:
+3. The Caesar III files: `C3_DATA=/path/to/folder`, or in `~/c3game` or `~/caesar3`. They are in the private `c3-data`: join and unzip `c3data.zip.part-aa` and `part-ab`. Three saves, from that folder or from `play/` in `c3-data`:
    - `Mediolanum 09-12-26 18-22.svx` (the field), or `battlefield.svx` as `~/.local/share/c3-gov/battlefield.svx`
-   - `Mediolanum 11-12-26 11-23.svx` and `Valentia 20-12-26 13-34.svx`, or `opponent/mediolanum.svx` and `opponent/valentia.svx` in `~/.local/share/c3-gov/opponent-start/`
+   - `Mediolanum 11-12-26 11-23.svx` and `Valentia 20-12-26 13-34.svx`, or `opponent/mediolanum.svx` and `opponent/valentia.svx`, copied into `~/.local/share/c3-gov/opponent-start/`
 4. The `claude` program signed in, for everything led by a model.
 
-**My running game is only on the Mac**, in `~/.local/share/c3-gov/opponent-played/2026-12-29_10-51-53/`. To go on with it on Linux, copy that folder to the same place there by hand. `features.json` in it holds a full path that must be changed when the home folder differs.
+**My running game** is in the private `pasilun/c3-data`, as it was on the Mac on 1 January at 20:40: `mac/2027-01-01/`, with a README that says how to go on with it on Linux (not tried). Pictures of the test battles are there too.
 
 ## The tests
 
